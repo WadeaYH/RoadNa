@@ -1,0 +1,48 @@
+namespace RoadNa.Web.Infrastructure.Options;
+
+// Typed settings that come from the .env file (see .env.example). Nothing here is a secret
+// by default: real passwords and keys live only in the local .env, which git ignores.
+
+/// <summary>The public address of the site. The ONE place to change it.</summary>
+public sealed class AppOptions
+{
+    public string PublicUrl { get; set; } = "http://localhost:5180";
+}
+
+/// <summary>Where report and work photos are stored, and which files are accepted.</summary>
+public sealed class UploadOptions
+{
+    public string RootPath { get; set; } = "App_Data/uploads";
+    public int MaxMb { get; set; } = 10;
+    public string[] AllowedExtensions { get; set; } = [".jpg", ".jpeg", ".png"];
+    public long MaxBytes => MaxMb * 1024L * 1024L;
+}
+
+/// <summary>The AIService that classifies reports, reassesses rejected work and writes summaries.</summary>
+public sealed class AiServiceOptions
+{
+    public string BaseUrl { get; set; } = "http://localhost:8000";
+    public string Model { get; set; } = "";
+    public string ApiKey { get; set; } = "";
+    public int TimeoutSeconds { get; set; } = 60;
+    public bool Configured => !string.IsNullOrWhiteSpace(BaseUrl);
+}
+
+/// <summary>Email for status updates. When SMTP is off, nothing is sent.</summary>
+public sealed class SmtpOptions
+{
+    public bool Enabled { get; set; }
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 587;
+    public string User { get; set; } = "";
+    public string Password { get; set; } = "";
+    public string From { get; set; } = "";
+    public string FromName { get; set; } = "RoadNa JO";
+}
+
+/// <summary>Development-only accounts, one per role. They are created when Identity is added.</summary>
+public sealed class SeedOptions
+{
+    public bool TestUsers { get; set; }
+    public string TestPassword { get; set; } = "";
+}

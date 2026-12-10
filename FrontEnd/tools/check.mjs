@@ -34,7 +34,8 @@ for (const file of files) {
     } else {
       try { new vm.Script(source, { filename: file }); } catch (error) { problems.push(rel(file) + ": " + error.message); }
     }
-    if (!file.includes(path.join("vendor", "three")) && /localStorage|sessionStorage|XMLHttpRequest|\bfetch\s*\(/.test(source)) problems.push(rel(file) + ": unexpected storage or network API");
+    // Third-party libraries in shared/vendor (three, leaflet, maplibre) load their own tiles and workers.
+    if (!file.includes(path.sep + "vendor" + path.sep) && /localStorage|sessionStorage|XMLHttpRequest|\bfetch\s*\(/.test(source)) problems.push(rel(file) + ": unexpected storage or network API");
   }
   // No inline CSS or JS in pages: styles live in <name>.css, scripts in <name>.js.
   if (ext === ".html") {

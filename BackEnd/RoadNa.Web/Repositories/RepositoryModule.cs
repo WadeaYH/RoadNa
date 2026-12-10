@@ -1,0 +1,30 @@
+using RoadNa.Web.Infrastructure;
+
+namespace RoadNa.Web.Repositories;
+
+/// <summary>
+/// Registers the repositories and the unit of work. Add a line here for each new repository.
+/// Any table without its own repository is still reachable through <c>IRepository&lt;T&gt;</c>.
+/// </summary>
+public sealed class RepositoryModule : IFeatureModule
+{
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
+        services.AddScoped<IMunicipalityRepository, MunicipalityRepository>();
+        services.AddScoped<IAreaRepository, AreaRepository>();
+        services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+        services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
+        services.AddScoped<ITeamRepository, TeamRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IEscalationRepository, EscalationRepository>();
+        services.AddScoped<IProposalRepository, ProposalRepository>();
+        services.AddScoped<IVolunteerRepository, VolunteerRepository>();
+        services.AddScoped<IFigureRepository, FigureRepository>();
+        services.AddScoped<IOverviewRepository, OverviewRepository>();
+        services.AddScoped<IVehicleRepository, VehicleRepository>();
+    }
+}

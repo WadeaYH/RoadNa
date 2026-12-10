@@ -83,8 +83,8 @@ const SAMPLES = {
     text: "The drain is full of leaves and the street floods after every rain.", fixedNote: "Cleared and flushed. The supervisor checked the photos." },
   "RN-2025-0398": { state: "received", title: "Overflowing park trash receptacle", place: "Emaar Irbid Park", reported: "Reported yesterday, 6:10 pm", category: "Rubbish & Debris",
     text: "The bin by the playground is full and rubbish is blowing onto the grass.", note: "Thanks, we have your report. You can still edit or withdraw it until a reviewer picks it up." },
-  "RN-2025-0392": { state: "funding", campaign: "CF-2026-014", title: "Safe playground surface at King Abdullah II Park", place: "King Abdullah II Park", reported: "Reported Sep 30, 5:20 pm", category: "Parks & Trees",
-    text: "The rubber surface under the swings is torn and children trip on the edges.", note: "This repair is not in this year's budget, so we opened a funding campaign. Every gift goes to this repair only." },
+  "RN-2025-0392": { state: "received", title: "Safe playground surface at King Abdullah II Park", place: "King Abdullah II Park", reported: "Reported Sep 30, 5:20 pm", category: "Parks & Trees",
+    text: "The rubber surface under the swings is torn and children trip on the edges.", note: "Thanks, we have your report. A reviewer will look at it soon." },
   "RN-2025-0288": { state: "rejected", title: "Faded crosswalk markings", place: "Al-Hashemi St", reported: "Reported Aug 30, 11:15 am", rejected: "Rejected on Sep 2", category: "Roads & Hazards",
     text: "The zebra crossing paint is almost gone, drivers do not see it at night.", reason: "This was merged with an earlier report of the same problem (RN-2025-0274), so it is handled there." },
 };
@@ -137,25 +137,6 @@ if (sample) {
     el("#rate").hidden = true;
     el("#manage").hidden = false;
     el("#edit-text").value = sample.text;
-  } else if (sample.state === "funding") {
-    const F = window.RoadNaFunding, c = F.find(sample.campaign);
-    chip.className = "chip chip--submitted"; chip.textContent = "Received";
-    el("#fund-chip").hidden = false;
-    pchip.className = "chip chip--assigned"; pchip.textContent = `${F.pct(c)}% funded`;
-    el("#progress-sub").textContent = "Waiting for funding · then a team takes it on";
-    el("#timeline").innerHTML = timelineItem("is-done", "i-done", "Received", sample.reported.replace("Reported ", ""))
-      + timelineItem("is-current", "", "Funding campaign open", `${F.money(F.remaining(c))} still needed · ${c.daysLeft} days left`)
-      + timelineItem("", "", "In progress", "When it is funded, it goes to the front of the queue")
-      + timelineItem("", "", "Fixed", "Donors get the before and after photos");
-    el("#rate").hidden = true;
-    el("#funding").hidden = false;
-    el("#fund-why").textContent = c.why;
-    el("#fund-res").style.width = `${F.pct(c)}%`;
-    el("#fund-muni").style.width = `${Math.round((c.municipality / c.target) * 100)}%`;
-    el("#fund-bar").setAttribute("aria-label", `${F.pct(c)}% funded: ${F.money(F.raised(c))} of ${F.money(c.target)}`);
-    el("#fund-legend").innerHTML = `<span>Municipality ${F.money(c.municipality)}</span><span>Residents ${F.money(c.residents)}</span><strong>${F.money(F.remaining(c))} still needed</strong>`;
-    el("#fund-meta").textContent = `${c.donors} donors · ${c.daysLeft} days left · campaign ${c.id}`;
-    el("#fund-link").href = `../../resident/donations/donations.html?campaign=${c.id}`;
   } else {
     chip.className = "chip chip--rejected"; chip.textContent = "Rejected";
     pchip.className = "chip chip--rejected"; pchip.textContent = sample.rejected;

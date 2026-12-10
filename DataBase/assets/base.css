@@ -1,10 +1,7 @@
 /* RoadNa JO — shared foundation: tokens, reset, type, and components used on every screen.
    Page-specific rules live in each page's own <name>.css. */
 
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/public-sans-400.ttf") format("truetype"); }
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("./fonts/public-sans-500.ttf") format("truetype"); }
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 600 700; font-display: swap; src: url("./fonts/public-sans-600.ttf") format("truetype"); }
-@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500 700; font-display: swap; src: url("./fonts/space-grotesk-700.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("./fonts/inter-latin.woff2") format("woff2"); }
 
 :root {
   color-scheme: light;
@@ -63,8 +60,8 @@
   --scrim: rgb(8 40 42 / 42%);
 
   /* Type */
-  --font-body: "Public Sans", Arial, sans-serif;
-  --font-head: "Space Grotesk", "Public Sans", Arial, sans-serif;
+  --font-body: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-head: "Inter", "Segoe UI", Arial, sans-serif;
 
   /* Shape + depth */
   --radius-sm: 8px;
@@ -112,6 +109,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
+  font-feature-settings: "cv11", "ss03";
   font-size: 15px;
   line-height: 22px;
   -webkit-font-smoothing: antialiased;

@@ -67,7 +67,7 @@ export function createSignAtlas(size = 2048) {
     let s = sizePx;
     do { ctx.font = `${weight} ${s}px ${family}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 10);
   }
-  const HEAD = '"Space Grotesk", "Public Sans", Arial, sans-serif', BODY = '"Public Sans", Arial, sans-serif';
+  const HEAD = '"Inter", "Segoe UI", Arial, sans-serif', BODY = '"Inter", "Segoe UI", Arial, sans-serif';
 
   // Facade sign: coloured plate with an icon roundel and a title.
   function sign({ title, sub = '', icon: name = 'info', bg = '#087f80', fg = '#fafaf6', w = 512, h = 150 }) {
@@ -108,8 +108,8 @@ export function createSignAtlas(size = 2048) {
 export async function loadSignFonts(timeout = 1600) {
   if (!document.fonts?.load) return;
   const wait = Promise.all([
-    document.fonts.load('700 60px "Space Grotesk"'),
-    document.fonts.load('600 24px "Public Sans"'),
+    document.fonts.load('700 60px "Inter"'),
+    document.fonts.load('600 24px "Inter"'),
   ]).catch(() => {});
   await Promise.race([wait, new Promise((r) => setTimeout(r, timeout))]);
 }

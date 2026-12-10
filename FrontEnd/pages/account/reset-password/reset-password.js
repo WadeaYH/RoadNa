@@ -1,9 +1,9 @@
 "use strict";
 
-// Presentation only: a live password-strength hint and requirement checklist.
-// The password is never stored or sent; ASP.NET will own validation and the update.
+// Presentation only: a live strength meter and the four password rules. The password is never stored
+// or sent; shared/account.js shows the message below the field; ASP.NET will own the real update.
 const input = document.querySelector("#new-password");
-const meter = document.querySelector(".strength");
+const meter = document.querySelector("#strength");
 const meterText = document.querySelector("#strength-text");
 const rules = {
   length: (v) => v.length >= 8,
@@ -11,7 +11,7 @@ const rules = {
   number: (v) => /\d/.test(v),
   symbol: (v) => /[^A-Za-z0-9]/.test(v),
 };
-const LABELS = ["Not entered", "Weak", "Fair", "Good", "Strong"];
+const LABELS = ["not entered yet", "weak", "fair", "good", "strong"];
 
 const update = () => {
   const value = input.value;
@@ -22,19 +22,9 @@ const update = () => {
     if (ok) met += 1;
   });
   const level = value ? Math.max(1, met) : 0;
-  meter.dataset.level = String(level);
+  meter.dataset.score = String(level);
   meterText.textContent = LABELS[level];
-  input.setCustomValidity(value && met < Object.keys(rules).length ? "Use at least 8 characters with upper and lower case letters, a number and a symbol." : "");
+  input.setCustomValidity(value && met < Object.keys(rules).length ? "Use upper and lower case letters, a number and a symbol." : "");
 };
 input.addEventListener("input", update);
 update();
-
-if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  document.querySelector(".auth-card").animate(
-    [
-      { opacity: 0, transform: "translateY(10px)" },
-      { opacity: 1, transform: "translateY(0)" },
-    ],
-    { duration: 380, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" },
-  );
-}

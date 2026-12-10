@@ -1,14 +1,14 @@
 "use strict";
 
 // RoadNa AI: the manager's floating assistant. A roundabout button opens a chat that answers questions
-// about money, campaigns and repairs from the preview's sample data (shared/finance-data.js and
-// shared/funding-data.js). Nothing is sent anywhere: the answers are worked out in the page. ASP.NET will
+// about money, repairs and volunteer help from the preview's sample data (shared/finance-data.js and
+// shared/volunteer-data.js). Nothing is sent anywhere: the answers are worked out in the page. ASP.NET will
 // connect a real model later, with the same data behind it.
 (() => {
-  const D = window.RoadNaFinance, F = window.RoadNaFunding, A = window.RoadNaAccess;
+  const D = window.RoadNaFinance, V = window.RoadNaVolunteer, A = window.RoadNaAccess;
   if (!D) return;
   // Manager screens only: the manager's role, or the open preview (no role chosen) on a screen the manager uses
-  const m = window.location.pathname.match(/pages\/([^/]+)\/([^/]+)\//);
+  const m = window.location.pathname.match(/pages\/([^/]+)\/([^/]+)\//) || window.location.pathname.match(/^\/([a-z]+)\/([a-z-]+)\/?$/);
   const screen = m ? `${m[1]}/${m[2]}` : "";
   const role = A?.role;
   const managerScreen = Boolean(A?.ACCESS?.[screen]?.manager);
@@ -17,7 +17,7 @@
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const money = D.money;
-  const T = D.totals(), C = D.campaigns(), RISKS = D.risks();
+  const T = D.totals(), VT = V ? V.totals() : null, RISKS = D.risks();
 
   // ---------- The answers ----------
   const bars = (rows, unit = money) => {
@@ -25,23 +25,23 @@
     return `<div class="ai-bars">${rows.map((r, i) => `<div class="ai-bars__row"><span>${esc(r.label)}</span><span class="ai-bars__track"><span class="ai-bars__fill" data-w="${(r.v / max) * 100}" data-i="${i}"></span></span><b>${unit(r.v)}</b></div>`).join("")}</div>`;
   };
   const DEPT_WORDS = { roads: /road|pothole|asphalt|street|curb|sinkhole|sign/, lighting: /light|lamp|signal/, sanitation: /sanit|rubbish|bin|waste|trash|clean/, parks: /park|tree|garden|green/, drainage: /drain|water|flood|pipe|sewer/ };
-  const SUGGEST = ["Where did the money go?", "Which repair cost the most?", "Is any department going over budget?", "How are the donation campaigns doing?", "What should I do this week?"];
+  const SUGGEST = ["Where did the money go?", "Which repair cost the most?", "Is any department going over budget?", "How much volunteer help did we get?", "What should I do this week?"];
 
   const answer = (raw) => {
     const q = raw.toLowerCase();
     const deptKey = Object.keys(DEPT_WORDS).find((key) => DEPT_WORDS[key].test(q));
-    if (/^(hi|hello|hey|salam|marhaba)\b|help|what can you/.test(q)) {
-      return { text: `Hello Eng. Sami. I read this year's budgets, every repair's cost and the donation campaigns. Ask me where money went, what something cost, or what needs a decision.`, chips: SUGGEST.slice(0, 4) };
+    if (/^(hi|hello|hey|salam|marhaba)\b|^help\b|what can you/.test(q)) {
+      return { text: `Hello Eng. Sami. I read this year's budgets, every repair's cost and the volunteer help. Ask me where money went, what something cost, or what needs a decision.`, chips: SUGGEST.slice(0, 4) };
     }
     if (/suggest|should i|recommend|advice|what to do|this week|priorit/.test(q)) {
-      const risk = RISKS[0], spare = [...RISKS].sort((a, b) => a.over - b.over)[0], short = C.short[0], soon = C.open.find((c) => c.daysLeft <= 5);
+      const risk = RISKS[0], spare = [...RISKS].sort((a, b) => a.over - b.over)[0];
       const list = [
         risk.over > 0 && `Move about <b>${money(Math.ceil(risk.over / 1000) * 1000)}</b> from ${esc(spare.short)} to ${esc(risk.short)}, which is on pace to end ${money(risk.over)} over.`,
-        short && `Decide on <b>${esc(short.title)}</b>: ${money(F.remaining(short))} short, ${short.decideDays} days left to decide.`,
-        soon && `<b>${esc(soon.title)}</b> closes in ${soon.daysLeft} days, ${money(F.remaining(soon))} still needed. Extend it, or cover the rest.`,
+        VT?.newOffers && `Answer <b>${VT.newOffers} new offers of free help</b> on the Volunteer work page. A pickup truck and an electrician could save crew hours this month.`,
+        VT?.resign && `${VT.resign} volunteers still have to sign the new volunteer policy before they can help again.`,
         `Ask the drainage team why two jobs cost ${money(3720)} and more. A survey of old covers may cost less than emergency repairs.`,
       ].filter(Boolean);
-      return { text: "Here is what I would look at first:", html: `<ol class="ai-list">${list.map((l) => `<li>${l}</li>`).join("")}</ol>`, chips: ["Why is Parks going over?", "How are the donation campaigns doing?"] };
+      return { text: "Here is what I would look at first:", html: `<ol class="ai-list">${list.map((l) => `<li>${l}</li>`).join("")}</ol>`, chips: ["Why is Parks going over?", "How much volunteer help did we get?"] };
     }
     if (deptKey && /over|why|risk|forecast|budget|expens|cost|spend|spent|how much/.test(q) || deptKey && q.split(/\s+/).length <= 3) {
       const d = RISKS.find((r) => r.key === deptKey);
@@ -58,7 +58,7 @@
     }
     if (/where.*(money|spen|go)|break ?down|by department|split|share/.test(q)) {
       const rows = [...D.DEPARTMENTS].sort((a, b) => b.spent - a.spent);
-      return { text: `${money(T.spent)} has been spent from the ${money(T.budget)} budget this year (${T.used}%). ${rows[0].short} took the most, ${D.pct(rows[0].spent, T.spent)}% of all spending. Residents added ${money(C.residents)} through campaigns, and the municipality topped up ${money(C.municipality)}.`, html: bars(rows.map((r) => ({ label: r.short, v: r.spent }))), chips: ["Which repair cost the most?", "Is any department going over budget?"] };
+      return { text: `${money(T.spent)} has been spent from the ${money(T.budget)} budget this year (${T.used}%). ${rows[0].short} took the most, ${D.pct(rows[0].spent, T.spent)}% of all spending.${VT ? ` Volunteers also gave ${VT.hours} hours of free work and lent equipment, worth about ${money(VT.value)}.` : ""}`, html: bars(rows.map((r) => ({ label: r.short, v: r.spent }))), chips: ["Which repair cost the most?", "Is any department going over budget?"] };
     }
     if (/over budget|overspend|going over|risk/.test(q)) {
       const over = RISKS.filter((r) => r.over > 0);
@@ -74,19 +74,9 @@
       const r = rows[0];
       return { text: `The most expensive recent repair was "${r.title}" (${r.report}) in ${r.area}: ${money(r.cost)}, paid from the ${D.dept(r.dept).short.toLowerCase()} budget. That is ${(r.cost / T.avg).toFixed(1)} times the average job.`, html: bars(rows.map((x) => ({ label: x.title, v: x.cost }))), chips: ["Why are drainage repairs so expensive?", "What does a report cost on average?"] };
     }
-    if (/refund|choos|move/.test(q)) {
-      const c = C.choosing[0];
-      if (!c) return { text: "No campaign is waiting for donors to choose right now." };
-      return { text: `${c.title} fell short and the municipality could not cover it. Of ${c.donors} donors, ${c.choices.refund} chose a refund and ${c.choices.moved} moved their gift to another repair. ${c.choices.undecided} have not chosen; they are refunded in ${c.chooseDays} days if they do not.` };
-    }
-    if (/short|shortfall|decide|cover/.test(q)) {
-      const c = C.short[0];
-      if (!c) return { text: "No campaign is short of its target right now." };
-      return { text: `${c.title} closed ${money(F.remaining(c))} short of its ${money(c.target)} target. Residents gave ${money(c.residents)} and the municipality ${money(c.municipality)}. Covering the rest finishes the repair; you have ${c.decideDays} days to decide on the Funding page.`, chips: ["How are the donation campaigns doing?"] };
-    }
-    if (/donat|resident|campaign|raised|donor|fund/.test(q)) {
-      const rows = C.list.map((c) => ({ label: c.title, v: F.pct(c) }));
-      return { text: `${C.donors} residents gave ${money(C.residents)} to ${C.list.length} campaigns, and the municipality added ${money(C.municipality)}. ${C.open.length} are open, ${C.short.length} is short of target, and ${C.choosing.length} is waiting for donors to choose a refund or another repair.`, html: bars(rows, (v) => `${v}%`), chips: ["Which campaign is short?", "How many donors asked for refunds?"] };
+    if (V && /volunteer|offer|help|hours|donat|campaign|fund|free|policy|sign/.test(q)) {
+      const rows = [...V.DONE].sort((x, y) => y.value - x.value).map((d) => ({ label: d.title, v: d.value }));
+      return { text: `Volunteers gave ${VT.hours} hours of free work and lent equipment this year, worth about ${money(VT.value)} at crew rates. ${VT.available} residents are available, ${VT.resign} of them must sign the new policy, and ${VT.newOffers} offers of help are waiting for your answer.`, html: bars(rows), chips: ["What should I do this week?"] };
     }
     if (/month|trend|highest month|lowest month/.test(q)) {
       const max = Math.max(...D.MONTHLY), min = Math.min(...D.MONTHLY);
@@ -106,7 +96,7 @@
     if (area.length) {
       return { text: `In ${area[0].area}, recent repairs cost ${money(D.sum(area, (r) => r.cost))} across ${area.length} report${area.length > 1 ? "s" : ""}.`, html: bars(area.map((r) => ({ label: r.title, v: r.cost }))) };
     }
-    return { text: "I could not match that to the figures I have. I can answer about budgets and spending by department, what repairs cost, monthly trends, the year-end forecast, and the donation campaigns.", chips: SUGGEST };
+    return { text: "I could not match that to the figures I have. I can answer about budgets and spending by department, what repairs cost, monthly trends, the year-end forecast, and volunteer help.", chips: SUGGEST };
   };
 
   // ---------- The roundabout launcher ----------
@@ -130,15 +120,15 @@
     <section class="ai-panel" id="ai-panel" role="dialog" aria-labelledby="ai-panel-title" hidden>
       <header class="ai-panel__head">
         <span class="ai-panel__mark" aria-hidden="true">${LAUNCH.split("<svg class=\"ai-orb__x\"")[0].replace("ai-orb__svg", "ai-orb__svg ai-orb__svg--mini")}</span>
-        <div><h2 id="ai-panel-title">RoadNa AI</h2><p>Answers from this year's money, repairs and campaigns (sample data)</p></div>
+        <div><h2 id="ai-panel-title">RoadNa AI</h2><p>Answers from this year's money, repairs and volunteer help (sample data)</p></div>
         <button class="ai-panel__close" type="button" aria-label="Close RoadNa AI"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
         <span class="ai-panel__road" aria-hidden="true"><i></i></span>
       </header>
       <div class="ai-log" id="ai-log" role="log" aria-live="polite" aria-relevant="additions"></div>
       <div class="ai-chips" id="ai-chips"></div>
       <form class="ai-form" id="ai-form">
-        <label class="sr-only" for="ai-q">Ask about money, repairs or campaigns</label>
-        <input id="ai-q" type="text" autocomplete="off" placeholder="Ask about money, repairs or campaigns" maxlength="200">
+        <label class="sr-only" for="ai-q">Ask about money, repairs or volunteers</label>
+        <input id="ai-q" type="text" autocomplete="off" placeholder="Ask about money, repairs or volunteers" maxlength="200">
         <button type="submit" class="ai-send" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3.4 20.4l17.4-7.5c.8-.3.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.2-1.4.9V9c0 .5.4.9.9 1l12.1 2-12.1 2c-.5.1-.9.5-.9 1v4.5c0 .7.7 1.2 1.4.9z" fill="currentColor"/></svg></button>
       </form>
     </section>`;

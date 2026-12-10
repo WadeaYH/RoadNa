@@ -1,0 +1,63 @@
+using Microsoft.AspNetCore.Identity;
+using RoadNa.Web.Data;
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+
+namespace RoadNa.Web.Services.Auth;
+
+/// <summary>Sets up ASP.NET Identity (accounts, passwords, passkeys, the sign-in cookie) and the auth services.</summary>
+public sealed class AuthModule : IFeatureModule
+{
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
+
+        // Accounts live in app_user. No role tables: the role is one column, put in the cookie by AppUserClaimsPrincipalFactory.
+        services.AddIdentityCore<AppUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                // The same four rules the "new password" screen shows.
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+                // Five wrong passwords lock the account for 15 minutes.
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddSignInManager()
+            .AddDefaultTokenProviders();
+
+        // The reset link works for 30 minutes (the "check your email" screen says so).
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromMinutes(30));
+        services.AddScoped<IUserClaimsPrincipalFactory<AppUser>, AppUserClaimsPrincipalFactory>();
+
+        services.AddAuthentication(IdentityConstants.ApplicationScheme)
+            .AddIdentityCookies(cookies =>
+            {
+                cookies.ApplicationCookie!.Configure(o =>
+                {
+                    o.LoginPath = "/account/login";
+                    o.AccessDeniedPath = "/account/access-denied";
+                    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+                    o.SlidingExpiration = true;
+                    // The passkey scripts call JSON addresses: answer "not signed in" with 401, not with the login page.
+                    o.Events.OnRedirectToLogin = context =>
+                    {
+                        if (context.Request.Path.StartsWithSegments("/account/passkey")) context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        else context.Response.Redirect(context.RedirectUri);
+                        return Task.CompletedTask;
+                    };
+                });
+            });
+        services.AddAuthorization();
+
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IStaffAccountService, StaffAccountService>();
+        services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IPasskeyService, PasskeyService>();
+    }
+}

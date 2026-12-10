@@ -1,0 +1,226 @@
+@using RoadNa.Web.Areas.Resident.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Reports
+@model ReportDetails
+@{
+    var r = Model.Report;
+    var chipClass = ReportRow.Chip(r.Stage);
+    var stageLabel = ReportRow.Label(r.Stage);
+    var step = r.Stage switch { Statuses.ReportStage.Closed => 3, Statuses.ReportStage.Assigned or Statuses.ReportStage.InProgress or Statuses.ReportStage.Checking => 2, _ => 1 };
+    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["Title"] = $"{r.Title} | RoadNa JO";
+    ViewData["Description"] = $"Report {r.Reference}: details, community votes, and progress toward resolution.";
+    ViewData["BodyClass"] = "page-details";
+    ViewData["Active"] = "/resident/my-reports";
+    string Label(string type) => type switch
+    {
+        Statuses.ReportEventEventType.Received => "Received",
+        Statuses.ReportEventEventType.Reviewed => "Reviewed",
+        Statuses.ReportEventEventType.Assigned => "A crew was assigned",
+        Statuses.ReportEventEventType.InProgress => "Work started",
+        Statuses.ReportEventEventType.Checking => "Being checked",
+        Statuses.ReportEventEventType.Closed => "Fixed",
+        Statuses.ReportEventEventType.Rejected => "Not accepted",
+        Statuses.ReportEventEventType.Merged => "Joined another report",
+        Statuses.ReportEventEventType.Withdrawn => "Withdrawn",
+        Statuses.ReportEventEventType.Reopened => "Reopened",
+        Statuses.ReportEventEventType.Edited => "Edited",
+        _ => type,
+    };
+    string FlagLabel(string flag) => flag switch { "traffic" => "Blocks traffic", "pedestrians" => "Risk to pedestrians", "school" => "Near a school", "night" => "Worse at night", _ => flag };
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/resident/report-details.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/resident/report-details.js" defer></script>
+}
+
+<main class="app-content" id="main" data-report-id="@r.Id">
+        @Html.AntiForgeryToken()
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="/resident/my-reports"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-arrow-back"/></svg>My reports</a>
+        </nav>
+
+        <header class="page-head details-head">
+          <div class="page-head__text">
+            <div class="details-head__chips">
+              <span class="chip @chipClass" id="status-chip">@stageLabel</span>
+              <span class="tag" id="cat-tag">@r.Category.Name</span>
+            </div>
+            <h1 id="report-title">@r.Title</h1>
+            <p class="details-meta"><span><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg><span id="report-place">@(r.Address ?? r.Area?.Name ?? "Location saved")</span></span><span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span id="report-date">Reported @r.CreatedAt.ToString("MMM d, h:mm tt")</span></span>@if (Model.IsMine){<span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-account-circle"/></svg>Filed by you</span>}</p>
+          </div>
+          <div class="page-head__actions">
+            <button class="btn btn--outline" type="button" id="follow-btn" aria-pressed="@(Model.IsFollowing ? "true" : "false")"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><span>@(Model.IsFollowing ? "Following" : "Follow updates")</span></button>
+            <button class="btn btn--outline" type="button" id="share-btn"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-share"/></svg>Share</button>
+          </div>
+        </header>
+
+        <div class="cols cols--main-side">
+          <div class="stack">
+            <section class="panel" aria-labelledby="evidence-title" data-reveal>
+              @if (Model.PhotoUrls.Count > 0)
+              {
+                <div class="gallery" id="gallery">
+                  <figure class="gallery__main" id="gallery-main">
+                    <img id="gallery-img" src="@Model.PhotoUrls[0]" alt="Photo 1 of the report">
+                  </figure>
+                  @if (Model.PhotoUrls.Count > 1)
+                  {
+                    <div class="gallery__thumbs" role="group" aria-label="Photos of this report">
+                      @for (var i = 0; i < Model.PhotoUrls.Count; i++)
+                      {
+                        <button class="gallery__thumb @(i == 0 ? "is-active" : "")" type="button" aria-pressed="@(i == 0 ? "true" : "false")" aria-label="Photo @(i + 1)" data-src="@Model.PhotoUrls[i]"><img src="@Model.PhotoUrls[i]" alt=""></button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+              <div class="panel__body evidence">
+                <h2 class="panel__title" id="evidence-title">What was reported</h2>
+                <p id="report-text">@r.Description</p>
+                @if (Model.Flags.Count > 0)
+                {
+                  <ul class="flag-list" id="flag-list" aria-label="Hazard flags">@foreach (var flag in Model.Flags){<li class="tag">@FlagLabel(flag)</li>}</ul>
+                }
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="progress-title" data-reveal>
+              <header class="panel__head">
+                <div><h2 class="panel__title" id="progress-title">Where it stands</h2><p class="panel__sub" id="progress-sub">Step @step of 3 · @stageLabel.ToLowerInvariant()</p></div>
+              </header>
+              <div class="panel__body">
+                <ol class="timeline" id="timeline" aria-label="Report progress">
+                  @foreach (var entry in Model.Timeline)
+                  {
+                    <li class="timeline__item is-done"><span class="timeline__dot"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-done"/></svg></span><div><p class="timeline__title">@Label(entry.EventType)</p><p class="timeline__meta">@entry.At.ToString("MMM d, h:mm tt")@(string.IsNullOrWhiteSpace(entry.Note) ? "" : " · " + entry.Note)</p></div></li>
+                  }
+                  @if (step < 3 && r.Stage is not (Statuses.ReportStage.Rejected or Statuses.ReportStage.Withdrawn or Statuses.ReportStage.Merged))
+                  {
+                    <li class="timeline__item"><span class="timeline__dot"></span><div><p class="timeline__title">Fixed</p><p class="timeline__meta">We will tell you when it is done and show you photos of the repair</p></div></li>
+                  }
+                </ol>
+              </div>
+            </section>
+
+            @if (Model.IsMine && r.Stage == Statuses.ReportStage.Closed)
+            {
+              <section class="panel" id="rate" aria-labelledby="rate-title" data-reveal>
+                <header class="panel__head"><div><h2 class="panel__title" id="rate-title">Rate the fix</h2><p class="panel__sub">@(Model.MyStars is { } stars ? $"You rated it {stars} out of 5." : "How good is the repair?")</p></div></header>
+                <div class="panel__body rate">
+                  @if (Model.CanRate)
+                  {
+                    <form class="rate-form" id="rate-form">
+                      <fieldset class="star-pick">
+                        <legend class="sr-only">How good is the repair?</legend>
+                        @for (var i = 1; i <= 5; i++){<label><input type="radio" name="stars" value="@i" required><span class="sr-only">@i star@(i > 1 ? "s" : "")</span></label>}
+                      </fieldset>
+                      <button class="btn btn--primary btn--sm" type="submit">Send rating</button>
+                    </form>
+                  }
+                  @if (Model.CanReopen)
+                  {
+                    <p id="reopen-help">If the repair does not hold, you can reopen the report and we will send someone back.</p>
+                    <button class="btn btn--outline" type="button" id="reopen-btn"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>Reopen report</button>
+                    <form class="reopen-form" id="reopen-form" hidden>
+                      <label class="field__label" for="reopen-why">What is wrong with the repair?</label>
+                      <textarea class="textarea" id="reopen-why" rows="3" required minlength="5" placeholder="For example: the ramp edge cracked again after the rain"></textarea>
+                      <p class="reopen-form__note">A supervisor checks it again and can send the team back. You can reopen within 30 days of the fix.</p>
+                      <div class="reopen-form__actions"><button class="btn btn--primary btn--sm" type="submit">Reopen report</button><button class="btn btn--ghost btn--sm" type="button" id="reopen-cancel">Cancel</button></div>
+                    </form>
+                  }
+                  else
+                  {
+                    <p>This report can no longer be reopened (30 days passed). If the problem is back, please send a new report.</p>
+                    <a class="btn btn--outline" href="/resident/create-report">Send a new report</a>
+                  }
+                </div>
+              </section>
+            }
+
+            @if (Model.CanChange)
+            {
+              <section class="panel" id="manage" aria-labelledby="manage-title">
+                <header class="panel__head"><div><h2 class="panel__title" id="manage-title">Change your report</h2><p class="panel__sub">You can edit or withdraw it until a reviewer picks it up.</p></div></header>
+                <div class="panel__body manage">
+                  <div class="manage__actions" id="manage-actions"><button class="btn btn--outline" type="button" id="edit-btn">Edit details</button><button class="btn btn--danger" type="button" id="withdraw-btn">Withdraw report</button></div>
+                  <form class="manage__form" id="edit-form" hidden>
+                    <label class="field__label" for="edit-text">What is wrong?</label>
+                    <textarea class="textarea" id="edit-text" rows="3" required minlength="10">@r.Description</textarea>
+                    <div class="manage__actions"><button class="btn btn--primary btn--sm" type="submit">Save changes</button><button class="btn btn--ghost btn--sm" type="button" id="edit-cancel">Cancel</button></div>
+                  </form>
+                  <form class="manage__form" id="withdraw-form" hidden>
+                    <p>Withdrawing closes this report. You can send a new one any time.</p>
+                    <div class="manage__actions"><button class="btn btn--danger btn--sm" type="submit">Withdraw report</button><button class="btn btn--ghost btn--sm" type="button" id="withdraw-cancel">Keep it</button></div>
+                  </form>
+                </div>
+              </section>
+            }
+
+            @if (Model.IsMine && r.Stage == Statuses.ReportStage.Rejected)
+            {
+              <section class="panel" id="next-steps" aria-labelledby="next-title">
+                <header class="panel__head"><h2 class="panel__title" id="next-title">What you can do</h2></header>
+                <div class="panel__body next-steps">
+                  <p>If the problem is still there, or you think this was a mistake, you are not stuck.</p>
+                  <div class="next-steps__actions"><a class="btn btn--primary" href="/resident/create-report?from=@r.Reference">Send a new report</a></div>
+                </div>
+              </section>
+            }
+
+            <section class="panel" aria-labelledby="talk-title" data-reveal>
+              <header class="panel__head"><h2 class="panel__title" id="talk-title">Discussion <span class="tab__count">@Model.Comments.Count</span></h2></header>
+              <ul class="rows comments" id="comments">
+                @foreach (var c in Model.Comments)
+                {
+                  <li class="comment"><span class="avatar @(c.IsStaff ? "avatar--slate" : "avatar--amber")" aria-hidden="true">@(c.IsStaff ? "RN" : c.Author[..Math.Min(2, c.Author.Length)].ToUpperInvariant())</span><div><p class="comment__who"><strong>@c.Author</strong><span class="tag">@(c.IsStaff ? "Municipality" : "Neighbour")</span><time>@c.At.ToString("MMM d, h:mm tt")</time></p><p>@c.Body</p></div></li>
+                }
+              </ul>
+              <form class="comment-form" id="comment-form">
+                <div class="comment-form__main">
+                  <label class="sr-only" for="comment-text">Add a comment</label>
+                  <textarea class="textarea" id="comment-text" rows="2" maxlength="500" placeholder="Add an update or extra detail" required></textarea>
+                  <div class="comment-form__actions"><button class="btn btn--primary btn--sm" type="submit">Post comment</button></div>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          <aside class="stack side-sticky" aria-label="Report summary">
+            <section class="panel vote-card" aria-labelledby="vote-title" data-reveal>
+              <div class="panel__body">
+                <h2 class="panel__title" id="vote-title">Community votes</h2>
+                <div class="vote-card__row">
+                  <button class="vote-big" type="button" id="vote-btn" aria-pressed="@(Model.HasVoted ? "true" : "false")" aria-describedby="vote-help"@(Model.IsMine ? " disabled" : "")><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg><span class="vote-big__label">@(Model.HasVoted ? "Voted" : "Upvote")</span></button>
+                  <p class="vote-card__count"><strong id="vote-count" class="num">@Model.Votes</strong><span>votes</span></p>
+                </div>
+                <p class="vote-card__help" id="vote-help">Votes show the municipality how many neighbours are affected.@(Model.IsMine ? " You cannot vote on your own report." : "")</p>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="facts-title" data-reveal>
+              <header class="panel__head"><h2 class="panel__title" id="facts-title">About this report</h2></header>
+              <dl class="facts">
+                <div><dt>Reference</dt><dd class="mono" id="report-ref">@r.Reference</dd></div>
+                <div><dt>Category</dt><dd id="report-cat">@r.Category.Name</dd></div>
+                <div><dt>Followers</dt><dd class="num">@Model.Followers resident@(Model.Followers == 1 ? "" : "s")</dd></div>
+              </dl>
+              <div class="panel__body facts-map">
+                <div class="minimap" role="img" aria-label="Map showing where the problem is">
+                  <div class="rn-map" data-rn-map="still" data-zoom="16"><span data-pin data-lat="@r.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-lng="@r.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-tone="amber" data-label="@r.Reference"></span></div>
+                </div>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </main>
+
+@section AfterShell {
+  <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+}

@@ -56,7 +56,7 @@ let assignedToday = 5;
 let tab = "review";
 let current = items[0];
 let toastTimer = null;
-// Most reports start in review; the samples also show one funded, one returned by a team and one waiting for funding.
+// Most reports start in review; one sample was returned by a team.
 items.forEach((item) => { item.dataset.status = item.dataset.start || "review"; });
 
 const html = (value) => { const t = document.createElement("textarea"); t.innerHTML = value; return t.value; };
@@ -78,7 +78,7 @@ const countStatus = (status) => items.filter((i) => i.dataset.status === status)
 const renderCounts = () => {
   document.querySelector("#n-review").textContent = String(countStatus("review"));
   document.querySelector("#n-waiting").textContent = String(countStatus("waiting"));
-  ["funded", "returned", "funding"].forEach((k) => { document.querySelector(`#n-${k}`).textContent = String(countStatus(k)); });
+  document.querySelector("#n-returned").textContent = String(countStatus("returned"));
   document.querySelector("#stat-review").textContent = String(countStatus("review"));
   document.querySelector("#stat-waiting").textContent = String(countStatus("waiting"));
   document.querySelector("#stat-assigned").textContent = String(assignedToday);
@@ -158,9 +158,7 @@ const filterList = () => {
   const EMPTY = {
     review: ["Nothing to review", "New reports appear here as soon as residents submit them."],
     waiting: ["No reports are waiting", "Reports that need a team and have none free will wait here."],
-    funded: ["Nothing funded yet", "When residents fully fund a repair, it appears here first, with priority."],
     returned: ["No returned jobs", "When a team cannot finish a job, it comes back here with their reason."],
-    funding: ["No funding requests", "Reports you send for funding wait here while the manager decides."],
   }[tab];
   document.querySelector("#empty-title").textContent = EMPTY[0];
   document.querySelector("#empty-text").textContent = EMPTY[1];
@@ -275,21 +273,13 @@ const select = (item) => {
   overrideNote.hidden = true;
   rejectBox.hidden = true;
   const status = d.status;
-  const done = ["assigned", "rejected", "merged", "funding"].includes(status);
+  const done = ["assigned", "rejected", "merged"].includes(status);
   form.hidden = done;
-  result.hidden = !done && !["funded", "returned"].includes(status);
-  document.querySelector("#fund-box").hidden = true;
-  const critical = d.prio === "critical";
-  const fundBtn = document.querySelector("#fund-btn");
-  fundBtn.hidden = status === "funded";
-  fundBtn.disabled = critical;
-  fundBtn.title = critical ? "Critical repairs are paid from the budget, never from donations." : "";
+  result.hidden = !done && status !== "returned";
   if (status === "review") { detail.state.className = "chip chip--submitted"; detail.state.textContent = "To review"; }
   if (status === "waiting") { detail.state.className = "chip chip--progress"; detail.state.textContent = "Waiting for a team"; }
   if (status === "assigned") { detail.state.className = "chip chip--assigned"; detail.state.textContent = `Assigned to ${d.team}`; result.textContent = `Given to ${d.team}. The team has the task, and the resident now sees In progress.`; }
-  if (status === "funded") { detail.state.className = "chip chip--resolved"; detail.state.textContent = "Funded · priority"; result.textContent = `${d.funded}. Residents paid for this repair, so give it to a team before new reports.`; }
-  if (status === "returned") { detail.state.className = "chip chip--reopened"; detail.state.textContent = "Returned by a team"; result.textContent = `Returned by ${d.returned} Give it to another team or department, or request funding.`; }
-  if (status === "funding") { detail.state.className = "chip chip--submitted"; detail.state.textContent = "Needs funding"; result.innerHTML = ""; result.append(`Funding requested: ${d.funding}. The manager decides on the `, Object.assign(document.createElement("a"), { href: "../../admin/funding/funding.html", textContent: "Funding page" }), ". Residents still see Received."); }
+  if (status === "returned") { detail.state.className = "chip chip--reopened"; detail.state.textContent = "Returned by a team"; result.textContent = `Returned by ${d.returned} Give it to another team or department, or escalate it to the manager.`; }
   if (status === "merged") { detail.state.className = "chip chip--duplicate"; detail.state.textContent = "Merged"; result.textContent = `Merged into ${d.mergedInto}. The resident now follows that report and gets its updates. Their vote counts there.`; }
   if (status === "rejected") { detail.state.className = "chip chip--rejected"; detail.state.textContent = "Rejected"; result.textContent = `Rejected: ${d.reason}. The resident sees Rejected with this reason.`; }
   renderTeamOptions();
@@ -372,23 +362,6 @@ document.querySelector("#merge-btn").addEventListener("click", () => {
   current.dataset.status = "merged";
   current.dataset.mergedInto = target;
   showToast(`${current.dataset.id} merged into ${target}. The resident follows that report now.`);
-  renderAll();
-  select(current);
-  selectNext();
-});
-
-// ----- No budget: request funding (never for critical repairs) -----
-document.querySelector("#fund-btn").addEventListener("click", () => {
-  const box = document.querySelector("#fund-box");
-  box.hidden = !box.hidden;
-  if (!box.hidden) document.querySelector("#fund-estimate").focus();
-});
-document.querySelector("#fund-confirm").addEventListener("click", () => {
-  const estimate = Number(document.querySelector("#fund-estimate").value);
-  if (!(estimate > 0)) { document.querySelector("#fund-estimate").focus(); showToast("Add a cost estimate first."); return; }
-  current.dataset.status = "funding";
-  current.dataset.funding = `${estimate.toLocaleString("en")} JOD requested by ${ME} today`;
-  showToast(`${current.dataset.id} sent to the manager for funding. Residents still see Received.`);
   renderAll();
   select(current);
   selectNext();

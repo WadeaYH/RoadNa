@@ -1,0 +1,156 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Work
+@model CheckWorkPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Check completed work | RoadNa JO Admin";
+    ViewData["Description"] = "Supervisor check of completed repairs: compare before and after photos, approve and close, or send back with a reassessment.";
+    ViewData["BodyClass"] = "page-check-work";
+    ViewData["Active"] = "/admin/check-work";
+    var board = Model.Board;
+    var now = Model.Now;
+    string[] checklist =
+    [
+        "The before and after photos show the same spot.",
+        "The problem is fully fixed in the after photo.",
+        "The site is clean and safe for traffic and people.",
+    ];
+    string Prio(string p) => char.ToUpper(p[0]) + p[1..];
+    string When(CheckItem i) => i.Order.Status switch
+    {
+        Statuses.WorkOrderStatus.Approved => $"Approved {TimeAgo.Since(i.ApprovedAt ?? i.Order.CreatedAt, now)}",
+        Statuses.WorkOrderStatus.SentBack => $"Sent back {TimeAgo.Since(i.LastSendBack?.At ?? i.Order.CreatedAt, now)}",
+        _ => $"Submitted {TimeAgo.Since(i.SubmittedAt ?? i.Order.CreatedAt, now)}",
+    };
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/check-work.css">
+}
+@section Scripts {
+    <script src="/js/admin/check-work.js" defer></script>
+    <script src="/js/data/volunteer-data.js" defer></script>
+    <script src="/js/data/finance-data.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-can-act="@(Model.CanAct ? "true" : "false")">
+        @Html.AntiForgeryToken()
+        <header class="page-head">
+          <div class="page-head__text">
+            <p class="eyebrow">Supervisor check</p>
+            <h1>Check completed work</h1>
+            <p>Every finished repair is checked before its report closes. Approve it, or send it back to the team with a reason.</p>
+            @if (!Model.CanAct)
+            {
+                <p class="decision__note"><svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>View only. The supervisor of each crew checks its work; your role can look.</p>
+            }
+          </div>
+        </header>
+
+        <div class="review">
+          <section class="panel review-list" aria-labelledby="queue-title">
+            <header class="panel__head"><h2 class="panel__title" id="queue-title">Work orders</h2></header>
+            <div class="panel__body review-list__body">
+              <div class="segmented review-tabs" role="group" aria-label="Show work orders">
+                <button type="button" aria-pressed="true" data-tab="checking">Waiting <span class="review-tabs__n" id="n-checking">@board.Count(Statuses.WorkOrderStatus.Checking)</span></button>
+                <button type="button" aria-pressed="false" data-tab="sent_back">Sent back <span class="review-tabs__n" id="n-sent_back">@board.Count(Statuses.WorkOrderStatus.SentBack)</span></button>
+                <button type="button" aria-pressed="false" data-tab="approved">Approved <span class="review-tabs__n" id="n-approved">@board.Count(Statuses.WorkOrderStatus.Approved)</span></button>
+              </div>
+              <ul class="review-items" id="items" aria-label="Work orders in this list">
+                @foreach (var item in board.Items)
+                {
+                    var o = item.Order;
+                    var r = item.Report;
+                    <li><button type="button" class="review-item" aria-current="false"
+                        data-id="@o.Id" data-status="@o.Status" data-code="@o.Code" data-ref="@r.Reference" data-title="@r.Title"
+                        data-place="@PlaceText.Of(r.Address, item.AreaName)" data-team="@item.TeamName" data-prio="@r.Priority"
+                        data-status-label="@WorkStatusText.Label(o.Status)" data-tone="@WorkStatusText.Tone(o.Status)" data-reopened="@item.ReopenedNote" data-sendbacks="@item.SendBacks"
+                        data-result="@(o.Status == Statuses.WorkOrderStatus.Approved ? $"Approved {TimeAgo.Since(item.ApprovedAt ?? o.CreatedAt, now)}. Report {r.Reference} is closed and archived, and the resident sees \u201cFixed\u201d." : "")">
+                      <span class="review-item__top"><span>@o.Code</span><span class="priority priority--@r.Priority">@Prio(r.Priority)</span></span>
+                      <strong>@r.Title</strong>
+                      <span class="meta">@(item.AreaName.Length == 0 ? "No area" : item.AreaName)</span>
+                      <span class="meta">@if (item.ReopenedNote is not null) {<b class="reopened-tag">Reopened by the resident</b>}@When(item) · @item.TeamName</span>
+                    </button>
+                    <div class="case-data" data-for="@o.Id" hidden>
+                      <div data-part="before">@if (item.Before.Count == 0) {<p class="review-why">No photo.</p>} @foreach (var p in item.Before) {<div><img src="@p.Url" alt="Before photo by @p.By" width="320" height="200"><small>@p.By, @TimeAgo.Since(p.At, now)</small></div>}</div>
+                      <div data-part="after">@if (item.After.Count == 0) {<p class="review-why">No photo.</p>} @foreach (var p in item.After) {<div><img src="@p.Url" alt="After photo by @p.By" width="320" height="200"><small>@p.By, @TimeAgo.Since(p.At, now)</small></div>}</div>
+                      <ul data-part="notes">@if (item.Notes.Count == 0) {<li>No notes from the team.</li>} @foreach (var n in item.Notes) {<li>@n.Text<small>@n.By · @TimeAgo.Since(n.At, now)</small></li>}</ul>
+                      <div data-part="sentback">@if (item.LastSendBack is not null) {
+                          <p><strong>Sent back by @item.LastSendBack.By, @TimeAgo.Since(item.LastSendBack.At, now).</strong> @item.LastSendBack.Reason</p>
+                          if (!string.IsNullOrWhiteSpace(item.LastSendBack.Reassessment)) {<p>Reassessment: @item.LastSendBack.Reassessment</p>}
+                          <p>Waiting for @item.TeamName to finish the rework. It comes back here for another check.</p>}</div>
+                    </div></li>
+                }
+              </ul>
+              <p class="review-why" id="items-empty" hidden></p>
+            </div>
+          </section>
+
+          <section class="panel review-detail" id="detail" aria-labelledby="d-title" hidden>
+            <header class="panel__head review-detail__head">
+              <div>
+                <p class="eyebrow" id="d-ids"></p>
+                <h2 class="panel__title review-detail__title" id="d-title"></h2>
+                <p class="panel__sub" id="d-meta"></p>
+            <p class="reopened-note" id="d-reopened" role="note" hidden></p>
+              </div>
+              <span class="chip" id="d-status"></span>
+            </header>
+            <div class="panel__body review-body">
+              <div class="compare">
+                <figure><figcaption>Before</figcaption><div class="compare__photos" id="d-before"></div></figure>
+                <figure><figcaption>After</figcaption><div class="compare__photos" id="d-after"></div></figure>
+              </div>
+
+              <div class="review-notes">
+                <h3>Team notes</h3>
+                <ul id="d-notes"></ul>
+              </div>
+
+              <div class="review-sentback" id="d-sentback" hidden></div>
+
+              <div class="review-decide" id="d-decide">
+                <fieldset class="checklist" id="checklist">
+                  <legend>Check before approving</legend>
+                  @for (var i = 0; i < checklist.Length; i++)
+                  {
+                      <label><input type="checkbox" data-check="@i"><span>@checklist[i]</span></label>
+                  }
+                </fieldset>
+                <div class="review-actions">
+                  <button class="btn btn--primary" type="button" id="approve-btn" data-action><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>Approve and close</button>
+                  <button class="btn btn--outline" type="button" id="sendback-btn" data-action><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg>Send back</button>
+                </div>
+                <p class="review-why" id="approve-why"></p>
+
+                <p class="rework-note" id="rework-note" hidden></p>
+                <form class="sendback-form" id="sendback-form" hidden>
+                  <label class="field__label" for="sb-reason">What is still wrong?</label>
+                  <textarea class="textarea" id="sb-reason" name="reason" rows="3" required minlength="5" maxlength="500" placeholder="For example: the after photo still shows broken edges around the patch."></textarea>
+                  <p class="field__hint">The team sees this reason. A suggested priority based on the remaining risk comes next, and you can edit it.</p>
+                  <div class="review-actions">
+                    <button class="btn btn--outline btn--sm" type="submit"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Get reassessment</button>
+                    <button class="btn btn--ghost btn--sm" type="button" id="sendback-cancel">Cancel</button>
+                  </div>
+                </form>
+
+                <div class="ai-box" id="ai-box" hidden>
+                  <p class="ai-box__label"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Reassessment · suggestion</p>
+                  <dl class="ai-box__facts"><div><dt>Remaining risk</dt><dd id="ai-risk"></dd></div><div><dt>Suggested priority</dt><dd id="ai-priority"></dd></div></dl>
+                  <p id="ai-work"></p>
+                  <label class="field__label" for="ai-note">Note for the team (you can edit it)</label>
+                  <textarea class="textarea" id="ai-note" rows="3" maxlength="1000"></textarea>
+                  <div class="review-actions">
+                    <button class="btn btn--primary btn--sm" type="button" id="sendback-confirm" data-action><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-send"/></svg>Send back to the team</button>
+                    <button class="btn btn--ghost btn--sm" type="button" id="ai-cancel">Cancel</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="review-result" id="d-result" role="status" hidden></div>
+            </div>
+          </section>
+        </div>
+        <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+      </main>

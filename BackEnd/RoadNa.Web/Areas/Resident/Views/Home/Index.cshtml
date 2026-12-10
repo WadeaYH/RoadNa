@@ -1,0 +1,98 @@
+@using RoadNa.Web.Areas.Resident.ViewModels
+@using RoadNa.Web.Infrastructure
+@model HomePage
+@{
+    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["Title"] = "Home | RoadNa JO";
+    ViewData["Description"] = "Your reports, what is happening to them, and fixes near you.";
+    ViewData["BodyClass"] = "page-home";
+    ViewData["Active"] = "/resident/home";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/resident/home.css">
+}
+@section Scripts {
+    <script src="/js/resident/home.js" defer></script>
+}
+
+<main class="app-content" id="main">
+        <header class="home-hello">
+          <h1>@Model.Greeting, @Model.Me.FirstName</h1>
+          <p>@(Model.Headline ?? "Report anything broken in your neighbourhood and follow what happens next.")</p>
+        </header>
+
+        <section class="home-cta" aria-label="Report a problem">
+          <div>
+            <h2>See something broken?</h2>
+            <p>Add a photo and a pin. It takes about a minute.</p>
+          </div>
+          <a class="btn btn--lg" href="/resident/create-report"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
+        </section>
+
+        <section class="home-section" aria-labelledby="mine-title">
+          <div class="home-section__head">
+            <h2 id="mine-title">Your reports</h2>
+            <a class="link-more" href="/resident/my-reports">See all <svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></a>
+          </div>
+          <ul class="rcards">
+            @if (Model.Latest.Count == 0) {<li class="rcard"><div class="rcard__body"><p class="rcard__update">You have not reported anything yet. Your reports will show here.</p></div></li>}
+            @foreach (var r in Model.Latest)
+            {
+              <li class="rcard" data-reveal>
+                <div class="rcard__art rcard__art--@r.Art" aria-hidden="true">@Ui.Icon(r.ArtIcon, 24)</div>
+                <div class="rcard__body">
+                  <span class="chip @r.ChipClass">@r.StageLabel</span>
+                  <h3 class="rcard__title"><a href="/resident/report-details/@r.Id">@r.Title</a></h3>
+                  <p class="rcard__update">@HomePage.Update(r.Stage)</p>
+                  <ol class="steps3" aria-label="Progress: step @r.Step of 3">
+                    <li class="@(r.Step > 1 ? "is-done" : "is-current")">Received</li><li class="@(r.Step > 2 ? "is-done" : r.Step == 2 ? "is-current" : "")">In progress</li><li class="@(r.Step == 3 ? "is-current" : "")">Fixed</li>
+                  </ol>
+                  <p class="rcard__meta">Reported @r.CreatedAt.ToString("MMM d") · <span class="mono">@r.Reference</span></p>
+                </div>
+              </li>
+            }
+          </ul>
+          <p class="thanks">You have reported @Model.Me.Reports issue@(Model.Me.Reports == 1 ? "" : "s") and @Model.Me.Fixed @(Model.Me.Fixed == 1 ? "is" : "are") fixed. Thank you for helping your city.</p>
+        </section>
+
+        <section class="home-section" aria-labelledby="fixes-title">
+          <div class="home-section__head">
+            <h2 id="fixes-title">Fixed in your city this week</h2>
+          </div>
+          <ul class="fixed-strip">
+            @if (Model.FixedThisWeek.Count == 0) {<li class="fixed-card"><span>Nothing was closed in the last 7 days yet.</span></li>}
+            @foreach (var f in Model.FixedThisWeek)
+            {
+              <li class="fixed-card"><span class="chip chip--resolved">Fixed</span><strong>@f.Title</strong><span>@(f.Area ?? f.Category) · @AmmanTime.Label(f.ClosedAt ?? f.CreatedAt, Model.Now)</span></li>
+            }
+          </ul>
+        </section>
+
+        @if (Model.FirstVote is { } vote)
+        {
+          <section class="vote-teaser" aria-labelledby="vote-teaser-title">
+            <div>
+              <p class="vote-teaser__tag">Your say</p>
+              <h2 id="vote-teaser-title">@vote.Question</h2>
+              <p>@Model.OpenVotes community vote@(Model.OpenVotes == 1 ? " is" : "s are") open. Voting on this one closes @CommunityText.ClosesDay(vote).</p>
+            </div>
+            <a class="btn btn--outline btn--lg" href="/resident/community">Vote now</a>
+          </section>
+        }
+
+        <div class="home-pair">
+          <section class="panel" aria-labelledby="updates-title" data-reveal>
+            <header class="panel__head">
+              <h2 class="panel__title" id="updates-title">What is new</h2>
+              <a class="link-more" href="/resident/notifications">All <svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></a>
+            </header>
+            <ul class="feed">
+              @if (Model.News.Count == 0) {<li class="feed__item"><p class="feed__text">No messages yet.</p></li>}
+              @foreach (var n in Model.News)
+              {
+                <li class="feed__item"><span class="feed__icon">@Ui.Icon(n.Icon, 16)</span><p class="feed__text"><strong>@n.Title</strong> @n.Body<time class="feed__time">@AmmanTime.Label(n.At, Model.Now)</time></p></li>
+              }
+            </ul>
+          </section>
+        </div>
+      </main>

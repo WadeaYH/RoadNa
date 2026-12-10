@@ -24,7 +24,7 @@
   <main class="db-main" id="main">
     <header class="db-head">
       <h1>RoadNa JO database design</h1>
-      <p>How reports, work, people, community votes and donations are stored. Written for SQL Server and the ASP.NET backend. Everything on this page is drawn from one data file, so the diagrams, the table list and the SQL always agree.</p>
+      <p>How reports, work, people, community votes and volunteer work are stored. Written for SQL Server and the ASP.NET backend. Everything on this page is drawn from one data file, so the diagrams, the table list and the SQL always agree.</p>
       <dl class="db-stats" aria-label="Size of the design">
         <div><dt>Tables</dt><dd id="stat-tables"></dd></div>
         <div><dt>Columns</dt><dd id="stat-cols"></dd></div>
@@ -85,16 +85,51 @@
     </section>
 
     <section class="db-view db-rules" id="view-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
+      <h2>Normalized to third normal form</h2>
+      <p>Every column depends on its table's key, the whole key, and nothing but the key. Nothing is stored twice and nothing that can be worked out is stored. The script's views give those figures back.</p>
+      <div class="table-wrap">
+        <table class="db-map">
+          <thead><tr><th scope="col">Was stored</th><th scope="col">Now</th></tr></thead>
+          <tbody>
+            <tr><td><code>team.status</code> (free, busy)</td><td>Worked out from open work orders: <code>vw_team_status</code></td></tr>
+            <tr><td><code>team.municipality_id</code></td><td>Comes through the team's department</td></tr>
+            <tr><td><code>team.vehicle_type</code>, <code>vehicle_plate</code></td><td>Its own table, <code>vehicle</code>, with a unique plate; GPS points belong to the vehicle</td></tr>
+            <tr><td><code>app_user.department_id</code></td><td><code>staff_member</code>, so residents carry no empty staff columns</td></tr>
+            <tr><td><code>category.department_id</code> (one city's categories)</td><td>Shared categories, routed per city by <code>department_category</code></td></tr>
+            <tr><td><code>municipality.depot_lat</code>, <code>depot_lng</code></td><td><code>depot</code>, so a city can have several</td></tr>
+            <tr><td><code>report.reviewed_by_id</code>, <code>reviewed_at</code>, <code>rejection_reason</code>, <code>closed_at</code></td><td>Rows in <code>report_event</code> with the actor and the note; <code>vw_report_closed</code></td></tr>
+            <tr><td><code>rating.resident_id</code></td><td>The report's reporter</td></tr>
+            <tr><td><code>work_order.on_way_at</code>, <code>arrived_at</code>, <code>started_at</code>, <code>submitted_at</code>, <code>submitted_by_id</code>, <code>return_reason</code></td><td>One row per step in <code>work_order_event</code></td></tr>
+            <tr><td><code>work_order.rework_count</code>, <code>target_hours</code></td><td>Counted from <code>work_check</code>; targets come from <code>sla_target</code></td></tr>
+            <tr><td><code>escalation.status</code>, <code>handled_at</code></td><td>Open until <code>escalation_decision</code> has a row: <code>vw_escalation_open</code></td></tr>
+            <tr><td><code>proposal.status</code></td><td>From the closing date and the decision: <code>vw_proposal_status</code></td></tr>
+            <tr><td><code>volunteer_ad.status</code> (full)</td><td>Accepted applications against places: <code>vw_volunteer_ad_places</code>; closing by hand sets <code>closed_at</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>New for the screens that grew</h2>
+      <ul class="db-rule-list">
+        <li><strong>Money:</strong> <code>budget</code> per department and year, <code>work_cost</code> for what each repair cost, and <code>budget_transfer</code> for the manager's Move budget. Spending and money left come from <code>vw_department_money</code>.</li>
+        <li><strong>Service levels:</strong> <code>sla_target</code> holds each city's respond and fix hours per priority. <code>deadline_extension</code> keeps every Extend with its reason, and <code>vw_work_order_due</code> gives the current deadline.</li>
+        <li><strong>Crews on the map:</strong> <code>vehicle</code>, <code>vehicle_position</code> (GPS), <code>team_shift</code> (Put a crew on duty) and <code>work_order.queue_position</code> (the order of stops the manager can change).</li>
+        <li><strong>Decisions:</strong> <code>escalation_decision</code> (move a crew, call in help, overtime, extend, send a crew) with the message to the supervisor.</li>
+        <li><strong>Volunteer value:</strong> <code>volunteer_application.hours_given</code> times the city's <code>volunteer_hour_value</code>.</li>
+      </ul>
+
       <h2>What the schema guarantees</h2>
       <ul class="db-rule-list">
         <li><strong>One vote per account.</strong> A resident's vote on a proposal and an upvote on a report both use the person and the item together as the key, so a second vote cannot be stored. Changing a vote updates the same row.</li>
-        <li><strong>One rating per report.</strong> <code>rating.report_id</code> is unique.</li>
+        <li><strong>One rating per report.</strong> <code>rating.report_id</code> is its key, and stars must be 1 to 5. Who rated is the report's reporter, so it is not stored again.</li>
         <li><strong>One team per person.</strong> <code>team_member.user_id</code> is unique, so nobody is on two crews.</li>
         <li><strong>One open job per report.</strong> A filtered unique index allows a new work order only after the last one is approved or returned by its team. Rework and reopening start a new order that points back with <code>rework_of_id</code>. Each send-back adds to <code>rework_count</code>; the second one also escalates.</li>
         <li><strong>One role per person.</strong> <code>app_user.role</code> accepts only the seven roles, and the app decides screens from it.</li>
         <li><strong>One decision per proposal.</strong> <code>proposal_decision.proposal_id</code> is its own key.</li>
-        <li><strong>One campaign per report.</strong> <code>funding_campaign.report_id</code> is unique, so a repair is never funded twice.</li>
-        <li><strong>A gift stays traceable.</strong> <code>donation.payment_ref</code> is unique, and a gift can only be moved to a different campaign (<code>CK_donation_move</code>). Moved gifts keep their row and point at the new campaign with <code>moved_to_id</code>.</li>
+        <li><strong>One signature counts.</strong> A volunteer is available only while their newest <code>volunteer_signature</code> is for the municipality's newest <code>volunteer_policy</code> version, and <code>app_user.volunteer_available</code> is on. Each signature keeps the pen image or the typed name (<code>CK_signature_mark</code>).</li>
+        <li><strong>Each city sees only its own.</strong> Every city on the platform is one municipality, and <code>municipality.boundary</code> holds its governorate boundary. <code>report</code>, <code>app_user</code>, <code>department</code>, <code>proposal</code> and the volunteer tables carry <code>municipality_id</code>; teams, vehicles and budgets reach their city through their department. Every query filters by the signed-in user's city, and a report must lie inside that boundary. <code>vehicle_position</code> keeps each crew vehicle's GPS points.</li>
+        <li><strong>One department per problem type per city.</strong> Categories are shared by every city; <code>department_category</code> uses the city and the category together as its key, so each city routes a category to exactly one of its departments.</li>
+        <li><strong>One escalation decision.</strong> <code>escalation_decision.escalation_id</code> is its own key. An escalation without a decision is open.</li>
+        <li><strong>Ads cross cities, offers do not.</strong> A <code>volunteer_application</code> can come from a resident of any municipality (one per person per ad), while a <code>volunteer_offer</code> always goes to the resident's own municipality. Nothing in these tables holds money.</li>
         <li><strong>Everything belongs to a municipality.</strong> Every report, person and proposal reaches a municipality, so many municipalities can share the platform without seeing each other.</li>
         <li><strong>Only known words.</strong> Status columns carry a check that lists the allowed values.</li>
       </ul>
@@ -106,7 +141,6 @@
           <thead><tr><th scope="col">Stored stage</th><th scope="col">Meaning for staff</th><th scope="col">Resident sees</th></tr></thead>
           <tbody>
             <tr><td><code>review</code></td><td>Waiting for a reviewer</td><td><span class="chip chip--submitted">Received</span></td></tr>
-            <tr><td><code>funding</code></td><td>No budget: waiting for a funding campaign</td><td><span class="chip chip--submitted">Received</span> with an Open for donations badge</td></tr>
             <tr><td><code>waiting</code></td><td>Reviewed, no team free yet</td><td><span class="chip chip--progress">In progress</span></td></tr>
             <tr><td><code>assigned</code>, <code>in_progress</code></td><td>A team has it and is working</td><td><span class="chip chip--progress">In progress</span></td></tr>
             <tr><td><code>checking</code></td><td>Submitted, waiting for the supervisor (also after sending back)</td><td><span class="chip chip--progress">In progress</span></td></tr>
@@ -123,13 +157,13 @@
         <table class="db-map">
           <thead><tr><th scope="col">Role</th><th scope="col">Writes to</th></tr></thead>
           <tbody>
-            <tr><td>Resident</td><td><code>report</code>, <code>report_photo</code>, <code>comment</code>, <code>report_vote</code>, <code>report_follow</code>, <code>rating</code>, <code>reopen_request</code>, <code>proposal_vote</code>, <code>donation</code> (giving, then refund or move); <code>report</code> (edit or withdraw before review)</td></tr>
-            <tr><td>Reviewer</td><td><code>report</code> (review, priority, rejection, merging, staff reports), <code>work_order</code> (assigning a team), <code>funding_campaign</code> (the request)</td></tr>
-            <tr><td>Team leader and member</td><td><code>work_order</code> (steps, or returning it with <code>return_reason</code>), <code>work_photo</code>, <code>work_note</code>; the leader submits</td></tr>
-            <tr><td>Supervisor</td><td><code>work_check</code>, <code>escalation</code>, <code>work_order.team_id</code> (reassigning)</td></tr>
-            <tr><td>Manager</td><td><code>proposal</code>, <code>proposal_decision</code>, <code>escalation</code> (handling), <code>funding_campaign</code> (approve, extend, cover a shortfall), <code>campaign_expense</code></td></tr>
-            <tr><td>Super admin</td><td><code>app_user</code>, <code>team</code> (including handing over a leader or supervisor), <code>team_member</code>, <code>department</code></td></tr>
-            <tr><td>The system</td><td><code>report_event</code>, <code>notification</code>, AI columns on <code>report</code>, <code>funding_campaign.raised</code>, refunds for donors who did not choose</td></tr>
+            <tr><td>Resident</td><td><code>report</code>, <code>report_photo</code>, <code>comment</code>, <code>report_vote</code>, <code>report_follow</code>, <code>rating</code>, <code>reopen_request</code>, <code>proposal_vote</code>, <code>volunteer_signature</code>, <code>volunteer_application</code>, <code>volunteer_offer</code>; <code>report</code> (edit or withdraw before review)</td></tr>
+            <tr><td>Reviewer</td><td><code>report</code> (review, priority, rejection, merging, staff reports), <code>work_order</code> (assigning a team)</td></tr>
+            <tr><td>Team leader and member</td><td><code>work_order</code> and <code>work_order_event</code> (steps, or returning it with the reason), <code>work_photo</code>, <code>work_note</code>; the leader submits</td></tr>
+            <tr><td>Supervisor</td><td><code>work_check</code>, <code>escalation</code>, <code>deadline_extension</code>, <code>work_order.team_id</code> (reassigning)</td></tr>
+            <tr><td>Manager</td><td><code>proposal</code>, <code>proposal_decision</code>, <code>escalation_decision</code>, <code>deadline_extension</code>, <code>work_order.queue_position</code> (changing a crew's stops), <code>team_shift</code>, <code>budget_transfer</code>, <code>sla_target</code>, <code>volunteer_policy</code>, <code>volunteer_ad</code>, deciding applications and offers</td></tr>
+            <tr><td>Super admin</td><td><code>municipality</code> (adding a city and its boundary), <code>app_user</code>, <code>staff_member</code>, <code>team</code> (including handing over a leader or supervisor), <code>team_member</code>, <code>vehicle</code>, <code>department</code>, <code>department_category</code>, <code>budget</code></td></tr>
+            <tr><td>The system</td><td><code>report_event</code>, <code>work_order_event</code>, <code>vehicle_position</code> (from the vehicles' GPS), <code>notification</code>, AI columns on <code>report</code></td></tr>
           </tbody>
         </table>
       </div>

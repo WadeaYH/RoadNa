@@ -1,0 +1,62 @@
+using Microsoft.AspNetCore.Mvc;
+using RoadNa.Web.Areas.Team.ViewModels;
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Uploads;
+using RoadNa.Web.Services.Work;
+
+namespace RoadNa.Web.Areas.Team.Controllers;
+
+// Address: /team/task/12 (the page); the actions are /team/task/on-my-way/12, /arrived, /start, /note, /photo, /submit, /cant-finish.
+// Only the crew of the job acts (the leader also submits and gives the job back); the others only look.
+[Area("Team")]
+[AllowRoles(Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
+public class TaskController(
+    ITaskBoardService board, IWorkOrderService work, IPhotoStorage storage, ICurrentUser user, TimeProvider clock) : JsonReplyController
+{
+    private const int MaxPhotosAtOnce = 4;
+
+    private bool CanAct => user.Role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
+    private int Me => user.UserId ?? 0;
+
+    // /team/task without a job number goes to the list.
+    public IActionResult Index() => RedirectToAction("Index", "Tasks");
+
+    [HttpGet("team/task/{id:int}")]
+    public async Task<IActionResult> Details(int id)
+    {
+        var detail = await board.GetTaskAsync(id, Me, allCrews: !CanAct);
+        if (detail is null) return RedirectToAction("Index", "Tasks");
+        return View("Index", new TaskPage(detail, clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.TeamLeader, CanAct));
+    }
+
+    [HttpPost] public async Task<IActionResult> OnMyWay(int id) => CanAct ? Reply(await work.OnMyWayAsync(id, Me), "On the way. The supervisor can see this.") : ViewOnly();
+    [HttpPost] public async Task<IActionResult> Arrived(int id) => CanAct ? Reply(await work.ArrivedAsync(id, Me), "On site. Take the before photo next.") : ViewOnly();
+    [HttpPost] public async Task<IActionResult> Start(int id) => CanAct ? Reply(await work.StartWorkAsync(id, Me), "Work started.") : ViewOnly();
+    [HttpPost] public async Task<IActionResult> Note(int id, string body) => CanAct ? Reply(await work.AddNoteAsync(id, Me, body ?? ""), "Note added.") : ViewOnly();
+    [HttpPost] public async Task<IActionResult> Submit(int id) => CanAct ? Reply(await work.SubmitAsync(id, Me), "Sent to the supervisor for checking.") : ViewOnly();
+    [HttpPost] public async Task<IActionResult> CantFinish(int id, string reason) => CanAct ? Reply(await work.ReturnJobAsync(id, Me, reason ?? ""), "Returned to the reviewer. They will give it to another team.") : ViewOnly();
+
+    // Photos taken with the phone camera: saved on disk first, then attached to the job. A photo the job refuses is removed again.
+    [HttpPost]
+    [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]
+    public async Task<IActionResult> Photo(int id, string kind, List<IFormFile> photos, CancellationToken cancel)
+    {
+        if (!CanAct) return ViewOnly();
+        if (photos.Count == 0) return Reply(Result.Fail("Choose a photo first."));
+        if (photos.Count > MaxPhotosAtOnce) return Reply(Result.Fail($"Add up to {MaxPhotosAtOnce} photos at a time."));
+
+        foreach (var file in photos)
+        {
+            await using var stream = file.OpenReadStream();
+            var saved = await storage.SaveAsync(stream, file.FileName, cancel);
+            if (!saved.Succeeded) return Reply(saved);
+            var attached = await work.AddPhotoAsync(id, Me, kind, saved.Value);
+            if (!attached.Succeeded) { storage.Delete([saved.Value]); return Reply(attached); }
+        }
+        return Reply(Result.Ok(), photos.Count == 1 ? "Photo added." : "Photos added.");
+    }
+
+    private IActionResult ViewOnly() => Refuse("Only the crew of this job can change it. Your role can look.");
+}

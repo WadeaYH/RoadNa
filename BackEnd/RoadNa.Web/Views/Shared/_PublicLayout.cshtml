@@ -1,0 +1,16 @@
+@* Public screens (landing, public map, help). Each page brings its own header and footer. *@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@section Styles {
+  @await RenderSectionAsync("Styles", required: false)
+}
+@section Scripts {
+  <script src="/js/ui.js" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
+  <script src="/js/access.js"></script>
+}
+@section AfterShell {
+  @await RenderSectionAsync("AfterShell", required: false)
+}
+@RenderBody()

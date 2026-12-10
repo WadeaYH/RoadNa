@@ -20,7 +20,7 @@
     reviewer: { label: "Reviewer", blurb: "New reports to review and the ones waiting for a team.", statuses: ["review", "waiting"], teams: false, heat: false, city3d: false },
     supervisor: { label: "Supervisor", blurb: "Your department's teams, the work in progress and the work waiting to be checked.", statuses: ["waiting", "progress", "check"], teams: true, heat: false, city3d: true, dept: "Roads Department" },
     head: { label: "Manager", blurb: "The whole municipality: where problems are, who is on them, and how each area is doing.", statuses: ["review", "waiting", "progress", "check", "fixed"], teams: true, heat: true, city3d: true },
-    admin: { label: "Super admin", blurb: "Everything a manager sees, for every municipality on the platform (this preview has one: Greater Irbid).", statuses: ["review", "waiting", "progress", "check", "fixed"], teams: true, heat: true, city3d: true },
+    admin: { label: "Super admin", blurb: "Everything a manager sees, for the municipality you are acting as (switch it at the top of the sidebar).", statuses: ["review", "waiting", "progress", "check", "fixed"], teams: true, heat: true, city3d: true },
   };
   // events: [minute, status]. A report exists from its first event on.
   const REPORTS = [
@@ -80,6 +80,15 @@
   };
   const PHASE_TEXT = { route: "On the way", site: "On site, working", returning: "Driving back to the depot", free: "Free at the depot" };
 
+  // Acting as another municipality (super admin): pins move to its streets and crews get its plates.
+  // Place and people names are rewritten on the page by shared/tenants.js.
+  const tenant = window.RoadNaTenants?.ops({ DEPOT, REPORTS, TEAMS, HOTSPOTS });
+  if (tenant) {
+    DEPOT.splice(0, 2, ...tenant.DEPOT);
+    REPORTS.splice(0, REPORTS.length, ...tenant.REPORTS);
+    TEAMS.splice(0, TEAMS.length, ...tenant.TEAMS);
+    HOTSPOTS.splice(0, HOTSPOTS.length, ...tenant.HOTSPOTS);
+  }
   const reportById = new Map(REPORTS.map((r) => [r.id, r]));
   const fmtTime = (m) => { const t = 360 + Math.round(m); return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
   const statusAt = (report, T) => { let s = null; for (const [m, st] of report.events) if (m <= T) s = st; return s; };

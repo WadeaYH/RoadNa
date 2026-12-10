@@ -2,6 +2,9 @@
 
 // Presentation-only behaviour shared by every screen: responsive menus, scroll shadow,
 // and reveal-on-scroll. No data, storage, or network access lives here.
+// Acting as another municipality (super admin): rewrite the parsed page before any page script reads it.
+window.RoadNaTenants?.flush();
+
 (() => {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -333,7 +336,7 @@
       links = [
         { label: "Profile and settings", href: "../../resident/profile/profile.html", icon: "profile" },
         { label: "My reports", href: "../../resident/my-reports/my-reports.html", icon: "list" },
-        { label: "My donations", href: "../../resident/donations/donations.html?tab=mine", icon: "money" },
+        { label: "My volunteering", href: "../../resident/volunteer/volunteer.html?tab=mine", icon: "list" },
         HELP,
       ];
     } else if (kind === "console") {
@@ -454,4 +457,20 @@
   document.addEventListener("DOMContentLoaded", () => { settle(); window.setTimeout(() => lane.classList.add("is-ready"), 80); });
   window.addEventListener("load", settle);
   window.addEventListener("resize", settle);
+})();
+
+// The street scrollbar's car faces the way the page is scrolling (styles in base.css).
+(() => {
+  let last = window.scrollY;
+  let frame = 0;
+  window.addEventListener("scroll", () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 3) return;
+      document.documentElement.classList.toggle("is-scroll-up", y < last);
+      last = y;
+    });
+  }, { passive: true });
 })();

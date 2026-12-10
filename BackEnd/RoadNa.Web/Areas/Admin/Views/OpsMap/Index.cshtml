@@ -1,0 +1,57 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model OpsMapPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Operations map | RoadNa JO Admin";
+    ViewData["Description"] = "A live map of reports and maintenance teams for municipal reviewers, supervisors and heads.";
+    ViewData["BodyClass"] = "page-ops-map";
+    ViewData["Active"] = "/admin/ops-map";
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/ops.css">
+    <link rel="stylesheet" href="/css/admin/ops-map.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/admin/ops-map.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <p class="eyebrow">Live view</p>
+            <h1>Operations map</h1>
+            <p id="role-blurb">@Model.Blurb</p>
+          </div>
+        </header>
+
+        <ul class="ops-stats" id="ops-stats" aria-label="Show on the map"></ul>
+
+        <div class="ops">
+          <section class="panel ops-map-panel" aria-label="Map of reports and teams">
+            <div class="ops-tools">
+              <label class="layer"><input type="checkbox" id="layer-teams"><span>Teams</span></label>
+              <span class="ops-tools__hint">Tap a pin for details. Team pins show where each vehicle last reported.</span>
+            </div>
+            <div class="rn-map ops-map" id="ops-map" role="region" aria-label="Operations map. Pins are reports and teams." tabindex="-1"></div>
+          </section>
+
+          <aside class="ops-side">
+            <section class="panel ops-card" id="ops-card" aria-labelledby="card-title" aria-live="polite">
+              <div class="panel__body" id="card-body">
+                <h2 class="panel__title" id="card-title">Nothing selected</h2>
+                <p class="ops-card__hint">Select a pin on the map, or a report in the list below, to see it here.</p>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="attn-title">
+              <header class="panel__head"><h2 class="panel__title" id="attn-title">Needs attention</h2></header>
+              <ul class="attn" id="attention"></ul>
+            </section>
+          </aside>
+        </div>
+      </main>
+<script type="application/json" id="ops-data">@Ui.Json(Model.Data)</script>

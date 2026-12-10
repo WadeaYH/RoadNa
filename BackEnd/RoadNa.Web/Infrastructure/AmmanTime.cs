@@ -1,0 +1,31 @@
+using System.Globalization;
+
+namespace RoadNa.Web.Infrastructure;
+
+/// <summary>Times are stored in UTC. People in Jordan read them in local time (UTC+3 all year since 2022): "today, 3:00 pm".</summary>
+public static class AmmanTime
+{
+    private static readonly TimeSpan Offset = TimeSpan.FromHours(3);
+
+    /// <summary>The other way round: a time a person typed in a form (Jordan time) becomes the UTC time we store.</summary>
+    public static DateTime ToUtc(DateTime local) => DateTime.SpecifyKind(local, DateTimeKind.Unspecified).Subtract(Offset);
+
+    public static DateTime ToLocal(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(Offset);
+
+    /// <summary>"today, 3:00 pm", "tomorrow, 9:30 am", "yesterday, 4:10 pm" or "12 Dec, 2:00 pm".</summary>
+    public static string Label(DateTime utc, DateTime nowUtc)
+    {
+        var at = ToLocal(utc);
+        var today = ToLocal(nowUtc).Date;
+        var day = (at.Date - today).Days switch
+        {
+            0 => "today",
+            1 => "tomorrow",
+            -1 => "yesterday",
+            _ => at.ToString("d MMM", CultureInfo.InvariantCulture),
+        };
+        return $"{day}, {at.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant()}";
+    }
+
+    public static string Clock(DateTime utc) => ToLocal(utc).ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
+}

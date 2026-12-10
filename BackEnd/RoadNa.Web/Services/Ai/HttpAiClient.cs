@@ -1,0 +1,57 @@
+using System.Net.Http.Json;
+using Microsoft.Extensions.Options;
+using RoadNa.Web.Infrastructure.Options;
+
+namespace RoadNa.Web.Services.Ai;
+
+/// <summary>Talks to the Python AI service over HTTP (AI_SERVICE_BASE_URL). Failures are logged and turn into null.</summary>
+public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> options, ILogger<HttpAiClient> logger) : IAiClient
+{
+    // A new report is waiting for this answer, so it gets a short limit. The other calls wait as long as the settings say.
+    private static readonly TimeSpan AnalyzeLimit = TimeSpan.FromSeconds(5);
+
+    public Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiReportRequest, AiReportReply>("analyze-report", request, AnalyzeLimit, cancel);
+
+    public Task<AiTextReply?> SummarizeAsync(AiFiguresRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiFiguresRequest, AiTextReply>("summarize", request, null, cancel);
+
+    public Task<AiTextReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiChatRequest, AiTextReply>("chat", request, null, cancel);
+
+    private async Task<TReply?> PostAsync<TRequest, TReply>(string path, TRequest body, TimeSpan? limit, CancellationToken cancel) where TReply : class
+    {
+        var settings = options.Value;
+        if (!settings.Configured) return null;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(limit ?? TimeSpan.FromSeconds(settings.TimeoutSeconds));
+        try
+        {
+            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(settings.BaseUrl.TrimEnd('/') + "/"), path))
+            {
+                Content = JsonContent.Create(body, options: HttpAiJson.Options)
+            };
+            if (!string.IsNullOrWhiteSpace(settings.ApiKey)) message.Headers.Add("X-Api-Key", settings.ApiKey);
+
+            using var response = await http.SendAsync(message, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("AI service answered {Status} for {Path}.", (int)response.StatusCode, path);
+                return null;
+            }
+            return await response.Content.ReadFromJsonAsync<TReply>(HttpAiJson.Options, timeout.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            if (cancel.IsCancellationRequested) throw;
+            logger.LogWarning("AI service is not available for {Path}: {Reason}", path, ex.Message);
+            return null;
+        }
+    }
+}
+
+internal static class HttpAiJson
+{
+    public static readonly System.Text.Json.JsonSerializerOptions Options = new(System.Text.Json.JsonSerializerDefaults.Web);
+}

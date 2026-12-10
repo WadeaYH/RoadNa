@@ -1,0 +1,84 @@
+@model RoadNa.Web.ViewModels.Account.RegisterViewModel
+@{
+    ViewData["ThemeColor"] = "#0d353a";
+    ViewData["Title"] = "Create an account | RoadNa JO";
+    ViewData["Description"] = "Create a RoadNa JO resident account to report local issues, follow repairs and vote on what your street needs.";
+    ViewData["BodyClass"] = "acct-page acct-page--register";
+    ViewData["SkipTo"] = "#full-name";
+    ViewData["SkipText"] = "Skip to registration";
+    ViewData["Icons"] = false;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/account/register.css">
+}
+@section Scripts {
+    <script src="/js/account/register.js" defer></script>
+}
+
+  <div class="acct-shell">
+    <section class="acct-scene" aria-labelledby="scene-title">
+      <div class="acct-scene__copy">
+        <a class="acct-scene__brand brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span></a>
+        <h2 class="acct-scene__title" id="scene-title">Start from your own front door.</h2>
+        <p class="acct-scene__sub">One account to report what you see, follow every repair, and vote on what your street needs next.</p>
+      </div>
+      <ol class="acct-beats" aria-label="What your account lets you do">
+        <li><span>1</span>Snap a problem on your way out</li>
+        <li><span>2</span>Follow the crew that takes it</li>
+        <li><span>3</span>Hear back when it is fixed</li>
+      </ol>
+      <div class="acct-scene__art" aria-hidden="true"></div>
+    </section>
+
+    <main class="acct-main" id="main">
+      <div class="acct-top"><a class="acct-back" href="/public/landing"><span aria-hidden="true">←</span> Back to the city</a></div>
+      <section class="acct-card" aria-labelledby="register-title">
+        <header class="acct-heading">
+          <h1 id="register-title">Create your account</h1>
+          <p class="acct-lead">Free for every resident. It takes about a minute.</p>
+        </header>
+        <div class="acct-steps" id="steps" data-at="1">
+          <div class="acct-steps__road" aria-hidden="true"><i></i></div>
+          <p class="acct-steps__labels"><span class="is-on" data-label="1">Your details</span><span data-label="2">Where you live</span></p>
+          <p class="sr-only" id="step-status" role="status">Step 1 of 2: your details.</p>
+        </div>
+        <form class="acct-form register-form" method="post" action="/account/register" data-account-form data-server>
+          @Html.AntiForgeryToken()
+          @if (Model.Errors.Count > 0)
+          {
+            <p class="account-summary" data-error-summary role="alert">@string.Join(" ", Model.Errors)</p>
+          }
+          else
+          {
+            <p class="account-summary" data-error-summary role="alert" hidden></p>
+          }
+          <fieldset class="acct-step" data-step="1">
+            <legend class="sr-only">Step 1 of 2: your details</legend>
+            <div class="field"><label for="full-name">Full name</label><input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" required aria-describedby="full-name-error"><p class="account-error" id="full-name-error" hidden></p></div>
+            <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" value="@Model.Email" autocomplete="email" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="input-wrap"><input class="input input--pw" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint password-error"><button class="pw-toggle" type="button" data-toggle-password="#password" aria-pressed="false" aria-label="Show password">Show</button></div>
+              <div class="acct-strength" id="strength" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <p class="field__hint" id="password-hint">At least 8 characters, with upper and lower case letters, a number and a symbol.</p>
+              <p class="account-error" id="password-error" hidden></p>
+            </div>
+            <div class="field"><label for="confirm-password">Confirm password</label><div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" data-match="#password" required aria-describedby="confirm-password-error"><button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password">Show</button></div><p class="account-error" id="confirm-password-error" hidden></p></div>
+            <button class="acct-submit" type="button" data-step-next>Continue <span class="acct-arrow" aria-hidden="true">→</span></button>
+          </fieldset>
+          <fieldset class="acct-step" data-step="2" hidden>
+            <legend class="sr-only">Step 2 of 2: where you live</legend>
+            <div class="field"><label for="phone">Mobile number</label><div class="acct-phone"><span class="acct-phone__code" aria-hidden="true">+962</span><input class="input" id="phone" name="phone" type="tel" value="@Model.Phone" inputmode="tel" autocomplete="tel-national" placeholder="79 123 4567" required aria-describedby="phone-hint phone-error"></div><p class="field__hint" id="phone-hint">So the crew can reach you if they cannot find the problem.</p><p class="account-error" id="phone-error" hidden></p></div>
+            <div class="field"><label for="area">Home area</label><select class="acct-select" id="area" name="area" required aria-describedby="area-hint area-error"><option value="">Choose your area</option>@foreach (var area in Model.Areas)
+            {
+              <option value="@area" selected="@(area == Model.Area)">@area</option>
+            }</select><p class="field__hint" id="area-hint">Used to show you issues and votes near home. Never published.</p><p class="account-error" id="area-error" hidden></p></div>
+            <div class="field"><label class="acct-certify" for="certify"><input id="certify" type="checkbox" name="certify" value="true" required aria-describedby="certify-error"><span>I live in, or run a business in, Greater Irbid Municipality.</span></label><p class="account-error" id="certify-error" hidden></p></div>
+            <div class="acct-step__actions"><button class="acct-ghost" type="button" data-step-back>Back</button><button class="acct-submit" type="submit" disabled>Create account <span class="acct-arrow" aria-hidden="true">→</span></button></div>
+          </fieldset>
+        </form>
+        <p class="acct-switch">Already have an account?<a href="/account/login">Log in</a></p>
+      </section>
+      <footer class="acct-foot"><p>RoadNa JO · Greater Irbid Municipality</p><nav aria-label="Legal information"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav></footer>
+    </main>
+  </div>

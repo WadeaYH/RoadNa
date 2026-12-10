@@ -1,0 +1,106 @@
+@using RoadNa.Web.Services.Auth
+@model ProfileView
+@{
+    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["Title"] = "Profile | RoadNa JO";
+    ViewData["Description"] = "Manage your personal information, security and preferences on RoadNa JO.";
+    ViewData["BodyClass"] = "page-profile";
+    ViewData["ActiveTab"] = "/resident/profile";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/resident/profile.css">
+}
+@section Scripts {
+    <script src="/js/resident/profile.js" defer></script>
+}
+
+<main class="app-content" id="main">
+        <header class="me-card" data-reveal>
+          <span class="avatar avatar--lg" id="avatar-preview" aria-hidden="true">@Model.Initials</span>
+          <div class="me-card__text">
+            <h1>@Model.FullName</h1>
+            <p>@(Model.HomeArea is null ? "" : Model.HomeArea + " · ")member since @Model.MemberSince.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</p>
+            <p class="me-card__stats"><strong>@Model.Reports</strong> reports · <strong>@Model.Fixed</strong> fixed</p>
+          </div>
+        </header>
+
+        <div class="stack">
+          <section class="panel" id="details" aria-labelledby="details-title" data-reveal>
+            <header class="panel__head"><div><h2 class="panel__title" id="details-title">Your details</h2><p class="panel__sub">The municipality uses these only to reach you about a report.</p></div></header>
+            <form class="panel__body settings-form" id="details-form" data-post="/resident/profile/details" data-done="Details saved.">
+              <div class="form-grid">
+                <div class="field">
+                  <label class="field__label" for="full-name">Full name</label>
+                  <input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" required>
+                </div>
+                <div class="field">
+                  <label class="field__label" for="email">Email <span class="verified"><svg class="icon" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-check-circle-fill"/></svg>Verified</span></label>
+                  <input class="input" id="email" name="email" type="email" value="@Model.Email" autocomplete="email" readonly>
+                </div>
+                <div class="field">
+                  <label class="field__label" for="phone">Mobile number</label>
+                  <input class="input" id="phone" name="phone" type="tel" value="@Model.Phone" autocomplete="tel">
+                </div>
+                <div class="field">
+                  <label class="field__label" for="district">Home area</label>
+                  <select class="select" id="district" name="homeAreaId">
+                    <option value="">Not chosen</option>@foreach (var a in Model.Areas) {<option value="@a.Id" selected="@(a.Id == Model.HomeAreaId)">@a.Name</option>}
+                  </select>
+                  <p class="field__hint"><svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Used to show you issues near home. Never published.</p>
+                </div>
+              </div>
+              <div class="form-actions"><button class="btn btn--primary" type="submit">Save changes</button><button class="btn btn--ghost" type="reset">Discard</button></div>
+            </form>
+          </section>
+
+          <section class="panel" id="settings" aria-labelledby="settings-title" data-reveal>
+            <header class="panel__head"><h2 class="panel__title" id="settings-title">Settings</h2></header>
+            <ul class="rows">
+              <li class="setting-row">
+                <div><strong>Language</strong><span>Choosing Arabic mirrors the page. Text stays in English until translations are connected.</span></div>
+                <div class="segmented" role="group" aria-label="Interface language"><button type="button" aria-pressed="true" data-lang="en">English</button><button type="button" aria-pressed="false" data-lang="ar" lang="ar">العربية</button></div>
+              </li>
+              <li class="setting-row">
+                <div><strong>Show my first name on public reports</strong><span>Otherwise your reports appear as "A neighbour".</span></div>
+                <label class="switch"><input type="checkbox" checked="@Model.ShowFirstName" id="show-name" data-privacy aria-label="Show my first name on public reports"><span class="switch__track"></span></label>
+              </li>
+              <li class="setting-row">
+                <div><strong>Let the municipality contact me</strong><span>We may message you when a report needs more information.</span></div>
+                <label class="switch"><input type="checkbox" checked="@Model.AllowContact" id="allow-contact" data-privacy aria-label="Let the municipality contact me"><span class="switch__track"></span></label>
+              </li>
+              <li class="setting-row">
+                <div><strong>Notifications</strong><span>Choose email, push and text updates.</span></div>
+                <a class="btn btn--outline btn--sm" href="/resident/notifications">Open</a>
+              </li>
+            </ul>
+          </section>
+
+          <section class="panel" id="password" aria-labelledby="password-title" data-reveal>
+            <details class="fold">
+              <summary><span><strong id="password-title">Change password</strong><small>At least 8 characters, with upper and lower case, a number and a symbol.</small></span></summary>
+              <form class="panel__body settings-form" id="password-form" data-post="/resident/profile/password" data-done="Password updated.">
+                <div class="form-grid">
+                  <div class="field is-full">
+                    <label class="field__label" for="current-password">Current password</label>
+                    <div class="input-wrap"><input class="input input--pw" id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
+                      <button class="pw-toggle" type="button" data-toggle-password="#current-password" aria-pressed="false" aria-label="Show password"><svg class="icon icon-on" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-visibility"/></svg><svg class="icon icon-off" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-visibility-off"/></svg></button></div>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="new-password">New password</label>
+                    <div class="input-wrap"><input class="input input--pw" id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+                      <button class="pw-toggle" type="button" data-toggle-password="#new-password" aria-pressed="false" aria-label="Show password"><svg class="icon icon-on" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-visibility"/></svg><svg class="icon icon-off" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-visibility-off"/></svg></button></div>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="confirm-password">Repeat new password</label>
+                    <div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" data-match="#new-password" required>
+                      <button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password"><svg class="icon icon-on" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-visibility"/></svg><svg class="icon icon-off" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-visibility-off"/></svg></button></div>
+                  </div>
+                </div>
+                <div class="form-actions"><button class="btn btn--primary" type="submit">Update password</button></div>
+              </form>
+            </details>
+          </section>
+
+          <a class="btn btn--outline btn--block btn--lg logout" href="/account/logout"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-logout"/></svg>Log out</a>
+        </div>
+      </main>

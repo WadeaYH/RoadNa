@@ -13,7 +13,7 @@
     team_leader: { label: "Team leader", home: "../../team/tasks/tasks.html?as=leader" },
     supervisor: { label: "Supervisor", home: "../../admin/check-work/check-work.html", person: ["Eng. Rana Al-Khatib", "Roads supervisor", "RK"] },
     manager: { label: "Manager", home: "../../admin/dashboard/dashboard.html", person: ["Eng. Sami Al-Zoubi", "Operations manager", "SZ"] },
-    admin: { label: "Super admin", home: "../../admin/accounts/accounts.html", person: ["Dana Qasem", "Super admin", "DQ"] },
+    admin: { label: "Super admin", home: "../../admin/municipalities/municipalities.html", person: ["Dana Qasem", "Super admin", "DQ"] },
   };
   // Screens not listed here (landing, public map, help, account steps) are open to everyone.
   // Each role does its own step of the flow; the others may look (VIEW) but not act.
@@ -36,25 +36,33 @@
     "admin/heatmap": { manager: FULL, admin: VIEW },
     "admin/community": { manager: FULL, admin: VIEW },
     "admin/accounts": { admin: FULL },
-    "resident/donations": { resident: FULL, manager: VIEW, admin: VIEW },
-    "admin/funding": { manager: FULL, reviewer: VIEW, admin: VIEW },
+    "resident/volunteer": { resident: FULL, manager: VIEW, admin: VIEW },
+    "admin/volunteers": { manager: FULL, supervisor: VIEW, reviewer: VIEW, admin: VIEW },
     "admin/finance": { manager: FULL, admin: VIEW },
     "admin/archive": { supervisor: FULL, manager: FULL, reviewer: VIEW, admin: VIEW },
+    "admin/municipalities": { admin: FULL },
+    "admin/city": { manager: FULL },
+    "admin/live-map": { manager: FULL },
   };
   // The sidebar lists only each role's own screens, in this order. View-only screens open from links
   // inside the work (a map card, a dashboard row) and show the View only bar.
   const NAV = {
     reviewer: ["admin/review-assign", "admin/ops-map"],
     supervisor: ["admin/check-work", "admin/ops-map", "team/tasks", "admin/sla-orders", "admin/archive"],
-    manager: ["admin/dashboard", "admin/ops-map", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/funding", "admin/finance", "admin/archive"],
-    admin: ["admin/accounts"],
+    manager: ["admin/dashboard", "admin/ops-map", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/volunteers", "admin/finance", "admin/archive"],
+    // The super admin runs the platform: every screen, acting as the municipality chosen in the sidebar (shared/tenants.js)
+    admin: ["admin/dashboard", "admin/ops-map", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "team/tasks", "admin/accounts"],
   };
   const PREFIX = "roadna-role:";
+  const CITY_ROLES = ["manager"];
   // A page is named by its package and folder, e.g. "admin/community" (pages/admin/community/community.html).
-  const folderOf = (href) => { try { const parts = new URL(href, location.href).pathname.split("/").filter(Boolean); return parts.length >= 3 ? parts.slice(-3, -1).join("/") : ""; } catch { return ""; } };
+  // Works for the static preview (pages/admin/community/community.html) and the MVC routes (/admin/community).
+  const folderOf = (href) => { try { const p = new URL(href, location.href).pathname.split("/").filter(Boolean); if (p.length && p[p.length - 1].endsWith(".html")) return p.length >= 3 ? p.slice(-3, -1).join("/") : ""; return p.length >= 2 ? p.slice(-2).join("/") : ""; } catch { return ""; } };
   const getRole = () => { const m = (window.name || "").match(/(?:^|;)roadna-role:([a-z_]+)/); return m && ROLES[m[1]] ? m[1] : null; };
+  // Changing role also forgets the municipality the super admin was acting as
   const setRole = (role) => { window.name = role && ROLES[role] ? PREFIX + role : ""; };
-  const level = (screen, role) => (!role || !ACCESS[screen] ? FULL : ACCESS[screen][role] || null);
+  // The super admin can open and change everything; the other roles get what ACCESS gives them.
+  const level = (screen, role) => (!role || role === "admin" || !ACCESS[screen] ? FULL : ACCESS[screen][role] || null);
   const rolesFor = (screen) => Object.keys(ACCESS[screen] || {}).map((r) => ROLES[r].label);
 
   window.RoadNaAccess = { ROLES, ACCESS, NAV, get role() { return getRole(); }, set: setRole, clear: () => setRole(null), level, home: (role) => ROLES[role]?.home || "../../public/landing/landing.html" };
@@ -90,8 +98,29 @@
   if (screen === "account/login") return; // the login page clears the role and picks a new one
   document.addEventListener("DOMContentLoaded", () => {
     if (!role) return;
-    const info = ROLES[role];
+    const info = { ...ROLES[role] };
     const mine = level(screen, role);
+
+    // City mode and the live map (manager for now): a Classic | City | Map switch at the top of the sidebar.
+    // Choosing City is remembered in this tab, so the brand and home lead back to the city.
+    const cityView = /(?:^|;)roadna-view:city(?:;|$)/.test(window.name || "");
+    if (CITY_ROLES.includes(role)) {
+      if (cityView) info.home = "../../admin/city/city.html";
+      const top = document.querySelector(".sidebar .sidebar__top");
+      if (top) {
+        const nav = document.createElement("nav");
+        nav.className = "view-switch view-switch--sidebar";
+        nav.setAttribute("aria-label", "View");
+        const classic = document.createElement("a");
+        classic.className = "view-switch__opt"; classic.href = location.pathname.split("/").pop() + location.search; classic.textContent = "Classic"; classic.setAttribute("aria-current", "page");
+        const city = document.createElement("a");
+        city.className = "view-switch__opt"; city.href = "../../admin/city/city.html"; city.textContent = "City";
+        const live = document.createElement("a");
+        live.className = "view-switch__opt"; live.href = "../../admin/live-map/live-map.html"; live.textContent = "Map";
+        nav.append(classic, city, live);
+        top.after(nav);
+      }
+    }
 
     // Navigation shows only what this role can open; the staff sidebar only the role's own work.
     document.querySelectorAll(".sidebar .nav-item[href], .res-nav a[href], .res-tabs a[href]").forEach((a) => {
@@ -105,7 +134,7 @@
         const target = folderOf(li.querySelector("a")?.getAttribute("href") || "");
         li.hidden = !own.includes(target);
       });
-      own.forEach((target) => { const li = list.querySelector(`a[href^="../../${target}/"]`)?.closest("li"); if (li) list.append(li); });
+      own.forEach((target) => { const li = [...list.querySelectorAll("a[href]")].find((a) => folderOf(a.getAttribute("href")) === target)?.closest("li"); if (li) list.append(li); });
     }
     // The brand and the bell lead to this role's home, not to a screen of another role.
     document.querySelectorAll(".sidebar__brand, .sidebar__bell, .admin-header__brand, .admin-header a.icon-btn[href]").forEach((a) => { a.href = info.home; });

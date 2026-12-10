@@ -147,9 +147,6 @@
 .emergency-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--red-line); border-radius: var(--radius-md); background: var(--red-wash); color: var(--red-ink); }
 .emergency-banner p { flex: 1 1 240px; color: var(--text); font-weight: 600; }
 /* Funding request and staff report */
-.fund-box { display: flex; flex-direction: column; gap: 8px; }
-.fund-box__note { font-size: 13px; color: var(--muted); }
-.pill-btn--funded span { background: var(--green-wash); color: var(--green-ink); }
 .add-dialog form { display: flex; flex-direction: column; gap: 8px; text-align: start; }
 .add-dialog p { margin: 0 0 6px; }
 .field__error { color: var(--red-ink); font-size: 13px; }

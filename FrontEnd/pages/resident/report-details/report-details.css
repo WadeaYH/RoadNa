@@ -118,14 +118,6 @@
 @media (prefers-reduced-motion: reduce) { .star-pick label::before { transition: none; } }
 
 /* A report waiting for donations */
-.fund { display: flex; flex-direction: column; gap: 12px; }
-.fund-bar { position: relative; height: 12px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
-.fund-bar__res, .fund-bar__muni { position: absolute; top: 0; bottom: 0; left: 0; }
-.fund-bar__res { background: var(--teal); }
-.fund-bar__muni { background: var(--slate); }
-.fund-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
-.fund-meta, .fund-note { font-size: 13px; color: var(--muted); }
-.fund-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* A report the resident can still change */
 .manage { display: flex; flex-direction: column; gap: 12px; }
 .manage__actions { display: flex; flex-wrap: wrap; gap: 8px; }

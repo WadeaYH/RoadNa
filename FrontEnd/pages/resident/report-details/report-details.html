@@ -15,7 +15,6 @@
   <script src="../../../shared/ui.js" defer></script>
   <script src="../../../shared/vendor/leaflet/leaflet.js" defer></script>
   <script src="../../../shared/map.js" defer></script>
-  <script src="../../../shared/funding-data.js" defer></script>
   <script src="./report-details.js" defer></script>
   <script src="../../../shared/access.js"></script>
 </head>
@@ -57,7 +56,7 @@
         <a href="../../resident/my-reports/my-reports.html" aria-current="page">My reports</a>
         <a href="../../public/public-map/public-map.html">Map</a>
         <a href="../../resident/community/community.html">Community</a>
-        <a href="../../resident/donations/donations.html">Donate</a>
+        <a href="../../resident/volunteer/volunteer.html">Volunteer</a>
       </nav>
       <span class="res-top__spacer"></span>
       <a class="btn btn--primary" href="../../resident/create-report/create-report.html"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-add-circle"/></svg>Report an issue</a>
@@ -74,7 +73,6 @@
           <div class="page-head__text">
             <div class="details-head__chips">
               <span class="chip chip--progress" id="status-chip">In progress</span>
-              <span class="chip chip--assigned" id="fund-chip" hidden>Open for donations</span>
               <span class="tag" id="cat-tag">Roads &amp; Hazards</span>
             </div>
             <h1 id="report-title">Severe asphalt pothole on University St</h1>
@@ -154,17 +152,6 @@
                   <p class="reopen-form__note">A supervisor checks it again and can send the team back. You can reopen within 30 days of the fix.</p>
                   <div class="reopen-form__actions"><button class="btn btn--primary btn--sm" type="submit">Reopen report</button><button class="btn btn--ghost btn--sm" type="button" id="reopen-cancel">Cancel</button></div>
                 </form>
-              </div>
-            </section>
-
-            <section class="panel" id="funding" aria-labelledby="funding-title" hidden>
-              <header class="panel__head"><div><h2 class="panel__title" id="funding-title">Help fund this repair</h2><p class="panel__sub" id="fund-why"></p></div></header>
-              <div class="panel__body fund">
-                <div class="fund-bar" id="fund-bar" role="img"><span class="fund-bar__res" id="fund-res"></span><span class="fund-bar__muni" id="fund-muni"></span></div>
-                <p class="fund-legend" id="fund-legend"></p>
-                <p class="fund-meta" id="fund-meta"></p>
-                <div class="fund-actions"><a class="btn btn--primary" id="fund-link" href="../../resident/donations/donations.html">Donate to this repair</a><a class="btn btn--outline" href="../../resident/donations/donations.html?tab=mine">My donations</a></div>
-                <p class="fund-note">If the campaign falls short, the municipality first tries to cover the rest. If it cannot, you choose a refund or another repair.</p>
               </div>
             </section>
 

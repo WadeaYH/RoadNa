@@ -8,3 +8,16 @@ DataBase/archive/
 *.zip
 .DS_Store
 Thumbs.db
+
+# .NET build output
+bin/
+obj/
+
+# Local secrets and runtime files (copy .env.example to .env)
+.env
+.env.*
+!.env.example
+*.bak
+App_Data/
+*.csproj.user
+.vs/

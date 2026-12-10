@@ -36,6 +36,8 @@ const CREWS = [
   { district: "oldtown", cats: "water", lat: 32.559, lng: 35.8478, name: "Drainage Team A" },
   { district: "riverside", cats: "light", lat: 32.556, lng: 35.8705, name: "Lighting Crew 2" },
 ];
+// Acting as another municipality (super admin): the hotspots move to the matching places in that city
+if (window.RoadNaTenants?.acting()) [...HOTSPOTS, ...FORECAST, ...CREWS].forEach((p) => { [p.lat, p.lng] = window.RoadNaTenants.shift([p.lat, p.lng]); });
 
 const map = M?.create(document.querySelector("#heat-map"), { zoom: 13, wheel: true, label: "Map of Irbid with report density hotspots. Use the arrow keys to pan and plus or minus to zoom." });
 const groups = window.L ? { heat: L.layerGroup(), pins: L.layerGroup(), ai: L.layerGroup(), crews: L.layerGroup() } : {};

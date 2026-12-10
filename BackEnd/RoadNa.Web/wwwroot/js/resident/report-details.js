@@ -1,0 +1,118 @@
+"use strict";
+
+// The report page. The server draws the report; this script only sends the small actions
+// (vote, follow, comment, rate, reopen, edit, withdraw) and then reloads the page to show the new state.
+const root = document.querySelector("#main");
+const reportId = root.dataset.reportId;
+const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+const el = (selector) => document.querySelector(selector);
+
+const toast = el("#toast");
+let toastTimer = null;
+const showToast = (message) => {
+  toast.textContent = message;
+  toast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { toast.hidden = true; }, 4000);
+};
+
+// POST one action. Returns true when the server accepted it; otherwise shows the server's reason.
+const send = async (action, data = {}) => {
+  const body = new URLSearchParams({ __RequestVerificationToken: token, ...data });
+  try {
+    const response = await fetch(`/resident/report-details/${action}/${reportId}`, { method: "POST", body, credentials: "same-origin" });
+    const result = await response.json();
+    if (!result.ok) { showToast(result.error || "That did not work. Please try again."); return false; }
+    return true;
+  } catch {
+    showToast("We could not reach the server. Please try again.");
+    return false;
+  }
+};
+
+// Upvote
+const voteButton = el("#vote-btn");
+voteButton.addEventListener("click", async () => {
+  const on = voteButton.getAttribute("aria-pressed") !== "true";
+  if (!(await send("vote", { on }))) return;
+  voteButton.setAttribute("aria-pressed", String(on));
+  voteButton.querySelector(".vote-big__label").textContent = on ? "Voted" : "Upvote";
+  const count = el("#vote-count");
+  count.textContent = String(Math.max(0, Number(count.textContent) + (on ? 1 : -1)));
+});
+
+// Follow
+const followButton = el("#follow-btn");
+followButton.addEventListener("click", async () => {
+  const on = followButton.getAttribute("aria-pressed") !== "true";
+  if (!(await send("follow", { on }))) return;
+  followButton.setAttribute("aria-pressed", String(on));
+  followButton.querySelector("span").textContent = on ? "Following" : "Follow updates";
+});
+
+// Share: copies the link
+el("#share-btn").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    showToast("Link copied to the clipboard.");
+  } catch {
+    showToast("Copy the address from your browser to share this report.");
+  }
+});
+
+// Photos: the thumbnails swap the big picture
+const mainPhoto = el("#gallery-img");
+document.querySelectorAll(".gallery__thumb").forEach((thumb, index, all) => {
+  thumb.addEventListener("click", () => {
+    all.forEach((t) => { t.classList.toggle("is-active", t === thumb); t.setAttribute("aria-pressed", String(t === thumb)); });
+    mainPhoto.src = thumb.dataset.src;
+    mainPhoto.alt = `Photo ${index + 1} of the report`;
+  });
+});
+
+// Comment
+const commentForm = el("#comment-form");
+commentForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!commentForm.reportValidity()) return;
+  if (await send("comment", { body: el("#comment-text").value.trim() })) window.location.reload();
+});
+
+// Rate
+el("#rate-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const stars = event.target.querySelector("input:checked")?.value;
+  if (!stars) { showToast("Pick from 1 to 5 stars first."); return; }
+  if (await send("rate", { stars })) window.location.reload();
+});
+
+// Reopen
+const reopenForm = el("#reopen-form");
+const reopenButton = el("#reopen-btn");
+reopenButton?.addEventListener("click", () => { reopenForm.hidden = false; reopenButton.hidden = true; el("#reopen-why").focus(); });
+el("#reopen-cancel")?.addEventListener("click", () => { reopenForm.hidden = true; reopenButton.hidden = false; reopenButton.focus(); });
+reopenForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!reopenForm.reportValidity()) return;
+  if (await send("reopen", { reason: el("#reopen-why").value.trim() })) window.location.reload();
+});
+
+// Edit or withdraw (only while the report waits for review)
+const showForm = (name) => {
+  el("#manage-actions").hidden = Boolean(name);
+  el("#edit-form").hidden = name !== "edit";
+  el("#withdraw-form").hidden = name !== "withdraw";
+};
+el("#edit-btn")?.addEventListener("click", () => { showForm("edit"); el("#edit-text").focus(); });
+el("#edit-cancel")?.addEventListener("click", () => showForm(null));
+el("#withdraw-btn")?.addEventListener("click", () => showForm("withdraw"));
+el("#withdraw-cancel")?.addEventListener("click", () => showForm(null));
+el("#edit-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!event.target.reportValidity()) return;
+  if (await send("edit", { description: el("#edit-text").value.trim() })) window.location.reload();
+});
+el("#withdraw-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (await send("withdraw")) window.location.reload();
+});

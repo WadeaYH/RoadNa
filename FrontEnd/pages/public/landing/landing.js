@@ -172,3 +172,73 @@ if (guide) {
 }
 
 }
+
+// ---- Destinations: the sign cards are dealt from one pile the first time the section comes into view ----
+{
+  const deck = document.getElementById('dest-deck');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (deck && !still && 'IntersectionObserver' in window) {
+    const cards = [...deck.children];
+    const stack = () => {
+      deck.classList.remove('is-stacked');
+      const box = deck.getBoundingClientRect();
+      const cx = box.left + box.width / 2;
+      const cy = box.top + Math.min(box.height, 420) / 2;
+      cards.forEach((card, i) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--i', i);
+        card.style.setProperty('--dx', `${Math.round(cx - (r.left + r.width / 2))}px`);
+        card.style.setProperty('--dy', `${Math.round(cy - (r.top + r.height / 2))}px`);
+        card.style.setProperty('--r', `${(i % 2 ? 1 : -1) * (3 + i * 1.6)}deg`);
+      });
+      deck.classList.add('is-stacked');
+    };
+    stack();
+    let dealt = false;
+    const onResize = () => { if (!dealt) stack(); };
+    window.addEventListener('resize', onResize);
+    new IntersectionObserver((entries, observer) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      dealt = true;
+      window.removeEventListener('resize', onResize);
+      deck.classList.add('is-dealing');
+      requestAnimationFrame(() => requestAnimationFrame(() => deck.classList.remove('is-stacked')));
+      setTimeout(() => deck.classList.remove('is-dealing'), 1000 + cards.length * 85 + 200);
+    }, { threshold: 0.22 }).observe(deck);
+  }
+}
+
+// ---- Guest navigation: highlight the section being read and slide an amber lane under it ----
+{
+  const nav = document.getElementById('site-menu');
+  const lane = nav?.querySelector('.site-nav__lane');
+  const links = [...(nav?.querySelectorAll('a[data-spy]') || [])];
+  if (nav && lane && links.length) {
+    let active = null;
+    const place = (link) => {
+      if (!link) { nav.classList.remove('has-lane'); return; }
+      nav.style.setProperty('--x', `${link.offsetLeft}px`);
+      nav.style.setProperty('--w', `${link.offsetWidth}px`);
+      nav.classList.add('has-lane');
+    };
+    const setActive = (link) => {
+      active = link;
+      links.forEach((a) => {
+        a.classList.toggle('is-active', a === link);
+        if (a === link) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+      });
+      place(link);
+    };
+    const visible = new Map();
+    const spy = new IntersectionObserver((entries) => {
+      entries.forEach((e) => visible.set(e.target.id, e.isIntersecting));
+      setActive(links.find((a) => visible.get(a.dataset.spy)) || null);
+    }, { rootMargin: '-40% 0px -55% 0px' });
+    links.forEach((a) => { const section = document.getElementById(a.dataset.spy); if (section) spy.observe(section); });
+    // Hovering a link previews the lane change; leaving returns it to the section in view
+    links.forEach((a) => a.addEventListener('pointerenter', () => place(a)));
+    nav.addEventListener('pointerleave', () => place(active));
+    window.addEventListener('resize', () => place(active));
+  }
+}

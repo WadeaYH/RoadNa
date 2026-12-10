@@ -1,0 +1,195 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model DashboardView
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Operations dashboard | RoadNa JO Admin";
+    ViewData["Description"] = "City-wide reports, response times, SLA compliance and AI insights for municipal operations.";
+    ViewData["BodyClass"] = "page-admin-dashboard";
+    ViewData["Active"] = "/admin/dashboard";
+    var data = Model.Page;
+    var f = data.Figures;
+    var chart = Model.Chart;
+    string Pct(int value) => (100 * value / Model.OpenMax).ToString();
+    string PriorityClass(string p) => "priority priority--" + p;
+    string Label(string p) => char.ToUpperInvariant(p[0]) + p[1..];
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/dashboard.css">
+}
+@section Scripts {
+    <script src="/js/admin/dashboard.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-days="@data.Days">
+        <header class="page-head">
+          <div class="page-head__text">
+            <p class="eyebrow">Municipal operations</p>
+            <h1>Operations overview</h1>
+            <p>Live picture of incoming reports, field work and service targets.</p>
+          </div>
+          <div class="page-head__actions">
+            <div class="segmented" role="group" aria-label="Time range" id="range">
+              <button type="button" aria-pressed="@(data.Days == 7 ? "true" : "false")" data-range="7">7 days</button>
+              <button type="button" aria-pressed="@(data.Days == 14 ? "true" : "false")" data-range="14">14 days</button>
+              <button type="button" aria-pressed="@(data.Days == 30 ? "true" : "false")" data-range="30">30 days</button>
+            </div>
+          </div>
+        </header>
+
+        <section class="panel escalated" id="escalated" aria-labelledby="escalated-title">
+          @Html.AntiForgeryToken()
+          <header class="panel__head"><div><h2 class="panel__title" id="escalated-title">Escalated to you</h2><p class="panel__sub">Supervisors send work orders here when they need a decision: move a crew, extend a deadline, or call in help.</p></div></header>
+          <ul class="escalated__list" id="esc-list">
+            @foreach (var e in data.Escalations)
+            {
+              <li class="escalated__item" data-id="@e.Id">
+                <div><strong>@e.Title</strong> <span class="mono">@e.Code</span><p>&ldquo;@e.Reason&rdquo;</p><small>@e.RaisedByName, @DashboardView.Ago(e.RaisedAt, Model.Now)</small></div>
+                <div class="escalated__actions">
+                  <a class="btn btn--outline btn--sm" href="/admin/ops-map">See crews on the map</a>
+                </div>
+                @if (Model.CanDecide)
+                {
+                  <form class="escalated__form" data-decide>
+                    <label>Decision
+                      <select class="select" name="choice">
+                        <option value="@Statuses.EscalationDecisionChoice.MoveCrew">Move a crew</option>
+                        <option value="@Statuses.EscalationDecisionChoice.SendCrew">Send a crew</option>
+                        <option value="@Statuses.EscalationDecisionChoice.CallHelp">Call in help</option>
+                        <option value="@Statuses.EscalationDecisionChoice.Overtime">Approve overtime</option>
+                        <option value="@Statuses.EscalationDecisionChoice.Extend">Extend the deadline</option>
+                      </select>
+                    </label>
+                    <label hidden data-due>New deadline <input class="input" type="datetime-local" name="newDueAt"></label>
+                    <label class="escalated__message">Message to the supervisor <input class="input" type="text" name="message" maxlength="600" placeholder="What should happen next?" required></label>
+                    <button class="btn btn--primary btn--sm" type="submit" data-action>Send decision</button>
+                  </form>
+                }
+              </li>
+            }
+          </ul>
+          <p class="escalated__empty" id="esc-empty" @(data.Escalations.Count > 0 ? "hidden" : null)>Nothing is escalated to you right now.</p>
+          <p class="sr-only" id="esc-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="stats" aria-label="Key performance indicators">
+          <article class="stat" data-reveal>
+            <p class="stat__label">@Ui.Icon("i-list-alt", 16)Open incidents</p>
+            <p class="stat__value num">@data.OpenIncidents</p>
+            <p class="stat__delta @(data.ReceivedLast24Hours > 0 ? "stat__delta--down" : null)">@Ui.Icon("i-trending-up", 14)@data.ReceivedLast24Hours new in the last 24 hours</p>
+          </article>
+          <article class="stat" data-reveal data-reveal-delay="70">
+            <p class="stat__label">@Ui.Icon("i-schedule", 16)Average fix time</p>
+            <p class="stat__value num">@(f.AverageFixHours is null ? "-" : $"{f.AverageFixHours:0.0} h")</p>
+            <p class="stat__delta">@Ui.Icon("i-trending-down", 14)@f.ClosedLast30Days reports closed in 30 days</p>
+          </article>
+          <article class="stat" data-reveal data-reveal-delay="140">
+            <p class="stat__label">@Ui.Icon("i-hourglass", 16)On-time rate</p>
+            <p class="stat__value num">@(f.OnTimePercent is null ? "-" : $"{f.OnTimePercent:0.#}%")</p>
+            <p class="stat__delta">@Ui.Icon("i-trending-up", 14)@f.OverdueJobs overdue now · @f.TeamsFree crews free, @f.TeamsBusy busy</p>
+          </article>
+          <article class="stat" data-reveal data-reveal-delay="210">
+            <p class="stat__label">@Ui.Icon("i-star", 16)Resident satisfaction</p>
+            <p class="stat__value num">@(data.Ratings.Average is null ? "-" : $"{data.Ratings.Average:0.0} / 5")</p>
+            <p class="stat__delta">@Ui.Icon("i-trending-up", 14)@data.Ratings.Count ratings in 30 days</p>
+          </article>
+        </section>
+
+        <div class="cols cols--main-side dash-row">
+          <section class="panel" aria-labelledby="chart-title" data-reveal>
+            <header class="panel__head">
+              <div><h2 class="panel__title" id="chart-title">Reports received and resolved</h2><p class="panel__sub">Daily totals, last @data.Days days</p></div>
+              <ul class="legend" aria-label="Chart legend"><li><span class="legend__swatch legend__swatch--received"></span>Received</li><li><span class="legend__swatch legend__swatch--resolved"></span>Resolved</li></ul>
+            </header>
+            <div class="panel__body">
+              <svg class="chart" viewBox="0 0 640 240" role="img" aria-label="@chart.Alt">
+                <defs><linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="chart__fill-stop" stop-opacity=".2"/><stop offset="1" class="chart__fill-stop" stop-opacity="0"/></linearGradient></defs>
+                <g class="chart__grid" stroke-width="1"><path d="M36 212H628M36 162H628M36 112H628M36 62H628M36 12H628"/></g>
+                <g font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" class="chart__axis" text-anchor="end">
+                  @for (var i = 0; i < chart.YTicks.Count; i++) { @Ui.SvgText(28, 216 - 50 * i, chart.YTicks[i].ToString()) }
+                </g>
+                @if (chart.Received != "")
+                {
+                  <g class="chart__series">
+                    <path d="@chart.AreaFill" fill="url(#area-fill)"/>
+                    <path d="@chart.Received" fill="none" class="chart__received" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="@chart.Resolved" fill="none" class="chart__resolved" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="@chart.PeakX.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" cy="@chart.PeakY.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" r="4.5" class="chart__peak" stroke-width="2"/>
+                  </g>
+                }
+                <g font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" class="chart__axis" text-anchor="middle">
+                  @foreach (var label in chart.XLabels) { @Ui.SvgText(label.X, 232, label.Label) }
+                </g>
+              </svg>
+            </div>
+          </section>
+
+          <section class="panel ai-card" aria-labelledby="ai-title" data-reveal>
+            <header class="panel__head">
+              <h2 class="panel__title" id="ai-title">@Ui.Icon("i-sparkle", 16) AI daily summary</h2>
+              <button class="btn btn--ghost btn--sm" type="button" id="regen">@Ui.Icon("i-refresh", 14)<span>Regenerate</span></button>
+            </header>
+            <div class="panel__body ai-card__body">
+              <p class="ai-card__time" id="ai-time">Preparing the summary…</p>
+              <p class="ai-card__text" id="ai-text" role="status" aria-live="polite"></p>
+              <p class="ai-card__note">Advisory only. Written from this city's figures; the people decide.</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="cols dash-three">
+          <section class="panel" aria-labelledby="cat-title" data-reveal>
+            <header class="panel__head"><h2 class="panel__title" id="cat-title">Reports by category</h2><span class="panel__sub">Last @data.Days days</span></header>
+            <ul class="bars panel__body">
+              @foreach (var c in data.Categories)
+              {
+                <li><span>@c.Name</span><div class="progress"><span data-w="@Pct(c.Reports)"></span></div><strong class="num">@c.Reports</strong></li>
+              }
+              @if (data.Categories.Count == 0) { <li><span>No reports in this period.</span></li> }
+            </ul>
+          </section>
+
+          <section class="panel" aria-labelledby="load-title" data-reveal>
+            <header class="panel__head"><h2 class="panel__title" id="load-title">Department workload</h2><span class="panel__sub">Share of crews busy now</span></header>
+            <ul class="bars panel__body">
+              @foreach (var d in data.Load)
+              {
+                var share = d.Teams == 0 ? 0 : 100 * d.Busy / d.Teams;
+                <li><span>@d.Name</span><div class="progress @(share >= 90 ? "progress--red" : share >= 70 ? "progress--amber" : null)"><span data-w="@share"></span></div><strong class="num">@(d.Teams == 0 ? "no crew" : $"{share}%")</strong></li>
+              }
+              @if (data.Load.Count == 0) { <li><span>No departments yet.</span></li> }
+            </ul>
+          </section>
+
+          <section class="panel" aria-labelledby="hot-title" data-reveal>
+            <header class="panel__head"><h2 class="panel__title" id="hot-title">@Ui.Icon("i-hot", 16) Busiest areas</h2><a class="link-more" href="/admin/heatmap">Heatmap @Ui.Icon("i-chevron-right", 16)</a></header>
+            <ol class="hotspots">
+              @{ var rank = 0; }
+              @foreach (var h in data.Hotspots)
+              {
+                rank++;
+                <li><span class="hotspots__rank">@rank</span><div><strong>@h.AreaName</strong><span>Reports in the last @data.Days days</span></div><span class="ai-tag">@h.Reports</span></li>
+              }
+              @if (data.Hotspots.Count == 0) { <li><div><strong>No reports with an area yet</strong></div></li> }
+            </ol>
+          </section>
+        </div>
+
+        <section class="panel attention" aria-labelledby="att-title" data-reveal>
+          <header class="panel__head"><div><h2 class="panel__title" id="att-title">Needs attention</h2><p class="panel__sub">Overdue or due within 6 hours</p></div><a class="link-more" href="/admin/sla-orders">All work orders @Ui.Icon("i-chevron-right", 16)</a></header>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable report table">
+            <table class="table">
+              <thead><tr><th scope="col">Incident</th><th scope="col">Department</th><th scope="col">Priority</th><th scope="col">District</th><th scope="col">Service target</th><th scope="col">Owner</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+              <tbody>
+                @foreach (var a in data.Attention)
+                {
+                  var deadline = Model.Deadline(a);
+                  <tr><td><strong>@a.Title</strong><span class="mono">@a.Reference</span></td><td>@a.Department</td><td><span class="@PriorityClass(a.Priority)">@Label(a.Priority)</span></td><td>@(a.Area ?? "-")</td><td><span class="@deadline.Css">@deadline.Text</span></td><td>@a.Owner</td><td><a class="btn btn--outline btn--sm" href="/admin/sla-orders">Review</a></td></tr>
+                }
+                @if (data.Attention.Count == 0) { <tr><td colspan="7">Nothing is late or about to be late.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>

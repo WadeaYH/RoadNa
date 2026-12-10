@@ -11,7 +11,8 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").match
 const start = Ops.parse(location.search);
 const clock = Ops.createClock({ reduceMotion, mode: start.mode, t: start.t });
 
-const map = M.create(document.querySelector("#ops-map"), { zoom: 14, wheel: true, label: "Operations map of Irbid. Pins are reports and teams." });
+const city = window.RoadNaTenants?.current() || { short: "Irbid", center: M.IRBID };
+const map = M.create(document.querySelector("#ops-map"), { zoom: 14, wheel: true, center: city.center, label: `Operations map of ${city.short}. Pins are reports and teams.` });
 const statsList = document.querySelector("#ops-stats");
 const cardBody = document.querySelector("#card-body");
 const attention = document.querySelector("#attention");

@@ -6,7 +6,8 @@
 (() => {
   const L = window.L;
   const JORDAN = [[29.0, 34.8], [33.5, 39.4]];
-  const IRBID = [32.5556, 35.85];
+  // Maps open on Irbid, or on the municipality the super admin is acting as
+  const IRBID = window.RoadNaTenants?.acting() ? window.RoadNaTenants.current().center : [32.5556, 35.85];
   const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

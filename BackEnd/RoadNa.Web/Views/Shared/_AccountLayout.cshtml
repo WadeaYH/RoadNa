@@ -1,0 +1,18 @@
+@* Sign-in, register and password-recovery screens (the street-scene pages). *@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@section Styles {
+  <link rel="stylesheet" href="/css/account.css">
+  @await RenderSectionAsync("Styles", required: false)
+}
+@section Scripts {
+  <script src="/js/ui.js" defer></script>
+  <script src="/js/account.js" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
+  <script src="/js/access.js"></script>
+}
+@section AfterShell {
+  @await RenderSectionAsync("AfterShell", required: false)
+}
+@RenderBody()

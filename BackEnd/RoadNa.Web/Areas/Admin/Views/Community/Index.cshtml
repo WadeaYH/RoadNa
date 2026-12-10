@@ -1,0 +1,105 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Community
+@model CommunityPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Community proposals | RoadNa JO Admin";
+    ViewData["Description"] = "Publish community proposals, review the voting results and post the municipality decision.";
+    ViewData["BodyClass"] = "page-admin-community";
+    ViewData["Active"] = "/admin/community";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/community.css">
+    <link rel="stylesheet" href="/css/admin/community.css">
+}
+@section Scripts {
+    <script src="/js/admin/community.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <p class="eyebrow">Residents decide</p>
+            <h1>Community proposals</h1>
+            <p>Publish a question, let residents vote, review the results when voting closes, then post your decision.</p>
+          </div>
+        </header>
+
+        <div class="cp-grid">
+          @if (!Model.ViewOnly) {<section class="panel" aria-labelledby="pub-title">
+            <header class="panel__head"><div><h2 class="panel__title" id="pub-title">Publish a proposal</h2><p class="panel__sub">Residents see it straight away. It closes by itself on the end date.</p></div></header>
+            <form class="panel__body settings-form" id="publish-form" novalidate>
+              <div class="field">
+                <label class="field__label" for="p-title">Question</label>
+                <input class="input" id="p-title" type="text" maxlength="90" placeholder="e.g. Add a pedestrian crossing near the school?" required>
+              </div>
+              <div class="field">
+                <label class="field__label" for="p-text">Explain it in a sentence or two</label>
+                <textarea class="textarea" id="p-text" rows="3" maxlength="300" placeholder="What is planned, and what would change for residents?" required></textarea>
+              </div>
+              <fieldset class="field p-options" id="p-options">
+                <legend class="field__label">Choices (2 to 4)</legend>
+                <input class="input" type="text" maxlength="60" placeholder="Choice 1" aria-label="Choice 1" required>
+                <input class="input" type="text" maxlength="60" placeholder="Choice 2" aria-label="Choice 2" required>
+                <button class="btn btn--ghost btn--sm" type="button" id="add-option">Add another choice</button>
+              </fieldset>
+              <div class="field">
+                <label class="field__label" for="p-end">Voting closes on</label>
+                <input class="input" id="p-end" type="date" required>
+                <p class="field__hint">Pick a date in the future. One vote per account, changeable until this date.</p>
+              </div>
+              <p class="form-error" id="p-error" role="alert" hidden></p>
+              <div class="form-actions"><button class="btn btn--primary" type="submit">Publish proposal</button></div>
+            </form>
+          </section>}
+
+          <section class="cp-list" aria-labelledby="list-title">
+            <h2 class="panel__title" id="list-title">All proposals</h2>
+            <ul class="props" id="props">
+              @if (Model.Proposals.Count == 0) {<li class="prop"><p class="prop__text">No proposals yet. Publish the first one.</p></li>}
+              @foreach (var p in Model.Proposals)
+              {
+                var needs = p.State == ProposalState.Closed;
+                <li class="prop" data-state="@(p.State == ProposalState.Open ? "open" : needs ? "closed" : "decided")" @(needs ? "data-needs-decision" : "")>
+                  <header class="prop__head"><span class="chip @(p.State == ProposalState.Open ? "chip--assigned" : needs ? "chip--progress" : "chip--resolved")">@(p.State == ProposalState.Open ? "Open for voting" : needs ? "Needs your decision" : "Decided")</span><span class="prop__when">@CommunityText.When(p, Model.Now)</span></header>
+                  <h3 class="prop__title">@p.Question</h3>
+                  @if (p.Details != null) {<p class="prop__text">@p.Details</p>}
+                  @if (p.State == ProposalState.Open) {<p class="prop__text">@p.Choices.Count choices. Vote counts stay hidden until voting closes.</p>}
+                  else {@await Html.PartialAsync("_ProposalResults", p)}
+                  @if (needs && !Model.ViewOnly)
+                  {
+                    <form class="decide" data-proposal="@p.Id" novalidate>
+                      <fieldset class="decide__pick">
+                        <legend class="field__label">Your decision</legend>
+                        <label><input type="radio" name="decide-@p.Id" value="go_ahead" required><span>Go ahead</span></label>
+                        <label><input type="radio" name="decide-@p.Id" value="not_now"><span>Not now</span></label>
+                        <label><input type="radio" name="decide-@p.Id" value="change_plan"><span>Change the plan</span></label>
+                      </fieldset>
+                      <div class="field">
+                        <label class="field__label" for="d-@p.Id">Message to residents</label>
+                        <textarea class="textarea" id="d-@p.Id" rows="2" maxlength="600" placeholder="Say what happens next and when." required></textarea>
+                      </div>
+                      <button class="btn btn--primary" type="submit">Post decision</button>
+                    </form>
+                  }
+                  @if (p.Decision is { } d)
+                  {
+                    <div class="decision">
+                      <p class="decision__tag">Decision posted @AmmanTime.ToLocal(d.DecidedAt).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</p>
+                      <p><strong>@CommunityText.ChoiceLabel(d.Choice).</strong> @d.Message</p>
+                    </div>
+                    @if (d.Choice == Statuses.ProposalDecisionChoice.GoAhead && !Model.ViewOnly)
+                    {
+                      var title = Uri.EscapeDataString(p.Question.TrimEnd('?'));
+                      <div class="next-step"><p><strong>Next step.</strong> Turn the decision into work:</p><div class="next-step__actions"><a class="btn btn--outline btn--sm" href="/admin/review-assign?add=@title">Create a report for review</a><a class="btn btn--outline btn--sm" href="/admin/volunteers?title=@title">Post a volunteer ad</a></div></div>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        </div>
+        <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+      </main>

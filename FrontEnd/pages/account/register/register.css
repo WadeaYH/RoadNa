@@ -1,5 +1,2 @@
-.registration-sheet { --panel-width: 520px; }
-.registration-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.resident-certify { display: flex; align-items: flex-start; gap: 10px; font-weight: 400 !important; font-size: 12px !important; line-height: 20px !important; color: #526769; cursor: pointer; padding-block: 4px; }
-.resident-certify input { margin: 1px 0 0; width: 18px; height: 18px; flex: none; accent-color: var(--teal-deep); }
-@media (max-width: 540px) { .registration-fields { grid-template-columns: 1fr; gap: 18px; } }
+/* Create account: only what the shared account styles do not cover */
+.register-form .acct-preview { margin-top: -4px; }

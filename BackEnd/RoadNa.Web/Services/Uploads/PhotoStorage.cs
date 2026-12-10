@@ -1,0 +1,68 @@
+using Microsoft.Extensions.Options;
+using RoadNa.Web.Infrastructure.Options;
+using RoadNa.Web.Services.Common;
+
+namespace RoadNa.Web.Services.Uploads;
+
+/// <summary>Keeps photos on disk under UPLOAD_ROOT_PATH. The database stores only the address ("/uploads/{name}").</summary>
+public interface IPhotoStorage
+{
+    /// <summary>Checks the file (type, size, real image bytes) and saves it under a new random name. Returns the address.</summary>
+    Task<Result<string>> SaveAsync(Stream content, string originalName, CancellationToken cancel = default);
+    /// <summary>Opens a saved photo by the name in its address. Null when the name is not one we made or the file is gone.</summary>
+    (Stream Content, string ContentType)? Open(string name);
+    /// <summary>Removes saved photos (used when a report could not be saved after its photos were).</summary>
+    void Delete(IEnumerable<string> urls);
+}
+
+public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironment host) : IPhotoStorage
+{
+    public const string UrlPrefix = "/uploads/";
+
+    // Names we create: 32 hex letters and a known extension. Anything else is refused, so a name can never walk out of the folder.
+    private static readonly System.Text.RegularExpressions.Regex ValidName = new(@"^[0-9a-f]{32}\.(jpg|png)$");
+
+    private static readonly byte[] JpegStart = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    private string Root => Path.IsPathRooted(options.Value.RootPath) ? options.Value.RootPath : Path.Combine(host.ContentRootPath, options.Value.RootPath);
+
+    public async Task<Result<string>> SaveAsync(Stream content, string originalName, CancellationToken cancel = default)
+    {
+        var settings = options.Value;
+        var extension = Path.GetExtension(originalName ?? "").ToLowerInvariant();
+        if (!settings.AllowedExtensions.Contains(extension)) return Result<string>.Fail("Photos must be JPG or PNG.");
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, cancel);
+        if (buffer.Length == 0) return Result<string>.Fail("That photo is empty.");
+        if (buffer.Length > settings.MaxBytes) return Result<string>.Fail($"Each photo can be up to {settings.MaxMb} MB.");
+
+        // The first bytes say what the file really is; the name the browser sent can lie.
+        var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+        var kind = bytes.StartsWith(JpegStart) ? ".jpg" : bytes.StartsWith(PngStart) ? ".png" : null;
+        if (kind is null) return Result<string>.Fail("That file is not a JPG or PNG photo.");
+
+        Directory.CreateDirectory(Root);
+        var name = Guid.NewGuid().ToString("N") + kind;
+        await File.WriteAllBytesAsync(Path.Combine(Root, name), buffer.ToArray(), cancel);
+        return Result<string>.Ok(UrlPrefix + name);
+    }
+
+    public (Stream Content, string ContentType)? Open(string name)
+    {
+        if (!ValidName.IsMatch(name ?? "")) return null;
+        var path = Path.Combine(Root, name);
+        if (!File.Exists(path)) return null;
+        return (File.OpenRead(path), name.EndsWith(".png") ? "image/png" : "image/jpeg");
+    }
+
+    public void Delete(IEnumerable<string> urls)
+    {
+        foreach (var url in urls)
+        {
+            var name = url.StartsWith(UrlPrefix) ? url[UrlPrefix.Length..] : "";
+            if (ValidName.IsMatch(name)) File.Delete(Path.Combine(Root, name));
+        }
+    }
+}

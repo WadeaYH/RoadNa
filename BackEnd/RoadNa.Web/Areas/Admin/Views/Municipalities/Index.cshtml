@@ -1,0 +1,62 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model MunicipalitiesPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Municipalities | RoadNa JO Admin";
+    ViewData["Description"] = "Super admin: every municipality on the RoadNa platform, with its figures.";
+    ViewData["BodyClass"] = "page-municipalities";
+    ViewData["Active"] = "/admin/municipalities";
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/admin/municipalities.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/admin/municipalities.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <p class="eyebrow">RoadNa platform</p>
+            <h1>Municipalities</h1>
+            <p>Every municipality that runs on RoadNa. The other screens show all of them together; each city's own manager runs it.</p>
+          </div>
+        </header>
+
+        <section class="plat-totals" aria-label="Platform totals">
+          <p class="plat-total"><span class="plat-total__num num">@Model.Live</span><span class="plat-total__label">Live municipalities</span></p>
+          <p class="plat-total"><span class="plat-total__num num">@Model.Setup</span><span class="plat-total__label">Setting up</span></p>
+          <p class="plat-total"><span class="plat-total__num num">@Model.Reports.ToString("N0")</span><span class="plat-total__label">Reports this month</span></p>
+          <p class="plat-total"><span class="plat-total__num num">@Model.Staff.ToString("N0")</span><span class="plat-total__label">Staff accounts</span></p>
+        </section>
+
+        <div class="plat-layout">
+          <section class="panel plat-map" aria-labelledby="map-title">
+            <header class="panel__head"><div><h2 class="panel__title" id="map-title">Across Jordan</h2><p class="panel__sub">Pick a pin to find its card.</p></div></header>
+            <div class="rn-map plat-map__map" id="plat-map" role="region" aria-label="Map of the municipalities on RoadNa"></div>
+          </section>
+          <section class="plat-list" aria-labelledby="list-title">
+            <h2 class="sr-only" id="list-title">Registered municipalities</h2>
+            <ul class="mcards" id="mcards">
+              @foreach (var m in Model.Cities)
+              {
+                <li class="mcard@(m.Live ? "" : " is-setup")" id="m-@m.Id">
+                  <div class="mcard__top"><span class="muni__code">@m.Code</span><div class="mcard__name"><h3>@m.Name</h3>@if (m.NameAr != null) {<p lang="ar" dir="rtl">@m.NameAr</p>}</div>@if (m.Live) {<span class="chip chip--resolved">Live</span>} else {<span class="chip chip--progress">Setting up</span>}</div>
+                  <dl class="mcard__facts">
+                    <div><dt>Manager</dt><dd>@m.Manager</dd></div>
+                    <div><dt>Joined</dt><dd>@m.Joined.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                    <div><dt>Staff accounts</dt><dd>@m.StaffAccounts.ToString("N0")</dd></div>
+                    @if (m.Live) {<div><dt>Crews</dt><dd>@m.Crews</dd></div><div><dt>Reports this month</dt><dd>@m.ReportsThisMonth.ToString("N0")</dd></div>}
+                  </dl>
+                </li>
+              }
+            </ul>
+          </section>
+        </div>
+        <script type="application/json" id="pins-data">@Ui.Json(Model.Pins)</script>
+      </main>

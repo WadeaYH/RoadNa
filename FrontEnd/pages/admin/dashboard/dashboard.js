@@ -21,6 +21,22 @@ regen.addEventListener("click", () => {
   window.setTimeout(() => { label.textContent = "Regenerate"; }, 2200);
 });
 
+// Acting as another municipality (super admin): its own key figures replace Irbid's before they count up
+{
+  const city = window.RoadNaTenants?.acting() && window.RoadNaTenants.current();
+  if (city?.kpi) {
+    const k = city.kpi;
+    const rows = [[k.open, k.openDelta], [k.response, k.responseDelta], [`${city.sla}%`, k.slaDelta], [k.rating, k.ratings]];
+    document.querySelectorAll(".stats .stat").forEach((stat, i) => {
+      if (!rows[i]) return;
+      stat.querySelector(".stat__value").textContent = rows[i][0];
+      const delta = stat.querySelector(".stat__delta");
+      const text = [...delta.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (text) text.textContent = rows[i][1];
+    });
+  }
+}
+
 // KPI numbers count up the first time they are seen. The text itself stays the source of truth,
 // so without motion (or without JavaScript) the figures simply appear as written.
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

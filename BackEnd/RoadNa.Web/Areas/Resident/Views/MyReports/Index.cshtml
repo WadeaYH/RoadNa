@@ -1,0 +1,84 @@
+@using RoadNa.Web.Areas.Resident.ViewModels
+@model MyReportsPage
+@{
+    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["Title"] = "My reports | RoadNa JO";
+    ViewData["Description"] = "Your reports and what is happening with each one.";
+    ViewData["BodyClass"] = "page-my-reports";
+    ViewData["Active"] = "/resident/my-reports";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/resident/my-reports.css">
+}
+@section Scripts {
+    <script src="/js/resident/my-reports.js" defer></script>
+}
+
+<main class="app-content" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1>My reports</h1>
+            <p>Tap a report to see what is happening with it.</p>
+          </div>
+        </header>
+
+        <div class="toolbar">
+          <div class="tabs" role="group" aria-label="Filter reports">
+            <button class="tab is-active" type="button" aria-pressed="true" data-filter="all">All <span class="tab__count">@Model.Reports.Count</span></button>
+            <button class="tab" type="button" aria-pressed="false" data-filter="open">Open <span class="tab__count">@Model.Reports.Count(r => r.Group == "open")</span></button>
+            <button class="tab" type="button" aria-pressed="false" data-filter="fixed">Fixed <span class="tab__count">@Model.Reports.Count(r => r.Group == "fixed")</span></button>
+            <button class="tab" type="button" aria-pressed="false" data-filter="rejected">Closed <span class="tab__count">@Model.Reports.Count(r => r.Group == "rejected")</span></button>
+          </div>
+          <div class="toolbar__right">
+            <label class="search-field">
+              <span class="sr-only">Search my reports</span>
+              <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg>
+              <input type="search" id="search" placeholder="Search my reports…" autocomplete="off">
+            </label>
+            <label>
+              <span class="sr-only">Sort reports</span>
+              <select class="select" id="sort">
+                <option value="recent">Recently updated</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <ul class="rcards rcards--list" id="list">
+          @foreach (var r in Model.Reports)
+          {
+            <li class="rcard rcard--row" data-group="@r.Group" data-age="@r.AgeDays(Model.Now)">
+              <div class="rcard__art rcard__art--@r.Art" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#@r.ArtIcon"/></svg></div>
+              <div class="rcard__body">
+                <span class="chip @r.ChipClass">@r.StageLabel</span>
+                <h2 class="rcard__title"><a href="/resident/report-details/@r.Id">@r.Title</a></h2>
+                @if (r.Group == "open")
+                {
+                  <ol class="steps3" aria-label="Progress: step @r.Step of 3"><li class="@(r.Step > 1 ? "is-done" : "is-current")">Received</li><li class="@(r.Step == 2 ? "is-current" : r.Step > 2 ? "is-done" : "")">In progress</li><li>Fixed</li></ol>
+                }
+                else if (r.Group == "fixed")
+                {
+                  <p class="rcard__rate"><a class="rate-link" href="/resident/report-details/@r.Id#rate">Rate the fix</a></p>
+                }
+                else if (r.Stage == RoadNa.Web.Infrastructure.Statuses.ReportStage.Rejected)
+                {
+                  <p class="rcard__rate"><a class="rate-link" href="/resident/create-report?from=@r.Reference">Send a new report</a></p>
+                }
+                <p class="rcard__meta">Sent @r.CreatedAt.ToString("MMM d, yyyy") · <span class="mono">@r.Reference</span></p>
+              </div>
+            </li>
+          }
+        </ul>
+
+        <div class="empty" id="empty" @(Model.Reports.Count == 0 ? "" : "hidden")>
+          <span class="empty__art"><svg class="icon" width="30" height="30" aria-hidden="true" focusable="false"><use href="#i-find"/></svg></span>
+          <h2>No reports match</h2>
+          <p>@(Model.Reports.Count == 0 ? "You have not sent a report yet. Spotted something on your street?" : "Try a different search or switch back to all reports.")</p>
+          <a class="btn btn--primary" href="/resident/create-report">Report an issue</a>
+        </div>
+
+        <footer class="list-foot">
+          <p id="count-text">Showing @Model.Reports.Count of your @Model.Reports.Count reports</p>
+        </footer>
+      </main>

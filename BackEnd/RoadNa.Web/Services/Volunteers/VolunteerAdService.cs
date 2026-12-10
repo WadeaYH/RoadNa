@@ -1,0 +1,179 @@
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Notifications;
+
+namespace RoadNa.Web.Services.Volunteers;
+
+public sealed record NewAd(string Kind, string Title, string Place, DateTime StartsAt, int Spots, string? Details = null, DateTime? EndsAt = null, int? ReportId = null);
+
+/// <summary>
+/// Help a city asks for. Every city's ads are visible to residents of every city; the city that posted an ad
+/// accepts or declines the people who apply. Volunteering never involves money.
+/// </summary>
+public interface IVolunteerAdService
+{
+    Task<Result<VolunteerAd>> PostAsync(int managerId, NewAd request);
+    Task<List<VolunteerAd>> ListOpenAsync();
+    Task<Result> CloseAsync(int adId, int managerId);
+    Task<int> SpotsLeftAsync(int adId);
+    Task<Result<VolunteerApplication>> ApplyAsync(int userId, int adId, string? note);
+    Task<Result> AcceptAsync(int applicationId, int managerId);
+    Task<Result> DeclineAsync(int applicationId, int managerId);
+    Task<Result> WithdrawAsync(int applicationId, int userId);
+    Task<Result> RecordHoursAsync(int applicationId, int managerId, decimal hours);
+}
+
+public sealed class VolunteerAdService(
+    IVolunteerRepository ads,
+    IReportRepository reports,
+    IRepository<VolunteerApplication> applications,
+    IRepository<AppUser> users,
+    INotificationService notifications,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : IVolunteerAdService
+{
+    public async Task<Result<VolunteerAd>> PostAsync(int managerId, NewAd request)
+    {
+        var manager = await users.FindAsync(managerId);
+        if (manager is not { Role: Statuses.AppUserRole.Manager, MunicipalityId: int cityId }) return Result<VolunteerAd>.Fail("Only a city manager can post an ad.");
+
+        var title = request.Title.Trim();
+        var place = request.Place.Trim();
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (!Statuses.VolunteerAdKind.All.Contains(request.Kind)) return Result<VolunteerAd>.Fail("An ad asks for \"work\" or \"resources\".");
+        if (title.Length is < 5 or > 160) return Result<VolunteerAd>.Fail("The title must be 5 to 160 characters.");
+        if (place.Length is 0 or > 200) return Result<VolunteerAd>.Fail("Say where it is (up to 200 characters).");
+        if (request.Details is { Length: > 600 }) return Result<VolunteerAd>.Fail("The details are too long (up to 600 characters).");
+        if (request.Spots is < 1 or > 500) return Result<VolunteerAd>.Fail("Ask for 1 to 500 people.");
+        if (request.StartsAt <= now) return Result<VolunteerAd>.Fail("The start must be in the future.");
+        if (request.EndsAt is DateTime ends && ends < request.StartsAt) return Result<VolunteerAd>.Fail("The end cannot be before the start.");
+        if (request.ReportId is int reportId && (await reports.FindAsync(reportId))?.MunicipalityId != cityId) return Result<VolunteerAd>.Fail("That report does not belong to your city.");
+
+        var ad = new VolunteerAd
+        {
+            Code = await ads.NextCodeAsync(now.Year), MunicipalityId = cityId, PostedById = managerId, Kind = request.Kind,
+            Title = title, Details = request.Details?.Trim(), Place = place, StartsAt = request.StartsAt, EndsAt = request.EndsAt,
+            Spots = request.Spots, ReportId = request.ReportId, CreatedAt = now,
+        };
+        ads.Add(ad);
+        await unitOfWork.SaveChangesAsync();
+        return Result<VolunteerAd>.Ok(ad);
+    }
+
+    public Task<List<VolunteerAd>> ListOpenAsync() => ads.ListOpenAsync(clock.GetUtcNow().UtcDateTime);
+
+    public async Task<Result> CloseAsync(int adId, int managerId)
+    {
+        var (ad, error) = await LoadAdForManagerAsync(adId, managerId);
+        if (ad is null) return Result.Fail(error);
+        if (ad.ClosedAt is not null) return Result.Ok();
+        ad.ClosedAt = clock.GetUtcNow().UtcDateTime;
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<int> SpotsLeftAsync(int adId)
+    {
+        var places = await ads.GetPlacesAsync(adId);
+        return places is null ? 0 : Math.Max(0, places.Spots - places.Filled);
+    }
+
+    public async Task<Result<VolunteerApplication>> ApplyAsync(int userId, int adId, string? note)
+    {
+        var user = await users.FindAsync(userId);
+        var ad = await ads.FindAsync(adId);
+        if (user is null || ad is null) return Result<VolunteerApplication>.Fail("Ad not found.");
+        if (user.Role != Statuses.AppUserRole.Resident) return Result<VolunteerApplication>.Fail("Only residents can volunteer.");
+        // Available = the person signed the newest volunteer policy of their own city.
+        if (!user.VolunteerAvailable) return Result<VolunteerApplication>.Fail("Read and sign the volunteer policy first.");
+        if (ad.ClosedAt is not null || (ad.EndsAt ?? ad.StartsAt) < clock.GetUtcNow().UtcDateTime) return Result<VolunteerApplication>.Fail("This ad is closed.");
+        if (note is { Length: > 300 }) return Result<VolunteerApplication>.Fail("The note is too long (up to 300 characters).");
+        if (await applications.AnyAsync(a => a.AdId == adId && a.UserId == userId
+                && (a.Status == Statuses.VolunteerApplicationStatus.Pending || a.Status == Statuses.VolunteerApplicationStatus.Accepted)))
+            return Result<VolunteerApplication>.Fail("You already applied to this ad.");
+
+        var application = new VolunteerApplication
+        {
+            AdId = adId, UserId = userId, Note = note?.Trim(), Status = Statuses.VolunteerApplicationStatus.Pending, AppliedAt = clock.GetUtcNow().UtcDateTime,
+        };
+        applications.Add(application);
+        await unitOfWork.SaveChangesAsync();
+        return Result<VolunteerApplication>.Ok(application);
+    }
+
+    public async Task<Result> AcceptAsync(int applicationId, int managerId)
+    {
+        var (application, ad, error) = await LoadForManagerAsync(applicationId, managerId);
+        if (application is null || ad is null) return Result.Fail(error);
+        if (application.Status != Statuses.VolunteerApplicationStatus.Pending) return Result.Fail("This application was already answered.");
+        if (await SpotsLeftAsync(ad.Id) < 1) return Result.Fail("All places are taken.");
+
+        Decide(application, managerId, Statuses.VolunteerApplicationStatus.Accepted);
+        notifications.Send(application.UserId, null, NotificationKinds.VolunteerAnswer, $"You are in: {ad.Title} ({ad.Place}).");
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> DeclineAsync(int applicationId, int managerId)
+    {
+        var (application, ad, error) = await LoadForManagerAsync(applicationId, managerId);
+        if (application is null || ad is null) return Result.Fail(error);
+        if (application.Status != Statuses.VolunteerApplicationStatus.Pending) return Result.Fail("This application was already answered.");
+
+        Decide(application, managerId, Statuses.VolunteerApplicationStatus.Declined);
+        notifications.Send(application.UserId, null, NotificationKinds.VolunteerAnswer, $"Thank you for offering. We could not take you for: {ad.Title}.");
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> WithdrawAsync(int applicationId, int userId)
+    {
+        var application = await applications.FindAsync(applicationId);
+        if (application is null || application.UserId != userId) return Result.Fail("Application not found.");
+        if (application.Status is not (Statuses.VolunteerApplicationStatus.Pending or Statuses.VolunteerApplicationStatus.Accepted)) return Result.Fail("This application is already finished.");
+
+        application.Status = Statuses.VolunteerApplicationStatus.Withdrawn;
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> RecordHoursAsync(int applicationId, int managerId, decimal hours)
+    {
+        var (application, ad, error) = await LoadForManagerAsync(applicationId, managerId);
+        if (application is null || ad is null) return Result.Fail(error);
+        if (application.Status != Statuses.VolunteerApplicationStatus.Accepted) return Result.Fail("Only accepted volunteers have hours.");
+        if (ad.StartsAt > clock.GetUtcNow().UtcDateTime) return Result.Fail("The job has not started yet.");
+        if (hours is <= 0 or > 24) return Result.Fail("Hours must be more than 0 and at most 24.");
+
+        application.HoursGiven = hours;
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    private void Decide(VolunteerApplication application, int managerId, string status)
+    {
+        application.Status = status;
+        application.DecidedById = managerId;
+        application.DecidedAt = clock.GetUtcNow().UtcDateTime;
+    }
+
+    // Only the manager of the city that posted the ad may answer its applicants.
+    private async Task<(VolunteerAd? Ad, string Error)> LoadAdForManagerAsync(int adId, int managerId)
+    {
+        var manager = await users.FindAsync(managerId);
+        var ad = await ads.FindAsync(adId);
+        if (ad is null) return (null, "Ad not found.");
+        if (manager is not { Role: Statuses.AppUserRole.Manager } || manager.MunicipalityId != ad.MunicipalityId) return (null, "Only the manager of the city that posted the ad can do this.");
+        return (ad, "");
+    }
+
+    private async Task<(VolunteerApplication? Application, VolunteerAd? Ad, string Error)> LoadForManagerAsync(int applicationId, int managerId)
+    {
+        var application = await applications.FindAsync(applicationId);
+        if (application is null) return (null, null, "Application not found.");
+        var (ad, error) = await LoadAdForManagerAsync(application.AdId, managerId);
+        return ad is null ? (null, null, error) : (application, ad, "");
+    }
+}

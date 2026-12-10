@@ -20,9 +20,9 @@ Run `npm run check` (or `node tools/check.mjs`) to check screen structure, JavaS
 - `pages/<package>/<page>/` — one folder per page, grouped by who uses it. Each folder holds exactly three files named after the page, for example `pages/account/login/login.html`, `login.css` and `login.js`, plus `assets/` where a page has artwork.
   - `pages/public/` — landing, public-map, help
   - `pages/account/` — login, register, forgot-password, check-email, reset-password, password-updated
-  - `pages/resident/` — home, create-report, report-submitted, my-reports, report-details, notifications, profile, community, donations
+  - `pages/resident/` — home, create-report, report-submitted, my-reports, report-details, notifications, profile, community, volunteer
   - `pages/team/` — tasks, task
-  - `pages/admin/` — dashboard, ops-map, review-assign, check-work, community, sla-orders, heatmap, accounts, funding, archive
+  - `pages/admin/` — dashboard, ops-map, review-assign, check-work, community, sla-orders, heatmap, accounts, volunteers, finance, municipalities, archive
   - `pages/docs/` — database (ER diagram, schema diagram, tables and the SQL Server script, all drawn from `database-data.js`)
 - No inline CSS or JS: no `<style>` blocks, `style=""` attributes, inline `<script>` code or `on…=""` handlers. `npm run check` fails if any come back.
 - `archive/` — parked and old material, kept but not linked: the 3D city page, the landing page backups, old checkpoints and planning notes.
@@ -60,11 +60,13 @@ Mockup and wireframe variants share one page folder. The original ResetPasseord 
 | Report details | Resident | [pages/resident/report-details/](pages/resident/report-details/report-details.html) |
 | Notifications | Resident | [pages/resident/notifications/](pages/resident/notifications/notifications.html) |
 | Community votes | Resident | [pages/resident/community/](pages/resident/community/community.html) |
-| Donations | Resident | [pages/resident/donations/](pages/resident/donations/donations.html) |
+| Volunteer work | Resident | [pages/resident/volunteer/](pages/resident/volunteer/volunteer.html) |
 | Profile | Resident | [pages/resident/profile/](pages/resident/profile/profile.html) |
 | My tasks | Field team | [pages/team/tasks/](pages/team/tasks/tasks.html) |
 | Task page | Field team | [pages/team/task/](pages/team/task/task.html) |
 | Admin dashboard | Administration | [pages/admin/dashboard/](pages/admin/dashboard/dashboard.html) |
+| City mode (manager): the 3D city as dashboard and navigation, switched with Classic \| City in the sidebar | Administration | [pages/admin/city/](pages/admin/city/city.html) |
+| Live map (manager): dark 3D map, black buildings, 3D crew vans on real roads; send a crew, change its stops, decide escalations; Heat, Replay and Coverage switches; each municipality sees only its own crews and reports inside its boundary (sample data) | Administration | [pages/admin/live-map/](pages/admin/live-map/live-map.html) |
 | Operations map | Administration | [pages/admin/ops-map/](pages/admin/ops-map/ops-map.html) |
 | Review and assign | Administration | [pages/admin/review-assign/](pages/admin/review-assign/review-assign.html) |
 | Check work | Administration | [pages/admin/check-work/](pages/admin/check-work/check-work.html) |
@@ -72,8 +74,9 @@ Mockup and wireframe variants share one page folder. The original ResetPasseord 
 | SLA and work orders | Administration | [pages/admin/sla-orders/](pages/admin/sla-orders/sla-orders.html) |
 | Heatmap | Administration | [pages/admin/heatmap/](pages/admin/heatmap/heatmap.html) |
 | Accounts and teams | Administration (super admin) | [pages/admin/accounts/](pages/admin/accounts/accounts.html) |
-| Funding campaigns | Administration (manager) | [pages/admin/funding/](pages/admin/funding/funding.html) |
+| Volunteer work | Administration (manager) | [pages/admin/volunteers/](pages/admin/volunteers/volunteers.html) |
 | Finance | Administration (manager) | [pages/admin/finance/](pages/admin/finance/finance.html) |
+| Municipalities | Administration (super admin) | [pages/admin/municipalities/](pages/admin/municipalities/municipalities.html) |
 | Archive | Administration | [pages/admin/archive/](pages/admin/archive/archive.html) |
 
 ## Main flow in the preview
@@ -85,9 +88,11 @@ Mockup and wireframe variants share one page folder. The original ResetPasseord 
 5. **Check work:** a supervisor compares before and after photos, then approves or sends it back with a reason.
 6. **Community:** the municipality publishes a proposal with an end date; residents vote once (changeable until it closes); results show only after closing; the municipality posts its decision.
 7. **Operations map:** reviewers, supervisors and municipality heads see reports and teams on one map (role views are a preview). A simulated clock moves teams to their tasks and changes report statuses (Live); the time slider and Play replay the morning from 06:00. The 3D version of this view (`archive/city-world/index.html?view=ops`) still exists but is parked and not linked from any screen.
-8. **Donations (funding campaigns):** when a valid, non-critical repair has no budget, the reviewer requests funding with a cost estimate. The manager approves it with a target, the municipality's share and an end date (or declines). Residents give to that repair only (the last gift is capped at what is still needed). A funded report goes to the front of Review & assign. If a campaign falls short, the manager first covers the rest; if the municipality cannot, each donor chooses a refund or another open campaign within 14 days, and anyone who does not choose is refunded. After the repair, the ledger shows the real cost and any leftover goes back to the donors' choice. Critical repairs are never left waiting for donations.
+8. **Volunteer work (replaced donations on 2026-11-06):** a resident becomes available after reading the volunteer policy, ticking that they agree, and signing it with a pen on the screen (or typing their name). When the municipality publishes a new policy version, every volunteer signs again before helping. Municipalities post volunteer ads (work or resources) that residents of every city can see; a resident applies and the posting municipality accepts or declines. A resident can also offer free help on their own, either work support (time and skills) or resources support (something they lend); the offer goes to their home municipality, whose manager accepts it for an ad or a report, or declines it with a reason. Nothing involves money (`shared/volunteer-data.js`). The old donation screens are kept in `archive/removed-donations/`.
 
-9. **Finance and RoadNa AI (manager):** the Finance page shows spending by month against an even plan, budget by department with a December forecast, the average cost per fixed report, who paid for each campaign, what each repair cost, an AI summary and suggestions. On every manager screen a floating roundabout opens RoadNa AI, a chat that answers questions from the same sample data (`shared/finance-data.js`, `shared/ai-chat.js`). Nothing is sent anywhere; ASP.NET will connect a real model later. Only the manager opens funding campaigns; a reviewer can only suggest one.
+9. **Finance and RoadNa AI (manager):** the Finance page shows spending by month against an even plan, budget by department with a December forecast, the average cost per fixed report, what volunteer help was worth, what each repair cost, an AI summary and suggestions. On every manager screen a floating roundabout opens RoadNa AI, a chat that answers questions from the same sample data (`shared/finance-data.js`, `shared/ai-chat.js`). Nothing is sent anywhere; ASP.NET will connect a real model later.
+
+10. **Super admin and municipalities:** the super admin can open and change every screen. A switcher at the top of the sidebar picks the municipality to act as (Greater Irbid, Amman, Zarqa, Aqaba, Salt, Madaba; Jerash is still setting up), and a bar on each screen says which one. Every staff and field-team screen then shows that municipality's own sample data (`shared/tenants.js`): its places, people and report numbers replace Irbid's (rows drawn later too), map points move to its streets, and money, counts and dashboard figures use its scale. The Municipalities page lists them all on a map of Jordan.
 
 **Closing the gaps in the cycles.**
 - A resident can edit or withdraw a report until a reviewer picks it up.
@@ -97,7 +102,7 @@ Mockup and wireframe variants share one page folder. The original ResetPasseord 
 - Work sent back a second time is also escalated to the manager.
 - Supervisors can reassign a job to another team from SLA & orders.
 - Turning off a team leader or supervisor first asks who takes over.
-- A "go ahead" community decision links to creating the report or opening a funding campaign.
+- A "go ahead" community decision links to creating the report or posting a volunteer ad.
 
 ## Frontend behavior
 
@@ -122,7 +127,7 @@ Each role has its own sidebar, listing only its own step of the flow:
 | Reviewer | Review & assign, Operations map | |
 | Team leader / member | My tasks, task page (only the leader submits) | |
 | Supervisor | Check work, Operations map, Team tasks (view), SLA & orders (view, can escalate), Archive | Dashboard, Review & assign |
-| Manager | Dashboard (with Escalated to you), Operations map, SLA & orders, Heatmap, Community votes, Funding, Archive | Review & assign, Check work, team tasks, resident votes, resident donations |
+| Manager | Dashboard (with Escalated to you), City mode, Live map, Operations map, SLA & orders, Heatmap, Community votes, Volunteer work, Finance, Archive | Review & assign, Check work, team tasks, resident votes, residents' volunteer page |
 | Super admin | Accounts & teams | Every other staff screen, linked from Accounts & teams |
 
 **No-login navigation.**

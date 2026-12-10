@@ -44,7 +44,13 @@
         </span>
       </a>
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Toggle navigation menu"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
-      <nav class="site-nav" id="site-menu" aria-label="Primary"><a href="../../public/public-map/public-map.html">Public reports</a><a href="#how-it-works">How it works</a></nav>
+      <nav class="site-nav" id="site-menu" aria-label="Primary">
+        <a href="#about" data-spy="about">Why RoadNa</a>
+        <a href="#how-it-works" data-spy="how-it-works">How it works</a>
+        <a href="#voices" data-spy="voices">Community</a>
+        <a href="../../public/public-map/public-map.html">Public reports</a>
+        <span class="site-nav__lane" aria-hidden="true"></span>
+      </nav>
       <div class="site-actions">
         <a class="btn btn--ghost" href="../../account/login/login.html">Log in</a>
         <a class="btn btn--primary" href="../../resident/create-report/create-report.html"><img class="figma-icon" src="./assets/icon-19.svg" alt="">Report an issue</a>
@@ -139,17 +145,94 @@
 
     <section class="explore" id="explore" tabindex="-1" aria-labelledby="explore-title">
       <div class="container">
-        
-        <header class="city-locations__head" data-reveal><div><h2 id="explore-title">Where would you like to go?</h2></div><p>Report a problem, follow it, or see what is happening near you.</p></header>
-        <nav class="city-destinations" aria-label="Choose a RoadNa location">
-          <a class="city-destination" data-reveal data-reveal-delay="0" href="../../resident/create-report/create-report.html"><span class="city-destination__icon"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-add-circle"/></svg></span><span><strong>Report an issue</strong><small>Pin a problem on the map in four steps.</small></span><span class="city-destination__arrow" aria-hidden="true">↗</span></a>
-          <a class="city-destination" data-reveal data-reveal-delay="70" href="../../public/public-map/public-map.html"><span class="city-destination__icon"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-map"/></svg></span><span><strong>Explore reports</strong><small>See issues around the community.</small></span><span class="city-destination__arrow" aria-hidden="true">↗</span></a>
-          <a class="city-destination" data-reveal data-reveal-delay="140" href="../../resident/home/home.html"><span class="city-destination__icon"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-apartment"/></svg></span><span><strong>Resident area</strong><small>Your dashboard, reports and updates.</small></span><span class="city-destination__arrow" aria-hidden="true">↗</span></a>
-          <a class="city-destination" data-reveal data-reveal-delay="0" href="../../admin/dashboard/dashboard.html"><span class="city-destination__icon"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-account-balance"/></svg></span><span><strong>Municipality</strong><small>The operations dashboard for staff.</small></span><span class="city-destination__arrow" aria-hidden="true">↗</span></a>
-          <a class="city-destination" data-reveal data-reveal-delay="70" href="../../resident/report-details/report-details.html"><span class="city-destination__icon"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-campaign"/></svg></span><span><strong>Example report</strong><small>Follow one report from start to finish.</small></span><span class="city-destination__arrow" aria-hidden="true">↗</span></a>
-          <a class="city-destination" data-reveal data-reveal-delay="140" href="#how-it-works" data-info><span class="city-destination__icon"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-build"/></svg></span><span><strong>How RoadNa works</strong><small>From spotting a problem to the fix.</small></span><span class="city-destination__arrow" aria-hidden="true">↗</span></a>
+        <header class="explore__head" data-reveal>
+          <h2 id="explore-title">Where would you like to go?</h2>
+          <p>Pick a sign. Report a problem, follow it, or see what is happening near you.</p>
+        </header>
+        <nav class="deck" id="dest-deck" aria-label="Choose a RoadNa location">
+          <a class="sign sign--hero" href="../../resident/create-report/create-report.html">
+            <span class="sign__tab">Start here</span>
+            <span class="sign__icon"><svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-add-circle"/></svg></span>
+            <span class="sign__text"><strong>Report an issue</strong><small>Photo, pin, type, send. Four short steps from your phone.</small></span>
+            <span class="sign__art" aria-hidden="true">
+              <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMax meet" focusable="false">
+                <rect y="92" width="320" height="58" rx="4" fill="#0b4a50"/>
+                <path class="sign__dash" d="M-20 121H340" stroke="#f2a33a" stroke-width="4" stroke-dasharray="22 16"/>
+                <ellipse cx="168" cy="118" rx="40" ry="12" fill="#06363b"/>
+                <ellipse cx="170" cy="119" rx="26" ry="7" fill="#03272b"/>
+                <g class="sign__frame" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"><path d="M112 96v-10h12M224 96v-10h-12M112 136v10h12M224 136v10h-12"/></g>
+                <g class="sign__pin"><path d="M168 20c-11 0-20 8.8-20 19.8C148 55 168 74 168 74s20-19 20-34.2C188 28.8 179 20 168 20z" fill="#ffffff"/><circle cx="168" cy="39" r="7" fill="#f2a33a"/></g>
+              </svg>
+            </span>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--map" href="../../public/public-map/public-map.html">
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-map"/></svg></span>
+            <span class="sign__text"><strong>Explore reports</strong><small>See what neighbours reported across Irbid.</small></span>
+            <span class="sign__art" aria-hidden="true">
+              <svg viewBox="0 0 220 120" preserveAspectRatio="xMaxYMid meet" focusable="false">
+                <g stroke="#ffffff" stroke-opacity=".22" stroke-width="6" fill="none" stroke-linecap="round"><path d="M10 34H210M10 86H210M58 6V114M150 6V114"/><path d="M96 6l60 108" stroke-width="4"/></g>
+                <g class="sign__pins"><g><path d="M58 18c-6 0-11 4.8-11 10.9C47 37 58 48 58 48s11-11 11-19.1C69 22.8 64 18 58 18z" fill="#f2a33a"/><circle cx="58" cy="29" r="4" fill="#0b4a50"/></g><g><path d="M150 54c-6 0-11 4.8-11 10.9C139 73 150 84 150 84s11-11 11-19.1C161 58.8 156 54 150 54z" fill="#ffffff"/><circle cx="150" cy="65" r="4" fill="#0b4a50"/></g><g><path d="M112 2c-6 0-11 4.8-11 10.9C101 21 112 32 112 32s11-11 11-19.1C123 6.8 118 2 112 2z" fill="#ffb4a8"/><circle cx="112" cy="13" r="4" fill="#0b4a50"/></g></g>
+              </svg>
+            </span>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--teal" href="../../resident/home/home.html">
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-apartment"/></svg></span>
+            <span class="sign__text"><strong>Resident area</strong><small>Your reports, updates and votes.</small></span>
+            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-apartment"/></svg>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--ink" href="../../admin/dashboard/dashboard.html">
+            <span class="sign__tab">Staff</span>
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-account-balance"/></svg></span>
+            <span class="sign__text"><strong>Municipality</strong><small>The operations console for staff.</small></span>
+            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-account-balance"/></svg>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--info" href="../../resident/report-details/report-details.html">
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-campaign"/></svg></span>
+            <span class="sign__text"><strong>Example report</strong><small>Follow one pothole from the photo to the fix.</small></span>
+            <span class="sign__steps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--info" href="#how-it-works" data-info>
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-build"/></svg></span>
+            <span class="sign__text"><strong>How RoadNa works</strong><small>Who checks, who fixes, and how you hear back.</small></span>
+            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-build"/></svg>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
         </nav>
         <details class="story-transcript" id="story-transcript" data-reveal><summary>The city story in words</summary><ol><li><strong>Every city has a story.</strong> Every street, every neighbourhood, every voice matters.</li><li><strong>One small problem can affect an entire community.</strong> A teal car stops safely before a pothole on Al-Zaytoun Avenue, and the cars behind it queue up.</li><li><strong>See it. Report it.</strong> A neighbour photographs the pothole. A sample report attaches the photo, pins the location, names the category and sends it to the municipality.</li><li><strong>Get it fixed.</strong> A crew van leaves the depot, the road is patched and the report moves from Assigned to Resolved. Traffic flows again.</li><li><strong>Together, we make our city better.</strong> Explore RoadNa JO through the city landmarks, CityWorld, or the links above.</li></ol></details>
+      </div>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="container">
+        <header class="about__head" data-reveal>
+          <h2 class="t-h1" id="about-title">Why RoadNa exists</h2>
+          <p class="about__lead">In Irbid, a broken streetlight is reported by phone call, a WhatsApp group or a Facebook post. Nobody owns it, and nobody hears back. RoadNa gives every problem an owner, a deadline and a public record.</p>
+        </header>
+        <div class="about__road" data-reveal>
+          <div class="about__lane about__lane--before">
+            <h3 class="about__lane-title">Today</h3>
+            <ul>
+              <li>Calls and group chats that get lost</li>
+              <li>No one knows who is on it</li>
+              <li>You never hear if it was fixed</li>
+            </ul>
+          </div>
+          <span class="about__divider" aria-hidden="true"></span>
+          <div class="about__lane about__lane--after">
+            <h3 class="about__lane-title">With RoadNa</h3>
+            <ul>
+              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>One report with a photo and a pin</li>
+              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>A named team and a deadline</li>
+              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Before and after photos when it is done</li>
+            </ul>
+          </div>
+        </div>
+        <p class="about__note" data-reveal>Built with Greater Irbid Municipality in mind. Every report comes from a resident account, so the team can follow up and you always get an answer.</p>
       </div>
     </section>
 
@@ -384,7 +467,7 @@
     <span class="guide__bubble" id="guide-bubble" role="status">Ready? Tap to report an issue.</span>
     <span class="guide__pin" aria-hidden="true"><svg class="icon" width="26" height="26" focusable="false"><use href="#i-pin-drop"/></svg></span>
   </a>
-  <footer class="site-footer" id="about">
+  <footer class="site-footer">
     <div class="container">
       <div class="site-footer__grid">
         <div class="site-footer__brand">

@@ -1,0 +1,56 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Services.Auth;
+
+namespace RoadNa.Web.Data;
+
+/// <summary>
+/// The database. It is split into partial files so each group of tables has its own file:
+/// the sets live in Data/DbSets, the table mappings in Data/Configurations, the classes in Data/Entities.
+/// It is also the ASP.NET Identity store: accounts live in app_user and passkeys in user_passkey.
+/// </summary>
+public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ICurrentUser? currentUser = null)
+    : IdentityUserContext<AppUser, int>(options)
+{
+    // The city of the signed-in person. Seeders and other code that runs outside a request have none.
+    private int? CurrentMunicipalityId => currentUser?.MunicipalityId;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // RoadNa signs in with a password or a passkey only, so these three Identity tables are not created.
+        modelBuilder.Ignore<IdentityUserClaim<int>>();
+        modelBuilder.Ignore<IdentityUserLogin<int>>();
+        modelBuilder.Ignore<IdentityUserToken<int>>();
+
+        // Every IEntityTypeConfiguration in Data/Configurations is picked up automatically.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+        AddCityFilters(modelBuilder);
+    }
+
+    /// <summary>
+    /// A person who belongs to a city sees only that city's rows. The super admin (no city) and code that runs
+    /// without a signed-in person (seeders, the first sign-in) see everything.
+    /// Volunteer ads are left out on purpose: residents of every city can see them.
+    /// </summary>
+    private void AddCityFilters(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AppUser>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<Report>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<Department>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<Area>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<Depot>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<SlaTarget>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<Proposal>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VolunteerPolicy>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        // Teams, vehicles and work orders have no city column of their own: their city comes through the department or the report.
+        modelBuilder.Entity<Team>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<Vehicle>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<WorkOrder>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Report.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VolunteerOffer>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+    }
+}

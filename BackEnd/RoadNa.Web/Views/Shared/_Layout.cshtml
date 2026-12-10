@@ -1,0 +1,52 @@
+@*
+    The one base page for every screen: <head>, skip link, icon sprite, body.
+    The role layouts (_AdminLayout, _ResidentLayout, _TeamLayout, _AccountLayout, _PublicLayout, _MapLayout) sit on top of it.
+
+    A view sets what it needs in ViewData:
+      Title, Description, ThemeColor, BodyClass    the page head and <body class>
+      SkipTo, SkipText, SkipLink = false           the "skip to content" link (default: #main)
+      Icons = false                                leave out the SVG icon sprite
+    and fills the sections Styles (page CSS), Scripts (page JS) and AfterShell (dialogs and toasts after the page frame).
+*@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var showSkip = ViewData["SkipLink"] as bool? ?? true;
+    var showIcons = ViewData["Icons"] as bool? ?? true;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  @if (ViewData["ThemeColor"] is string themeColor)
+  {
+    <meta name="theme-color" content="@themeColor">
+  }
+  @if (ViewData["Description"] is string description)
+  {
+    <meta name="description" content="@description">
+  }
+  @if (User.Identity?.IsAuthenticated == true)
+  {
+    <meta name="roadna-role" content="@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value">
+    <meta name="roadna-csrf" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+  }
+  <title>@ViewData["Title"]</title>
+  <link rel="icon" type="image/svg+xml" href="/images/logo.svg">
+  <link rel="stylesheet" href="/css/base.css">
+  @await RenderSectionAsync("Styles", required: false)
+  @await RenderSectionAsync("Scripts", required: false)
+</head>
+<body class="@ViewData["BodyClass"]">
+  @if (showSkip)
+  {
+    <a class="skip-link" href="@(ViewData["SkipTo"] ?? "#main")">@(ViewData["SkipText"] ?? "Skip to main content")</a>
+  }
+  @if (showIcons)
+  {
+    @await Html.PartialAsync("_Icons")
+  }
+  @RenderBody()
+  @await RenderSectionAsync("AfterShell", required: false)
+</body>
+</html>

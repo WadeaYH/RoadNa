@@ -392,19 +392,109 @@
 /* Explore: CityWorld promotion and plain destinations */
 .explore { padding-block: 72px 40px; background: #fffdf8; border-top: 1px solid var(--line); scroll-margin-top: var(--header-h); }
 .explore:focus { outline: none; }
-.explore .city-locations__head { margin-top: 0; }
-.city-locations__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
-.city-locations__head h2 { font: 700 clamp(25px, 2.5vw, 34px)/1.2 var(--font-head); margin-top: 10px; letter-spacing: -.035em; }
-.city-locations__head > p { font-size: 13px; color: var(--muted); max-width: 28ch; }
-.city-destinations { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 28px; border-top: 1px solid var(--line); }
-.city-destination { display: flex; align-items: center; gap: 16px; padding: 22px 20px 22px 0; border-bottom: 1px solid var(--line); color: var(--text); }
-.city-destination:hover { text-decoration: none; }
-.city-destination__icon { flex-shrink: 0; width: 46px; height: 46px; display: grid; place-items: center; color: var(--teal-deep); background: #edf6f1; border-radius: 12px; transition: background .2s, transform .3s var(--ease-spring); }
-.city-destination strong { display: block; font: 700 16px/1.25 var(--font-head); }
-.city-destination small { display: block; font-size: 12px; line-height: 1.5; color: var(--muted); margin-top: 6px; }
-.city-destination__arrow { margin-left: auto; font-size: 20px; color: var(--teal); transition: transform .3s var(--ease-spring); }
-.city-destination:hover .city-destination__icon { background: #ddf5f0; transform: scale(1.06); }
-.city-destination:hover .city-destination__arrow { transform: translate(3px, -3px); }
+.explore__head { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.explore__head h2 { font: 700 clamp(28px, 2.8vw, 40px)/1.15 var(--font-head); letter-spacing: -.035em; text-wrap: balance; }
+.explore__head p { font-size: 16px; line-height: 1.55; color: var(--muted); }
+
+/* Destinations as a collection of road signs: one big "start here" sign, a map sign, two plates and two info signs */
+.deck { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "hero hero map map" "hero hero res mun" "ex ex how how"; gap: 16px; margin-top: 32px; }
+.deck > :nth-child(1) { grid-area: hero; }
+.deck > :nth-child(2) { grid-area: map; }
+.deck > :nth-child(3) { grid-area: res; }
+.deck > :nth-child(4) { grid-area: mun; }
+.deck > :nth-child(5) { grid-area: ex; }
+.deck > :nth-child(6) { grid-area: how; }
+.sign {
+  --sg-bg: #00626a; --sg-ink: #ffffff; --sg-sub: rgb(255 255 255 / 80%); --sg-rule: rgb(255 255 255 / 48%); --sg-chip: rgb(255 255 255 / 14%); --sg-go-bg: #ffffff; --sg-go-ink: #00626a;
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 14px; min-height: 184px; padding: 26px 26px 30px; overflow: hidden;
+  border-radius: 18px; background: var(--sg-bg); color: var(--sg-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 18px 34px -24px rgb(6 54 59 / 60%);
+  transition: transform .5s cubic-bezier(.34, 1.4, .64, 1), box-shadow .3s ease;
+}
+.sign:hover { text-decoration: none; transform: translateY(-6px) rotate(-.4deg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 28px 40px -22px rgb(6 54 59 / 55%); }
+.sign:active { transform: translateY(-2px) scale(.985); transition-duration: .12s; }
+.sign:focus-visible { outline: 3px solid #f2a33a; outline-offset: 3px; }
+.sign::before { content: ""; position: absolute; inset: 8px; z-index: -1; border: 2px solid var(--sg-rule); border-radius: 12px; pointer-events: none; }
+/* The amber lane under each sign lights up on hover */
+.sign::after { content: ""; position: absolute; left: 22px; right: 22px; bottom: 15px; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, #f2a33a 0 16px, transparent 16px 27px); transform: scaleX(0); transform-origin: left center; transition: transform .55s cubic-bezier(.32, .72, 0, 1); }
+.sign:hover::after, .sign:focus-visible::after { transform: none; }
+.sign__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--sg-chip); }
+.sign__text strong { display: block; font: 700 clamp(19px, 1.5vw, 22px)/1.2 var(--font-head); letter-spacing: -.02em; }
+.sign__text small { display: block; max-width: 32ch; margin-top: 6px; font-size: 14px; line-height: 1.45; color: var(--sg-sub); }
+.sign__go { position: absolute; top: 22px; right: 22px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--sg-go-bg); color: var(--sg-go-ink); transition: transform .4s cubic-bezier(.34, 1.56, .64, 1); }
+.sign:hover .sign__go { transform: translateX(4px); }
+.sign__tab { position: absolute; top: 29px; right: 70px; padding: 5px 9px; border-radius: 6px; background: #f2a33a; color: #1d2b2c; font: 700 11px/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; }
+.sign__mark { position: absolute; right: -14px; bottom: -22px; z-index: -1; width: 136px; height: 136px; fill: currentColor; opacity: .09; transform: rotate(-12deg); transition: transform .7s cubic-bezier(.34, 1.4, .64, 1), opacity .3s; }
+.sign:hover .sign__mark { opacity: .14; transform: rotate(-3deg) scale(1.06); }
+
+.sign--hero { min-height: 400px; background: radial-gradient(120% 70% at 0% 0%, #0b7c85 0%, rgb(11 124 133 / 0%) 60%), #00626a; }
+.sign--hero .sign__text strong { font-size: clamp(26px, 2.4vw, 34px); letter-spacing: -.03em; }
+.sign--hero .sign__text small { font-size: 15px; }
+.sign__art { display: block; margin: auto -26px -30px; }
+.sign__art svg { display: block; width: 100%; height: auto; }
+.sign__pin { transform-box: fill-box; transform-origin: 50% 100%; }
+.sign__frame { transform-box: fill-box; transform-origin: center; }
+.sign--map { --sg-bg: #0e7c86; --sg-go-ink: #0e7c86; }
+.sign--map .sign__text { max-width: 52%; }
+.sign--map .sign__art { position: absolute; right: 18px; bottom: 18px; width: 46%; margin: 0; z-index: -1; }
+.sign__pins > g { transform-box: fill-box; transform-origin: 50% 100%; }
+.sign--ink { --sg-bg: #12302f; --sg-chip: rgb(255 255 255 / 10%); --sg-go-bg: #f2a33a; --sg-go-ink: #12302f; --sg-rule: rgb(255 255 255 / 30%); }
+.sign--ink .sign__tab { right: 70px; background: #e9efed; }
+.sign--info { --sg-bg: #e8f3f0; --sg-ink: #0d3f43; --sg-sub: #4a6765; --sg-rule: rgb(0 98 106 / 24%); --sg-chip: #ffffff; --sg-go-bg: #00626a; --sg-go-ink: #ffffff; box-shadow: inset 0 0 0 1px rgb(0 98 106 / 10%), 0 18px 34px -28px rgb(6 54 59 / 50%); }
+.sign--info .sign__icon { color: #00626a; }
+/* Example report: three status segments that fill on hover */
+.sign__steps { display: flex; gap: 6px; width: min(220px, 70%); margin-top: auto; }
+.sign__steps i { position: relative; flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: rgb(0 98 106 / 16%); }
+.sign__steps i::after { content: ""; position: absolute; inset: 0; background: #00626a; transform: scaleX(0); transform-origin: left center; transition: transform .45s cubic-bezier(.32, .72, 0, 1); }
+.sign__steps i:first-child::after { transform: none; }
+.sign:hover .sign__steps i::after { transform: none; }
+.sign:hover .sign__steps i:nth-child(2)::after { transition-delay: .15s; }
+.sign:hover .sign__steps i:nth-child(3)::after { transition-delay: .3s; background: #2f7a4b; }
+
+/* Dealt like a deck when the section first comes into view (landing.js sets --dx, --dy, --r, --i) */
+.deck.is-stacked > .sign { z-index: calc(10 - var(--i, 0)); transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--r, 0deg)) scale(.55); }
+.deck.is-dealing > .sign { transition: transform 1s cubic-bezier(.3, 1.22, .4, 1) calc(var(--i, 0) * 85ms), box-shadow .3s ease; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sign__pin { animation: sign-bob 2.8s ease-in-out infinite; }
+  .sign__dash { animation: sign-dash 1.8s linear infinite; }
+  .sign--hero:hover .sign__frame { animation: sign-focus .6s cubic-bezier(.34, 1.56, .64, 1); }
+  .sign--map:hover .sign__pins > g { animation: sign-hop .55s cubic-bezier(.34, 1.56, .64, 1); }
+  .sign--map:hover .sign__pins > g:nth-child(2) { animation-delay: .08s; }
+  .sign--map:hover .sign__pins > g:nth-child(3) { animation-delay: .16s; }
+}
+@keyframes sign-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-7px); } }
+@keyframes sign-dash { to { transform: translateX(-38px); } }
+@keyframes sign-focus { 0% { transform: scale(1.12); opacity: .4; } 100% { transform: none; opacity: 1; } }
+@keyframes sign-hop { 40% { transform: translateY(-10px); } }
+
+/* Why RoadNa: today versus with RoadNa, as two lanes of one road */
+.about { padding-block: clamp(4rem, 3rem + 4vw, 6rem); background: #f2f8f6; border-top: 1px solid var(--line); scroll-margin-top: var(--header-h); }
+.about__head { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+.about__lead { max-width: 62ch; font-size: 18px; line-height: 1.6; color: var(--muted); }
+.about__road { position: relative; margin-top: 40px; padding: 14px 32px; border-radius: 20px; background: #2f3a3d; color: #e9efed; box-shadow: 0 24px 44px -30px rgb(6 40 44 / 70%); }
+.about__road::before { content: ""; position: absolute; inset: 9px 0; border-block: 2px solid rgb(233 229 210 / 50%); pointer-events: none; }
+.about__lane { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 24px; padding-block: 26px; }
+.about__lane-title { font: 700 13px/1.2 var(--font-head); letter-spacing: .06em; text-transform: uppercase; color: #9fb1ae; }
+.about__lane--after .about__lane-title { color: #f2a33a; }
+.about__lane ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.about__lane li { display: flex; align-items: baseline; gap: 10px; font-size: 15px; line-height: 1.45; }
+.about__lane--before li { color: #a9bab7; }
+.about__lane--after li { color: #ffffff; font-weight: 600; }
+.about__lane--after .icon { flex: none; color: #f2a33a; }
+.about__divider { position: relative; display: block; height: 4px; overflow: hidden; }
+.about__divider::before { content: ""; position: absolute; inset: 0 -44px 0 0; background: repeating-linear-gradient(90deg, #e9e5d2 0 26px, transparent 26px 44px); opacity: .8; }
+.about__note { max-width: 70ch; margin-top: 20px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .about__divider::before { animation: lane-run 1.6s linear infinite; }
+}
+@keyframes lane-run { to { transform: translateX(-44px); } }
+
+/* Guest navigation: an amber lane slides under the section you are reading (landing.js) */
+.page-landing .site-nav { position: relative; }
+.page-landing .site-nav a.is-active { color: var(--teal-deep); }
+.site-nav__lane { position: absolute; left: 0; bottom: -2px; width: var(--w, 0px); height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, #f2a33a 0 8px, transparent 8px 13px); opacity: 0; transform: translateX(var(--x, 0px)); pointer-events: none; transition: transform .5s cubic-bezier(.34, 1.3, .64, 1), width .4s cubic-bezier(.32, .72, 0, 1), opacity .25s ease; }
+.site-nav.has-lane .site-nav__lane { opacity: 1; }
 .story-transcript { margin-top: 28px; color: var(--muted); font-size: 13px; }
 .story-transcript summary { cursor: pointer; color: var(--teal-deep); padding-block: 12px; font-weight: 600; }
 .story-transcript ol { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 40px; padding-block: 18px; }
@@ -425,7 +515,10 @@
 @media (max-width: 1100px) {
   .story.is-ready .story__copy { width: min(46vw, 480px); }
   .report { width: 280px; }
-  .city-destinations { grid-template-columns: repeat(2, 1fr); }
+  .deck { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "hero hero" "map map" "res mun" "ex how"; }
+  .sign--hero { min-height: 300px; }
+  .sign--hero .sign__art { position: absolute; right: 0; bottom: 0; z-index: -1; width: min(56%, 420px); margin: 0; }
+  .about__lane { grid-template-columns: 1fr; gap: 14px; }
 }
 @media (max-width: 899px) {
   .story.is-ready .story__copy { left: 20px; right: 20px; width: auto; top: 18px; bottom: auto; }
@@ -449,9 +542,8 @@
   .story.is-ready .story__copy { top: 58px; }
   .story.is-scrolly .story__stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #087f80 calc(var(--p, 0) * 100%), transparent 0); z-index: 6; }
   .explore { padding-block: 44px 28px; }
-  .city-locations__head { display: block; }
-  .city-locations__head > p { margin-top: 12px; max-width: none; }
-  .city-destinations { grid-template-columns: 1fr; }
+  .site-nav__lane { display: none; }
+  .page-landing .site-nav a.is-active { box-shadow: inset 3px 0 0 #f2a33a; padding-left: 12px; }
   .story-transcript ol { grid-template-columns: 1fr; }
 }
 @media (max-width: 899px) and (max-height: 700px) { .story.is-ready .chapter__text { display: none; } }
@@ -594,3 +686,15 @@
 
 /* Sample values that used to sit in style attributes */
 .u-pos-50 { --pos: 50%; }
+
+/* Phones: one sign per row, the two lanes stack */
+@media (max-width: 640px) {
+  .deck { grid-template-columns: 1fr; grid-template-areas: "hero" "map" "res" "mun" "ex" "how"; gap: 14px; }
+  .sign { min-height: 168px; padding: 22px 22px 28px; }
+  .sign--hero { min-height: 320px; }
+  .sign--hero .sign__art { position: static; z-index: auto; width: auto; margin: auto -22px -28px; }
+  .sign--map .sign__text { max-width: 60%; }
+  .sign--map .sign__art { width: 42%; opacity: .8; }
+  .about__road { padding: 8px 20px; }
+  .about__lane ul { grid-template-columns: 1fr; gap: 12px; }
+}

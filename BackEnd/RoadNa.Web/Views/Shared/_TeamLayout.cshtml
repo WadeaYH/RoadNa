@@ -1,0 +1,18 @@
+@* Field team screens (phone first). Each page draws its own top bar and lists /css/team.css itself (it must come after the map CSS on the task page). *@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@section Styles {
+  <link rel="stylesheet" href="/css/app.css">
+  @await RenderSectionAsync("Styles", required: false)
+}
+@section Scripts {
+  <script src="/js/ui.js" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
+  <script src="/js/access.js"></script>
+  <script src="/js/tenants.js"></script>
+}
+@section AfterShell {
+  @await RenderSectionAsync("AfterShell", required: false)
+}
+@RenderBody()

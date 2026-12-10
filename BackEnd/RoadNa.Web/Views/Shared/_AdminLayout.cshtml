@@ -1,0 +1,23 @@
+@* Staff screens (reviewer, supervisor, manager, super admin): sidebar on the left, the page in app-main. *@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@section Styles {
+  <link rel="stylesheet" href="/css/app.css">
+  @await RenderSectionAsync("Styles", required: false)
+}
+@section Scripts {
+  <script src="/js/ui.js" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
+  <script src="/js/access.js"></script>
+  <script src="/js/tenants.js"></script>
+}
+@section AfterShell {
+  @await RenderSectionAsync("AfterShell", required: false)
+}
+<div class="app-shell app-shell--admin">
+  @await Html.PartialAsync("Sidebars/_AdminSidebar")
+  <div class="app-main">
+    @RenderBody()
+  </div>
+</div>

@@ -1,0 +1,491 @@
+@{
+    ViewData["ThemeColor"] = "#fafaf6";
+    ViewData["Title"] = "RoadNa JO | See it. Report it. Get it fixed.";
+    ViewData["Description"] = "RoadNa JO connects residents with municipal public works. Report potholes, streetlights, drainage and other infrastructure problems and track every fix.";
+    ViewData["BodyClass"] = "page-landing page-story";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/public/landing.css">
+}
+@section Scripts {
+    <script type="module" src="/js/public/landing.js"></script>
+}
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
+        <span class="brand__text">
+          <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
+          <span class="brand__tag">Municipal portal</span>
+        </span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Toggle navigation menu"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
+      <nav class="site-nav" id="site-menu" aria-label="Primary">
+        <a href="#about" data-spy="about">Why RoadNa</a>
+        <a href="#how-it-works" data-spy="how-it-works">How it works</a>
+        <a href="#voices" data-spy="voices">Community</a>
+        <a href="/public/public-map">Public reports</a>
+        <span class="site-nav__lane" aria-hidden="true"></span>
+      </nav>
+      <div class="site-actions">
+        <a class="btn btn--ghost" href="/account/login">Log in</a>
+        <a class="btn btn--primary" href="/resident/create-report"><img class="figma-icon" src="/images/public/landing/icon-19.svg" alt="">Report an issue</a>
+      </div>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress"></span></div>
+  </header>
+  <main id="main">
+    <section class="story" id="story" aria-label="The RoadNa story, from a pothole to a repaired street">
+      <div class="story__stage" id="story-stage" data-chapter="0">
+        <canvas class="story__canvas" id="story-canvas" aria-hidden="true"></canvas>
+        <div class="story__layer" id="story-layer"></div>
+        <div class="story__veil" aria-hidden="true"></div>
+        <div class="story__bars" aria-hidden="true"><span></span><span></span></div>
+        <div class="story__fallback" id="story-fallback">
+          <img src="/images/public/landing/city/cityworld-overview.jpg" alt="The RoadNa miniature city: limestone buildings, roads, a park and municipal landmarks." width="1200" height="900">
+          <p id="story-status" role="status" hidden>Preparing the miniature city…</p>
+          <noscript><p>The animated city needs JavaScript. The full story and every destination are below.</p></noscript>
+        </div>
+
+        <div class="story__copy" id="story-copy">
+          <article class="chapter" data-chapter="0" id="chapter-1">
+            <p class="chapter__eyebrow">A place we share</p>
+            <h1 class="chapter__title" data-split>Every city has a story.</h1>
+            <p class="chapter__text" data-split>Every street, every neighbourhood, every voice matters.</p>
+            <div class="chapter__actions">
+              <a class="btn btn--primary btn--lg" href="/resident/create-report">Report an issue <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+              <a class="chapter__link" href="#explore" data-skip>Skip the story</a>
+            </div>
+          </article>
+          <article class="chapter" data-chapter="1" id="chapter-2">
+            <p class="chapter__eyebrow">The unexpected</p>
+            <h2 class="chapter__title" data-split>One small problem can affect an entire community.</h2>
+            <p class="chapter__text" data-split>A pothole on Al-Zaytoun Avenue. One car stops. Then the next. Then the next.</p>
+          </article>
+          <article class="chapter" data-chapter="2" id="chapter-3">
+            <p class="chapter__eyebrow">Make it visible</p>
+            <h2 class="chapter__title" data-split>See it. Report it.</h2>
+            <p class="chapter__text" data-split>A neighbour takes a photo. RoadNa pins the place and sends it to the team that can fix it.</p>
+          </article>
+          <article class="chapter" data-chapter="3" id="chapter-4">
+            <p class="chapter__eyebrow">Close the loop</p>
+            <h2 class="chapter__title" data-split>Get it fixed.</h2>
+            <p class="chapter__text" data-split>A crew rolls out from the depot, patches the road, and everyone can follow every step.</p>
+          </article>
+          <article class="chapter" data-chapter="4" id="chapter-5">
+            <p class="chapter__eyebrow">A city we care for</p>
+            <h2 class="chapter__title" data-split>Together, we make our city better.</h2>
+            <p class="chapter__text" data-split>Report a problem, follow every step, and see it fixed.</p>
+            <div class="chapter__actions">
+              <a class="btn btn--primary btn--lg" href="/resident/create-report">Report an issue <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+              <a class="btn btn--ghost" href="/public/public-map">Public reports</a>
+            </div>
+            <p class="chapter__hint">Or choose a landmark in the city.</p>
+          </article>
+        </div>
+
+        <aside class="report" id="story-report" aria-hidden="true">
+          <header class="report__head"><span class="report__app"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span><span class="report__status" id="report-status" data-step="0">Received</span></header>
+          <div class="report__photo"><svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice"><rect width="220" height="96" fill="#3d474c"/><path d="M0 70h220" stroke="#efe9d8" stroke-width="3" stroke-dasharray="16 12"/><path d="M58 40c-6-14 22-24 52-21 26 3 50 6 58 18 8 13-2 27-26 30-24 3-52-2-68-8-8-3-12-10-16-19z" fill="#1d2428"/><path d="M76 42c-3-9 15-15 34-13 18 2 33 5 38 13 4 8-2 16-18 18-17 2-36-1-46-6-5-2-7-7-8-12z" fill="#11171a"/><circle cx="196" cy="18" r="10" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M190 18h12M196 12v12" stroke="#fff" stroke-width="2.5"/></svg><span>Photo</span></div>
+          <ol class="report__lines">
+            <li data-at="0.455"><span class="report__tick"></span>Photo attached</li>
+            <li data-at="0.475"><span class="report__tick"></span>Al-Zaytoun Avenue · location pinned</li>
+            <li data-at="0.495"><span class="report__tick"></span>Pothole · road damage</li>
+            <li data-at="0.52"><span class="report__tick"></span>Sent to the municipality</li>
+          </ol>
+          <ol class="report__track" aria-hidden="true"><li>Received</li><li>In progress</li><li>Fixed</li></ol>
+          <small>Sample report · an illustration of the flow</small>
+        </aside>
+
+        <nav class="story__labels" id="story-labels" aria-label="City landmarks" hidden>
+          <a class="story-label" href="/resident/create-report" data-landmark="kiosk"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
+          <a class="story-label" href="/public/public-map" data-landmark="map"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-map--alt"/></svg>Explore reports</a>
+          <a class="story-label" href="/resident/home" data-landmark="home"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-apartment"/></svg>Resident area</a>
+          <a class="story-label" href="/account/login" data-landmark="hall"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-account-balance"/></svg>Municipality</a>
+          <a class="story-label" href="/resident/report-details" data-landmark="community"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-campaign"/></svg>Community report</a>
+          <a class="story-label" href="#how-it-works" data-landmark="pavilion"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-build"/></svg>How RoadNa works</a>
+        </nav>
+
+        <nav class="story__rail" id="story-rail" aria-label="Story chapters">
+          <span class="story__rail-track" aria-hidden="true"><span id="story-rail-fill"></span></span>
+          <a href="#chapter-1" data-goto="0"><i></i><span>Welcome</span></a>
+          <a href="#chapter-2" data-goto="0.3"><i></i><span>The problem</span></a>
+          <a href="#chapter-3" data-goto="0.5"><i></i><span>Report</span></a>
+          <a href="#chapter-4" data-goto="0.68"><i></i><span>The fix</span></a>
+          <a href="#chapter-5" data-goto="1"><i></i><span>Explore</span></a>
+        </nav>
+        <a class="story__skip" href="#explore" data-skip>Skip intro <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+        <div class="story__transition" id="story-transition" aria-hidden="true"><span>Taking you there…</span></div>
+      </div>
+    </section>
+
+    <section class="explore" id="explore" tabindex="-1" aria-labelledby="explore-title">
+      <div class="container">
+        <header class="explore__head" data-reveal>
+          <h2 id="explore-title">Where would you like to go?</h2>
+          <p>Pick a sign. Report a problem, follow it, or see what is happening near you.</p>
+        </header>
+        <nav class="deck" id="dest-deck" aria-label="Choose a RoadNa location">
+          <a class="sign sign--hero" href="/resident/create-report">
+            <span class="sign__tab">Start here</span>
+            <span class="sign__icon"><svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-add-circle--alt"/></svg></span>
+            <span class="sign__text"><strong>Report an issue</strong><small>Photo, pin, type, send. Four short steps from your phone.</small></span>
+            <span class="sign__art" aria-hidden="true">
+              <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMax meet" focusable="false">
+                <rect y="92" width="320" height="58" rx="4" fill="#0b4a50"/>
+                <path class="sign__dash" d="M-20 121H340" stroke="#f2a33a" stroke-width="4" stroke-dasharray="22 16"/>
+                <ellipse cx="168" cy="118" rx="40" ry="12" fill="#06363b"/>
+                <ellipse cx="170" cy="119" rx="26" ry="7" fill="#03272b"/>
+                <g class="sign__frame" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"><path d="M112 96v-10h12M224 96v-10h-12M112 136v10h12M224 136v10h-12"/></g>
+                <g class="sign__pin"><path d="M168 20c-11 0-20 8.8-20 19.8C148 55 168 74 168 74s20-19 20-34.2C188 28.8 179 20 168 20z" fill="#ffffff"/><circle cx="168" cy="39" r="7" fill="#f2a33a"/></g>
+              </svg>
+            </span>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--map" href="/public/public-map">
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-map--alt"/></svg></span>
+            <span class="sign__text"><strong>Explore reports</strong><small>See what neighbours reported across Irbid.</small></span>
+            <span class="sign__art" aria-hidden="true">
+              <svg viewBox="0 0 220 120" preserveAspectRatio="xMaxYMid meet" focusable="false">
+                <g stroke="#ffffff" stroke-opacity=".22" stroke-width="6" fill="none" stroke-linecap="round"><path d="M10 34H210M10 86H210M58 6V114M150 6V114"/><path d="M96 6l60 108" stroke-width="4"/></g>
+                <g class="sign__pins"><g><path d="M58 18c-6 0-11 4.8-11 10.9C47 37 58 48 58 48s11-11 11-19.1C69 22.8 64 18 58 18z" fill="#f2a33a"/><circle cx="58" cy="29" r="4" fill="#0b4a50"/></g><g><path d="M150 54c-6 0-11 4.8-11 10.9C139 73 150 84 150 84s11-11 11-19.1C161 58.8 156 54 150 54z" fill="#ffffff"/><circle cx="150" cy="65" r="4" fill="#0b4a50"/></g><g><path d="M112 2c-6 0-11 4.8-11 10.9C101 21 112 32 112 32s11-11 11-19.1C123 6.8 118 2 112 2z" fill="#ffb4a8"/><circle cx="112" cy="13" r="4" fill="#0b4a50"/></g></g>
+              </svg>
+            </span>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--teal" href="/resident/home">
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-apartment"/></svg></span>
+            <span class="sign__text"><strong>Resident area</strong><small>Your reports, updates and votes.</small></span>
+            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-apartment"/></svg>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--ink" href="/admin/dashboard">
+            <span class="sign__tab">Staff</span>
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-account-balance"/></svg></span>
+            <span class="sign__text"><strong>Municipality</strong><small>The operations console for staff.</small></span>
+            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-account-balance"/></svg>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--info" href="/resident/report-details">
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-campaign"/></svg></span>
+            <span class="sign__text"><strong>Example report</strong><small>Follow one pothole from the photo to the fix.</small></span>
+            <span class="sign__steps" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+          <a class="sign sign--info" href="#how-it-works" data-info>
+            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-build"/></svg></span>
+            <span class="sign__text"><strong>How RoadNa works</strong><small>Who checks, who fixes, and how you hear back.</small></span>
+            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-build"/></svg>
+            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
+          </a>
+        </nav>
+        <details class="story-transcript" id="story-transcript" data-reveal><summary>The city story in words</summary><ol><li><strong>Every city has a story.</strong> Every street, every neighbourhood, every voice matters.</li><li><strong>One small problem can affect an entire community.</strong> A teal car stops safely before a pothole on Al-Zaytoun Avenue, and the cars behind it queue up.</li><li><strong>See it. Report it.</strong> A neighbour photographs the pothole. A sample report attaches the photo, pins the location, names the category and sends it to the municipality.</li><li><strong>Get it fixed.</strong> A crew van leaves the depot, the road is patched and the report moves from Assigned to Resolved. Traffic flows again.</li><li><strong>Together, we make our city better.</strong> Explore RoadNa JO through the city landmarks, CityWorld, or the links above.</li></ol></details>
+      </div>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="container">
+        <header class="about__head" data-reveal>
+          <h2 class="t-h1" id="about-title">Why RoadNa exists</h2>
+          <p class="about__lead">In Irbid, a broken streetlight is reported by phone call, a WhatsApp group or a Facebook post. Nobody owns it, and nobody hears back. RoadNa gives every problem an owner, a deadline and a public record.</p>
+        </header>
+        <div class="about__road" data-reveal>
+          <div class="about__lane about__lane--before">
+            <h3 class="about__lane-title">Today</h3>
+            <ul>
+              <li>Calls and group chats that get lost</li>
+              <li>No one knows who is on it</li>
+              <li>You never hear if it was fixed</li>
+            </ul>
+          </div>
+          <span class="about__divider" aria-hidden="true"></span>
+          <div class="about__lane about__lane--after">
+            <h3 class="about__lane-title">With RoadNa</h3>
+            <ul>
+              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>One report with a photo and a pin</li>
+              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>A named team and a deadline</li>
+              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Before and after photos when it is done</li>
+            </ul>
+          </div>
+        </div>
+        <p class="about__note" data-reveal>Built with Greater Irbid Municipality in mind. Every report comes from a resident account, so the team can follow up and you always get an answer.</p>
+      </div>
+    </section>
+
+    <dialog class="city-info" id="city-info" aria-labelledby="city-info-title"><div class="city-info__head"><h2 id="city-info-title">A direct line to a safer street.</h2><form method="dialog"><button class="icon-btn" aria-label="Close explanation">×</button></form></div><ol><li><span>01</span><div><h3>Spot a problem.</h3><p>A pothole, a broken streetlight, or a hazard that needs attention.</p></div></li><li><span>02</span><div><h3>Report its location.</h3><p>Use the account flow to preview adding details and photos.</p></div></li><li><span>03</span><div><h3>Follow the repair progress.</h3><p>Explore the report timeline and see how municipal teams coordinate.</p></div></li></ol><a class="btn btn--primary" href="/resident/create-report">Report an issue</a><p class="city-info__note">This is a frontend preview. Reports and municipal activity are examples.</p></dialog>
+    <section class="how" id="how-it-works" aria-labelledby="how-title">
+      <div class="container">
+        <div class="how__grid">
+          <header class="how__head" data-reveal>
+            
+            <h2 class="t-h1" id="how-title">How RoadNa JO Works</h2>
+            <p class="how__sub">A direct line from what residents see on the street to the crew that fixes it, with every step on the record.</p>
+          </header>
+
+          <ol class="steps">
+            <li class="step" data-reveal>
+              <span class="step__num" aria-hidden="true">01</span>
+              <span class="step__icon"><img class="figma-icon" src="/images/public/landing/icon-0.svg" alt=""></span>
+              <div><h3 class="t-h3">Report in seconds</h3><p>Take a photo, pin the place on the map and pick a category.</p></div>
+            </li>
+            <li class="step" data-reveal data-reveal-delay="90">
+              <span class="step__num" aria-hidden="true">02</span>
+              <span class="step__icon"><img class="figma-icon" src="/images/public/landing/icon-1.svg" alt=""></span>
+              <div><h3 class="t-h3">Sent to the right team</h3><p>RoadNa suggests the category and priority, and your municipality sends a maintenance team.</p></div>
+            </li>
+            <li class="step" data-reveal data-reveal-delay="180">
+              <span class="step__num" aria-hidden="true">03</span>
+              <span class="step__icon"><img class="figma-icon" src="/images/public/landing/icon-2.svg" alt=""></span>
+              <div><h3 class="t-h3">Follow it until it is fixed</h3><p>See every update. A supervisor checks the before and after photos before a report is marked Fixed.</p></div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="lifecycle-bar" data-reveal>
+          <h3 class="lifecycle-bar__title">What you will see</h3>
+          <ol class="lifecycle">
+            <li><span class="lifecycle__num lifecycle__num--1">1</span><span><strong>Received</strong><small>Photo, place and category</small></span></li>
+            <li><span class="lifecycle__num lifecycle__num--3">2</span><span><strong>In progress</strong><small>A team is on it</small></span></li>
+            <li><span class="lifecycle__num lifecycle__num--4">3</span><span><strong>Fixed</strong><small>Checked by a supervisor</small></span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="impact" id="impact" aria-labelledby="impact-title">
+      <div class="container">
+        <header class="impact__head" data-reveal>
+          <p class="t-eyebrow">Sample figures</p>
+          <h2 class="t-h1" id="impact-title">Streets are getting fixed</h2>
+          <p class="impact__sub">A preview of the numbers every resident will be able to see for their own municipality.</p>
+        </header>
+        <ul class="impact__stats">
+          <li class="impact__stat" data-reveal>
+            <p class="impact__num"><span data-count="1284">1,284</span></p>
+            <p class="impact__label">Reports fixed this year</p>
+          </li>
+          <li class="impact__stat" data-reveal data-reveal-delay="80">
+            <p class="impact__num"><span data-count="3.2" data-decimals="1">3.2</span> <small>days</small></p>
+            <p class="impact__label">Average time to fix</p>
+          </li>
+          <li class="impact__stat" data-reveal data-reveal-delay="160">
+            <p class="impact__num"><span data-count="92">92</span><small>%</small></p>
+            <p class="impact__label">Of fixes rated 4 stars or more</p>
+          </li>
+          <li class="impact__stat" data-reveal data-reveal-delay="240">
+            <p class="impact__num"><span data-count="18400">18,400</span></p>
+            <p class="impact__label">Neighbours who voted</p>
+          </li>
+        </ul>
+      </div>
+      <div class="ticker" role="region" aria-label="Recently fixed, sample activity">
+        <ul class="ticker__track">
+          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Damaged curb ramp · Al-Hashemi St · 3 days ago</li>
+          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Blocked storm drain · Irbid Camp · 2 days ago</li>
+          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Speed limit sign replaced · Emaar Irbid Park · Yesterday</li>
+          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Cracked sidewalk slab · Yarmouk University · 4 days ago</li>
+          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Street lamp replaced · Bayt Ras · 5 days ago</li>
+          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Damaged curb ramp · Al-Hashemi St · 3 days ago</li>
+          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Blocked storm drain · Irbid Camp · 2 days ago</li>
+          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Speed limit sign replaced · Emaar Irbid Park · Yesterday</li>
+          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Cracked sidewalk slab · Yarmouk University · 4 days ago</li>
+          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Street lamp replaced · Bayt Ras · 5 days ago</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="ba" id="before-after" aria-labelledby="ba-title">
+      <div class="container ba__grid">
+        <header class="ba__copy" data-reveal>
+          
+          <h2 class="t-h1" id="ba-title">See the difference</h2>
+          <p class="ba__sub">The maintenance team uploads before and after photos, and a supervisor checks them before a report is marked Fixed. Drag the line to compare.</p>
+          <ul class="ba__points">
+            <li>Photos taken at the same spot</li>
+            <li>Checked by a supervisor</li>
+            <li>You are told when it is fixed</li>
+          </ul>
+        </header>
+        <figure class="ba__frame u-pos-50" id="ba" data-reveal>
+          <svg class="ba__img" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Before: a deep pothole in the road next to a pedestrian crossing">
+            <rect width="640" height="360" fill="#4b4f55"/>
+            <g opacity=".5" fill="#5d6269"><circle cx="70" cy="60" r="3"/><circle cx="210" cy="300" r="4"/><circle cx="480" cy="90" r="3"/><circle cx="560" cy="270" r="4"/><circle cx="330" cy="40" r="2"/><circle cx="130" cy="210" r="3"/></g>
+            <path d="M0 250H640" stroke="#e9e5d2" stroke-width="10" stroke-dasharray="46 30" opacity=".85"/>
+            <g fill="#e9e5d2" opacity=".9"><rect x="500" y="0" width="22" height="360"/><rect x="540" y="0" width="22" height="360"/><rect x="580" y="0" width="22" height="360"/></g>
+            <path d="M150 200c-12-40 38-76 96-70 52 5 110 12 140 44 28 30 10 78-36 94-52 18-116 6-160-14-26-12-34-34-40-54z" fill="#24272b"/>
+            <path d="M170 204c-6-26 30-52 78-48 46 4 96 10 120 36 20 22 6 56-28 68-44 14-96 4-132-12-20-9-32-26-38-44z" fill="#15171a"/>
+            <path d="M120 160l40 30M410 140l-50 26M300 300l10-40M440 250l46 18" stroke="#2f3338" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </svg>
+          <div class="ba__after">
+            <svg class="ba__img" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="After: the pothole cut out square and filled with fresh asphalt, the joint sealed, and the lane line and crossing repainted">
+              <defs>
+                <linearGradient id="ba-fresh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f3237"/><stop offset=".55" stop-color="#26292d"/><stop offset="1" stop-color="#2c2f34"/></linearGradient>
+                <clipPath id="ba-patch-clip"><rect x="124" y="116" width="312" height="232" rx="3"/></clipPath>
+              </defs>
+              <rect width="640" height="360" fill="#4b4f55"/>
+              <g opacity=".5" fill="#5d6269"><circle cx="70" cy="60" r="3"/><circle cx="210" cy="300" r="4"/><circle cx="480" cy="90" r="3"/><circle cx="560" cy="270" r="4"/><circle cx="330" cy="40" r="2"/><circle cx="130" cy="210" r="3"/></g>
+              <path d="M0 250H640" stroke="#e9e5d2" stroke-width="10" stroke-dasharray="46 30" opacity=".85"/>
+              <g fill="#f7f4e8"><rect x="500" y="0" width="22" height="360"/><rect x="540" y="0" width="22" height="360"/><rect x="580" y="0" width="22" height="360"/></g>
+              <rect x="124" y="116" width="312" height="232" rx="3" fill="url(#ba-fresh)"/>
+              <g clip-path="url(#ba-patch-clip)">
+                <g fill="#3d4147" opacity=".75"><circle cx="330" cy="141" r="0.8"/><circle cx="160" cy="216" r="1.7"/><circle cx="140" cy="136" r="1.5"/><circle cx="259" cy="176" r="0.8"/><circle cx="347" cy="301" r="1.8"/><circle cx="138" cy="199" r="1.8"/><circle cx="153" cy="227" r="1.7"/><circle cx="416" cy="282" r="1.0"/><circle cx="246" cy="263" r="1.7"/><circle cx="171" cy="257" r="0.9"/><circle cx="196" cy="318" r="1.0"/><circle cx="300" cy="171" r="1.9"/><circle cx="284" cy="226" r="0.8"/><circle cx="246" cy="248" r="0.9"/><circle cx="357" cy="302" r="1.0"/><circle cx="427" cy="202" r="1.9"/><circle cx="370" cy="194" r="0.8"/><circle cx="372" cy="132" r="1.7"/><circle cx="133" cy="148" r="1.9"/><circle cx="415" cy="175" r="1.2"/><circle cx="178" cy="309" r="1.4"/><circle cx="290" cy="333" r="2.0"/><circle cx="148" cy="146" r="0.9"/><circle cx="336" cy="301" r="1.7"/><circle cx="425" cy="240" r="1.1"/><circle cx="288" cy="198" r="1.7"/><circle cx="279" cy="281" r="1.3"/><circle cx="167" cy="300" r="1.8"/><circle cx="262" cy="214" r="0.7"/><circle cx="428" cy="146" r="1.7"/><circle cx="252" cy="168" r="0.9"/><circle cx="344" cy="278" r="1.2"/><circle cx="410" cy="215" r="1.7"/><circle cx="282" cy="169" r="1.7"/><circle cx="142" cy="230" r="0.9"/><circle cx="219" cy="187" r="1.3"/><circle cx="203" cy="192" r="1.7"/><circle cx="239" cy="196" r="2.0"/><circle cx="156" cy="140" r="0.9"/><circle cx="144" cy="234" r="1.3"/><circle cx="234" cy="211" r="1.7"/><circle cx="405" cy="281" r="1.3"/><circle cx="387" cy="164" r="1.5"/><circle cx="255" cy="280" r="0.7"/><circle cx="314" cy="124" r="1.7"/><circle cx="322" cy="342" r="2.0"/><circle cx="196" cy="192" r="1.4"/><circle cx="264" cy="204" r="1.3"/><circle cx="245" cy="141" r="0.8"/><circle cx="416" cy="212" r="1.2"/><circle cx="186" cy="287" r="1.8"/><circle cx="380" cy="269" r="1.3"/><circle cx="391" cy="263" r="0.8"/><circle cx="265" cy="245" r="1.0"/><circle cx="176" cy="315" r="1.6"/><circle cx="414" cy="139" r="1.1"/><circle cx="429" cy="238" r="0.8"/><circle cx="375" cy="316" r="1.0"/><circle cx="338" cy="188" r="0.8"/><circle cx="291" cy="251" r="1.1"/><circle cx="341" cy="266" r="2.0"/><circle cx="176" cy="139" r="1.7"/><circle cx="302" cy="160" r="1.0"/><circle cx="217" cy="177" r="1.7"/><circle cx="272" cy="184" r="2.0"/><circle cx="169" cy="223" r="1.5"/><circle cx="131" cy="257" r="1.0"/><circle cx="292" cy="216" r="0.8"/><circle cx="312" cy="328" r="0.8"/><circle cx="321" cy="157" r="1.1"/><circle cx="369" cy="310" r="1.2"/><circle cx="172" cy="273" r="1.9"/><circle cx="240" cy="303" r="1.5"/><circle cx="413" cy="282" r="1.3"/><circle cx="146" cy="166" r="1.7"/><circle cx="347" cy="251" r="1.3"/><circle cx="269" cy="206" r="1.4"/><circle cx="347" cy="278" r="1.3"/><circle cx="160" cy="291" r="1.8"/><circle cx="368" cy="276" r="0.7"/><circle cx="293" cy="232" r="1.2"/></g><g fill="#1f2125" opacity=".8"><circle cx="163" cy="264" r="0.8"/><circle cx="388" cy="194" r="1.2"/><circle cx="334" cy="298" r="1.3"/><circle cx="303" cy="221" r="1.8"/><circle cx="283" cy="129" r="0.8"/><circle cx="201" cy="176" r="1.6"/><circle cx="215" cy="245" r="1.3"/><circle cx="320" cy="158" r="1.5"/><circle cx="425" cy="159" r="2.0"/><circle cx="413" cy="253" r="0.8"/><circle cx="422" cy="191" r="1.8"/><circle cx="313" cy="237" r="1.1"/><circle cx="347" cy="282" r="1.8"/><circle cx="417" cy="333" r="0.8"/><circle cx="238" cy="258" r="1.8"/><circle cx="339" cy="227" r="1.3"/><circle cx="224" cy="241" r="1.2"/><circle cx="237" cy="262" r="1.3"/><circle cx="412" cy="282" r="0.7"/><circle cx="227" cy="294" r="1.5"/><circle cx="140" cy="268" r="0.8"/><circle cx="428" cy="221" r="1.7"/><circle cx="336" cy="152" r="1.9"/><circle cx="231" cy="145" r="1.5"/><circle cx="260" cy="318" r="0.8"/><circle cx="310" cy="145" r="0.7"/><circle cx="286" cy="335" r="1.0"/><circle cx="403" cy="326" r="1.8"/><circle cx="217" cy="188" r="1.2"/><circle cx="250" cy="146" r="1.5"/><circle cx="344" cy="219" r="1.5"/><circle cx="251" cy="307" r="1.1"/><circle cx="323" cy="287" r="1.1"/><circle cx="272" cy="307" r="1.2"/><circle cx="234" cy="272" r="1.0"/><circle cx="420" cy="146" r="1.1"/><circle cx="186" cy="239" r="1.0"/><circle cx="147" cy="322" r="1.2"/><circle cx="382" cy="230" r="1.1"/><circle cx="190" cy="126" r="1.8"/><circle cx="248" cy="241" r="0.9"/><circle cx="382" cy="309" r="1.1"/><circle cx="146" cy="302" r="0.9"/><circle cx="299" cy="257" r="1.5"/><circle cx="371" cy="290" r="1.3"/><circle cx="223" cy="215" r="1.0"/><circle cx="320" cy="182" r="1.8"/><circle cx="417" cy="251" r="1.1"/><circle cx="228" cy="233" r="1.1"/><circle cx="189" cy="313" r="0.8"/><circle cx="301" cy="326" r="1.8"/><circle cx="169" cy="188" r="1.8"/><circle cx="383" cy="180" r="1.8"/><circle cx="224" cy="247" r="1.5"/><circle cx="263" cy="123" r="1.7"/><circle cx="183" cy="186" r="1.6"/><circle cx="312" cy="321" r="1.3"/><circle cx="362" cy="304" r="0.7"/><circle cx="288" cy="268" r="1.9"/><circle cx="312" cy="220" r="1.8"/><circle cx="411" cy="212" r="1.2"/><circle cx="321" cy="334" r="1.4"/><circle cx="305" cy="231" r="1.9"/><circle cx="326" cy="215" r="1.9"/><circle cx="209" cy="269" r="1.8"/><circle cx="150" cy="321" r="0.8"/><circle cx="414" cy="323" r="0.8"/><circle cx="258" cy="305" r="1.3"/><circle cx="420" cy="267" r="1.7"/></g>
+                <path d="M152 250H198M228 250H274M304 250H350M380 250H426" stroke="#faf7ea" stroke-width="10"/>
+              </g>
+              <rect x="124" y="116" width="312" height="232" rx="3" fill="none" stroke="#1b1d20" stroke-width="6"/>
+              <rect x="121" y="113" width="318" height="238" rx="5" fill="none" stroke="#5a5f66" stroke-width="1.5" opacity=".7"/>
+            </svg>
+          </div>
+          <span class="ba__tag ba__tag--before">Before</span>
+          <span class="ba__tag ba__tag--after">After</span>
+          <span class="ba__handle" aria-hidden="true"><i></i></span>
+          <label class="sr-only" for="ba-range">Compare before and after</label>
+          <input class="ba__range" id="ba-range" type="range" min="0" max="100" value="50">
+          <figcaption class="ba__cap">Illustration. Real fixes show the crew's own photos.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="recent" id="recent-fixes" aria-labelledby="recent-title">
+      <div class="container">
+        <header class="recent__head" data-reveal>
+          <div>
+            <p class="t-eyebrow">Sample activity</p>
+            <h2 class="t-h1" id="recent-title">Recent community reports</h2>
+          </div>
+          <p class="recent__sub">Example reports showing how a community can follow infrastructure problems.</p>
+        </header>
+        <div class="recent__grid">
+          <a class="mini-report mini-report--feature" href="/public/public-map" data-reveal>
+            <div class="mini-report__top"><span class="chip chip--bordered chip--progress">In progress</span><span class="t-caption">5 hours ago</span></div>
+            <h3>Severe asphalt pothole</h3>
+            <p>Deep rim-damaging asphalt crater in eastbound lane right before pedestrian curb ramp. A roads team is scheduled for this afternoon.</p>
+            <ol class="mini-steps mini-report__steps" aria-label="Progress: step 2 of 3"><li class="is-done">Received</li><li class="is-current">In progress</li><li>Fixed</li></ol>
+            <div class="mini-report__foot"><span><img class="figma-icon" src="/images/public/landing/icon-3.svg" alt="">University St</span><span class="is-strong"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up-filled"/></svg>68 following</span></div>
+          </a>
+          <a class="mini-report" href="/public/public-map" data-reveal data-reveal-delay="90">
+            <div class="mini-report__top"><span class="chip chip--bordered chip--submitted">Received</span><span class="t-caption">2 hours ago</span></div>
+            <h3>Broken streetlight assembly #402</h3>
+            <p>Pedestrian pathway luminaire is cycling on and off repeatedly, leaving walkway dim at night.</p>
+            <div class="mini-report__foot"><span><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>King Abdullah II Park</span><span><img class="figma-icon" src="/images/public/landing/icon-4.svg" alt="">14</span></div>
+          </a>
+          <a class="mini-report" href="/public/public-map" data-reveal data-reveal-delay="180">
+            <div class="mini-report__top"><span class="chip chip--bordered chip--resolved">Fixed</span><span class="t-caption">Yesterday</span></div>
+            <h3>Damaged speed limit sign replaced</h3>
+            <p>Sign post straightened and standard 40 km/h sign re-installed with reflective backing by the roads team.</p>
+            <div class="mini-report__foot"><span><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>Emaar Irbid Park</span><span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>42</span></div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="voices" id="voices" aria-labelledby="voices-title">
+      <div class="container">
+        <header class="voices__head" data-reveal>
+          
+          <h2 class="t-h1" id="voices-title">Neighbours report. Neighbours decide.</h2>
+        </header>
+        <div class="voices__grid">
+          <ul class="quotes">
+            <li class="quote" data-reveal>
+              <p>I sent a photo of the lamp on my way to work. Two days later it was fixed, and I got a message.</p>
+              <p class="quote__who"><span class="qav" aria-hidden="true">LH</span>Layla, Al-Hashemi St <small>Sample quote</small></p>
+            </li>
+            <li class="quote" data-reveal data-reveal-delay="90">
+              <p>Seeing the before and after photos made me trust the process. Nothing just disappears.</p>
+              <p class="quote__who"><span class="qav qav--amber" aria-hidden="true">OK</span>Omar, University St <small>Sample quote</small></p>
+            </li>
+            <li class="quote" data-reveal data-reveal-delay="180">
+              <p>My whole street voted for the drain on our corner. It moved up the list quickly.</p>
+              <p class="quote__who"><span class="qav qav--green" aria-hidden="true">RS</span>Rana, Irbid Camp <small>Sample quote</small></p>
+            </li>
+          </ul>
+
+          <form class="proposal" id="proposal" data-reveal data-reveal-delay="120">
+            <p class="proposal__tag"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>Community vote · sample</p>
+            <h3>Plant shade trees along University St?</h3>
+            <p class="proposal__text">The municipality is asking residents what to do with the empty strip next to the pavement.</p>
+            <fieldset class="proposal__options">
+              <legend class="sr-only">Your choice</legend>
+              <label><input type="radio" name="vote" value="trees" required><span>Yes, plant shade trees</span></label>
+              <label><input type="radio" name="vote" value="lights"><span>Better lighting first</span></label>
+              <label><input type="radio" name="vote" value="later"><span>Not now</span></label>
+            </fieldset>
+            <div class="proposal__foot">
+              <button class="btn btn--primary" type="submit">Cast my vote</button>
+              <p class="proposal__meta" id="proposal-meta">Closes Oct 31 · results appear after voting closes</p>
+            </div>
+            <div class="proposal__gate" id="proposal-gate" role="status" hidden>
+              <p class="proposal__gate-title" id="gate-title">Create a free account to vote</p>
+              <p class="proposal__gate-text" id="gate-text">One vote per resident, so every vote belongs to an account.</p>
+              <div class="proposal__gate-actions" id="gate-actions">
+                <a class="btn btn--primary" href="/account/register">Create an account</a>
+                <a class="btn proposal__login" href="/account/login?next=vote">Log in</a>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="container cta__inner" data-reveal>
+        <span class="cta__icon"><img class="figma-icon" src="/images/public/landing/icon-6.svg" alt=""></span>
+        <div class="cta__copy">
+          <h2 class="t-h1" id="cta-title">Ready to make your neighbourhood better?</h2>
+          <p class="cta__sub">Connect what you see on the street with the teams that can help.</p>
+        </div>
+        <a class="btn btn--primary btn--lg" href="/account/register">Create an Account <img class="figma-icon" src="/images/public/landing/icon-7.svg" alt=""></a>
+      </div>
+    </section>
+
+  </main>
+  <a class="guide" id="guide" href="/resident/create-report" aria-label="Report an issue" hidden>
+    <span class="guide__bubble" id="guide-bubble" role="status">Ready? Tap to report an issue.</span>
+    <span class="guide__pin" aria-hidden="true"><svg class="icon" width="26" height="26" focusable="false"><use href="#i-pin-drop"/></svg></span>
+  </a>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="site-footer__grid">
+        <div class="site-footer__brand">
+          <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
+            <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
+          </a>
+          <p class="site-footer__blurb">A frontend preview of a direct line between residents and municipal public works.</p>
+        </div>
+        <nav aria-label="Issue categories" data-reveal>
+          <h2>Issue categories</h2>
+          <ul>
+            <li><a href="/public/public-map">Roadways &amp; Potholes</a></li>
+            <li><a href="/public/public-map">Streetlights &amp; Signals</a></li>
+            <li><a href="/public/public-map">Sanitation &amp; Debris</a></li>
+            <li><a href="/public/public-map">Parks &amp; Public Trees</a></li>
+            <li><a href="/public/public-map">Water Main &amp; Drainage</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Civic resources" data-reveal>
+          <h2>Civic resources</h2>
+          <ul>
+            <li><a href="/directory">All preview screens</a></li>
+            <li><a href="/public/public-map">Public reports map</a></li>
+            <li><a href="/public/help#council">City council calendars</a></li>
+            <li><a href="/public/help#emergency">Emergency contacts</a></li>
+            <li><a href="/public/help#audit">Annual infrastructure audit</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Transparency and legal" data-reveal>
+          <h2>Transparency</h2>
+          <ul>
+            <li><a href="/public/help#privacy">Privacy policy</a></li>
+            <li><a href="/public/help#terms">Terms of service</a></li>
+            <li><a href="/public/help#accessibility">Accessibility (WCAG)</a></li>
+            <li><a href="/public/help#records">Open records compliance</a></li>
+            <li><a href="/public/help#support">Support &amp; Feedback</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="site-footer__bottom">
+        <p>© 2026 RoadNa JO. A frontend preview for Jordanian municipalities.</p>
+        
+      </div>
+    </div>
+  </footer>

@@ -12,10 +12,11 @@
   <script src="../../../shared/ui.js" defer></script>
   <script src="../../../shared/ops-data.js" defer></script>
   <script src="./archive.js" defer></script>
-  <script src="../../../shared/funding-data.js" defer></script>
+  <script src="../../../shared/volunteer-data.js" defer></script>
   <script src="../../../shared/finance-data.js" defer></script>
   <script src="../../../shared/ai-chat.js" defer></script>
   <script src="../../../shared/access.js"></script>
+  <script src="../../../shared/tenants.js"></script>
 </head>
 <body class="page-heatmap">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -71,7 +72,7 @@
         <li><a class="nav-item" href="../../admin/community/community.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg>Community votes</a></li>
         <li><a class="nav-item" href="../../admin/sla-orders/sla-orders.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hourglass"/></svg>SLA &amp; orders<span class="nav-item__badge nav-item__badge--soft">5</span></a></li>
         <li><a class="nav-item" href="../../admin/heatmap/heatmap.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hot"/></svg>Heatmap</a></li>
-        <li><a class="nav-item" href="../../admin/funding/funding.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>Funding</a></li>
+        <li><a class="nav-item" href="../../admin/volunteers/volunteers.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 11h4v11H1zm15-7.75C16.65 2.49 17.66 2 18.7 2 20.55 2 22 3.45 22 5.3c0 2.27-2.91 4.9-6 7.7-3.09-2.81-6-5.44-6-7.7C10 3.45 11.45 2 13.3 2c1.04 0 2.05.49 2.7 1.25zM20 17h-7l-2.09-.73.33-.94L13 16h2.82c.65 0 1.18-.53 1.18-1.18 0-.49-.31-.93-.77-1.11L8.97 11H7v9.02L14 22l8-3c-.01-1.1-.89-2-2-2z"/></svg>Volunteer work</a></li>
         <li><a class="nav-item" href="../../admin/finance/finance.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>Finance</a></li>
         <li><a class="nav-item" href="../../admin/archive/archive.html" aria-current="page"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>Archive</a></li>
         <li><a class="nav-item" href="../../team/tasks/tasks.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>Team tasks</a></li>
@@ -79,6 +80,7 @@
       </ul>
       <p class="sidebar__label">Platform</p>
       <ul class="sidebar__nav">
+        <li><a class="nav-item" href="../../admin/municipalities/municipalities.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 11V5l-3-3-3 3v2H3v14h18V11h-6zm-8 8H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm6 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm6 12h-2v-2h2v2zm0-4h-2v-2h2v2z"/></svg>Municipalities</a></li>
         <li><a class="nav-item" href="../../public/public-map/public-map.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Public map</a></li>
       </ul>
     </nav>

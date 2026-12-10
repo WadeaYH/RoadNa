@@ -11,10 +11,11 @@
   <link rel="stylesheet" href="./review-assign.css">
   <script src="../../../shared/ui.js" defer></script>
   <script src="./review-assign.js" defer></script>
-  <script src="../../../shared/funding-data.js" defer></script>
+  <script src="../../../shared/volunteer-data.js" defer></script>
   <script src="../../../shared/finance-data.js" defer></script>
   <script src="../../../shared/ai-chat.js" defer></script>
   <script src="../../../shared/access.js"></script>
+  <script src="../../../shared/tenants.js"></script>
 </head>
 <body class="page-triage">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -81,7 +82,7 @@
         <li><a class="nav-item" href="../../admin/community/community.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg>Community votes</a></li>
         <li><a class="nav-item" href="../../admin/sla-orders/sla-orders.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hourglass"/></svg>SLA &amp; orders<span class="nav-item__badge nav-item__badge--soft">5</span></a></li>
         <li><a class="nav-item" href="../../admin/heatmap/heatmap.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hot"/></svg>Heatmap</a></li>
-        <li><a class="nav-item" href="../../admin/funding/funding.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>Funding</a></li>
+        <li><a class="nav-item" href="../../admin/volunteers/volunteers.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 11h4v11H1zm15-7.75C16.65 2.49 17.66 2 18.7 2 20.55 2 22 3.45 22 5.3c0 2.27-2.91 4.9-6 7.7-3.09-2.81-6-5.44-6-7.7C10 3.45 11.45 2 13.3 2c1.04 0 2.05.49 2.7 1.25zM20 17h-7l-2.09-.73.33-.94L13 16h2.82c.65 0 1.18-.53 1.18-1.18 0-.49-.31-.93-.77-1.11L8.97 11H7v9.02L14 22l8-3c-.01-1.1-.89-2-2-2z"/></svg>Volunteer work</a></li>
         <li><a class="nav-item" href="../../admin/finance/finance.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>Finance</a></li>
         <li><a class="nav-item" href="../../admin/archive/archive.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>Archive</a></li>
         <li><a class="nav-item" href="../../team/tasks/tasks.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>Team tasks</a></li>
@@ -89,6 +90,7 @@
       </ul>
       <p class="sidebar__label">Platform</p>
       <ul class="sidebar__nav">
+        <li><a class="nav-item" href="../../admin/municipalities/municipalities.html"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 11V5l-3-3-3 3v2H3v14h18V11h-6zm-8 8H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm6 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm6 12h-2v-2h2v2zm0-4h-2v-2h2v2z"/></svg>Municipalities</a></li>
         <li><a class="nav-item" href="../../public/public-map/public-map.html"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Public map</a></li>
       </ul>
     </nav>
@@ -134,9 +136,7 @@
             <div class="queue__filters" role="group" aria-label="Show reports">
               <button class="pill-btn is-active" type="button" aria-pressed="true" data-tab="review">To review <span id="n-review">8</span></button>
               <button class="pill-btn" type="button" aria-pressed="false" data-tab="waiting">Waiting for a team <span id="n-waiting">0</span></button>
-              <button class="pill-btn pill-btn--funded" type="button" aria-pressed="false" data-tab="funded">Funded <span id="n-funded">0</span></button>
               <button class="pill-btn" type="button" aria-pressed="false" data-tab="returned">Returned by a team <span id="n-returned">0</span></button>
-              <button class="pill-btn" type="button" aria-pressed="false" data-tab="funding">Needs funding <span id="n-funding">0</span></button>
             </div>
             <ul class="queue__list" id="queue-list" role="list">
               <li><button class="q-item is-selected" type="button" aria-pressed="true" data-flag="" data-id="RN-2025-0431" data-title="Pothole near school gate in Bayt Ras" data-desc="Wide pothole at the kerb where parents drop children. Cars brake sharply to avoid it and the edge is breaking away." data-place="School gate, Bayt Ras" data-time="4 minutes ago" data-reporter="Lina A. (verified)" data-cat="roads" data-conf="96" data-prio="high" data-dept="roads" data-dup="" data-spam="2" data-icon="road">
@@ -144,7 +144,7 @@
                 <span class="q-item__main"><strong>Pothole near school gate in Bayt Ras</strong><span class="q-item__meta"><span class="mono">RN-2025-0431</span><span>Bayt Ras</span><span>4 min ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Roads · 96%</span><span class="priority priority--high">High</span></span>
               </button></li>
-              <li><button class="q-item" type="button" aria-pressed="false" data-flag="" data-id="RN-2025-0430" data-title="Traffic signal stuck on red at Al-Hashemi St" data-desc="Signal has shown red in all directions for over ten minutes. Drivers are treating it as a four-way stop and traffic is backing up." data-place="Al-Hashemi St, Downtown" data-time="9 minutes ago" data-reporter="Anonymous" data-cat="roads" data-conf="89" data-prio="critical" data-dept="roads" data-dup="" data-spam="1" data-icon="road">
+              <li><button class="q-item" type="button" aria-pressed="false" data-flag="" data-id="RN-2025-0430" data-title="Traffic signal stuck on red at Al-Hashemi St" data-desc="Signal has shown red in all directions for over ten minutes. Drivers are treating it as a four-way stop and traffic is backing up." data-place="Al-Hashemi St, Downtown" data-time="9 minutes ago" data-reporter="Khaled O. (verified)" data-cat="roads" data-conf="89" data-prio="critical" data-dept="roads" data-dup="" data-spam="1" data-icon="road">
                 <span class="q-item__stripe q-item__stripe--critical"></span>
                 <span class="q-item__main"><strong>Traffic signal stuck on red at Al-Hashemi St</strong><span class="q-item__meta"><span class="mono">RN-2025-0430</span><span>Central</span><span>9 min ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Roads · 89%</span><span class="priority priority--critical">Critical</span></span>
@@ -154,7 +154,7 @@
                 <span class="q-item__main"><strong>Storm drain overflowing near Irbid Camp</strong><span class="q-item__meta"><span class="mono">RN-2025-0429</span><span>Al-Manara</span><span>14 min ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Drainage · 92%</span><span class="priority priority--high">High</span></span>
               </button></li>
-              <li><button class="q-item" type="button" aria-pressed="false" data-flag="review" data-id="RN-2025-0428" data-title="Broken glass on the riverside cycle path" data-desc="Scattered glass across about ten metres of the cycle path, right after the footbridge. Two cyclists have already stopped with punctures." data-place="Footpath in Al-Andalus, east Irbid" data-time="21 minutes ago" data-reporter="Anonymous" data-cat="sanitation" data-conf="71" data-prio="medium" data-dept="sanitation" data-dup="" data-spam="4" data-icon="trash">
+              <li><button class="q-item" type="button" aria-pressed="false" data-flag="review" data-id="RN-2025-0428" data-title="Broken glass on the riverside cycle path" data-desc="Scattered glass across about ten metres of the cycle path, right after the footbridge. Two cyclists have already stopped with punctures." data-place="Footpath in Al-Andalus, east Irbid" data-time="21 minutes ago" data-reporter="Noor A. (verified)" data-cat="sanitation" data-conf="71" data-prio="medium" data-dept="sanitation" data-dup="" data-spam="4" data-icon="trash">
                 <span class="q-item__stripe q-item__stripe--medium"></span>
                 <span class="q-item__main"><strong>Broken glass on the riverside cycle path</strong><span class="q-item__meta"><span class="mono">RN-2025-0428</span><span>Al-Andalus</span><span>21 min ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag ai-tag--low"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Sanitation · 71%</span><span class="priority priority--medium">Medium</span></span>
@@ -164,7 +164,7 @@
                 <span class="q-item__main"><strong>Street lamp flickering on Al-Hashemi St</strong><span class="q-item__meta"><span class="mono">RN-2025-0427</span><span>Central</span><span>32 min ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Lighting · 90%</span><span class="chip chip--duplicate chip--plain"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>&nbsp;Duplicate?</span></span>
               </button></li>
-              <li><button class="q-item" type="button" aria-pressed="false" data-flag="spam" data-id="RN-2025-0426" data-title="Discount offer posted as a report" data-desc="Cheap roof repairs! Call now for a free quote and 40% off this week only." data-place="No location pinned" data-time="41 minutes ago" data-reporter="Anonymous" data-cat="sanitation" data-conf="38" data-prio="low" data-dept="sanitation" data-dup="" data-spam="88" data-icon="spam">
+              <li><button class="q-item" type="button" aria-pressed="false" data-flag="spam" data-id="RN-2025-0426" data-title="Discount offer posted as a report" data-desc="Cheap roof repairs! Call now for a free quote and 40% off this week only." data-place="No location pinned" data-time="41 minutes ago" data-reporter="Fadi M. (new account, 1 day old)" data-cat="sanitation" data-conf="38" data-prio="low" data-dept="sanitation" data-dup="" data-spam="88" data-icon="spam">
                 <span class="q-item__stripe q-item__stripe--low"></span>
                 <span class="q-item__main"><strong>Discount offer posted as a report</strong><span class="q-item__meta"><span class="mono">RN-2025-0426</span><span>No location</span><span>41 min ago</span></span></span>
                 <span class="q-item__tags"><span class="chip chip--rejected chip--plain"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-block"/></svg>&nbsp;Spam 88%</span></span>
@@ -174,15 +174,10 @@
                 <span class="q-item__main"><strong>Fallen branch blocking the bike lane</strong><span class="q-item__meta"><span class="mono">RN-2025-0425</span><span>Al-Nuzha</span><span>48 min ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Parks · 84%</span><span class="priority priority--medium">Medium</span></span>
               </button></li>
-              <li><button class="q-item" type="button" aria-pressed="false" data-start="funding" data-funding="2,200 JOD requested by Hala Bani Yaseen yesterday" data-flag="review" data-id="RN-2025-0424" data-title="Cracked pavement outside the clinic" data-desc="Pavement slabs are lifted about three centimetres at the clinic entrance, a trip hazard for patients using sticks or wheelchairs." data-place="Health Centre Entrance, Bayt Ras" data-time="1 hour ago" data-reporter="Hala B. (verified)" data-cat="sidewalk" data-conf="79" data-prio="medium" data-dept="roads" data-dup="" data-spam="3" data-icon="walk">
+              <li><button class="q-item" type="button" aria-pressed="false" data-flag="review" data-id="RN-2025-0424" data-title="Cracked pavement outside the clinic" data-desc="Pavement slabs are lifted about three centimetres at the clinic entrance, a trip hazard for patients using sticks or wheelchairs." data-place="Health Centre Entrance, Bayt Ras" data-time="1 hour ago" data-reporter="Hala B. (verified)" data-cat="sidewalk" data-conf="79" data-prio="medium" data-dept="roads" data-dup="" data-spam="3" data-icon="walk">
                 <span class="q-item__stripe q-item__stripe--medium"></span>
                 <span class="q-item__main"><strong>Cracked pavement outside the clinic</strong><span class="q-item__meta"><span class="mono">RN-2025-0424</span><span>Bayt Ras</span><span>1 hr ago</span></span></span>
                 <span class="q-item__tags"><span class="ai-tag ai-tag--low"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Sidewalks · 79%</span><span class="priority priority--medium">Medium</span></span>
-              </button></li>
-              <li><button class="q-item" type="button" aria-pressed="false" data-start="funded" data-funded="Campaign CF-2026-004: 900 JOD from 52 residents and the municipality" data-flag="" data-id="RN-2025-0360" data-title="Wheelchair ramp at the Bayt Ras health centre" data-desc="The entrance has three steps and no ramp. Patients in wheelchairs wait outside for help." data-place="Health centre, Bayt Ras" data-time="Funded yesterday" data-reporter="Huda K. (verified)" data-cat="sidewalk" data-conf="91" data-prio="medium" data-dept="roads" data-dup="" data-spam="1" data-icon="walk">
-                <span class="q-item__stripe q-item__stripe--medium"></span>
-                <span class="q-item__main"><strong>Wheelchair ramp at the Bayt Ras health centre</strong><span class="q-item__meta"><span class="mono">RN-2025-0360</span><span>Bayt Ras</span><span>Funded yesterday</span></span></span>
-                <span class="q-item__tags"><span class="chip chip--resolved chip--plain">Funded · priority</span><span class="priority priority--medium">Medium</span></span>
               </button></li>
               <li><button class="q-item" type="button" aria-pressed="false" data-start="returned" data-returned="Drainage Crew 3, today 10:40 am: the cover frame is cracked and needs a crane to lift. Too heavy for the jetter van." data-flag="" data-id="RN-2025-0388" data-title="Collapsed storm drain cover" data-desc="The metal cover has dropped into the drain. Cars hit the hole at the junction." data-place="Al-Manara junction" data-time="Returned 20 minutes ago" data-reporter="Yousef R. (verified)" data-cat="water" data-conf="93" data-prio="high" data-dept="drainage" data-dup="" data-spam="1" data-icon="water">
                 <span class="q-item__stripe q-item__stripe--high"></span>
@@ -246,16 +241,7 @@
                 <p class="decision__note" id="override-note" hidden><svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>You changed the AI suggestion. The override is logged to improve the model.</p>
                 <div class="decision__actions">
                   <button class="btn btn--primary" type="submit" id="confirm-btn">Confirm &amp; assign team</button>
-                  <button class="btn btn--outline" type="button" id="fund-btn" data-action>No budget: request funding</button>
                   <button class="btn btn--danger" type="button" id="reject-btn"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-block"/></svg>Reject</button>
-                </div>
-                <div class="reject-box fund-box" id="fund-box" hidden>
-                  <p class="fund-box__note" id="fund-note">The manager decides whether to open a campaign. Residents still see Received while it waits.</p>
-                  <label class="field__label" for="fund-estimate">Cost estimate (JOD)</label>
-                  <input class="input" id="fund-estimate" type="number" min="1" inputmode="numeric" placeholder="For example 1800">
-                  <label class="field__label" for="fund-reason">Why the budget cannot cover it</label>
-                  <textarea class="textarea" id="fund-reason" rows="2" placeholder="For example: not in this year's parks plan"></textarea>
-                  <button class="btn btn--primary btn--sm" type="button" id="fund-confirm">Send to the manager</button>
                 </div>
                 <div class="reject-box" id="reject-box" hidden>
                   <label class="field__label" for="reject-reason">Reason (the resident sees this)</label>

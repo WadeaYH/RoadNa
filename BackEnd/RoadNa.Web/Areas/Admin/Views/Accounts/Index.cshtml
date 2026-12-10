@@ -1,0 +1,113 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model AccountsPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Accounts and teams | RoadNa JO Admin";
+    ViewData["Description"] = "Super admin: staff accounts, maintenance teams and departments of every city.";
+    ViewData["BodyClass"] = "page-heatmap";
+    ViewData["Active"] = "/admin/accounts";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/accounts.css">
+}
+@section Scripts {
+    <script src="/js/admin/accounts.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1>Accounts and teams</h1>
+            <p>Who works in every city on RoadNa and what each person can do. Add a staff account or turn one off. A person's role is set when the account is made.</p>
+          </div>
+        </header>
+
+        <nav class="acc-views" aria-label="View the work of other roles">
+          <span class="acc-views__label">View the work (read only)</span>
+          <a href="/admin/dashboard">Dashboard</a>
+          <a href="/admin/ops-map">Operations map</a>
+          <a href="/admin/review-assign">Review &amp; assign</a>
+          <a href="/admin/check-work">Check work</a>
+          <a href="/team/tasks">Team tasks</a>
+          <a href="/admin/sla-orders">SLA &amp; orders</a>
+          <a href="/admin/heatmap">Heatmap</a>
+          <a href="/admin/community">Community votes</a>
+          <a href="/admin/volunteers">Volunteer work</a>
+          <a href="/admin/archive">Archive</a>
+        </nav>
+
+        <div class="segmented acc-tabs" role="tablist" aria-label="Accounts sections">
+          <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="true">Staff <span class="num">@Model.Board.Staff.Count</span></button>
+          <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" tabindex="-1">Teams <span class="num">@Model.Board.Teams.Count</span></button>
+          <button type="button" role="tab" id="tab-depts" aria-controls="panel-depts" aria-selected="false" tabindex="-1">Departments <span class="num">@Model.Board.Departments.Count</span></button>
+        </div>
+
+        <section class="panel" id="panel-staff" role="tabpanel" aria-labelledby="tab-staff">
+          <header class="panel__head">
+            <div><h2 class="panel__title">Staff accounts</h2><p class="panel__sub">Each person has one role. The role decides which screens they see.</p></div>
+            <label class="acc-search"><span class="sr-only">Search staff</span><input class="input" type="search" id="staff-search" placeholder="Search by name, city or team…" autocomplete="off"></label>
+          </header>
+          <div class="table-wrap">
+            <table class="table acc-table">
+              <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">City</th><th scope="col">Department</th><th scope="col">Team</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="staff-rows">
+                @foreach (var p in Model.Board.Staff)
+                {
+                  <tr data-id="@p.Id" data-search="@($"{p.Name} {p.Email} {p.City} {p.Team} {p.Department}".ToLowerInvariant())" class="@(p.Active ? "" : "acc-row--off")">
+                    <td><strong>@p.Name</strong><small>@p.Email</small></td>
+                    <td>@AccountsPage.RoleLabel(p.Role)</td>
+                    <td>@p.City</td>
+                    <td>@p.Department</td>
+                    <td>@if (p.Team != "") {@p.Team} else {<span class="t-muted">None</span>}</td>
+                    <td><span class="chip @(p.Active ? "chip--resolved" : "chip--closed")">@(p.Active ? "Active" : "Turned off")</span></td>
+                    <td>@if (p.Role != "admin") {<button class="btn btn--ghost btn--sm" type="button" data-toggle data-active="@(p.Active ? "true" : "false")">@(p.Active ? "Turn off" : "Turn on")</button>}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="acc-empty" id="staff-empty" hidden>No staff match that search.</p>
+          <form class="acc-add" id="add-form" novalidate>
+            <h3 class="acc-add__title">Add a staff account</h3>
+            <div class="acc-add__grid">
+              <div class="field"><label class="field__label" for="add-name">Full name</label><input class="input" id="add-name" name="name" required autocomplete="off"></div>
+              <div class="field"><label class="field__label" for="add-email">Work email</label><input class="input" id="add-email" name="email" type="email" required autocomplete="off" spellcheck="false"></div>
+              <div class="field"><label class="field__label" for="add-role">Role</label>
+                <select class="select" id="add-role" name="role" required>@foreach (var r in AccountsPage.StaffRoles) {<option value="@r">@AccountsPage.RoleLabel(r)</option>}</select></div>
+              <div class="field"><label class="field__label" for="add-city">City</label>
+                <select class="select" id="add-city" name="city" required>@foreach (var c in Model.Board.Cities) {<option value="@c.Id">@c.Name</option>}</select></div>
+              <div class="field"><label class="field__label" for="add-dept">Department</label>
+                <select class="select" id="add-dept" name="dept"><option value="">None</option>@foreach (var d in Model.Board.DepartmentOptions) {<option value="@d.Id" data-city="@d.CityId">@d.Name</option>}</select></div>
+            </div>
+            <p class="field__error" id="add-error" role="alert" hidden></p>
+            <div class="acc-add__actions"><button class="btn btn--primary" type="submit">Add account</button><p class="acc-add__note">The person gets an email to set their password.</p></div>
+          </form>
+        </section>
+
+        <section class="panel" id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
+          <header class="panel__head"><div><h2 class="panel__title">Maintenance teams</h2><p class="panel__sub">A team has one leader who submits finished work, and a supervisor who checks it. Managers change teams in their own city.</p></div></header>
+          <ul class="acc-teams">
+            @foreach (var t in Model.Board.Teams)
+            {
+              <li class="acc-team"><h3>@t.Name</h3><dl><dt>Department</dt><dd>@t.Department</dd><dt>Leader</dt><dd>@t.Leader</dd><dt>Supervisor</dt><dd>@t.Supervisor</dd><dt>Members</dt><dd>@t.Members</dd></dl></li>
+            }
+            @if (Model.Board.Teams.Count == 0) {<li class="acc-empty">No teams yet.</li>}
+          </ul>
+        </section>
+
+        <section class="panel" id="panel-depts" role="tabpanel" aria-labelledby="tab-depts" hidden>
+          <header class="panel__head"><div><h2 class="panel__title">Departments</h2><p class="panel__sub">Reviewers send each report to the department that fixes that kind of problem.</p></div></header>
+          <div class="table-wrap">
+            <table class="table acc-table">
+              <thead><tr><th scope="col">Department</th><th scope="col">City</th><th scope="col">Handles</th><th scope="col">Teams</th></tr></thead>
+              <tbody>
+                @foreach (var d in Model.Board.Departments)
+                {
+                  <tr><td><strong>@d.Name</strong></td><td>@d.City</td><td>@d.Handles</td><td>@d.Teams</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>

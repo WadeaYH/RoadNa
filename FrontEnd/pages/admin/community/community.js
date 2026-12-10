@@ -118,9 +118,9 @@ list.addEventListener("submit", (event) => {
     const title = prop.querySelector(".prop__title").textContent.replace(/\?$/, "");
     const next = document.createElement("div");
     next.className = "next-step";
-    next.innerHTML = '<p><strong>Next step.</strong> Turn the decision into work:</p><div class="next-step__actions"><a class="btn btn--outline btn--sm" data-next="add">Create a report for review</a><a class="btn btn--outline btn--sm" data-next="fund">Open a funding campaign</a></div>';
+    next.innerHTML = '<p><strong>Next step.</strong> Turn the decision into work:</p><div class="next-step__actions"><a class="btn btn--outline btn--sm" data-next="add">Create a report for review</a><a class="btn btn--outline btn--sm" data-next="volunteer">Post a volunteer ad</a></div>';
     next.querySelector('[data-next="add"]').href = `../../admin/review-assign/review-assign.html?add=${encodeURIComponent(title)}`;
-    next.querySelector('[data-next="fund"]').href = `../../admin/funding/funding.html?proposal=${encodeURIComponent(title)}`;
+    next.querySelector('[data-next="volunteer"]').href = `../../admin/volunteers/volunteers.html?title=${encodeURIComponent(title)}`;
     box.after(next);
   }
   showToast("Decision posted (preview). Residents are notified on the proposal page.");

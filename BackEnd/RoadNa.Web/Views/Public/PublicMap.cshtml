@@ -1,0 +1,155 @@
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Public reports map | RoadNa JO";
+    ViewData["Description"] = "Browse public infrastructure reports and their status on the RoadNa JO map before signing in.";
+    ViewData["BodyClass"] = "page-guest";
+    ViewData["SkipTo"] = "#reports";
+    ViewData["SkipText"] = "Skip to report list";
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/public/public-map.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/public/public-map.js" defer></script>
+}
+
+  <header class="guest-header">
+    <a class="guest-brand" href="/public/landing" aria-label="RoadNa JO home">
+      <span class="guest-brand__text">
+        <span class="guest-brand__row"><span class="guest-brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span><span class="guest-brand__badge">Public view</span></span>
+        <span class="guest-brand__tag">Municipal infrastructure portal</span>
+      </span>
+    </a>
+    <div class="guest-header__actions">
+      <a class="btn btn--ghost guest-login" href="/account/login">Log in</a>
+      <a class="btn btn--primary" href="/account/register"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-person-add"/></svg>Sign up</a>
+    </div>
+  </header>
+
+  <div class="guest-banner" id="guest-banner" role="status">
+    <p><svg class="icon" width="17" height="17" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span>You're browsing as a guest. <a href="/account/login">Log in</a> to vote or submit a report.</span></p>
+    <button class="guest-banner__close" type="button" aria-label="Dismiss guest notice" data-dismiss="#guest-banner"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-close-thin"/></svg></button>
+  </div>
+
+  <main class="split" id="main">
+    <section class="panel" aria-labelledby="panel-title">
+      <h1 class="sr-only" id="panel-title">Public civic reports</h1>
+      <div class="panel__filters">
+        <div class="panel__search-row">
+          <label class="field-search">
+            <span class="sr-only">Search civic reports</span>
+            <svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+            <input type="search" id="report-search" placeholder="Search civic reports..." autocomplete="off">
+          </label>
+          <label class="field-select">
+            <span class="sr-only">Filter by category</span>
+            <select id="category-filter">
+              <option value="all">All categories</option>
+              <option value="Roads &amp; Hazards">Roads &amp; Hazards</option>
+              <option value="Street Lighting">Street Lighting</option>
+              <option value="Sanitation &amp; Parks">Sanitation &amp; Parks</option>
+            </select>
+            <svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-expand-more"/></svg>
+          </label>
+        </div>
+
+        <div class="status-pills" role="group" aria-label="Filter by status">
+          <button class="pill pill--all is-active" type="button" data-status="all" aria-pressed="true">All <span class="pill__count">4</span></button>
+          <button class="pill pill--submitted" type="button" data-status="submitted" aria-pressed="false">Received</button>
+          <button class="pill pill--progress" type="button" data-status="progress" aria-pressed="false">In progress</button>
+          <button class="pill pill--resolved" type="button" data-status="resolved" aria-pressed="false">Fixed</button>
+        </div>
+
+        <div class="panel__sort-row">
+          <p id="result-count" aria-live="polite">Showing 4 sample incidents</p>
+          <button class="sort-btn" type="button" id="sort-btn" data-sort="votes">Sort: Most Voted <svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-swap-vert"/></svg></button>
+        </div>
+      </div>
+
+      <ul class="report-list" id="reports">
+        <li>
+          <article class="report-card" data-status="progress" data-pin="pin-progress" data-category="Roads &amp; Hazards" data-votes="42" data-age="2">
+            <div class="report-card__main">
+              <span class="thumb thumb--road" aria-hidden="true"><svg class="icon" width="26" height="26" aria-hidden="true" focusable="false"><use href="#i-construction"/></svg></span>
+              <div class="report-card__body">
+                <div class="report-card__row"><span class="chip chip--progress">In progress</span><span class="report-card__time">2 hrs ago</span></div>
+                <h2><a href="/resident/report-details">Severe asphalt pothole on University St</a></h2>
+                <p class="report-card__place"><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>University St, Al-Nuzha</p>
+              </div>
+            </div>
+            <div class="report-card__foot"><span class="tag">Roads &amp; Hazards</span><span class="votes"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-upward"/></svg>42 votes</span></div>
+          </article>
+        </li>
+        <li>
+          <article class="report-card" data-status="progress" data-pin="pin-assigned" data-category="Street Lighting" data-votes="29" data-age="5">
+            <div class="report-card__main">
+              <span class="thumb thumb--light" aria-hidden="true"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-lightbulb"/></svg></span>
+              <div class="report-card__body">
+                <div class="report-card__row"><span class="chip chip--progress">In progress</span><span class="report-card__time">5 hrs ago</span></div>
+                <h2><a href="/resident/report-details">Flickering street lamp on Al-Hashemi St</a></h2>
+                <p class="report-card__place"><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>Al-Hashemi St, Downtown</p>
+              </div>
+            </div>
+            <div class="report-card__foot"><span class="tag">Street Lighting</span><span class="votes"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-upward"/></svg>29 votes</span></div>
+          </article>
+        </li>
+        <li>
+          <article class="report-card" data-status="submitted" data-pin="pin-submitted" data-category="Sanitation &amp; Parks" data-votes="18" data-age="24">
+            <div class="report-card__main">
+              <span class="thumb thumb--park" aria-hidden="true"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-delete"/></svg></span>
+              <div class="report-card__body">
+                <div class="report-card__row"><span class="chip chip--submitted">Received</span><span class="report-card__time">Yesterday</span></div>
+                <h2><a href="/resident/report-details">Overflowing park trash receptacle</a></h2>
+                <p class="report-card__place"><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>King Abdullah II Park, west gate</p>
+              </div>
+            </div>
+            <div class="report-card__foot"><span class="tag">Sanitation &amp; Parks</span><span class="votes"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-upward"/></svg>18 votes</span></div>
+          </article>
+        </li>
+        <li>
+          <article class="report-card" data-status="resolved" data-pin="pin-resolved" data-category="Roads &amp; Hazards" data-votes="56" data-age="72">
+            <div class="report-card__main">
+              <span class="thumb thumb--ramp" aria-hidden="true"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg></span>
+              <div class="report-card__body">
+                <div class="report-card__row"><span class="chip chip--resolved">Fixed</span><span class="report-card__time">3 days ago</span></div>
+                <h2><a href="/resident/report-details">Damaged curb ramp reconstructed</a></h2>
+                <p class="report-card__place"><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>Al-Hashemi St, Downtown</p>
+              </div>
+            </div>
+            <div class="report-card__foot"><span class="tag">Roads &amp; Hazards</span><span class="votes"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-upward"/></svg>56 votes</span></div>
+          </article>
+        </li>
+      </ul>
+      <p class="report-list__empty" id="empty-state" hidden>No reports match these filters.</p>
+    </section>
+
+    <section class="map" aria-label="Map of reported issues">
+      <div class="map__viewport" id="map-viewport">
+        <div class="rn-map" id="guest-map"></div>
+      </div>
+
+      <div class="map-legend" role="group" aria-label="Report status legend">
+        <p>Report status legend</p>
+        <ul>
+          <li><span class="dot dot--submitted"></span>Received</li>
+          <li><span class="dot dot--progress"></span>In progress</li>
+          <li><span class="dot dot--resolved"></span>Fixed</li>
+        </ul>
+      </div>
+
+      <div class="map-zoom" role="group" aria-label="Map controls">
+        <button type="button" data-zoom="in" aria-label="Zoom in"><svg class="icon" width="36" height="36" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button>
+        <button type="button" data-zoom="out" aria-label="Zoom out"><svg class="icon" width="36" height="36" aria-hidden="true" focusable="false"><use href="#i-remove"/></svg></button>
+        <button type="button" data-zoom="reset" aria-label="Reset map view" class="is-accent"><svg class="icon" width="36" height="36" aria-hidden="true" focusable="false"><use href="#i-my-location"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  <aside class="guest-cta" aria-label="Sign in prompt">
+    <p><strong>Want to report an issue or vote on one?</strong> <span>Join fellow residents in improving city infrastructure.</span></p>
+    <a class="btn btn--primary" href="/account/login">Log in to get started <svg class="icon" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-arrow-forward"/></svg></a>
+  </aside>

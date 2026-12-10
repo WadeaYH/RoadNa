@@ -1,9 +1,9 @@
 "use strict";
 
 // Finance (manager): where the money went, what repairs cost, and where to act.
-// Charts are plain SVG and HTML drawn from shared/finance-data.js and shared/funding-data.js. Sample data only.
+// Charts are plain SVG and HTML drawn from shared/finance-data.js and shared/volunteer-data.js. Sample data only.
 const D = window.RoadNaFinance;
-const F = window.RoadNaFunding;
+const V = window.RoadNaVolunteer;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,7 +15,7 @@ const applyVars = (root) => root.querySelectorAll("[data-w], [data-x], [data-i]"
   if (el.dataset.i) el.style.setProperty("--i", el.dataset.i);
 });
 const T = D.totals();
-const C = D.campaigns();
+const VT = V.totals();
 const RISKS = D.risks();
 
 // ---------- Tooltip shared by every chart ----------
@@ -53,8 +53,8 @@ countUp($("k-left"), T.left, D.money);
 $("k-left-note").textContent = `Forecast at today's pace: ${D.money(T.budget - T.forecast)} left in December`;
 countUp($("k-avg"), T.avg, D.money);
 $("k-avg-note").textContent = `${T.fixed.toLocaleString("en")} reports fixed this year`;
-countUp($("k-res"), C.residents, D.money);
-$("k-res-note").textContent = `${C.donors} donors in ${C.list.length} campaigns`;
+countUp($("k-res"), VT.value, D.money);
+$("k-res-note").textContent = `${VT.hours} hours over ${V.DONE.length} jobs, unpaid`;
 kpis();
 
 // ---------- Spending by month: line against an even plan, with a crosshair tooltip ----------
@@ -156,30 +156,23 @@ document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("cli
     rows.map((d) => `<tr><td>${esc(d.short)}</td><td class="num">${d.fixed}</td><td class="num">${D.money(d.avg)}</td></tr>`).join("")}</tbody></table>`;
 })();
 
-// ---------- Funding campaigns: municipality share + residents, against the target ----------
+// ---------- Volunteer help: what free work and lent resources were worth ----------
 (() => {
-  const list = C.list;
-  const max = Math.max(...list.map((c) => c.target));
-  $("camp-chart").innerHTML = list.map((c, i) => {
-    const st = F.STATUS[c.status];
-    return `<div class="fin-stack" tabindex="0" data-id="${c.id}" aria-label="${esc(c.title)}: municipality ${D.money(c.municipality)}, residents ${D.money(c.residents)}, target ${D.money(c.target)}. ${st.label}.">
-      <span class="fin-stack__name">${esc(c.title)}<small>${esc(st.label)}</small></span>
-      <span class="fin-stack__track">
-        <span class="fin-stack__seg fin-stack__seg--muni" data-w="${(c.municipality / max) * 100}" data-i="${i}"></span>
-        <span class="fin-stack__seg fin-stack__seg--res" data-w="${(c.residents / max) * 100}" data-i="${i}"></span>
-        <span class="fin-stack__target" data-x="${(c.target / max) * 100}"></span>
-      </span>
-      <span class="fin-stack__val">${F.pct(c)}%</span>
-    </div>`;
-  }).join("");
-  $("camp-chart").querySelectorAll(".fin-stack").forEach((row) => {
-    const c = F.find(row.dataset.id);
-    const show = () => { const r = row.getBoundingClientRect(); showTip(`<strong>${esc(c.title)}</strong><span>Municipality ${D.money(c.municipality)}, residents ${D.money(c.residents)} from ${c.donors} donors</span><span>Target ${D.money(c.target)}${F.remaining(c) ? `, ${D.money(F.remaining(c))} still needed` : ", reached"}</span>`, r.left + r.width * .5, r.top + 4); };
+  const list = [...V.DONE].sort((a, b) => b.value - a.value);
+  const max = list[0].value;
+  $("camp-chart").innerHTML = list.map((d, i) => `<div class="fin-stack" tabindex="0" aria-label="${esc(d.title)}: ${V.HELP[d.kind].label.toLowerCase()}, worth about ${D.money(d.value)}.">
+      <span class="fin-stack__name">${esc(d.title)}<small>${esc(V.HELP[d.kind].label)}${d.hours ? `, ${d.hours} hours` : ""}</small></span>
+      <span class="fin-stack__track"><span class="fin-stack__seg ${d.kind === "work" ? "fin-stack__seg--res" : "fin-stack__seg--muni"}" data-w="${(d.value / max) * 100}" data-i="${i}"></span></span>
+      <span class="fin-stack__val">${D.money(d.value)}</span>
+    </div>`).join("");
+  $("camp-chart").querySelectorAll(".fin-stack").forEach((row, i) => {
+    const d = list[i];
+    const show = () => { const r = row.getBoundingClientRect(); showTip(`<strong>${esc(d.title)}</strong><span>${d.people} volunteer${d.people > 1 ? "s" : ""}${d.hours ? `, ${d.hours} hours` : ""}</span><span>Worth about ${D.money(d.value)}, given free</span>`, r.left + r.width * .5, r.top + 4); };
     row.addEventListener("pointerenter", show); row.addEventListener("focus", show);
     row.addEventListener("pointerleave", hideTip); row.addEventListener("blur", hideTip);
   });
-  $("camp-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Campaign</th><th scope="col" class="num">Municipality</th><th scope="col" class="num">Residents</th><th scope="col" class="num">Target</th></tr></thead><tbody>${
-    list.map((c) => `<tr><td>${esc(c.title)}</td><td class="num">${D.money(c.municipality)}</td><td class="num">${D.money(c.residents)}</td><td class="num">${D.money(c.target)}</td></tr>`).join("")}</tbody></table>`;
+  $("camp-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Help</th><th scope="col">Kind</th><th scope="col" class="num">Hours</th><th scope="col" class="num">Worth</th></tr></thead><tbody>${
+    list.map((d) => `<tr><td>${esc(d.title)}</td><td>${esc(V.HELP[d.kind].short)}</td><td class="num">${d.hours || "-"}</td><td class="num">${D.money(d.value)}</td></tr>`).join("")}</tbody></table>`;
 })();
 
 // ---------- AI summary and suggestions, written from the same numbers ----------
@@ -189,20 +182,17 @@ document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("cli
   const spare = [...RISKS].sort((a, b) => a.over - b.over)[0];
   const topCost = [...RISKS].sort((a, b) => b.avg - a.avg)[0];
   const big = [...D.REPAIRS].sort((a, b) => b.cost - a.cost)[0];
-  const short = C.short[0];
   const lines = [
     `<strong>On plan overall:</strong> ${D.money(T.spent)} of ${D.money(T.budget)} spent (${T.used}%) with two months left. At today's pace the year ends about ${D.money(T.budget - T.forecast)} under budget.`,
     risk.over > 0 ? `<strong>${esc(risk.short)} is the risk:</strong> ${risk.used}% used already, on pace to end ${D.money(risk.over)} over.${tight ? ` ${esc(tight.short)} will be tight at ${D.pct(tight.forecast, tight.budget)}%.` : ""}` : "No department is on pace to overspend.",
     `<strong>${esc(topCost.short)} costs the most per job:</strong> ${D.money(topCost.avg)} on average, against ${D.money(T.avg)} across all work. The single biggest repair was "${esc(big.title)}" at ${D.money(big.cost)}.`,
-    `<strong>Residents gave ${D.money(C.residents)}</strong> to ${C.list.length} campaigns.${short ? ` One is ${D.money(F.remaining(short))} short and needs your decision within ${short.decideDays} days.` : ""}`,
+    `<strong>Volunteers gave ${VT.hours} hours</strong> and lent equipment, worth about ${D.money(VT.value)} at crew rates.${VT.newOffers ? ` ${VT.newOffers} new offers of free help are waiting for your answer.` : ""}`,
   ];
   $("ai-lines").innerHTML = lines.map((l, i) => `<li data-i="${i}">${l}</li>`).join("");
 
-  const busStop = C.open.find((c) => c.daysLeft <= 5);
   const tips = [
     risk.over > 0 && { title: `Move about ${D.money(Math.ceil(risk.over / 1000) * 1000)} to ${risk.short}`, text: `${spare.short} has the most room (${D.pct(spare.forecast, spare.budget)}% forecast). Moving it now avoids stopping ${risk.short.toLowerCase()} work in December.`, ask: `Why is ${risk.short} going over budget?` },
-    short && { title: `Decide on "${short.title}"`, text: `${D.money(F.remaining(short))} short. Covering it finishes a repair residents already paid ${D.money(short.residents)} toward.`, href: "../../admin/funding/funding.html", link: "Open Funding" },
-    busStop && { title: `"${busStop.title}" closes in ${busStop.daysLeft} days`, text: `${D.money(F.remaining(busStop))} still needed from ${busStop.donors} donors so far. Extending it 14 days is free; covering it costs ${D.money(F.remaining(busStop))}.`, href: "../../admin/funding/funding.html", link: "Open Funding" },
+    VT.newOffers && { title: `Answer ${VT.newOffers} offers of free help`, text: `Residents offered a truck, an electrician and building materials. Accepting them for open jobs saves crew hours at no cost.`, href: "../../admin/volunteers/volunteers.html?tab=offers", link: "Open Volunteer work" },
     { title: `Look at why ${topCost.short.toLowerCase()} jobs cost ${D.money(topCost.avg)}`, text: `Two large jobs make up most of it. A survey of old drain covers may be cheaper than emergency repairs.`, ask: `Why are ${topCost.short.toLowerCase()} repairs so expensive?` },
   ].filter(Boolean);
   $("tips").innerHTML = tips.map((t, i) => `<li class="fin-tip-item" data-i="${i}"><span class="fin-tip-item__n">${i + 1}</span><div><p class="fin-tip-item__title">${esc(t.title)}</p><p class="fin-tip-item__text">${esc(t.text)}</p>
@@ -225,7 +215,7 @@ document.addEventListener("click", (e) => {
     $("ledger-rows").innerHTML = list.map((r) => `<tr>
       <td><a href="../../resident/report-details/report-details.html?id=${r.report}">${esc(r.title)}</a><span class="mono">${r.report}</span></td>
       <td>${esc(D.dept(r.dept).short)}</td><td>${esc(r.area)}</td>
-      <td>${r.paidBy === "campaign" ? `<span class="fin-paid fin-paid--camp">Campaign</span><small>${D.money(r.municipality)} municipality, ${D.money(r.residents)} residents</small>` : '<span class="fin-paid">Budget</span>'}</td>
+      <td><span class="fin-paid">Budget</span></td>
       <td class="num">${r.days}</td>
       <td class="num fin-cost"><span class="fin-cost__bar" data-w="${(r.cost / max) * 100}"></span>${D.money(r.cost)}</td></tr>`).join("");
     applyVars($("ledger-rows"));

@@ -1,0 +1,122 @@
+@{
+    Layout = "~/Views/Shared/_MapLayout.cshtml";
+    ViewData["ThemeColor"] = "#0b0e10";
+    ViewData["Title"] = "Live map | RoadNa JO Admin";
+    ViewData["Description"] = "Live 3D map for the operations manager: only this municipality's crews and reports, inside its own boundary.";
+    ViewData["BodyClass"] = "page-live";
+    ViewData["SkipTo"] = "#crew-list";
+    ViewData["SkipText"] = "Skip to the list of crews";
+    ViewData["Tenants"] = false;
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/maplibre/maplibre-gl.css">
+    <link rel="stylesheet" href="/css/admin/live-map.css">
+}
+@section Scripts {
+    <script src="/lib/maplibre/maplibre-gl.js" defer></script>
+    <script src="/js/data/live-data.js" defer></script>
+    <script src="/js/data/live-routes.js" defer></script>
+    <script type="module" src="/js/admin/live-map.js"></script>
+}
+
+  <div class="live" id="live" data-state="loading">
+    <div class="live__map" id="live-map" role="region" aria-label="3D map of Jordan with crews and reports. Use the list of crews to select one."></div>
+    <p class="live__loading" id="live-loading" role="status">Loading the map of Jordan…</p>
+
+    <header class="live-top glass">
+      <a class="live-top__brand brand" href="/admin/dashboard" aria-label="RoadNa JO operations dashboard">
+        <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#f2a33a" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
+      </a>
+      <nav class="view-switch" aria-label="View">
+        <a class="view-switch__opt" href="/admin/dashboard" data-view="classic">Classic</a>
+        <a class="view-switch__opt" href="/admin/city" data-view="city">City</a>
+        <a class="view-switch__opt" href="/admin/live-map" data-view="map" aria-current="page">Map</a>
+      </nav>
+      <p class="live-top__where"><strong id="live-scope">Greater Irbid Municipality</strong> <span><span class="live-dot" aria-hidden="true"></span><span id="live-scope-id">Municipality ID 1</span> · Live <time id="live-clock">10:40</time> · sample data</span></p>
+      <label class="muni-pick" id="muni-pick" hidden><span class="sr-only">Municipality</span><select id="muni-select"></select></label>
+      <div class="hud" role="group" aria-label="Needs your attention">
+        <button type="button" class="hud-chip hud-chip--esc" id="hud-esc"><strong>0</strong> Escalated</button>
+        <button type="button" class="hud-chip hud-chip--late" id="hud-late"><strong>0</strong> Late</button>
+      </div>
+      <div class="seg" role="group" aria-label="Zoom to">
+        <button type="button" data-fly="area" aria-pressed="false">Municipality</button>
+        <button type="button" data-fly="streets" aria-pressed="true">Streets</button>
+      </div>
+      <p class="live-top__who"><span class="avatar" aria-hidden="true">SZ</span><span><strong>Eng. Sami Al-Zoubi</strong> Operations manager</span></p>
+    </header>
+
+    <aside class="live-list glass" aria-labelledby="list-title">
+      <div class="live-list__head">
+        <h2 id="list-title">Crews on duty</h2>
+        <p id="list-sum">6 crews · 0 on the road</p>
+      </div>
+      <ul class="crew-list" id="crew-list"></ul>
+    </aside>
+
+    <aside class="live-detail glass" id="live-detail" aria-labelledby="detail-title" hidden>
+      <header class="live-detail__head">
+        <span class="live-detail__icon" id="detail-icon" aria-hidden="true"></span>
+        <div>
+          <p class="live-detail__eyebrow" id="detail-eyebrow"></p>
+          <h2 id="detail-title" tabindex="-1"></h2>
+        </div>
+        <button class="icon-btn" type="button" id="detail-close" aria-label="Close details"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="live-detail__body" id="detail-body"></div>
+      <footer class="live-detail__foot" id="detail-foot"></footer>
+    </aside>
+
+    <div class="live-dock glass" role="toolbar" aria-label="Map controls">
+      <div class="dock-group" role="group" aria-label="Layers">
+        <button type="button" class="chip-toggle" role="switch" data-layer="reports" aria-checked="true">Reports</button>
+        <button type="button" class="chip-toggle" role="switch" data-layer="crews" aria-checked="true">Crews</button>
+        <button type="button" class="chip-toggle" role="switch" data-layer="routes" aria-checked="true">Routes</button>
+        <button type="button" class="chip-toggle" role="switch" data-layer="buildings" aria-checked="true">3D buildings</button>
+      </div>
+      <div class="dock-group" role="group" aria-label="Insights">
+        <button type="button" class="ins-switch" role="switch" data-layer="heat" aria-checked="false"><span class="ins-switch__track" aria-hidden="true"></span>Heat</button>
+        <button type="button" class="ins-switch" role="switch" data-layer="replay" aria-checked="false"><span class="ins-switch__track" aria-hidden="true"></span>Replay</button>
+        <button type="button" class="ins-switch" role="switch" data-layer="coverage" aria-checked="false"><span class="ins-switch__track" aria-hidden="true"></span>Coverage</button>
+      </div>
+      <div class="dock-group" role="group" aria-label="Camera">
+        <button type="button" class="dock-btn" id="tilt" aria-pressed="true">3D</button>
+        <button type="button" class="dock-btn dock-btn--icon" id="rot-l" aria-label="Rotate left"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-rotl"/></svg></button>
+        <button type="button" class="dock-btn dock-btn--icon" id="rot-r" aria-label="Rotate right"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-rotr"/></svg></button>
+        <button type="button" class="dock-btn dock-btn--icon" id="reset-view" aria-label="Back to all of Irbid"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-center"/></svg></button>
+      </div>
+      <p class="dock-legend" aria-label="Report colours"><span class="dot dot--waiting"></span>Waiting <span class="dot dot--queued"></span>Queued <span class="dot dot--progress"></span>Crew on it <span class="dot dot--fixed"></span>Fixed</p>
+    </div>
+
+    <p class="live-insight glass" id="insight" role="status" hidden></p>
+    <div class="replay-bar glass" id="replay-bar" hidden>
+      <button type="button" class="btn btn--outline btn--sm" id="replay-play">Play</button>
+      <label class="replay-bar__range"><span class="sr-only">Time of day</span><input type="range" id="replay-range" min="390" max="640" step="1" value="500"></label>
+      <output class="replay-bar__time" id="replay-time" for="replay-range">08:20</output>
+      <button type="button" class="btn btn--primary btn--sm" id="replay-live">Back to live</button>
+    </div>
+    <ol class="live-feed" id="live-feed" aria-label="Live activity" aria-live="polite"></ol>
+
+    <dialog class="live-modal" id="live-modal" aria-labelledby="modal-title">
+      <form class="live-modal__panel glass" id="modal-form" novalidate>
+        <header class="live-detail__head">
+          <div>
+            <p class="live-detail__eyebrow" id="modal-eyebrow"></p>
+            <h2 id="modal-title"></h2>
+          </div>
+          <button class="icon-btn" type="button" data-modal-close aria-label="Close"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+        </header>
+        <div class="live-modal__body" id="modal-body"></div>
+        <p class="live-modal__error" id="modal-error" role="alert"></p>
+        <footer class="live-detail__foot">
+          <button class="btn btn--outline btn--sm" type="button" data-modal-close>Cancel</button>
+          <button class="btn btn--primary btn--sm" type="submit" id="modal-submit">Save</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <section class="live-fallback" id="live-fallback" hidden aria-labelledby="fallback-title">
+      <h1 id="fallback-title">The live map could not start</h1>
+      <p id="fallback-text">This device or browser can't draw the 3D map. The 2D operations map shows the same crews.</p>
+      <a class="btn btn--primary" href="/admin/ops-map">Open the operations map</a>
+    </section>
+  </div>

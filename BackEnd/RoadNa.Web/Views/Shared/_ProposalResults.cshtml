@@ -1,0 +1,10 @@
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Community
+@model ProposalCard
+@{ var top = Model.Choices.Max(c => c.Votes ?? 0); }
+<ul class="results" aria-label="Results">
+  @foreach (var c in Model.Choices)
+  {
+    <li class="result@(c.Votes == top && top > 0 ? " is-top" : "")"><span class="result__label">@c.Label</span><span class="result__bar"><i data-w="@CommunityText.Percent(c.Votes, Model.TotalVotes)"></i></span><strong>@CommunityText.Percent(c.Votes, Model.TotalVotes)%</strong></li>
+  }
+</ul>

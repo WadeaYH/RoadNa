@@ -1,0 +1,88 @@
+@using RoadNa.Web.Areas.Resident.ViewModels
+@model VolunteerPage
+@{
+    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["Title"] = "Volunteer work | RoadNa JO";
+    ViewData["Description"] = "Volunteer for free in any city on RoadNa: apply to municipal volunteer ads or offer your time and resources.";
+    ViewData["BodyClass"] = "page-volunteer";
+    ViewData["Active"] = "/resident/volunteer";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/resident/volunteer.css">
+}
+@section Scripts {
+    <script src="/js/resident/volunteer.js" defer></script>
+}
+
+<main class="app-content" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1>Volunteer work</h1>
+            <p>Give your time, or lend what you have, for free. Ads come from every city on RoadNa.</p>
+          </div>
+        </header>
+
+        <section class="vol-status" id="vol-status" aria-labelledby="status-title">
+          <span class="vol-status__badge" aria-hidden="true"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 11h4v11H1zm15-7.75C16.65 2.49 17.66 2 18.7 2 20.55 2 22 3.45 22 5.3c0 2.27-2.91 4.9-6 7.7-3.09-2.81-6-5.44-6-7.7C10 3.45 11.45 2 13.3 2c1.04 0 2.05.49 2.7 1.25zM20 17h-7l-2.09-.73.33-.94L13 16h2.82c.65 0 1.18-.53 1.18-1.18 0-.49-.31-.93-.77-1.11L8.97 11H7v9.02L14 22l8-3c-.01-1.1-.89-2-2-2z"/></svg></span>
+          <div class="vol-status__text"><h2 id="status-title">Volunteer status</h2><p id="status-text"></p></div>
+          <div class="vol-status__actions">
+            <button class="btn btn--primary" type="button" id="sign-open">Read and sign the policy</button>
+            <label class="vol-switch" id="avail-row" hidden><span>Available</span><span class="switch"><input type="checkbox" id="avail" checked><span class="switch__track"></span></span></label>
+          </div>
+        </section>
+
+        <div class="vol-tabs" role="tablist" aria-label="Volunteer work">
+          <button class="vol-tab" type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Volunteer ads <span class="vol-tab__n" id="n-ads"></span></button>
+          <button class="vol-tab" type="button" role="tab" id="tab-offer" aria-controls="panel-offer" aria-selected="false" tabindex="-1">Offer help</button>
+          <button class="vol-tab" type="button" role="tab" id="tab-mine" aria-controls="panel-mine" aria-selected="false" tabindex="-1">My volunteering</button>
+        </div>
+
+        <section class="vol-panel" id="panel-ads" role="tabpanel" aria-labelledby="tab-ads">
+          <div class="vol-filters">
+            <label class="vol-filter"><span>City</span><select class="input" id="f-city"></select></label>
+            <label class="vol-filter"><span>Kind of help</span><select class="input" id="f-kind"><option value="all">Work and resources</option><option value="work">Work support</option><option value="resources">Resources support</option></select></label>
+          </div>
+          <ul class="vol-ads" id="ads"></ul>
+        </section>
+
+        <section class="vol-panel" id="panel-offer" role="tabpanel" aria-labelledby="tab-offer" hidden>
+          <form class="panel vol-offer" id="offer-form" novalidate>
+            <header class="panel__head"><div><h2 class="panel__title">Offer help to <span id="offer-to">@Model.Board.CityName</span></h2><p class="panel__sub">Your offer goes to your home municipality. The manager accepts it and links it to a job, or tells you why not.</p></div></header>
+            <div class="panel__body vol-offer__body">
+              <fieldset class="vol-kinds"><legend>What kind of help?</legend>
+                <label class="vol-kind-card"><input type="radio" name="kind" value="work" checked><span><strong>Work support</strong><small>Your time and hands: planting, painting, clean-ups, or a skill such as electrics or masonry.</small></span></label>
+                <label class="vol-kind-card"><input type="radio" name="kind" value="resources"><span><strong>Resources support</strong><small>Something you lend for free: a truck, tools, materials, or a space.</small></span></label>
+              </fieldset>
+              <div class="field"><label for="offer-what">What you can offer</label><textarea class="input vol-textarea" id="offer-what" rows="3" placeholder="For example: a pickup truck with a driver, or two people who can paint" aria-describedby="offer-what-error"></textarea><p class="vol-error" id="offer-what-error" hidden>Say what you can offer.</p></div>
+              <div class="field"><label for="offer-when">When you are free</label><input class="input" id="offer-when" type="text" placeholder="For example: Saturday mornings in November" aria-describedby="offer-when-error"><p class="vol-error" id="offer-when-error" hidden>Say when you are free.</p></div>
+              <p class="vol-free">Volunteer help is always free. You never pay, and you are never paid.</p>
+              <button class="btn btn--primary" type="submit">Send offer</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="vol-panel" id="panel-mine" role="tabpanel" aria-labelledby="tab-mine" hidden>
+          <div class="vol-mine" id="mine"></div>
+        </section>
+
+        <dialog class="vol-sign" id="sign-dialog" aria-labelledby="sign-title">
+          <form method="dialog" class="vol-sign__form">
+            <header class="vol-sign__head">
+              <div><p class="vol-sign__ver" id="sign-ver"></p><h2 id="sign-title">Read, agree and sign</h2></div>
+              <button class="icon-btn vol-sign__close" value="cancel" aria-label="Close">×</button>
+            </header>
+            <p class="vol-sign__changes" id="sign-changes" hidden></p>
+            <div class="vol-policy" id="policy" tabindex="0" role="document" aria-label="Volunteer policy"></div>
+            <p class="vol-sign__hint" id="read-hint" aria-live="polite"></p>
+            <label class="vol-agree"><input type="checkbox" id="agree" disabled><span>I have read the volunteer policy and I agree to it.</span></label>
+            <div class="vol-pad">
+              <div class="vol-pad__head"><span id="pad-label">Sign with your finger or mouse</span><span class="vol-pad__tools"><button class="vol-pad__btn" type="button" id="pad-type">Type my name instead</button><button class="vol-pad__btn" type="button" id="pad-clear">Clear</button></span></div>
+              <canvas class="vol-pad__canvas" id="pad" role="img" aria-labelledby="pad-label"></canvas>
+              <p class="vol-pad__line"><span id="pad-name"></span><span id="pad-date"></span></p>
+            </div>
+            <div class="vol-sign__actions"><button class="btn btn--outline" value="cancel">Not now</button><button class="btn btn--primary" type="button" id="sign-btn" disabled>Sign and become available</button></div>
+          </form>
+        </dialog>
+        <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+      </main>
+<script type="application/json" id="vol-data">@Ui.Json(Model.Data)</script>

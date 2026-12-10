@@ -1,0 +1,74 @@
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d353a">
+  <meta name="description" content="Log in to RoadNa JO to follow your reports, take part in community decisions or reach your municipal work.">
+  <title>Log in | RoadNa JO</title>
+  <link rel="icon" type="image/svg+xml" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/shared/base.css">
+  <link rel="stylesheet" href="/shared/account.css">
+  <link rel="stylesheet" href="/pages/account/login/login.css">
+  <script src="/shared/ui.js" defer></script>
+  <script src="/shared/account.js" defer></script>
+  <script src="/pages/account/login/login.js" defer></script>
+  <script src="/shared/access.js"></script>
+</head>
+<body class="acct-page acct-page--login">
+  <a class="skip-link" href="#email">Skip to log in</a>
+  <div class="acct-shell">
+    <section class="acct-scene" aria-labelledby="scene-title">
+      <div class="acct-scene__copy">
+        <a class="acct-scene__brand brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span></a>
+        <h2 class="acct-scene__title" id="scene-title">Your street, on the record.</h2>
+        <p class="acct-scene__sub">Report a problem in Irbid, follow the crew that takes it, and see the photo when it is fixed.</p>
+      </div>
+      <ol class="acct-beats" aria-label="How a report gets fixed">
+        <li><span>1</span>A neighbour photographs the pothole</li>
+        <li><span>2</span>The pin reaches the municipality</li>
+        <li><span>3</span>A crew patches it and sends the photo</li>
+      </ol>
+      <div class="acct-scene__art" aria-hidden="true"></div>
+    </section>
+
+    <main class="acct-main" id="main">
+      <div class="acct-top"><a class="acct-back" href="/public/landing"><span aria-hidden="true">←</span> Back to the city</a></div>
+      <section class="acct-card" aria-labelledby="login-heading">
+        <header class="acct-heading">
+          <h1 id="login-heading">Welcome back</h1>
+          <p class="acct-lead">Log in to follow your reports and reach your municipal services.</p>
+        </header>
+        <p class="acct-notice" id="signed-out" role="status" hidden>You signed out. Log in again, or pick a preview role below.</p>
+        <form class="acct-form login-form" data-account-form data-next="/resident/home" data-next-staff="/admin/dashboard">
+          <p class="account-summary" data-error-summary role="alert" hidden></p>
+          <div>
+            <p class="acct-type__label" id="type-label">Log in as</p>
+            <div class="acct-type" role="radiogroup" aria-labelledby="type-label">
+              <label><input type="radio" name="account" value="resident" checked><span>Resident</span></label>
+              <label><input type="radio" name="account" value="staff"><span>Municipal staff</span></label>
+            </div>
+          </div>
+          <div class="field" data-staff-role hidden><label for="staff-role">Your role</label><select class="acct-select" id="staff-role" name="staffRole"><option value="reviewer">Reviewer</option><option value="team_leader">Team leader</option><option value="team_member">Team member</option><option value="supervisor">Supervisor</option><option value="manager">Manager</option><option value="admin">Super admin</option></select></div>
+          <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" autocomplete="username" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
+          <div class="field">
+            <div class="acct-label-row"><label for="password">Password</label><a class="acct-forgot" href="/account/forgot-password">Forgot password?</a></div>
+            <div class="input-wrap"><input class="input input--pw" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-error"><button class="pw-toggle" type="button" data-toggle-password="#password" aria-pressed="false" aria-label="Show password">Show</button></div>
+            <p class="account-error" id="password-error" hidden></p>
+          </div>
+          <button class="acct-submit" type="submit" disabled>Log in <span class="acct-arrow" aria-hidden="true">→</span></button>
+          <noscript><p class="acct-preview">Turn on JavaScript to use this preview. No account details are sent.</p></noscript>
+        </form>
+        <p class="acct-switch">New to RoadNa?<a href="/account/register">Create an account</a></p>
+        <details class="demo-access">
+          <summary>Exploring the preview? Pick a role</summary>
+          <p>No account needed. Each role opens its own screens. Nothing is saved.</p>
+          <div class="demo-access__actions"><a href="/resident/home" data-role="resident">Resident</a><a href="/admin/review-assign" data-role="reviewer">Reviewer</a><a href="/team/tasks?as=leader" data-role="team_leader">Team leader</a><a href="/team/tasks?as=member" data-role="team_member">Team member</a><a href="/admin/check-work" data-role="supervisor">Supervisor</a><a href="/admin/dashboard" data-role="manager">Manager</a><a href="/admin/municipalities" data-role="admin">Super admin</a></div>
+        </details>
+      </section>
+      <footer class="acct-foot"><p>RoadNa JO · Greater Irbid Municipality</p><nav aria-label="Legal information"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav></footer>
+    </main>
+  </div>
+</body>
+</html>

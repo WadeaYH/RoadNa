@@ -29,12 +29,13 @@ const HANDLES = {
 };
 
 // Office staff, then every crew's leader and members.
-const staff = [
-  { name: "Dana Qasem", role: "admin", dept: "Municipality office", team: "", active: true },
+// Office staff, then every crew's leader and members (names follow the municipality being acted as).
+const staff = ([
+  { name: "Dana Qasem", role: "admin", dept: "RoadNa platform", team: "", active: true },
   { name: "Eng. Sami Al-Zoubi", role: "manager", dept: "Municipality office", team: "", active: true },
   { name: "Hala Bani Yaseen", role: "reviewer", dept: "Municipality office", team: "", active: true },
   { name: "Yazan Al-Rifai", role: "reviewer", dept: "Municipality office", team: "", active: true },
-];
+]).map((p) => ({ ...p }));
 const supervisors = new Map();
 Ops.TEAMS.forEach((t) => { if (!supervisors.has(t.supervisor)) supervisors.set(t.supervisor, t.dept); });
 supervisors.forEach((dept, name) => staff.push({ name, role: "supervisor", dept, team: "", active: true }));

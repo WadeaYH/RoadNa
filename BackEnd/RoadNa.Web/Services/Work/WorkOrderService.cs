@@ -1,0 +1,184 @@
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Notifications;
+
+namespace RoadNa.Web.Services.Work;
+
+/// <summary>The maintenance crew's side (steps 5 to 10 of the main flow). Each action checks that the person is in the crew of the job.</summary>
+public interface IWorkOrderService
+{
+    /// <summary>The open jobs of the person's crew in route order.</summary>
+    Task<List<WorkOrder>> ListMyTasksAsync(int userId);
+    Task<Result> OnMyWayAsync(int orderId, int userId);
+    Task<Result> ArrivedAsync(int orderId, int userId);
+    Task<Result> StartWorkAsync(int orderId, int userId);
+    Task<Result> AddNoteAsync(int orderId, int userId, string body);
+    Task<Result> AddPhotoAsync(int orderId, int userId, string kind, string url);
+    /// <summary>The team leader says the work is finished. Needs a before photo and an after photo.</summary>
+    Task<Result> SubmitAsync(int orderId, int leaderId);
+    /// <summary>The team leader says the crew cannot finish this job. The report goes back to the waiting list.</summary>
+    Task<Result> ReturnJobAsync(int orderId, int leaderId, string reason);
+}
+
+public sealed class WorkOrderService(
+    IWorkOrderRepository workOrders,
+    ITeamRepository teams,
+    IReportRepository reports,
+    IRepository<AppUser> users,
+    IRepository<WorkNote> notes,
+    IRepository<WorkPhoto> photos,
+    IRepository<WorkCheck> checks,
+    IHistory history,
+    INotificationService notifications,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : IWorkOrderService
+{
+    // The job, its crew and its report, loaded once and checked once.
+    private sealed record Job(WorkOrder Order, Team Team, Report Report);
+
+    public async Task<List<WorkOrder>> ListMyTasksAsync(int userId)
+    {
+        var team = await teams.FindForMemberAsync(userId);
+        return team is null ? [] : await workOrders.ListOpenForTeamAsync(team.Id);
+    }
+
+    public async Task<Result> OnMyWayAsync(int orderId, int userId)
+    {
+        var job = await LoadAsync(orderId, userId);
+        if (!job.Succeeded) return job;
+        var (order, _, _) = job.Value;
+        if (order.Status != Statuses.WorkOrderStatus.Assigned) return Result.Fail("This job is not waiting for the crew to leave.");
+        if (await CrewIsBusyAsync(order)) return Result.Fail("Finish the job you are on first.");
+
+        order.Status = Statuses.WorkOrderStatus.OnWay;
+        history.RecordWork(order, userId, Statuses.WorkOrderEventStep.OnWay);
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> ArrivedAsync(int orderId, int userId)
+    {
+        var job = await LoadAsync(orderId, userId);
+        if (!job.Succeeded) return job;
+        var (order, _, _) = job.Value;
+        if (order.Status != Statuses.WorkOrderStatus.OnWay) return Result.Fail("Press \"On my way\" first.");
+
+        order.Status = Statuses.WorkOrderStatus.Arrived;
+        history.RecordWork(order, userId, Statuses.WorkOrderEventStep.Arrived);
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> StartWorkAsync(int orderId, int userId)
+    {
+        var job = await LoadAsync(orderId, userId);
+        if (!job.Succeeded) return job;
+        var (order, _, report) = job.Value;
+        // After a send-back the crew starts again from where it is, without travelling.
+        if (order.Status is not (Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.SentBack)) return Result.Fail("Confirm that you arrived first.");
+        if (await CrewIsBusyAsync(order)) return Result.Fail("Finish the job you are on first.");
+
+        order.Status = Statuses.WorkOrderStatus.InProgress;
+        history.RecordWork(order, userId, Statuses.WorkOrderEventStep.InProgress);
+        if (report.Stage != Statuses.ReportStage.InProgress)
+        {
+            report.Stage = Statuses.ReportStage.InProgress;
+            history.RecordReport(report, userId, Statuses.ReportEventEventType.InProgress);
+        }
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> AddNoteAsync(int orderId, int userId, string body)
+    {
+        var job = await LoadAsync(orderId, userId);
+        if (!job.Succeeded) return job;
+        if (!IsOnSite(job.Value.Order)) return Result.Fail("Notes can be added once the crew has arrived.");
+        body = body.Trim();
+        if (body.Length is 0 or > 500) return Result.Fail("A note is 1 to 500 characters.");
+
+        notes.Add(new WorkNote { WorkOrderId = orderId, AuthorId = userId, Body = body, CreatedAt = clock.GetUtcNow().UtcDateTime });
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> AddPhotoAsync(int orderId, int userId, string kind, string url)
+    {
+        var job = await LoadAsync(orderId, userId);
+        if (!job.Succeeded) return job;
+        if (!IsOnSite(job.Value.Order)) return Result.Fail("Photos can be added once the crew has arrived.");
+        if (!Statuses.WorkPhotoKind.All.Contains(kind)) return Result.Fail("A photo is a \"before\" or an \"after\" photo.");
+        url = url.Trim();
+        if (url.Length is 0 or > 300) return Result.Fail("The photo address is missing or too long.");
+
+        photos.Add(new WorkPhoto { WorkOrderId = orderId, TakenById = userId, Kind = kind, Url = url, TakenAt = clock.GetUtcNow().UtcDateTime });
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> SubmitAsync(int orderId, int leaderId)
+    {
+        var job = await LoadAsync(orderId, leaderId);
+        if (!job.Succeeded) return job;
+        var (order, team, report) = job.Value;
+        if (team.LeaderId != leaderId) return Result.Fail("Only the team leader can submit the work.");
+        if (order.Status != Statuses.WorkOrderStatus.InProgress) return Result.Fail("Start the work before submitting it.");
+
+        // After a send-back the "after" photo must be a new one, not the one the supervisor already saw.
+        var lastCheck = (await checks.ListAsync(c => c.WorkOrderId == orderId)).MaxBy(c => c.CheckedAt);
+        var taken = await photos.ListAsync(p => p.WorkOrderId == orderId);
+        if (!taken.Any(p => p.Kind == Statuses.WorkPhotoKind.Before)) return Result.Fail("Add a \"before\" photo first.");
+        if (!taken.Any(p => p.Kind == Statuses.WorkPhotoKind.After && (lastCheck is null || p.TakenAt > lastCheck.CheckedAt)))
+            return Result.Fail(lastCheck is null ? "Add an \"after\" photo first." : "Add a new \"after\" photo of the corrected work.");
+
+        order.Status = Statuses.WorkOrderStatus.Checking;
+        report.Stage = Statuses.ReportStage.Checking;
+        history.RecordWork(order, leaderId, Statuses.WorkOrderEventStep.Submitted);
+        history.RecordReport(report, leaderId, Statuses.ReportEventEventType.Checking);
+        notifications.Send(team.SupervisorId, report, NotificationKinds.WorkSubmitted, $"{order.Code} for {report.Reference} is ready to check.");
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> ReturnJobAsync(int orderId, int leaderId, string reason)
+    {
+        var job = await LoadAsync(orderId, leaderId);
+        if (!job.Succeeded) return job;
+        var (order, team, report) = job.Value;
+        if (team.LeaderId != leaderId) return Result.Fail("Only the team leader can return a job.");
+        if (order.Status is Statuses.WorkOrderStatus.Checking) return Result.Fail("The work is already with the supervisor.");
+        reason = reason.Trim();
+        if (reason.Length is < 5 or > 300) return Result.Fail("Say why the crew cannot finish (5 to 300 characters).");
+
+        // The job is closed as "returned"; the report waits for a reviewer to give it to a team again.
+        order.Status = Statuses.WorkOrderStatus.Returned;
+        report.Stage = Statuses.ReportStage.Waiting;
+        history.RecordWork(order, leaderId, Statuses.WorkOrderEventStep.Returned, reason);
+        history.RecordReport(report, leaderId, Statuses.ReportEventEventType.Reviewed, "Waiting for a team.");
+        var reviewers = await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive);
+        foreach (var reviewer in reviewers)
+            notifications.Send(reviewer.Id, report, NotificationKinds.JobReturned, $"{team.Name} returned {report.Reference}: {reason}");
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    private async Task<Result<Job>> LoadAsync(int orderId, int userId)
+    {
+        var order = await workOrders.FindAsync(orderId);
+        if (order is null) return Result<Job>.Fail("Job not found.");
+        var team = await teams.FindForMemberAsync(userId);
+        if (team is null || team.Id != order.TeamId) return Result<Job>.Fail("This job belongs to another crew.");
+        var report = await reports.FindAsync(order.ReportId);
+        if (report is null) return Result<Job>.Fail("Job not found.");
+        return Result<Job>.Ok(new Job(order, team, report));
+    }
+
+    private static bool IsOnSite(WorkOrder order) =>
+        order.Status is Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
+
+    // A crew is in one place at a time: another job on the way, on site or in progress blocks it.
+    private Task<bool> CrewIsBusyAsync(WorkOrder order) =>
+        workOrders.AnyAsync(w => w.TeamId == order.TeamId && w.Id != order.Id && Statuses.BusyWorkOrderStatuses.Contains(w.Status));
+}

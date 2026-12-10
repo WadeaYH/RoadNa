@@ -1,0 +1,12 @@
+@* Bottom tabs on phones. ViewData["ActiveTab"] wins over ViewData["Active"] when the two differ. *@
+@{
+    var active = (ViewData["ActiveTab"] ?? ViewData["Active"]) as string;
+    string? Cur(string href) => active == href ? "page" : null;
+}
+<nav class="res-tabs" aria-label="Main">
+    <a class="res-tab" href="/resident/home" aria-current="@Cur("/resident/home")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-home"/></svg>Home</a>
+    <a class="res-tab" href="/public/public-map" aria-current="@Cur("/public/public-map")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Map</a>
+    <a class="res-tab res-tab--report" href="/resident/create-report" aria-current="@Cur("/resident/create-report")"><span class="res-tab__disc"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg></span>Report</a>
+    <a class="res-tab" href="/resident/my-reports" aria-current="@Cur("/resident/my-reports")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg>Reports</a>
+    <a class="res-tab" href="/resident/profile" aria-current="@Cur("/resident/profile")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-account-circle"/></svg>Me</a>
+  </nav>

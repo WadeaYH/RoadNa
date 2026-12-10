@@ -18,13 +18,13 @@
     { key: "drainage", name: "Drainage & Water Authority", short: "Drainage", budget: 180000, spent: 124620, fixed: 58 },
   ];
 
-  // Recent closed repairs and what each one cost. paidBy: budget, or campaign (municipality share + residents)
+  // Recent closed repairs and what each one cost, all paid from the budget
   const REPAIRS = [
     { report: "RN-2025-0401", title: "Sinkhole by the Irbid Camp school", dept: "roads", area: "Irbid Camp", cost: 4950, paidBy: "budget", closed: "Oct 21", days: 6 },
     { report: "RN-2025-0388", title: "Collapsed storm drain cover", dept: "drainage", area: "Al-Manara", cost: 3720, paidBy: "budget", closed: "Oct 24", days: 4 },
-    { report: "RN-2025-0331", title: "Pedestrian island on Al-Hashemi St", dept: "roads", area: "Downtown", cost: 1390, paidBy: "campaign", municipality: 500, residents: 890, closed: "Sep 30", days: 21 },
+    { report: "RN-2025-0331", title: "Pedestrian island on Al-Hashemi St", dept: "roads", area: "Downtown", cost: 1390, paidBy: "budget", closed: "Sep 30", days: 21 },
     { report: "RN-2025-0409", title: "Streetlight cluster dark", dept: "lighting", area: "Al-Andalus", cost: 1180, paidBy: "budget", closed: "Oct 26", days: 3 },
-    { report: "RN-2025-0360", title: "Wheelchair ramp at the health centre", dept: "roads", area: "Bayt Ras", cost: 900, paidBy: "campaign", municipality: 300, residents: 600, closed: "Oct 29", days: 9 },
+    { report: "RN-2025-0360", title: "Wheelchair ramp at the health centre", dept: "roads", area: "Bayt Ras", cost: 900, paidBy: "budget", closed: "Oct 29", days: 9 },
     { report: "RN-2025-0371", title: "Damaged curb ramp rebuilt", dept: "roads", area: "Downtown", cost: 860, paidBy: "budget", closed: "Oct 18", days: 5 },
     { report: "RN-2025-0412", title: "Pothole on University St", dept: "roads", area: "Al-Nuzha", cost: 640, paidBy: "budget", closed: "Oct 30", days: 2 },
     { report: "RN-2025-0344", title: "Blocked storm drain by Emaar Irbid Park", dept: "drainage", area: "Emaar Irbid Park", cost: 410, paidBy: "budget", closed: "Oct 15", days: 3 },
@@ -33,6 +33,14 @@
     { report: "RN-2025-0368", title: "Speed limit sign replaced", dept: "roads", area: "Emaar Irbid Park", cost: 180, paidBy: "budget", closed: "Oct 19", days: 2 },
     { report: "RN-2025-0385", title: "Overflowing bins at King Abdullah II Park", dept: "sanitation", area: "King Abdullah II Park", cost: 95, paidBy: "budget", closed: "Oct 28", days: 1 },
   ];
+
+  // Acting as another municipality (super admin): its own budgets, spending and repairs
+  const tenant = window.RoadNaTenants?.finance({ MONTHLY, DEPARTMENTS, REPAIRS });
+  if (tenant) {
+    MONTHLY.splice(0, MONTHLY.length, ...tenant.MONTHLY);
+    DEPARTMENTS.splice(0, DEPARTMENTS.length, ...tenant.DEPARTMENTS);
+    REPAIRS.splice(0, REPAIRS.length, ...tenant.REPAIRS);
+  }
 
   const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
   const money = (n) => `${Math.round(n).toLocaleString("en")} JOD`;
@@ -51,13 +59,6 @@
   const deptForecast = (d) => d.spent + (d.spent / MONTHLY.length) * MONTHS_LEFT;
   const risks = () => DEPARTMENTS.map((d) => ({ ...d, forecast: deptForecast(d), over: deptForecast(d) - d.budget, used: pct(d.spent, d.budget), avg: d.spent / d.fixed }))
     .sort((a, b) => b.over - a.over);
-  const campaigns = () => {
-    const F = window.RoadNaFunding;
-    if (!F) return { list: [], residents: 0, municipality: 0, donors: 0 };
-    const list = F.CAMPAIGNS;
-    return { list, residents: sum(list, (c) => c.residents), municipality: sum(list, (c) => c.municipality), donors: sum(list, (c) => c.donors),
-      short: list.filter((c) => c.status === "short"), choosing: list.filter((c) => c.status === "choosing"), open: list.filter((c) => c.status === "open") };
-  };
 
-  window.RoadNaFinance = { MONTHS, MONTHLY, DEPARTMENTS, REPAIRS, MONTHS_LEFT, sum, money, pct, dept, totals, risks, campaigns };
+  window.RoadNaFinance = { MONTHS, MONTHLY, DEPARTMENTS, REPAIRS, MONTHS_LEFT, sum, money, pct, dept, totals, risks };
 })();

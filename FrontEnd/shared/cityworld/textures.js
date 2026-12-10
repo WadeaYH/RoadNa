@@ -68,7 +68,7 @@ export const CUSTOM = {
   triage: [384, 216, (c, w, h) => {
     c.fillStyle = '#16262c'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#087f80'; c.fillRect(0, 0, w, 30);
-    c.fillStyle = '#ddf5f0'; c.font = '700 18px "Space Grotesk", Arial'; c.textBaseline = 'middle'; c.fillText('INCOMING REPORTS', 14, 16);
+    c.fillStyle = '#ddf5f0'; c.font = '700 18px "Inter", Arial'; c.textBaseline = 'middle'; c.fillText('INCOMING REPORTS', 14, 16);
     const rows = [['#f6a649', 0.9], ['#d9564a', 0.7], ['#37e08e', 0.55], ['#f6a649', 0.8], ['#4f78a8', 0.6]];
     rows.forEach(([col, len], i) => { const y = 46 + i * 28; c.fillStyle = col; c.beginPath(); c.arc(22, y + 6, 6, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(221,245,240,.75)'; c.fillRect(38, y + 2, 150 * len, 8); c.fillStyle = 'rgba(221,245,240,.3)'; c.fillRect(38, y + 14, 90 * len, 5); });
     [52, 80, 38, 96, 64, 110, 72].forEach((v, i) => { c.fillStyle = i === 5 ? '#f6a649' : '#3e9c98'; c.fillRect(232 + i * 20, 190 - v, 13, v); });
@@ -78,7 +78,7 @@ export const CUSTOM = {
     c.fillStyle = '#fffdf8'; c.beginPath(); c.arc(128, 128, 124, 0, Math.PI * 2); c.fill();
     c.strokeStyle = '#303b42'; c.lineWidth = 8; c.beginPath(); c.arc(128, 128, 116, 0, Math.PI * 2); c.stroke();
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; c.save(); c.translate(128, 128); c.rotate(a); c.fillStyle = i % 3 ? '#5b6b6e' : '#087f80'; c.fillRect(-4, -104, 8, i % 3 ? 16 : 26); c.restore(); }
-    c.fillStyle = '#087f80'; c.font = '700 22px "Space Grotesk", Arial'; c.textAlign = 'center'; c.fillText('ROADNA', 128, 176);
+    c.fillStyle = '#087f80'; c.font = '700 22px "Inter", Arial'; c.textAlign = 'center'; c.fillText('ROADNA', 128, 176);
   }],
   heatmap: [384, 200, (c, w, h) => {
     c.fillStyle = '#eef4f2'; c.fillRect(0, 0, w, h);
@@ -95,7 +95,7 @@ export const CUSTOM = {
   idcard: [256, 170, (c, w, h) => {
     c.fillStyle = '#fffdf8'; c.beginPath(); c.roundRect(0, 0, w, h, 14); c.fill();
     c.fillStyle = '#4f78a8'; c.beginPath(); c.roundRect(0, 0, w, 40, [14, 14, 0, 0]); c.fill();
-    c.fillStyle = '#fff'; c.font = '700 20px "Space Grotesk", Arial'; c.textBaseline = 'middle'; c.fillText('RESIDENT ID', 16, 21);
+    c.fillStyle = '#fff'; c.font = '700 20px "Inter", Arial'; c.textBaseline = 'middle'; c.fillText('RESIDENT ID', 16, 21);
     c.fillStyle = '#dde6f1'; c.beginPath(); c.roundRect(16, 54, 70, 92, 10); c.fill();
     c.fillStyle = '#4f78a8'; c.beginPath(); c.arc(51, 86, 18, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(51, 136, 28, Math.PI, 0); c.fill();
     c.fillStyle = 'rgba(48,59,66,.55)'; [[104, 64, 120], [104, 86, 96], [104, 108, 110], [104, 130, 70]].forEach(([x, y, lw]) => c.fillRect(x, y, lw, 9));

@@ -103,10 +103,10 @@
 .summary > div + div { border-top: 1px solid var(--line); }
 .summary dt { font-size: 14px; line-height: 20px; color: var(--muted); }
 .summary dd { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
-.anon { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 22px; cursor: pointer; }
-.anon .switch { margin-top: 2px; }
-.anon strong { display: block; font-weight: 600; }
-.anon__hint { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.sender { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: #edf6f4; font-size: 15px; line-height: 22px; }
+.sender .icon { flex: none; margin-top: 2px; color: var(--teal-deep); }
+.sender strong { display: block; font-weight: 600; }
+.sender__hint { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--muted); }
 @media (max-width: 560px) {
   .summary > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .wiz-actions .btn--lg { flex: 1; }

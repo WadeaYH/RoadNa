@@ -1,10 +1,7 @@
 /* RoadNa JO — shared foundation: tokens, reset, type, and components used on every screen.
    Page-specific rules live in each page's own <name>.css. */
 
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("./fonts/public-sans-400.ttf") format("truetype"); }
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("./fonts/public-sans-500.ttf") format("truetype"); }
-@font-face { font-family: "Public Sans"; font-style: normal; font-weight: 600 700; font-display: swap; src: url("./fonts/public-sans-600.ttf") format("truetype"); }
-@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500 700; font-display: swap; src: url("./fonts/space-grotesk-700.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("./fonts/inter-latin.woff2") format("woff2"); }
 
 :root {
   color-scheme: light;
@@ -63,8 +60,8 @@
   --scrim: rgb(8 40 42 / 42%);
 
   /* Type */
-  --font-body: "Public Sans", Arial, sans-serif;
-  --font-head: "Space Grotesk", "Public Sans", Arial, sans-serif;
+  --font-body: "Inter", "Segoe UI", Arial, sans-serif;
+  --font-head: "Inter", "Segoe UI", Arial, sans-serif;
 
   /* Shape + depth */
   --radius-sm: 8px;
@@ -112,6 +109,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
+  font-feature-settings: "cv11", "ss03";
   font-size: 15px;
   line-height: 22px;
   -webkit-font-smoothing: antialiased;
@@ -375,3 +373,28 @@ p, li, dd { text-wrap: pretty; }
 
 /* The hidden icon sheet at the top of each page */
 .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Page scrollbar as a street: asphalt, edge lines and a dashed centre line; the thumb is a car that faces
+   the way you scroll (ui.js adds .is-scroll-up). Chromium and Safari draw it; Firefox gets road colours. */
+@supports selector(::-webkit-scrollbar) {
+  html::-webkit-scrollbar { width: 16px; height: 16px; }
+  html::-webkit-scrollbar-track {
+    background:
+      linear-gradient(90deg, rgb(233 229 210 / 55%) 0 1px, transparent 1px calc(100% - 1px), rgb(233 229 210 / 55%) calc(100% - 1px)),
+      repeating-linear-gradient(180deg, #e9e5d2 0 9px, transparent 9px 20px) 50% 0 / 2px 100% no-repeat,
+      #2f3a3d;
+  }
+  html::-webkit-scrollbar-thumb {
+    min-height: 34px; border-radius: 6px;
+    background: radial-gradient(5px 9px at 50% calc(50% + 19px), rgb(255 246 214 / 40%), transparent), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 44'><rect x='2' y='1' width='20' height='42' rx='7' fill='%23f2a33a'/><rect x='4' y='2' width='5' height='2.5' rx='1' fill='%23ba1a1a'/><rect x='15' y='2' width='5' height='2.5' rx='1' fill='%23ba1a1a'/><path d='M6.5 8h11l-1 5h-9z' fill='%23263538'/><rect x='6' y='14' width='12' height='12' rx='2' fill='%23f7bd63'/><path d='M7 27h10l2 7H5z' fill='%23263538'/><rect x='4' y='39' width='5' height='3' rx='1' fill='%23fff6d6'/><rect x='15' y='39' width='5' height='3' rx='1' fill='%23fff6d6'/></svg>") 50% 50% / 12px 22px no-repeat;
+  }
+  html.is-scroll-up::-webkit-scrollbar-thumb {
+    background: radial-gradient(5px 9px at 50% calc(50% - 19px), rgb(255 246 214 / 40%), transparent), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 44'><g transform='rotate(180 12 22)'><rect x='2' y='1' width='20' height='42' rx='7' fill='%23f2a33a'/><rect x='4' y='2' width='5' height='2.5' rx='1' fill='%23ba1a1a'/><rect x='15' y='2' width='5' height='2.5' rx='1' fill='%23ba1a1a'/><path d='M6.5 8h11l-1 5h-9z' fill='%23263538'/><rect x='6' y='14' width='12' height='12' rx='2' fill='%23f7bd63'/><path d='M7 27h10l2 7H5z' fill='%23263538'/><rect x='4' y='39' width='5' height='3' rx='1' fill='%23fff6d6'/><rect x='15' y='39' width='5' height='3' rx='1' fill='%23fff6d6'/></g></svg>") 50% 50% / 12px 22px no-repeat;
+  }
+  html::-webkit-scrollbar-thumb:hover { background-color: rgb(242 163 58 / 16%); }
+  html::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  html::-webkit-scrollbar-corner { background: #2f3a3d; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-color: #f2a33a #2f3a3d; }
+}

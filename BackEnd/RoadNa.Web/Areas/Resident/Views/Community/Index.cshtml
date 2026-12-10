@@ -1,0 +1,79 @@
+@using RoadNa.Web.Areas.Resident.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Community
+@model CommunityPage
+@{
+    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["Title"] = "Community votes | RoadNa JO";
+    ViewData["Description"] = "Vote on proposals from your municipality and see the decisions it makes.";
+    ViewData["BodyClass"] = "page-community";
+    ViewData["Active"] = "/resident/community";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/community.css">
+    <link rel="stylesheet" href="/css/resident/community.css">
+}
+@section Scripts {
+    <script src="/js/resident/community.js" defer></script>
+}
+
+<main class="app-content" id="main">
+        <header class="page-head">
+          <div class="page-head__text">
+            <h1>Community votes</h1>
+            <p>The municipality asks. You decide. One vote each, and you can change it until voting closes.</p>
+          </div>
+        </header>
+
+        <div class="toolbar">
+          <div class="tabs" role="group" aria-label="Filter proposals">
+            <button class="tab is-active" type="button" aria-pressed="true" data-filter="all">All <span class="tab__count">@Model.Proposals.Count</span></button>
+            <button class="tab" type="button" aria-pressed="false" data-filter="open">Open <span class="tab__count">@Model.Open</span></button>
+            <button class="tab" type="button" aria-pressed="false" data-filter="closed">Closed <span class="tab__count">@Model.Closed</span></button>
+          </div>
+        </div>
+
+        <ul class="props" id="props">
+          @if (Model.Proposals.Count == 0) {<li class="prop"><p class="prop__text">Your city has no proposals yet. You will be told when it asks a question.</p></li>}
+          @foreach (var p in Model.Proposals)
+          {
+            var open = p.State == ProposalState.Open;
+            <li class="prop" data-state="@(open ? "open" : "closed")">
+              <header class="prop__head"><span class="chip @(open ? "chip--assigned" : p.State == ProposalState.Decided ? "chip--resolved" : "chip--submitted")">@(open ? "Open for voting" : p.State == ProposalState.Decided ? "Decided" : "Closed")</span><span class="prop__when">@CommunityText.When(p, Model.Now)</span></header>
+              <h2 class="prop__title">@p.Question</h2>
+              @if (p.Details != null) {<p class="prop__text">@p.Details</p>}
+              @if (open)
+              {
+                <form class="prop__vote" data-proposal="@p.Id" data-end="@CommunityText.ClosesDay(p)">
+                  <fieldset class="prop__options">
+                    <legend class="sr-only">Your choice</legend>
+                    @foreach (var c in p.Choices)
+                    {
+                      <label><input type="radio" name="vote-@p.Id" value="@c.Id" checked="@(p.MyVote == c.Id)" disabled="@(!Model.CanVote)"><span>@c.Label</span></label>
+                    }
+                  </fieldset>
+                  @if (Model.CanVote)
+                  {
+                    <div class="prop__foot">
+                      <button class="btn @(p.MyVote is null ? "btn--primary" : "btn--outline")" type="submit">@(p.MyVote is null ? "Cast my vote" : "Change my vote")</button>
+                      <p class="prop__meta" aria-live="polite">@(p.MyVote is int mine ? $"You voted: {p.Choices.First(c => c.Id == mine).Label}. You can change it until {CommunityText.ClosesDay(p)}." : "Results appear after voting closes.")</p>
+                    </div>
+                  }
+                </form>
+              }
+              else
+              {
+                @await Html.PartialAsync("_ProposalResults", p)
+                @if (p.Decision is { } d)
+                {
+                  <div class="decision">
+                    <p class="decision__tag">Decision · @AmmanTime.ToLocal(d.DecidedAt).ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</p>
+                    <p><strong>@CommunityText.ChoiceLabel(d.Choice).</strong> @d.Message</p>
+                  </div>
+                }
+                else {<p class="decision decision--wait"><strong>The municipality is reviewing the results.</strong> You will be told when a decision is posted.</p>}
+              }
+            </li>
+          }
+        </ul>
+      </main>

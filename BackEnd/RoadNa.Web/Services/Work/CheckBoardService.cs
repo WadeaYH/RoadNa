@@ -1,0 +1,88 @@
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
+
+namespace RoadNa.Web.Services.Work;
+
+public sealed record CheckPhoto(string Url, string By, DateTime At);
+public sealed record CheckNote(string Text, string By, DateTime At);
+public sealed record SendBackInfo(string By, DateTime At, string Reason, string? Reassessment);
+
+/// <summary>One job on the supervisor's check screen with its evidence.</summary>
+public sealed record CheckItem(
+    WorkOrder Order, Report Report, string TeamName, string AreaName,
+    IReadOnlyList<CheckPhoto> Before, IReadOnlyList<CheckPhoto> After, IReadOnlyList<CheckNote> Notes,
+    SendBackInfo? LastSendBack, int SendBacks, string? ReopenedNote, DateTime? SubmittedAt, DateTime? ApprovedAt);
+
+public sealed record CheckBoard(IReadOnlyList<CheckItem> Items)
+{
+    public int Count(string status) => Items.Count(i => i.Order.Status == status);
+}
+
+/// <summary>Everything the "Check completed work" screen shows: jobs waiting for a check, sent back, and recently approved.</summary>
+public interface ICheckBoardService
+{
+    /// <summary>The jobs of one supervisor's crews; with no supervisor, the jobs of every crew in the city (for people who only look).</summary>
+    Task<CheckBoard> GetAsync(int? supervisorId);
+}
+
+public sealed class CheckBoardService(
+    IWorkOrderRepository workOrders,
+    IReportRepository reports,
+    IRepository<Team> teams,
+    IRepository<Area> areas,
+    IRepository<AppUser> users,
+    IRepository<WorkPhoto> photos,
+    IRepository<WorkNote> notes,
+    IRepository<WorkCheck> checks,
+    IRepository<WorkOrderEvent> workEvents) : ICheckBoardService
+{
+    private const int RecentApproved = 15;
+
+    public async Task<CheckBoard> GetAsync(int? supervisorId)
+    {
+        var orders = new List<WorkOrder>();
+        foreach (var status in new[] { Statuses.WorkOrderStatus.Checking, Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Approved })
+        {
+            var found = supervisorId is int id ? await workOrders.ListByStatusForSupervisorAsync(id, status) : await workOrders.ListByStatusAsync(status);
+            orders.AddRange(status == Statuses.WorkOrderStatus.Approved ? found.OrderByDescending(o => o.Id).Take(RecentApproved) : found);
+        }
+        if (orders.Count == 0) return new CheckBoard([]);
+
+        var orderIds = orders.Select(o => o.Id).ToList();
+        var reportIds = orders.Select(o => o.ReportId).ToList();
+        var reportMap = (await reports.ListAsync(r => reportIds.Contains(r.Id))).ToDictionary(r => r.Id);
+        var teamNames = (await teams.ListAsync()).ToDictionary(t => t.Id, t => t.Name);
+        var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
+        var allPhotos = await photos.ListAsync(p => orderIds.Contains(p.WorkOrderId));
+        var allNotes = await notes.ListAsync(n => orderIds.Contains(n.WorkOrderId));
+        var allChecks = await checks.ListAsync(c => orderIds.Contains(c.WorkOrderId));
+        var submitted = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId) && e.Step == Statuses.WorkOrderEventStep.Submitted)).ToLookup(e => e.WorkOrderId);
+
+        var peopleIds = allPhotos.Select(p => p.TakenById).Concat(allNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId)).Distinct().ToList();
+        var people = (await users.ListAsync(u => peopleIds.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
+        string Name(int userId) => people.GetValueOrDefault(userId, "A team member");
+
+        var items = new List<CheckItem>();
+        foreach (var order in orders)
+        {
+            if (!reportMap.TryGetValue(order.ReportId, out var report)) continue;
+            var mine = allChecks.Where(c => c.WorkOrderId == order.Id).OrderBy(c => c.CheckedAt).ToList();
+            var sentBacks = mine.Where(c => c.Decision == Statuses.WorkCheckDecision.SentBack).ToList();
+            var lastBack = sentBacks.LastOrDefault();
+            items.Add(new CheckItem(
+                order, report, teamNames.GetValueOrDefault(order.TeamId, "A crew"), report.AreaId is int a ? areaNames.GetValueOrDefault(a, "") : "",
+                Before: Photos(Statuses.WorkPhotoKind.Before), After: Photos(Statuses.WorkPhotoKind.After),
+                Notes: allNotes.Where(n => n.WorkOrderId == order.Id).OrderBy(n => n.CreatedAt).Select(n => new CheckNote(n.Body, Name(n.AuthorId), n.CreatedAt)).ToList(),
+                LastSendBack: lastBack is null ? null : new SendBackInfo(Name(lastBack.SupervisorId), lastBack.CheckedAt, lastBack.Reason ?? "", lastBack.AiReassessment),
+                SendBacks: sentBacks.Count,
+                ReopenedNote: submitted[order.Id].Select(e => e.Note).FirstOrDefault(n => n is not null && n.StartsWith("Reopened by the resident")), // a reopened report starts its job at "checking" with this note
+                SubmittedAt: submitted[order.Id].Select(e => (DateTime?)e.CreatedAt).Max(),
+                ApprovedAt: mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt));
+
+            List<CheckPhoto> Photos(string kind) => allPhotos.Where(p => p.WorkOrderId == order.Id && p.Kind == kind).OrderBy(p => p.TakenAt)
+                .Select(p => new CheckPhoto(p.Url, Name(p.TakenById), p.TakenAt)).ToList();
+        }
+        return new CheckBoard(items.OrderBy(i => i.Order.CreatedAt).ToList());
+    }
+}

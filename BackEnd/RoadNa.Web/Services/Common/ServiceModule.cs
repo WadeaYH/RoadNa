@@ -1,0 +1,55 @@
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Ai;
+using RoadNa.Web.Services.Community;
+using RoadNa.Web.Services.Figures;
+using RoadNa.Web.Services.Finance;
+using RoadNa.Web.Services.Fleet;
+using RoadNa.Web.Services.Notifications;
+using RoadNa.Web.Services.Reports;
+using RoadNa.Web.Services.Uploads;
+using RoadNa.Web.Services.Volunteers;
+using RoadNa.Web.Services.Work;
+
+namespace RoadNa.Web.Services.Common;
+
+/// <summary>Registers the report-flow services. Add a line here for each new service.</summary>
+public sealed class ServiceModule : IFeatureModule
+{
+    public void Register(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IHistory, History>();
+
+        services.AddSingleton<IPhotoStorage, PhotoStorage>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<ISlaService, SlaService>();
+        // The AI service is optional: AiReportAnalyzer falls back to the keyword version when it cannot answer.
+        services.AddHttpClient<IAiClient, HttpAiClient>();
+        services.AddScoped<KeywordReportAnalyzer>();
+        services.AddScoped<IReportAnalyzer, AiReportAnalyzer>();
+        services.AddScoped<IAiAssistantService, AiAssistantService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IReportDetailsService, ReportDetailsService>();
+        services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IWorkOrderService, WorkOrderService>();
+        services.AddScoped<IEscalationService, EscalationService>();
+        services.AddScoped<IWorkCheckService, WorkCheckService>();
+        services.AddScoped<IReviewBoardService, ReviewBoardService>();
+        services.AddScoped<ICheckBoardService, CheckBoardService>();
+        services.AddScoped<ITaskBoardService, TaskBoardService>();
+        services.AddScoped<IReassessmentAdvisor, RuleReassessmentAdvisor>(); // plain rules today; an AI version replaces this line
+        services.AddScoped<IProposalService, ProposalService>();
+        services.AddScoped<IProposalBoardService, ProposalBoardService>();
+        services.AddScoped<IReportActivityService, ReportActivityService>();
+        services.AddScoped<IVolunteerPolicyService, VolunteerPolicyService>();
+        services.AddScoped<IVolunteerAdService, VolunteerAdService>();
+        services.AddScoped<IVolunteerOfferService, VolunteerOfferService>();
+        services.AddScoped<IVolunteerBoardService, VolunteerBoardService>();
+        services.AddScoped<IFinanceService, FinanceService>();
+        services.AddScoped<ISlaTargetService, SlaTargetService>();
+        services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IOverviewService, OverviewService>();
+        services.AddScoped<IPlatformService, PlatformService>();
+        services.AddScoped<IFleetService, FleetService>();
+    }
+}

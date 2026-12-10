@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/BackEnd/">
+    <Project Path="BackEnd/RoadNa.Tests/RoadNa.Tests.csproj" />
+    <Project Path="BackEnd/RoadNa.Web/RoadNa.Web.csproj" />
+  </Folder>
+</Solution>

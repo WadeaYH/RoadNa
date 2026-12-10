@@ -1,0 +1,38 @@
+using Microsoft.AspNetCore.Mvc;
+using RoadNa.Web.Areas.Admin.ViewModels;
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Common;
+
+namespace RoadNa.Web.Areas.Admin.Controllers;
+
+// Address: /admin/accounts. Super admin only: staff accounts (add, turn on or off), and the teams and departments of every city to look at.
+// The super admin may manage accounts even though they may not act inside a city, so these actions are marked [AllowSuperAdminAction].
+[Area("Admin")]
+[AllowRoles()]
+public class AccountsController(IStaffAccountService accounts, ICurrentUser user) : Controller
+{
+    private int Me => user.UserId ?? 0;
+
+    public async Task<IActionResult> Index() => View(new AccountsPage(await accounts.GetBoardAsync()));
+
+    [HttpPost, AllowSuperAdminAction]
+    public async Task<IActionResult> Add(string name, string email, string role, int municipalityId, int? departmentId)
+    {
+        var result = await accounts.AddAsync(Me, new NewStaff(name ?? "", email ?? "", role ?? "", municipalityId, departmentId));
+        return Reply(result.Succeeded, result.Error);
+    }
+
+    [HttpPost, AllowSuperAdminAction]
+    public async Task<IActionResult> SetActive(int userId, bool active)
+    {
+        var result = await accounts.SetActiveAsync(Me, userId, active);
+        return Reply(result.Succeeded, result.Error);
+    }
+
+    private IActionResult Reply(bool ok, string error)
+    {
+        if (!ok) Response.StatusCode = StatusCodes.Status400BadRequest;
+        return Json(new { ok, error });
+    }
+}

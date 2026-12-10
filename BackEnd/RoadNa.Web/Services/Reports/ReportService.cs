@@ -1,0 +1,204 @@
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Notifications;
+using RoadNa.Web.Services.Work;
+
+namespace RoadNa.Web.Services.Reports;
+
+/// <summary>
+/// What the "new report" wizard sends. The resident does not pick the place: the phone's live GPS position
+/// (with its accuracy and the moment it was read) and at least one photo prove the person is at the problem.
+/// The category is optional: the analyzer suggests one from the words.
+/// </summary>
+public sealed record NewReport(
+    string Title, string Description, decimal Lat, decimal Lng,
+    int? CategoryId = null, string? Address = null,
+    IReadOnlyCollection<string>? Flags = null, IReadOnlyCollection<string>? PhotoUrls = null,
+    int? LocationAccuracyMeters = null, DateTime? LocationTakenAt = null);
+
+/// <summary>What a resident can do with their own reports (steps 1, 2 and 12 of the main flow, plus edit, withdraw, rate, reopen).</summary>
+public interface IReportService
+{
+    Task<Result<Report>> CreateAsync(int reporterId, NewReport request);
+    Task<Result> EditAsync(int reportId, int reporterId, string title, string description);
+    Task<Result> WithdrawAsync(int reportId, int reporterId);
+    Task<Result> RateAsync(int reportId, int reporterId, int stars, string? comment);
+    Task<Result> ReopenAsync(int reportId, int reporterId, string reason);
+    Task<List<Report>> ListMineAsync(int reporterId);
+    Task<Report?> GetAsync(int reportId);
+    /// <summary>The types of problem a resident can choose from.</summary>
+    Task<List<Category>> ListCategoriesAsync();
+    /// <summary>Open reports of the same category close to a point: shown before sending, "is this the same problem?".</summary>
+    Task<List<Report>> FindNearbyAsync(int categoryId, decimal lat, decimal lng);
+}
+
+public sealed class ReportService(
+    IReportRepository reports,
+    IWorkOrderRepository workOrders,
+    ITeamRepository teams,
+    IRepository<AppUser> users,
+    IRepository<Category> categories,
+    IRepository<Area> areas,
+    IRepository<ReportEvent> reportEvents,
+    IRepository<ReportFlag> flagRows,
+    IRepository<ReportPhoto> photoRows,
+    IRepository<Rating> ratings,
+    IRepository<ReopenRequest> reopenRequests,
+    IReportAnalyzer analyzer,
+    ISlaService sla,
+    IHistory history,
+    INotificationService notifications,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : IReportService
+{
+    private const int MaxPhotos = 5;
+    private const int MaxAccuracyMeters = 100;      // a GPS fix worse than this is a guess, not a place
+    private static readonly TimeSpan MaxLocationAge = TimeSpan.FromMinutes(3);
+    private const int ReopenDays = 30;
+
+    public async Task<Result<Report>> CreateAsync(int reporterId, NewReport request)
+    {
+        var reporter = await users.FindAsync(reporterId);
+        if (reporter?.MunicipalityId is not int cityId)
+            return Result<Report>.Fail("Only people who belong to a city can send a report.");
+
+        var title = request.Title.Trim();
+        var description = request.Description.Trim();
+        var flags = (request.Flags ?? []).Distinct().ToList();
+        var photos = (request.PhotoUrls ?? []).ToList();
+
+        if (title.Length < 5 || title.Length > 160) return Result<Report>.Fail("The title must be 5 to 160 characters.");
+        if (description.Length == 0 || description.Length > 2000) return Result<Report>.Fail("Describe the problem in up to 2000 characters.");
+        if (request.Lat is < 29.0m or > 33.5m || request.Lng is < 34.8m or > 39.4m) return Result<Report>.Fail("The place must be inside Jordan.");
+        if (flags.Except(Statuses.ReportFlagFlag.All).Any()) return Result<Report>.Fail("One of the ticked warnings is not known.");
+        if (photos.Count == 0) return Result<Report>.Fail("Take a photo of the problem.");
+        if (photos.Count > MaxPhotos) return Result<Report>.Fail($"You can add up to {MaxPhotos} photos.");
+
+        // The place is the phone's live position, read a moment ago and accurate enough: a report is sent from the problem itself.
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (request.LocationAccuracyMeters is null || request.LocationTakenAt is null) return Result<Report>.Fail("Turn on location so we can see where you are.");
+        if (request.LocationAccuracyMeters > MaxAccuracyMeters) return Result<Report>.Fail("Your location is not accurate enough yet. Go outside or wait a few seconds, then try again.");
+        if ((now - request.LocationTakenAt.Value).Duration() > MaxLocationAge) return Result<Report>.Fail("Your location is out of date. Refresh it and send again.");
+
+        var allCategories = await categories.ListAsync();
+        var analysis = await analyzer.AnalyzeAsync(title, description, flags, allCategories);
+        var categoryId = request.CategoryId ?? analysis.CategoryId;
+        if (categoryId is null || allCategories.All(c => c.Id != categoryId)) return Result<Report>.Fail("Pick what kind of problem it is.");
+
+        var area = await NearestAreaAsync(cityId, request.Lat, request.Lng);
+
+        var report = new Report
+        {
+            Reference = await reports.NextReferenceAsync(now.Year),
+            MunicipalityId = cityId, ReporterId = reporterId, CategoryId = categoryId.Value, AreaId = area?.Id,
+            Title = title, Description = description, Address = request.Address?.Trim() ?? (area is null ? null : $"Near {area.Name}"), Lat = request.Lat, Lng = request.Lng,
+            Priority = analysis.Priority, AiPriority = analysis.Priority, AiSummary = analysis.Summary,
+            Stage = Statuses.ReportStage.Review, Source = Statuses.ReportSource.Resident, CreatedAt = now,
+        };
+        reports.Add(report);
+        flagRows.AddRange(flags.Select(f => new ReportFlag { Report = report, Flag = f }));
+        photoRows.AddRange(photos.Select(url => new ReportPhoto { Report = report, Url = url, CreatedAt = now }));
+        history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Received);
+        notifications.Send(reporterId, report, NotificationKinds.Received, $"We received your report {report.Reference}. It will be reviewed soon.");
+        foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == cityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
+            notifications.Send(reviewer.Id, report, NotificationKinds.NewReport, $"New report {report.Reference} to review: {title}");
+
+        await unitOfWork.SaveChangesAsync();
+        return Result<Report>.Ok(report);
+    }
+
+    public async Task<Result> EditAsync(int reportId, int reporterId, string title, string description)
+    {
+        var report = await reports.FindAsync(reportId);
+        if (report is null || report.ReporterId != reporterId) return Result.Fail("Report not found.");
+        if (report.Stage != Statuses.ReportStage.Review) return Result.Fail("A report can only be changed before the municipality reviews it.");
+
+        title = title.Trim();
+        description = description.Trim();
+        if (title.Length < 5 || title.Length > 160) return Result.Fail("The title must be 5 to 160 characters.");
+        if (description.Length == 0 || description.Length > 2000) return Result.Fail("Describe the problem in up to 2000 characters.");
+
+        report.Title = title;
+        report.Description = description;
+        history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Edited);
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> WithdrawAsync(int reportId, int reporterId)
+    {
+        var report = await reports.FindAsync(reportId);
+        if (report is null || report.ReporterId != reporterId) return Result.Fail("Report not found.");
+        if (report.Stage != Statuses.ReportStage.Review) return Result.Fail("A report can only be withdrawn before the municipality reviews it.");
+
+        report.Stage = Statuses.ReportStage.Withdrawn;
+        history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Withdrawn);
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> RateAsync(int reportId, int reporterId, int stars, string? comment)
+    {
+        var report = await reports.FindAsync(reportId);
+        if (report is null || report.ReporterId != reporterId) return Result.Fail("Report not found.");
+        if (report.Stage != Statuses.ReportStage.Closed) return Result.Fail("You can rate a repair once the report is fixed.");
+        if (stars is < 1 or > 5) return Result.Fail("Choose 1 to 5 stars.");
+        if (await ratings.AnyAsync(r => r.ReportId == reportId)) return Result.Fail("You already rated this repair.");
+
+        ratings.Add(new Rating { ReportId = reportId, Stars = (byte)stars, Comment = comment?.Trim(), CreatedAt = clock.GetUtcNow().UtcDateTime });
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> ReopenAsync(int reportId, int reporterId, string reason)
+    {
+        var report = await reports.FindAsync(reportId);
+        if (report is null || report.ReporterId != reporterId) return Result.Fail("Report not found.");
+        if (report.Stage != Statuses.ReportStage.Closed) return Result.Fail("Only a fixed report can be reopened.");
+        reason = reason.Trim();
+        if (reason.Length is < 5 or > 300) return Result.Fail("Tell us what is still wrong (5 to 300 characters).");
+
+        // A repair that "did not hold" is reopened soon after it was fixed; later problems are new reports.
+        var closedAt = (await reportEvents.ListAsync(e => e.ReportId == reportId && e.EventType == Statuses.ReportEventEventType.Closed)).Max(e => (DateTime?)e.CreatedAt);
+        if (closedAt is not null && clock.GetUtcNow().UtcDateTime - closedAt.Value > TimeSpan.FromDays(ReopenDays))
+            return Result.Fail($"A report can only be reopened within {ReopenDays} days of being fixed. Please send a new report.");
+
+        var last = (await workOrders.ListAsync(w => w.ReportId == reportId && w.Status == Statuses.WorkOrderStatus.Approved)).MaxBy(w => w.Id);
+        if (last is null) return Result.Fail("There is no finished repair to reopen.");
+        var team = await teams.FindAsync(last.TeamId);
+        if (team is null) return Result.Fail("The crew of the repair no longer exists.");
+
+        // A new order for the same crew, already in "checking": the supervisor looks at the site and decides.
+        var order = new WorkOrder
+        {
+            Code = await workOrders.NextCodeAsync(clock.GetUtcNow().Year),
+            ReportId = reportId, TeamId = last.TeamId, AssignedById = last.AssignedById, ReworkOfId = last.Id,
+            Status = Statuses.WorkOrderStatus.Checking, QueuePosition = 1,
+            DueAt = await sla.RespondDueAsync(report.MunicipalityId, report.Priority),
+        };
+        workOrders.Add(order);
+        reopenRequests.Add(new ReopenRequest { ReportId = reportId, RequestedById = reporterId, Reason = reason, WorkOrder = order });
+        report.Stage = Statuses.ReportStage.Checking;
+        history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Reopened, reason);
+        history.RecordWork(order, reporterId, Statuses.WorkOrderEventStep.Submitted, $"Reopened by the resident: {reason}");
+        notifications.Send(team.SupervisorId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened by the resident: {reason}");
+
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    // The nearest district centre of the city: the resident never picks an area, the place decides it.
+    private async Task<Area?> NearestAreaAsync(int cityId, decimal lat, decimal lng) =>
+        (await areas.ListAsync(a => a.MunicipalityId == cityId))
+            .OrderBy(a => (a.CenterLat - lat) * (a.CenterLat - lat) + (a.CenterLng - lng) * (a.CenterLng - lng)).FirstOrDefault();
+
+    public Task<List<Report>> ListMineAsync(int reporterId) => reports.ListForReporterAsync(reporterId);
+
+    public Task<Report?> GetAsync(int reportId) => reports.GetWithDetailsAsync(reportId);
+
+    public async Task<List<Category>> ListCategoriesAsync() => (await categories.ListAsync()).OrderBy(c => c.Name).ToList();
+
+    public Task<List<Report>> FindNearbyAsync(int categoryId, decimal lat, decimal lng) => reports.FindNearbyOpenAsync(categoryId, lat, lng, 100);
+}
