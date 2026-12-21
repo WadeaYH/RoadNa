@@ -57,6 +57,8 @@ public sealed class ReportService(
     private const int MaxAccuracyMeters = 100;      // a GPS fix worse than this is a guess, not a place
     private static readonly TimeSpan MaxLocationAge = TimeSpan.FromMinutes(3);
     private const int ReopenDays = 30;
+    private const int MaxNumberTries = 3;
+    private const string ReferenceIndex = "UQ_report_reference";
 
     public async Task<Result<Report>> CreateAsync(int reporterId, NewReport request)
     {
@@ -91,7 +93,6 @@ public sealed class ReportService(
 
         var report = new Report
         {
-            Reference = await reports.NextReferenceAsync(now.Year),
             MunicipalityId = cityId, ReporterId = reporterId, CategoryId = categoryId.Value, AreaId = area?.Id,
             Title = title, Description = description, Address = request.Address?.Trim() ?? (area is null ? null : $"Near {area.Name}"), Lat = request.Lat, Lng = request.Lng,
             Priority = analysis.Priority, AiPriority = analysis.Priority, AiSummary = analysis.Summary,
@@ -101,12 +102,36 @@ public sealed class ReportService(
         flagRows.AddRange(flags.Select(f => new ReportFlag { Report = report, Flag = f }));
         photoRows.AddRange(photos.Select(url => new ReportPhoto { Report = report, Url = url, CreatedAt = now }));
         history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Received);
+        await SaveWithFreeReferenceAsync(report, now.Year);
+
+        // The messages quote the number, so they are written once the number is final.
         notifications.Send(reporterId, report, NotificationKinds.Received, $"We received your report {report.Reference}. It will be reviewed soon.");
         foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == cityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
             notifications.Send(reviewer.Id, report, NotificationKinds.NewReport, $"New report {report.Reference} to review: {title}");
 
         await unitOfWork.SaveChangesAsync();
         return Result<Report>.Ok(report);
+    }
+
+    /// <summary>
+    /// Takes the next free number and saves. Two residents sending at the same moment can read the same "next" number;
+    /// the database refuses the second, so that one takes the number after it and tries again (owner's rule, 2026-12-16).
+    /// </summary>
+    private async Task SaveWithFreeReferenceAsync(Report report, int year)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            report.Reference = await reports.NextReferenceAsync(year);
+            try
+            {
+                await unitOfWork.SaveChangesAsync();
+                return;
+            }
+            catch (DuplicateKeyException clash) when (clash.IsOn(ReferenceIndex) && attempt < MaxNumberTries)
+            {
+                // nothing was written; the loop reads the newest number again
+            }
+        }
     }
 
     public async Task<Result> EditAsync(int reportId, int reporterId, string title, string description)

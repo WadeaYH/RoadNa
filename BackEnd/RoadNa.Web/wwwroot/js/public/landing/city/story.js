@@ -215,10 +215,11 @@ export async function mountStory() {
   // --- The directed timeline --------------------------------------------------------------------------
   function direct(p, time, dt) {
     // Light: blue hour, sunrise, bright day, a warm afternoon for the finale.
-    const night = p < 0.015 ? 0.88 : lerp(0.88, 0, ease(p, 0.015, 0.13));
-    const warm = Math.max(lerp(0.9, 0, ease(p, 0.02, 0.2)), 0.3 * ease(p, 0.84, 0.95));
+    const dark = document.documentElement.dataset.theme === 'dark';   // the dark theme stays at night
+    const night = dark ? 0.88 : p < 0.015 ? 0.88 : lerp(0.88, 0, ease(p, 0.015, 0.13));
+    const warm = dark ? 0 : Math.max(lerp(0.9, 0, ease(p, 0.02, 0.2)), 0.3 * ease(p, 0.84, 0.95));
     if (Math.abs(night - engine.daylight.night) > 0.001 || Math.abs(warm - engine.daylight.warm) > 0.001) engine.setDaylight(night, warm);
-    const [skyTop, skyBottom] = skyAt(scrolly ? p : 1);
+    const [skyTop, skyBottom] = skyAt(dark ? 0 : scrolly ? p : 1);
     stage.style.setProperty('--story-top', skyTop); stage.style.setProperty('--story-bottom', skyBottom);
     stage.classList.toggle('is-dark', scrolly && p < 0.072);
 

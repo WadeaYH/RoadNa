@@ -1,1 +1,5 @@
-@{ Layout = "~/Views/Shared/_TeamLayout.cshtml"; }
+@* Crew members get the crew shell; staff who open a crew screen get the staff sidebar they already know. *@
+@{
+    var isCrew = User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.TeamMember) || User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.TeamLeader);
+    Layout = isCrew ? "~/Views/Shared/_TeamLayout.cshtml" : "~/Views/Shared/_TeamStaffLayout.cshtml";
+}

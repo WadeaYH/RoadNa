@@ -16,6 +16,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
 {
     // The city of the signed-in person. Seeders and other code that runs outside a request have none.
     private int? CurrentMunicipalityId => currentUser?.MunicipalityId;
+    private int? CurrentUserId => currentUser?.UserId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,7 +40,8 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
     /// </summary>
     private void AddCityFilters(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<AppUser>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        // A person can always see their own account (the super admin belongs to no city but works inside one).
+        modelBuilder.Entity<AppUser>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId || x.Id == CurrentUserId);
         modelBuilder.Entity<Report>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Department>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Area>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
@@ -47,6 +49,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         modelBuilder.Entity<SlaTarget>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Proposal>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<VolunteerPolicy>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<AiBriefing>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
         // Teams, vehicles and work orders have no city column of their own: their city comes through the department or the report.
         modelBuilder.Entity<Team>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);

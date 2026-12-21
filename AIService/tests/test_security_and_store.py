@@ -42,10 +42,10 @@ def test_empty_key_setting_means_open_for_local_development():
 
 def test_embedder_is_deterministic_and_normalised():
     embedder = HashingEmbedder()
-    a, b = embedder.embed("critical report crew"), embedder.embed("critical report crew")
-    assert a == b and abs(sum(v * v for v in a) - 1) < 1e-9
-    assert sum(x * y for x, y in zip(a, embedder.embed("Critical reports"))) > 0.3     # same words, other form
-    assert sum(x * y for x, y in zip(a, embedder.embed("pizza topping"))) < 0.05
+    a, b = embedder.embed_query("critical report crew"), embedder.embed_query("critical report crew")
+    assert (a == b).all() and abs(float(sum(v * v for v in a)) - 1) < 1e-5
+    assert sum(x * y for x, y in zip(a, embedder.embed_query("Critical reports"))) > 0.3     # same words, other form
+    assert sum(x * y for x, y in zip(a, embedder.embed_query("pizza topping"))) < 0.05
 
 
 def test_unknown_role_in_document_header_is_an_error():
@@ -59,7 +59,7 @@ def test_search_filters_before_scoring():
     hits = store.search(1, "reviewer", "approval of the city council transfer", 5, 0.0)
     assert all("budget" not in p.source for _, p in hits)
     hits = store.search(2, "manager", "response times critical", 5, 0.0)
-    assert {p.municipality_id for _, p in hits} <= {None, 2}
+    assert all(p.cities is None or p.cities == {2} for _, p in hits)
 
 
 def test_the_real_data_folder_loads_and_answers():
@@ -69,4 +69,4 @@ def test_the_real_data_folder_loads_and_answers():
     assert len(store) >= 8
     found = store.search(1, "reviewer", "How fast must a critical report get a crew on site?", 3, 0.1)
     assert found and "4 hours" in found[0][1].text
-    assert not any(p.municipality_id == 2 for _, p in found)
+    assert not any(p.cities == {2} for _, p in found)

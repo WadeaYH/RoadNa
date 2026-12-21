@@ -7,7 +7,8 @@
 .acc-search { width: min(100%, 280px); }
 .acc-table td { vertical-align: middle; }
 .acc-table td strong { display: block; }
-.acc-table td small { color: var(--muted); font-size: 12px; }
+.acc-table td small { display: block; color: var(--muted); font-size: 12px; }
+.acc-table td .acc-job { color: var(--ink); }
 .acc-table .select { height: 36px; min-width: 150px; }
 .acc-empty { padding: 20px; color: var(--muted); }
 .acc-add { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-top: 1px solid var(--line); }

@@ -12,7 +12,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 public class ArchiveController(IOverviewService overview, ICurrentUser user, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(new ArchivePage((await overview.ListArchiveAsync()).Select(r => new ArchiveLine(r)).ToList(), clock.GetUtcNow().UtcDateTime, user.IsSuperAdmin()));
+        View(new ArchivePage((await overview.ListArchiveAsync()).Select(r => new ArchiveLine(r)).OrderByDescending(l => l.Finished).ToList(), clock.GetUtcNow().UtcDateTime, false));
 
     [HttpGet]
     public async Task<IActionResult> History(int id)

@@ -1,7 +1,7 @@
 "use strict";
 
-// Presentation only. Filtering, sorting and the map controls act on the static sample
-// reports in this page; real data will come from ASP.NET later.
+// The cards are the city's real reports, drawn by the server. Each card carries its own place, so the
+// pins are made from the cards. Filtering, sorting and the map controls act on those cards.
 
 const cards = [...document.querySelectorAll(".report-card")];
 const list = document.querySelector("#reports");
@@ -11,19 +11,17 @@ const pills = [...document.querySelectorAll(".pill")];
 const resultCount = document.querySelector("#result-count");
 const emptyState = document.querySelector("#empty-state");
 const sortButton = document.querySelector("#sort-btn");
-// Sample reports pinned at real Irbid locations (OpenStreetMap via shared/map.js).
-const guestMap = window.RoadNaMap?.create(document.querySelector("#guest-map"), { zoom: 14, wheel: true, label: "Map of reported issues in Irbid. Use the arrow keys to pan and plus or minus to zoom." });
-const PIN_DATA = {
-  "pin-progress": { lat: 32.5392, lng: 35.852, tone: "amber", icon: "i-construction", label: "In progress: Severe asphalt pothole on University St" },
-  "pin-assigned": { lat: 32.5566, lng: 35.8548, tone: "amber", icon: "i-lightbulb", label: "In progress: Flickering street lamp, Downtown" },
-  "pin-submitted": { lat: 32.5386, lng: 35.8411, tone: "slate", icon: "i-delete", label: "Received: Overflowing trash bin in Emaar Irbid Park" },
-  "pin-resolved": { lat: 32.5569, lng: 35.8506, tone: "green", icon: "i-check-circle", label: "Fixed: Curb ramp rebuilt on Al-Hashemi St" },
-};
-const markers = Object.fromEntries(Object.entries(PIN_DATA).map(([id, data]) => [id, window.RoadNaMap?.pin(guestMap, data)]));
+const mapNode = document.querySelector("#guest-map");
+const guestMap = window.RoadNaMap?.create(mapNode, { zoom: 14, wheel: true, label: "Map of reported issues. Use the arrow keys to pan and plus or minus to zoom." });
+const markers = Object.fromEntries(cards.map((card) => [card.dataset.id, window.RoadNaMap?.pin(guestMap, {
+  lat: Number(card.dataset.lat), lng: Number(card.dataset.lng), tone: card.dataset.tone, icon: card.dataset.icon, label: card.dataset.label,
+})]));
 const pinNode = (id) => markers[id]?.getElement();
-const allPoints = Object.values(PIN_DATA).map((p) => [p.lat, p.lng]);
-const resetView = () => window.RoadNaMap?.fit(guestMap, allPoints, 60, 15);
+const allPoints = cards.map((card) => [Number(card.dataset.lat), Number(card.dataset.lng)]);
+const resetView = () => { if (allPoints.length) window.RoadNaMap?.fit(guestMap, allPoints, 60, 15); };
 resetView();
+const city = resultCount.dataset.city;
+const noun = (n) => (n === 1 ? "report" : "reports");
 
 const STATUS_LABEL = { submitted: "Received", progress: "In progress", resolved: "Fixed" };
 let activeStatus = "all";
@@ -49,15 +47,15 @@ const applyFilters = () => {
       (category === "all" || card.dataset.category === category) &&
       (!query || text.includes(query));
     card.closest("li").hidden = !show;
-    pinNode(card.dataset.pin)?.classList.toggle("is-hidden", !show);
+    pinNode(card.dataset.id)?.classList.toggle("is-hidden", !show);
     if (show) visible += 1;
   });
 
   const filtered = activeStatus !== "all" || category !== "all" || query;
   resultCount.textContent = filtered
-    ? `Showing ${visible} ${activeStatus === "all" ? "matching" : STATUS_LABEL[activeStatus].toLowerCase()} ${visible === 1 ? "incident" : "incidents"}`
-    : `Showing ${visible} sample incidents`;
-  emptyState.hidden = visible !== 0;
+    ? `Showing ${visible} ${activeStatus === "all" ? "matching" : STATUS_LABEL[activeStatus].toLowerCase()} ${noun(visible)}`
+    : `Showing ${visible} ${noun(visible)} in ${city}`;
+  emptyState.hidden = visible !== 0 || cards.length === 0;
 };
 
 pills.forEach((pill) => {
@@ -74,20 +72,18 @@ pills.forEach((pill) => {
 searchInput.addEventListener("input", applyFilters);
 categorySelect.addEventListener("change", applyFilters);
 
-document.querySelector(".pill__count").textContent = String(cards.length);
 applyFilters();
 
-// Sort between most voted and newest
+// Sort between newest (the order the server sends) and most voted
 sortButton.addEventListener("click", () => {
-  const byVotes = sortButton.dataset.sort === "votes";
-  sortButton.dataset.sort = byVotes ? "newest" : "votes";
-  const label = byVotes ? "Newest" : "Most Voted";
-  sortButton.firstChild.textContent = `Sort: ${label} `;
-  const key = byVotes ? "age" : "votes";
+  const toVotes = sortButton.dataset.sort === "newest";
+  sortButton.dataset.sort = toVotes ? "votes" : "newest";
+  sortButton.firstChild.textContent = `Sort: ${toVotes ? "Most voted" : "Newest"} `;
+  const key = toVotes ? "votes" : "age";
   const sorted = [...list.children].sort((a, b) => {
     const A = Number(a.querySelector(".report-card").dataset[key]);
     const B = Number(b.querySelector(".report-card").dataset[key]);
-    return byVotes ? A - B : B - A;
+    return toVotes ? B - A : A - B;
   });
   sorted.forEach((li) => list.appendChild(li));
 });
@@ -95,18 +91,18 @@ sortButton.addEventListener("click", () => {
 // Cards <-> map pins
 const setActive = (pinId) => {
   Object.keys(markers).forEach((id) => pinNode(id)?.classList.toggle("is-active", id === pinId));
-  cards.forEach((card) => card.classList.toggle("is-active", card.dataset.pin === pinId));
+  cards.forEach((card) => card.classList.toggle("is-active", card.dataset.id === pinId));
 };
 Object.entries(markers).forEach(([id, marker]) => {
   marker?.on("click", () => {
     setActive(id);
-    const card = cards.find((c) => c.dataset.pin === id);
+    const card = cards.find((c) => c.dataset.id === id);
     if (card) card.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
 });
 cards.forEach((card) => {
-  card.addEventListener("mouseenter", () => setActive(card.dataset.pin));
-  card.addEventListener("focusin", () => setActive(card.dataset.pin));
+  card.addEventListener("mouseenter", () => setActive(card.dataset.id));
+  card.addEventListener("focusin", () => setActive(card.dataset.id));
   card.addEventListener("mouseleave", () => setActive(null));
 });
 
@@ -119,3 +115,19 @@ document.querySelectorAll("[data-zoom]").forEach((button) => {
     else resetView();
   });
 });
+
+// /public/public-map?report=12 (from the landing page): pick that report and show it.
+const picked = mapNode?.dataset.picked;
+if (picked && markers[picked]) {
+  setActive(picked);
+  const card = cards.find((c) => c.dataset.id === picked);
+  card?.scrollIntoView({ block: "center" });
+  guestMap?.setView([Number(card.dataset.lat), Number(card.dataset.lng)], 16);
+}
+
+// /public/public-map?category=Water%20%26%20Drains (from the landing page footer): start with that category.
+const wanted = new URLSearchParams(location.search).get("category");
+if (wanted && [...categorySelect.options].some((o) => o.value === wanted)) {
+  categorySelect.value = wanted;
+  applyFilters();
+}

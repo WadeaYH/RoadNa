@@ -1,15 +1,19 @@
 """RoadNa AI service. Start it with:  uvicorn app.main:app --port 8000"""
 import logging
 from contextlib import asynccontextmanager
+from dataclasses import replace
 
 from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 from .config import Settings, load_settings
-from .llm import LlmProvider, make_provider
-from .rag import DocumentStore, HashingEmbedder
+from .llm import LlmProvider, OllamaProvider, make_provider
+from .rag import DocumentBody, DocumentStore, ManagedDocument, ManagedDocuments, Reranker, RetrievalSettings, Retriever
+from .rag.factory import build_embedder, build_reranker
 from .roles import STAFF_ROLES, is_staff
-from .schemas import AnalyzeReportReply, AnalyzeReportRequest, ChatRequest, SummarizeRequest, TextReply
+from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatRequest, SummarizeRequest, TextReply
 from .security import require_api_key
+from .services.briefing import BriefingWriter
 from .services.chat import ChatService
 from .services.report_analyzer import ReportAnalyzer
 from .services.summarizer import Summarizer
@@ -17,19 +21,31 @@ from .services.summarizer import Summarizer
 log = logging.getLogger("roadna-ai")
 
 
-def create_app(settings: Settings | None = None, llm: LlmProvider | None = None, store: DocumentStore | None = None) -> FastAPI:
-    """Build the app. Tests pass their own settings, fake model and document store; production passes nothing."""
+def create_app(settings: Settings | None = None, llm: LlmProvider | None = None, store: DocumentStore | None = None,
+               reranker: Reranker | None = None, local_llm=None) -> FastAPI:
+    """Build the app. Tests pass their own settings, fake model, document store and reranker; production passes nothing.
+    The embedding model and the reranker are loaded once here and shared by every request and every reload."""
     settings = settings or load_settings()
     llm = llm or make_provider(settings)
+    # The daily analysis reads budgets and open problems, so it only ever goes to the model on this computer.
+    local_llm = local_llm or (llm if isinstance(llm, OllamaProvider) else make_provider(replace(settings, provider="ollama")))
+    reranker = reranker or build_reranker(settings)
+    managed_folder = settings.data_dir / "managed"
     if store is None:
-        store = DocumentStore(HashingEmbedder())
+        store = DocumentStore(build_embedder(settings))
         store.load_folder(settings.data_dir)
+        managed = ManagedDocuments(store, managed_folder)
+        managed.load()   # the documents the web app pushed earlier
+    else:
+        managed = ManagedDocuments(store, managed_folder)   # a store given by a test starts empty
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if not settings.api_key:
             log.warning("AI_SERVICE_API_KEY is empty: requests are NOT checked. Set it before this service is reachable by others.")
-        log.info("AI service ready: provider=%s, passages=%d", llm.name, len(store))
+        log.info("AI service ready: provider=%s, embedder=%s, reranker=%s, passages=%d", llm.name, store.embedder.name, retriever.reranker_name, len(store))
+        if isinstance(llm, OllamaProvider):
+            llm.load_in_background()   # so the first report does not wait for the model to load
         yield
 
     app = FastAPI(title="RoadNa AI service", version="1.0.0", lifespan=lifespan)
@@ -37,12 +53,14 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
 
     analyzer = ReportAnalyzer(llm, settings)
     summarizer = Summarizer(llm, settings)
-    chat = ChatService(llm, store, settings)
+    briefings = BriefingWriter(local_llm, settings)
+    retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
+    chat = ChatService(llm, retriever, settings)
     protected = [Depends(require_api_key)]
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "provider": llm.name, "passages": len(store)}
+        return {"status": "ok", "provider": llm.name, "embedder": store.embedder.name, "reranker": retriever.reranker_name, "passages": len(store)}
 
     @app.post("/analyze-report", response_model=AnalyzeReportReply, response_model_by_alias=True, dependencies=protected)
     async def analyze_report(request: AnalyzeReportRequest):
@@ -52,6 +70,10 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     async def summarize(request: SummarizeRequest):
         return await summarizer.summarize(request)
 
+    @app.post("/briefing", response_model=BriefingReply, response_model_by_alias=True, dependencies=protected)
+    async def briefing(request: BriefingRequest):
+        return await briefings.write(request)
+
     @app.post("/chat", response_model=TextReply, response_model_by_alias=True, dependencies=protected)
     async def chat_endpoint(request: ChatRequest):
         # The role and the city come from the .NET server (the signed-in account), never from the browser.
@@ -59,7 +81,48 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
             raise HTTPException(status_code=403, detail=f"The chat is for staff roles only ({', '.join(STAFF_ROLES)}).")
         return await chat.answer(request)
 
+    # ---------- documents the web app manages (key protected; the web database is the source of truth) ----------
+    @app.get("/documents", dependencies=protected)
+    def list_documents():
+        return managed.held()
+
+    @app.put("/documents/{document_id}", dependencies=protected)
+    def put_document(document_id: int, body: DocumentBody):
+        if document_id < 1:
+            raise HTTPException(status_code=422, detail="The id must be 1 or more.")
+        document = ManagedDocument(id=document_id, **body.model_dump())
+        return {"id": document_id, "passages": managed.put(document)}
+
+    @app.delete("/documents/{document_id}", dependencies=protected)
+    def delete_document(document_id: int):
+        if not managed.delete(document_id):
+            raise HTTPException(status_code=404, detail="No such document.")
+        return {"id": document_id}
+
+    @app.post("/documents/sync", dependencies=protected)
+    def sync_documents(body: SyncBody):
+        try:
+            count = managed.replace_all(body.documents)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return {"documents": count, "passages": len(store)}
+
+    @app.post("/documents/reload", dependencies=protected)
+    def reload_documents():
+        """Reads the hand-made files in data/ and the saved managed copies again, without a restart."""
+        fresh = DocumentStore(store.embedder)   # same model, and the vector cache makes unchanged passages instant
+        fresh.load_folder(settings.data_dir)
+        reloaded = ManagedDocuments(fresh, managed_folder)
+        reloaded.load()
+        store.adopt(fresh)
+        managed.adopt(reloaded)
+        return {"passages": len(store), "managedDocuments": len(managed)}
+
     return app
+
+
+class SyncBody(BaseModel):
+    documents: list[ManagedDocument] = Field(default_factory=list, max_length=2000)
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")

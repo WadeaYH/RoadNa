@@ -1,101 +1,59 @@
-@using RoadNa.Web.Areas.Team.ViewModels
-@using RoadNa.Web.Infrastructure
-@using RoadNa.Web.Services.Work
 @model TasksPage
 @{
-    ViewData["ThemeColor"] = "#f4f9f8";
-    ViewData["Title"] = "My tasks | RoadNa JO Field Team";
-    ViewData["Description"] = "Field team task list: assigned repair jobs, jobs sent back for rework and jobs waiting for the supervisor's check.";
-    ViewData["BodyClass"] = "page-team";
+    ViewData["Title"] = "My tasks | RoadNa JO Field Crew";
+    ViewData["Description"] = "Field crew task list: jobs to do with the sent-back job first, jobs waiting for the supervisor's check, and jobs approved recently.";
+    ViewData["CrewTab"] = "tasks";
     var list = Model.List;
     var now = Model.Now;
-    string Prio(string p) => char.ToUpper(p[0]) + p[1..];
-    string Place(TaskCard c) => PlaceText.Of(c.Report.Address, c.AreaName);
-    string Directions(TaskCard c) => $"https://www.google.com/maps/dir/?api=1&destination={c.Report.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{c.Report.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture)}&travelmode=driving";
-    var Who = Model.CanAct ? (Model.IsLeader ? "team leader" : "team member") : "view only";
-}
-@section Styles {
-    <link rel="stylesheet" href="/css/team.css">
-    <link rel="stylesheet" href="/css/team/tasks.css">
+    var crewLine = string.Join(" · ", new[] { list.TeamName, list.DepartmentName }.Where(s => !string.IsNullOrEmpty(s)));
+    // "Next up" marks the first job that is not already being worked on.
+    var nextUp = list.Todo.FirstOrDefault(c => c.Order.Status is not (Statuses.WorkOrderStatus.SentBack or Statuses.WorkOrderStatus.InProgress));
 }
 
-  <header class="team-bar">
-    <a class="brand team-bar__brand" href="/team/tasks" aria-label="RoadNa JO field team, my tasks">
-      <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
-      <span class="console-badge">Field team</span>
-    </a>
-    <span class="team-bar__spacer"></span>
-    <span class="team-role"><span><strong>@list.PersonName</strong> · @Who</span></span>
-    <a class="icon-btn" href="/account/logout" aria-label="Log out"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-logout"/></svg></a>
-  </header>
+<header class="page-head"><div>
+  @if (crewLine.Length > 0) {<p class="page-head__eyebrow">@crewLine</p>}
+  <h1 class="page-head__title">My tasks</h1>
+  <p class="page-head__sub">Sent-back jobs come first, then the next job.</p>
+</div></header>
 
-  <main class="team-main" id="main">
-    <header class="team-head">
-      <p class="eyebrow">@list.TeamName@(string.IsNullOrEmpty(list.CityName) ? "" : $" · {list.CityName}")</p>
-      <h1>My tasks</h1>
-      <p>@list.PersonName, @Who@(list.Vehicle is null ? "" : $" · {list.Vehicle}")</p>
-    </header>
+<div class="grid-tasks">
+  <section class="stack" aria-labelledby="todo-h">
+    <h2 class="section-title" id="todo-h">To do · @list.Todo.Count</h2>
+    @if (list.Todo.Count == 0)
+    {
+        <p class="empty-line">@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : "No open jobs. A new job appears here as soon as a reviewer gives it to your crew.")</p>
+    }
+    else
+    {
+        <div class="list">
+          @foreach (var c in list.Todo) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now, c == nextUp ? "Next up" : null))}
+        </div>
+    }
+  </section>
 
-    <ul class="team-summary" id="summary" aria-label="Task summary">
-      <li><strong>@list.Count(Statuses.WorkOrderStatus.Assigned)</strong><span>New</span></li>
-      <li><strong>@list.Count(Statuses.WorkOrderStatus.OnWay, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress)</strong><span>In progress</span></li>
-      <li class="@(list.Count(Statuses.WorkOrderStatus.SentBack) > 0 ? "is-alert" : null)"><strong>@list.Count(Statuses.WorkOrderStatus.SentBack)</strong><span>Sent back</span></li>
-      <li><strong>@list.Count(Statuses.WorkOrderStatus.Checking)</strong><span>Waiting for check</span></li>
-    </ul>
-
-    <section class="task-group" aria-labelledby="todo-title">
-      <h2 id="todo-title">To do</h2>
-      <ul class="task-list" id="todo">
-        @if (list.Todo.Count == 0) { <li class="empty-line">@(Model.CanAct && list.TeamName == "No crew yet" ? "You are not in a crew yet. Ask your manager to add you to one." : "No open tasks. New jobs appear here as soon as they are assigned.")</li> }
-        @for (var i = 0; i < list.Todo.Count; i++)
-        {
-            var c = list.Todo[i];
-            var o = c.Order;
-            var alert = o.Status == Statuses.WorkOrderStatus.SentBack;
-            var next = i == 0 && o.Status != Statuses.WorkOrderStatus.InProgress;
-            var route = o.Status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.SentBack;
-            <li class="@(next ? "is-next" : null)"><a class="task-card@(alert ? " task-card--alert" : "")" href="/team/task/@o.Id">
-              <span class="task-card__top">@if (next) {<span class="next-tag">Next up</span>}<span class="priority priority--@c.Report.Priority">@Prio(c.Report.Priority)</span><span class="chip chip--@WorkStatusText.Tone(o.Status)">@WorkStatusText.Label(o.Status)</span></span>
-              <strong class="task-card__title">@c.Report.Title</strong>
-              @if (alert && c.SentBackReason is not null) {<span class="task-card__alert"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg>@c.SentBackReason</span>}
-              <span class="task-card__meta"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-place"/></svg>@Place(c)</span>
-              <span class="task-card__meta"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg>Due @AmmanTime.Label(o.DueAt, now) · @o.Code</span>
-              <span class="task-card__go"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>
-            </a>@if (route) {<a class="task-card__directions" href="@Directions(c)" target="_blank" rel="noopener" aria-label="Directions to @c.Report.Title">Directions</a>}</li>
-        }
-      </ul>
+  <div class="stack">
+    <section class="stack" aria-labelledby="wait-h">
+      <h2 class="section-title" id="wait-h">Waiting for the supervisor · @list.Checking.Count</h2>
+      @if (list.Checking.Count == 0)
+      {
+          <p class="empty-line">Nothing is waiting for a check.</p>
+      }
+      else
+      {
+          <p class="card__sub">@(list.SupervisorName ?? "The supervisor") compares the before and after photos. Your crew can go on to the next job meanwhile.</p>
+          <div class="list">@foreach (var c in list.Checking) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</div>
+      }
     </section>
-    <section class="task-group" aria-labelledby="checking-title">
-      <h2 id="checking-title">Waiting for the supervisor</h2>
-      @if (list.Checking.Count > 0) { <p class="task-group__sub">@(list.SupervisorName ?? "The supervisor") checks the before and after photos. You will see the result here, and your team is free for the next job once it is approved.</p> }
-      <ul class="task-list" id="checking">
-        @if (list.Checking.Count == 0) { <li class="empty-line">Nothing is waiting for a check.</li> }
-        @foreach (var c in list.Checking)
-        {
-            <li><a class="task-card" href="/team/task/@c.Order.Id">
-              <span class="task-card__top"><span class="priority priority--@c.Report.Priority">@Prio(c.Report.Priority)</span><span class="chip chip--@WorkStatusText.Tone(c.Order.Status)">@WorkStatusText.Label(c.Order.Status)</span></span>
-              <strong class="task-card__title">@c.Report.Title</strong>
-              <span class="task-card__meta"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-place"/></svg>@Place(c)</span>
-              <span class="task-card__meta"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg>Sent @TimeAgo.Since(c.SubmittedAt ?? c.Order.CreatedAt, now) · @c.Order.Code</span>
-              <span class="task-card__go"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>
-            </a></li>
-        }
-      </ul>
+    <section class="stack" aria-labelledby="done-h">
+      <h2 class="section-title" id="done-h">Approved recently · @list.Done.Count</h2>
+      @if (list.Done.Count == 0)
+      {
+          <p class="empty-line">No approved jobs yet.</p>
+      }
+      else
+      {
+          <div class="list">@foreach (var c in list.Done) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</div>
+      }
     </section>
-    <section class="task-group" aria-labelledby="done-title">
-      <h2 id="done-title">Approved recently</h2>
-      <ul class="task-list" id="done">
-        @if (list.Done.Count == 0) { <li class="empty-line">No approved jobs yet.</li> }
-        @foreach (var c in list.Done)
-        {
-            <li><a class="task-card" href="/team/task/@c.Order.Id">
-              <span class="task-card__top"><span class="priority priority--@c.Report.Priority">@Prio(c.Report.Priority)</span><span class="chip chip--@WorkStatusText.Tone(c.Order.Status)">@WorkStatusText.Label(c.Order.Status)</span></span>
-              <strong class="task-card__title">@c.Report.Title</strong>
-              <span class="task-card__meta"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-place"/></svg>@Place(c)</span>
-              <span class="task-card__meta"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg>Approved @TimeAgo.Since(c.ApprovedAt ?? c.Order.CreatedAt, now) · @c.Order.Code</span>
-              <span class="task-card__go"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>
-            </a></li>
-        }
-      </ul>
-    </section>
-  </main>
+  </div>
+</div>

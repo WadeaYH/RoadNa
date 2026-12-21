@@ -11,6 +11,7 @@
     var hasBudget = overview.Departments.Count > 0;
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/admin/finance.css">
 }
 @section Scripts {
@@ -40,6 +41,8 @@
             </div>
           </div>
         </header>
+
+        @await Component.InvokeAsync("AiBriefing", new { section = "money" })
 
         <section class="fin-kpis" aria-label="Key figures">
           <article class="fin-kpi"><p class="fin-kpi__label">Spent from the budget</p><p class="fin-kpi__value" id="k-spent">-</p><p class="fin-kpi__note" id="k-spent-note"></p></article>
@@ -93,13 +96,12 @@
             </div>
           </section>
 
-          <section class="fin-ai" aria-labelledby="ai-title">
-            <div class="fin-ai__core">
-              <p class="fin-ai__tag"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>AI summary</p>
-              <h2 class="fin-ai__title" id="ai-title">This year in a few lines</h2>
-              <ul class="fin-ai__lines" id="ai-lines"></ul>
-              <button class="btn fin-ai__ask" type="button" data-ask="Where did the money go this year?">Ask RoadNa AI about it</button>
-              <p class="fin-ai__note"></p>
+          <section class="panel fin-panel fin-panel--camps" aria-labelledby="camp-title">
+            <header class="panel__head"><div><h2 class="panel__title" id="camp-title">Volunteer help this year</h2><p class="panel__sub">Free work and lent resources, valued at the crew rate  or the hire price. Nothing here is paid.</p></div></header>
+            <div class="panel__body">
+              <ul class="fin-legend"><li><i class="fin-key fin-key--muni"></i>Municipality share</li><li><i class="fin-key fin-key--res"></i>Residents</li><li><i class="fin-key fin-key--target"></i>Target</li></ul>
+              <div class="fin-stacks" id="camp-chart"></div>
+              <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="camp-table"></div></details>
             </div>
           </section>
 
@@ -117,20 +119,6 @@
               <div class="fin-bars" id="cost-chart"></div>
               <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="cost-table"></div></details>
             </div>
-          </section>
-
-          <section class="panel fin-panel fin-panel--camps" aria-labelledby="camp-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="camp-title">Volunteer help this year</h2><p class="panel__sub">Free work and lent resources, valued at the crew rate  or the hire price. Nothing here is paid.</p></div></header>
-            <div class="panel__body">
-              <ul class="fin-legend"><li><i class="fin-key fin-key--muni"></i>Municipality share</li><li><i class="fin-key fin-key--res"></i>Residents</li><li><i class="fin-key fin-key--target"></i>Target</li></ul>
-              <div class="fin-stacks" id="camp-chart"></div>
-              <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="camp-table"></div></details>
-            </div>
-          </section>
-
-          <section class="panel fin-panel fin-panel--tips" aria-labelledby="tips-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="tips-title">Suggestions</h2><p class="panel__sub">Where a decision now saves money or time.</p></div></header>
-            <ol class="fin-tips" id="tips"></ol>
           </section>
 
           <section class="panel fin-panel fin-panel--ledger" aria-labelledby="ledger-title">

@@ -13,7 +13,7 @@ const STATUS = {
   fixed: { label: "Fixed this week", tone: "green", chip: "chip--resolved" },
 };
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const map = M.create(document.querySelector("#ops-map"), { zoom: 14, wheel: true, center: M.IRBID, label: "Operations map. Pins are reports and teams." });
+const map = M.create(document.querySelector("#ops-map"), { zoom: 14, wheel: true, center: M.CITY, label: "Operations map. Pins are reports and teams." });
 const statsList = document.querySelector("#ops-stats");
 const cardBody = document.querySelector("#card-body");
 const attention = document.querySelector("#attention");

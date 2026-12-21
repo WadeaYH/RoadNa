@@ -28,6 +28,7 @@
         <a href="/resident/volunteer">Volunteer</a>
       </nav>
       <span class="res-top__spacer"></span>
+      @await Html.PartialAsync("_ThemeButton", "")
       <a class="btn btn--primary" href="/resident/create-report"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
       <a class="icon-btn" href="/resident/notifications" aria-label="Notifications"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></a>
       <a class="user-chip" href="/resident/profile" aria-label="Your profile"><span class="avatar" aria-hidden="true"></span><span>Me</span></a>

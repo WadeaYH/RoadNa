@@ -1,0 +1,34 @@
+{"question": "How fast must a critical report get a response in Irbid?", "city": 1, "role": "reviewer", "expect": "Response times, Greater Irbid"}
+{"question": "What is the deadline to fix a low priority job?", "city": 1, "role": "supervisor", "expect": "Response times, Greater Irbid"}
+{"question": "Which days are rest days for crews?", "city": 1, "role": "team_leader", "expect": "Response times, Greater Irbid"}
+{"question": "When is a job counted as overdue?", "city": 1, "role": "manager", "expect": "Response times, Greater Irbid"}
+{"question": "Who approves a budget transfer above 20,000 JOD?", "city": 1, "role": "manager", "expect": "Budget rules, Greater Irbid"}
+{"question": "What happens when a department spends 80 percent of its money?", "city": 1, "role": "manager", "expect": "Budget rules, Greater Irbid"}
+{"question": "How is volunteer time valued in finance?", "city": 1, "role": "manager", "expect": "Budget rules, Greater Irbid"}
+{"question": "Is there a night crew in Amman?", "city": 2, "role": "reviewer", "expect": "Response times, Greater Amman"}
+{"question": "Who must approve big transfers in Amman?", "city": 2, "role": "manager", "expect": "Budget rules, Greater Amman"}
+{"question": "Is an open manhole high or critical?", "city": 1, "role": "reviewer", "expect": "Priority guide for reports"}
+{"question": "There is a hole in the road on a quiet street, what priority?", "city": 1, "role": "reviewer", "expect": "Priority guide for reports"}
+{"question": "Does ticking the school flag change the priority?", "city": 2, "role": "reviewer", "expect": "Priority guide for reports"}
+{"question": "Can a team member submit finished work?", "city": 1, "role": "team_member", "expect": "Staff roles in RoadNa"}
+{"question": "Can the super admin move money?", "city": 1, "role": "admin", "expect": "Staff roles in RoadNa"}
+{"question": "Why is Start work locked for my crew?", "city": 1, "role": "team_leader", "expect": "RoadNa main flow"}
+{"question": "What happens after the supervisor sends a job back twice?", "city": 1, "role": "supervisor", "expect": "RoadNa main flow"}
+{"question": "How long can a resident reopen a closed report?", "city": 1, "role": "reviewer", "expect": "RoadNa main flow"}
+{"question": "Can an emergency take a crew that is already working?", "city": 2, "role": "reviewer", "expect": "RoadNa main flow"}
+{"question": "Do volunteers have to sign again when the policy changes?", "city": 1, "role": "manager", "expect": "Volunteer work policy"}
+{"question": "Who accepts a volunteer application from another city?", "city": 2, "role": "manager", "expect": "Volunteer work policy"}
+{"question": "كم ساعة لإصلاح بلاغ حرج في إربد؟", "city": 1, "role": "reviewer", "expect": "Response times, Greater Irbid"}
+{"question": "ما هي أيام العطلة لفرق الصيانة؟", "city": 1, "role": "team_leader", "expect": "Response times, Greater Irbid"}
+{"question": "من يوافق على تحويل مبلغ أكثر من عشرين ألف دينار؟", "city": 1, "role": "manager", "expect": "Budget rules, Greater Irbid"}
+{"question": "هل يوجد فريق ليلي في عمان؟", "city": 2, "role": "reviewer", "expect": "Response times, Greater Amman"}
+{"question": "حفرة في شارع هادئ، ما الأولوية؟", "city": 1, "role": "reviewer", "expect": "Priority guide for reports"}
+{"question": "فتحة صرف صحي مكشوفة، هل هي خطر عالي؟", "city": 1, "role": "reviewer", "expect": "Priority guide for reports"}
+{"question": "هل يستطيع عضو الفريق إرسال العمل المنجز؟", "city": 1, "role": "team_member", "expect": "Staff roles in RoadNa"}
+{"question": "لماذا زر بدء العمل مقفل؟", "city": 1, "role": "team_leader", "expect": "RoadNa main flow"}
+{"question": "كم يوما يستطيع المواطن إعادة فتح البلاغ؟", "city": 1, "role": "supervisor", "expect": "RoadNa main flow"}
+{"question": "هل يوقع المتطوع مرة أخرى عند تغيير السياسة؟", "city": 1, "role": "manager", "expect": "Volunteer work policy"}
+{"question": "What is the best pizza in Irbid?", "city": 1, "role": "reviewer", "expect": null}
+{"question": "Who won the football match yesterday?", "city": 1, "role": "manager", "expect": null}
+{"question": "ما هو الطقس غدا في عمان؟", "city": 2, "role": "reviewer", "expect": null}
+{"question": "Who approves a budget transfer above 20,000 JOD?", "city": 1, "role": "reviewer", "expect": null, "note": "budget rules are for managers only: a reviewer must not get them"}

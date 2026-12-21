@@ -19,6 +19,27 @@
 .review-detail__title { font-size: 20px; line-height: 28px; }
 .review-body { display: flex; flex-direction: column; gap: 22px; }
 
+/* Before and after slider: the newest before photo against the newest after photo, the same spot on one frame */
+.slide { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.slide__frame {
+  --pos: 50%; position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface-3); touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.slide__img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.slide__after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos)); }
+[dir="rtl"] .slide__after { clip-path: inset(0 var(--pos) 0 0); }
+.slide__handle { position: absolute; inset-block: 0; inset-inline-start: var(--pos); width: 3px; margin-inline-start: -1.5px; background: var(--surface); box-shadow: 0 0 0 1px rgb(0 0 0 / 15%); pointer-events: none; }
+.slide__handle i { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 28%); }
+.slide__handle i::before, .slide__handle i::after { content: ""; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: solid var(--teal-deep); border-width: 0 0 3px 3px; }
+.slide__handle i::before { left: 11px; transform: rotate(45deg); }
+.slide__handle i::after { right: 11px; transform: rotate(-135deg); }
+.slide__tag { position: absolute; top: 12px; padding: 4px 10px; border-radius: var(--radius-pill); background: rgb(24 28 32 / 72%); color: var(--on-brand); font-size: 13px; line-height: 18px; font-weight: 700; pointer-events: none; }
+.slide__tag--before { inset-inline-start: 12px; }
+.slide__tag--after { inset-inline-end: 12px; background: var(--green); }
+.slide__range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.slide__range:focus-visible ~ .slide__handle i { outline: 3px solid var(--teal); outline-offset: 3px; }
+.slide__cap { font-size: 13px; line-height: 18px; color: var(--muted); }
+
 .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .compare figure { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .compare figcaption { font: 700 13px/1 var(--font-head); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
@@ -37,7 +58,7 @@
 .checklist label:has(input:checked) { border-color: var(--green-line); background: var(--green-wash); }
 .checklist input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--teal); }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#approve-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+#approve-why { color: var(--text); font-weight: 600; } /* the reason sits under the dashed, not-yet button (base.css) */
 .review-why { font-size: 13px; color: var(--muted); }
 .review-why:empty, .review-why[hidden] { display: none; }
 .sendback-form { display: flex; flex-direction: column; gap: 8px; }

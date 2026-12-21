@@ -10,8 +10,14 @@ public sealed record AiReportRequest(string Title, string Description, IReadOnly
 
 public sealed record AiReportReply(int? CategoryId, string? Priority, string? Summary);
 
-/// <summary>Summary cards on the dashboard overview and the finance analysis: the numbers go in, a few plain sentences come out.</summary>
-public sealed record AiFiguresRequest(int MunicipalityId, string Topic, object Figures);
+// The daily analysis: facts per subject go in, one text per subject and the most important steps come out.
+public sealed record AiBriefingFact(string Id, string Level, string Text, string? Next);
+public sealed record AiBriefingSection(string Key, List<AiBriefingFact> Facts);
+public sealed record AiBriefingRequest(string City, string Date, List<AiBriefingSection> Sections);
+public sealed record AiBriefingText(string Headline, string Analysis);
+public sealed record AiBriefingStep(string Title, string Why, string Urgency, List<string> Facts);
+/// <summary><see cref="ByModel"/> is false when the model was off and the AI service used plain sentences.</summary>
+public sealed record AiBriefingReply(bool ByModel, string Model, Dictionary<string, AiBriefingText> Sections, List<AiBriefingStep> Actions);
 
 /// <summary>Staff chat (RAG). The city and role come from the signed-in account on the server, never from the browser.</summary>
 public sealed record AiChatRequest(int MunicipalityId, string Role, string Question);

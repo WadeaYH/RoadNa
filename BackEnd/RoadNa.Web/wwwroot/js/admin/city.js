@@ -1,6 +1,7 @@
-// City mode (manager): the live 3D city is the dashboard and the navigation.
-// Each municipal building opens a short version of a classic screen in a side drawer.
-// The reports and crews in the model city come from a small simulation: nothing is stored or sent.
+// City mode: the 3D city is the dashboard and the navigation. Each municipal building opens a short version of a
+// classic screen in a side drawer, with the city's real figures (the server puts them in #city-db); their actions post
+// to the same addresses as the classic screens. The reports and crews on the streets are real too (js/cityworld/live.js):
+// a job changes only when its team leader changes it. The manager watches them; the reviewer gives reports to crews.
 import * as THREE from '/js/cityworld/three.js';
 import { SIGN_TEXT } from '/js/cityworld/textures.js';
 
@@ -36,22 +37,26 @@ Object.assign(SIGN_TEXT, {
   observatory: { title: 'Data Observatory', sub: 'Heatmap', icon: 'heat', bg: '#087f80' },
 });
 
-// Sample numbers for the time range, the same figures as the classic dashboard.
-const KPI = {
-  today: { open: '128', response: '39.8 h', sla: '89.6%', rating: '4.4 / 5' },
-  14: { open: '128', response: '41.3 h', sla: '91.4%', rating: '4.3 / 5' },
-  30: { open: '128', response: '43.0 h', sla: '90.2%', rating: '4.3 / 5' },
+// The city's real figures, read once when the page opens (see CityPage.Data on the server).
+const DB = (() => { try { return JSON.parse($('#city-db')?.textContent || 'null'); } catch { return null; } })() ?? {
+  canAct: false, canAssign: false, role: '', cityId: 0, live: { crews: [], reports: [] }, kpi: { open: '0', response: '-', sla: '-', rating: '-' }, figures: {}, escalations: [], orders: [], targets: [], hotspots: [], days: 14,
+  proposals: [], volunteers: { ready: 0, hours: 0, people: 0, newOffers: 0, ads: [] }, finance: { year: new Date().getFullYear(), departments: [] },
 };
-const state = { escalations: [{ id: 'WO-1190', title: 'Storm drain overflowing near Irbid Camp', quote: 'Drainage Crew 3 is on the collapsed cover and this one is flooding the road.', who: 'Eng. Laila Haddad, drainage supervisor, 1 hour ago' }], layers: { reports: true, crews: true, heat: false, labels: true }, open: null, follow: null, fixedLog: [], decisions: [], budgetLog: [], placing: null,
-  orders: [
-    { id: 'WO-2026-0121', title: 'Streetlight cluster dark', area: 'Al-Andalus', crew: 'Lighting Crew 1', due: 'Late since 6:00 pm yesterday', due4h: 'Today, 2:00 pm', status: 'late' },
-    { id: 'WO-2026-0109', title: 'Pothole near the school gate', area: 'Bayt Ras', crew: 'Roads Crew 2', due: 'Today, 1:00 pm', due4h: 'Today, 5:00 pm', status: 'risk' },
-    { id: 'WO-2026-0118', title: 'Deep pothole in the right lane', area: 'Al-Nuzha', crew: 'Roads Crew 4', due: 'Today, 3:00 pm', due4h: 'Today, 7:00 pm', status: 'risk' },
-  ],
-  proposals: [
-    { id: 'P-2', q: 'A bike lane on Al-Hashemi St?', area: 'Downtown', status: 'closed', votes: 2316, closes: 'Nov 3', results: [['Yes, build the bike lane', 58], ['No, keep both lanes', 31], ['Only at weekends', 11]] },
-    { id: 'P-1', q: 'Plant shade trees along University St?', area: 'Al-Nuzha', status: 'open', votes: 412, closes: 'Nov 22', results: [['Yes', 0], ['No', 0]] },
-  ] };
+const canAct = DB.canAct === true, canAssign = DB.canAssign === true;
+// The reviewer has the streets, dispatch and the crews: the manager's buildings are not theirs.
+if (DB.role === 'reviewer') Object.keys(PLACES).filter((id) => !['triage', 'depot', 'archive', 'map'].includes(id)).forEach((id) => delete PLACES[id]);
+const post = (url, data) => window.RoadNa?.post(url, data) ?? Promise.resolve({ ok: false, error: 'The page is still loading. Try again.' });
+const JOD = (n) => `${Math.round(n).toLocaleString('en')} JOD`;
+const ago = (min) => (min < 60 ? `${Math.max(1, min)} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} days ago`);
+// The deadline extension reasons the server accepts (Statuses.DeadlineExtensionReason).
+const REASON = { materials: 'Waiting for materials', weather: 'Weather on site', emergency: 'Crew moved to an emergency', access: 'Road access blocked', other: 'Another reason' };
+// The time now in Jordan, as "14:05" and as minutes since midnight.
+const ammanNow = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+const ammanMinutes = () => { const [h, m] = ammanNow().split(':').map(Number); return h * 60 + m; };
+const state = { escalations: [...DB.escalations], layers: { reports: true, crews: true, heat: false, labels: true }, open: null, follow: null, decisions: [], budgetLog: [],
+  orders: DB.orders.map((o) => ({ ...o, status: o.late ? 'late' : 'risk' })),
+  proposals: DB.proposals,
+  departments: DB.finance.departments.map((d) => ({ ...d })) };
 
 function fallback(text) {
   app.dataset.state = 'fallback';
@@ -88,25 +93,25 @@ async function start() {
   let mods;
   try {
     mods = await Promise.all([
-      import('/js/cityworld/engine.js'), import('/js/cityworld/sim.js'), import('/js/cityworld/overlay.js'),
+      import('/js/cityworld/engine.js'), import('/js/cityworld/live.js'), import('/js/cityworld/overlay.js'),
     ]);
   } catch (error) { console.warn('City mode:', error); fallback('The 3D city could not load. Every screen is still in the classic view.'); return; }
-  const [{ createEngine }, { createSim, CREW_TYPES, CREW_FOR }, { createOverlay }] = mods;
+  const [{ createEngine }, { createLiveCity, isBusy }, { createOverlay }] = mods;
   let engine;
   try { engine = await createEngine(canvas, { camera: { minDist: 12, maxDist: 150, elNear: 0.56, elFar: 0.95 } }); }
   catch (error) { console.warn('City mode:', error); fallback(); return; }
   const { world, rig, traffic, issues } = engine;
   const overlay = createOverlay(layer, engine);
-  const baseTraffic = engine.quality === 'low' ? 10 : 16;
-  const sim = createSim(engine, { clock: 9 * 60 + 40, baseTraffic, minutesPerSecond: 1 });
-  traffic.spawnTraffic(baseTraffic);
-  // Start the shift with work already on the streets.
-  for (const t of ['pothole', 'light', 'pothole', 'trash', 'drain']) sim.addIssue(t);
+  const live = createLiveCity(engine, { cityId: DB.cityId });
+  traffic.spawnTraffic(engine.quality === 'low' ? 10 : 16);
+  live.apply(DB.live);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine.stop(); fallback('The 3D view was interrupted. Every screen is still in the classic view.'); }, { once: true });
 
   const placeOf = (id) => world.places.find((p) => p.id === id);
-  const fmt = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
-  const waited = (issue) => Math.max(0, Math.round((sim.state.clock - (issue.reportedClock ?? issue.createdClock ?? sim.state.clock) + 1440) % 1440));
+  const waited = (issue) => Math.max(0, Math.round((Date.now() - issue.createdAt) / 60000));
+  const waitText = (issue) => { const m = waited(issue); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`; };
+  const unassigned = (issue) => issue.live === 'review' || issue.live === 'waiting';
+  const openIssues = () => issues.list.filter((i) => i.ref && i.live !== 'fixed');
 
   // --- Camera framing ------------------------------------------------------------------------
   const drawerOpen = () => !drawer.hidden;
@@ -126,16 +131,15 @@ async function start() {
     const place = placeOf(id); if (!place) continue;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'city-label'; b.dataset.place = id;
-    b.innerHTML = `<span class="city-label__icon">${icon(info.icon, 16)}</span><span class="city-label__text"><strong>${esc(info.name)}</strong><small>${esc(info.page)}</small></span>${id === 'hall' ? '<span class="city-label__alert" id="hall-alert">1</span>' : ''}`;
+    b.innerHTML = `<span class="city-label__icon">${icon(info.icon, 16)}</span><span class="city-label__text"><strong>${esc(info.name)}</strong><small>${esc(info.page)}</small></span>${id === 'hall' ? `<span class="city-label__alert" id="hall-alert">${state.escalations.length}</span>` : ''}`;
     b.addEventListener('click', () => openPlace(id));
     labels.set(id, overlay.add(b, place.label.clone().setY(place.label.y + 0.6)));
   }
 
   // --- Report pins and crew tags ----------------------------------------------------------------
   const pins = new Map(), tags = new Map();
-  const STATUS = { new: ['new', 'Not reported yet'], reported: ['reported', 'Waiting for a crew'], assigned: ['working', 'Crew on the way'], working: ['working', 'Crew working'] };
   function syncPins() {
-    const open = issues.list.filter((i) => i.status !== 'fixed');
+    const open = openIssues();
     for (const [issue, it] of pins) if (!open.includes(issue)) { overlay.remove(it); pins.delete(issue); }
     for (const issue of open) {
       let it = pins.get(issue);
@@ -146,15 +150,15 @@ async function start() {
         it = overlay.add(b, issue.anchor);
         pins.set(issue, it);
       }
-      const [tone, text] = STATUS[issue.status] || STATUS.new;
+      const tone = unassigned(issue) ? 'reported' : 'working';
       if (it.tone !== tone) { it.el.dataset.tone = tone; it.tone = tone; }
-      const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${text}`;
-      if (it.el.getAttribute('aria-label') !== label) { it.el.setAttribute('aria-label', label); it.el.textContent = issue.code.replace('RN-', ''); }
+      const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${live.reportText(issue)}`;
+      if (it.el.getAttribute('aria-label') !== label) { it.el.setAttribute('aria-label', label); it.el.textContent = issue.code.split('-').pop(); }
       it.hidden = !state.layers.reports;
     }
   }
   function syncTags() {
-    for (const crew of sim.crews) {
+    for (const crew of live.crews) {
       let it = tags.get(crew);
       if (!it) {
         const b = document.createElement('button');
@@ -182,8 +186,22 @@ async function start() {
     }
   }
 
+  // Ask the server again, so a team leader's update shows here without reloading the page.
+  async function refreshLive() {
+    try {
+      const res = await fetch('/admin/city/live', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      DB.live = await res.json();
+      live.apply(DB.live);
+    } catch { /* the next poll tries again */ }
+  }
+  setInterval(() => { if (!document.hidden) refreshLive(); }, 10000);
+
   // --- Drawer -------------------------------------------------------------------------------------
   let lastFocus = null, refresh = null;
+  // The panels are redrawn on a timer: only touch the page when something really changed, or a click that lands
+  // between two redraws is lost.
+  const repaint = (el, html) => { const next = document.createElement('template'); next.innerHTML = html; if (next.innerHTML !== el.innerHTML) el.innerHTML = html; };
   function showDrawer({ eyebrow, title, iconId, body, foot }) {
     if (drawer.hidden) lastFocus = document.activeElement;
     $('#drawer-eyebrow').textContent = eyebrow;
@@ -207,83 +225,77 @@ async function start() {
 
   const RENDER = {
     hall: () => {
-      const range = KPI[currentRange], st = sim.stats();
-      const open = state.escalations.map((e) => `<li class="d-card d-card--alert"><p class="d-card__title">${esc(e.title)} <span class="mono">${esc(e.id)}</span></p><p>“${esc(e.quote)}”</p><p class="d-muted">${esc(e.who)}</p><div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="decide" data-id="${esc(e.id)}">Decide</button><button class="btn btn--outline btn--sm" type="button" data-go="depot">See crews</button></div></li>`).join('');
+      const k = DB.kpi, F = DB.figures;
+      const open = state.escalations.map((e) => `<li class="d-card d-card--alert"><p class="d-card__title">${esc(e.title)} <span class="mono"><bdi>${esc(e.code)}</bdi></span></p><p>“${esc(e.quote)}”</p><p class="d-muted">${esc(e.who)} · ${ago(e.minutes)}</p>${canAct ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="decide" data-id="${e.id}">Decide</button></div>` : ''}</li>`).join('');
       const done = state.decisions.map((d) => `<li class="d-card d-card--done"><p class="d-card__title">${esc(d.title)} <span class="chip chip--resolved">Decided ${esc(d.at)}</span></p><p>${esc(d.choice)}</p><p class="d-muted">“${esc(d.note)}”</p></li>`).join('');
-      return `<div class="d-stats">${stat('Open incidents', range.open)}${stat('Avg response', range.response)}${stat('SLA met', range.sla, 'target 90%')}${stat('Satisfaction', range.rating)}</div>
+      return `<div class="d-stats">${stat('Open incidents', k.open)}${stat('Avg fix time', k.response, 'last 30 days')}${stat('On time', k.sla, 'last 30 days')}${stat('Satisfaction', k.rating)}</div>
+        <div class="d-stats d-stats--3">${stat('To review', String(F.ToReview ?? 0))}${stat('Waiting for a crew', String(F.Waiting ?? 0))}${stat('Late jobs', String(F.OverdueJobs ?? 0))}</div>
         <section class="d-section"><h3 class="d-h">Escalated to you</h3>${open ? `<ul class="d-list">${open}</ul>` : '<p class="d-empty">Nothing is waiting for you. Supervisors send work orders here when they need a decision.</p>'}</section>
-        ${done ? `<section class="d-section"><h3 class="d-h">Decided this shift</h3><ul class="d-list">${done}</ul></section>` : ''}
-        <section class="d-section"><h3 class="d-h">In the model city now</h3><div class="d-stats">${stat('Open problems', String(st.reports + st.unreported))}${stat('Crews out', `${sim.crews.length - st.crewsIdle} of ${sim.crews.length}`)}${stat('Fixed this shift', String(sim.state.fixed))}${stat('Residents', st.moodLabel[1])}</div></section>`;
+        ${done ? `<section class="d-section"><h3 class="d-h">Decided now</h3><ul class="d-list">${done}</ul></section>` : ''}`;
     },
     triage: () => {
-      const open = issues.list.filter((i) => ['reported', 'assigned', 'working'].includes(i.status)).sort((a, b) => waited(b) - waited(a));
-      const rows = open.map((i) => {
-        const action = i.status === 'reported'
+      const rows = openIssues().sort((a, b) => unassigned(b) - unassigned(a) || waited(b) - waited(a)).map((i) => {
+        const action = unassigned(i) && canAssign
           ? `<button class="btn btn--primary btn--sm" type="button" data-act="assign" data-id="${i.id}">Assign</button>`
-          : `<span class="chip chip--assigned">${esc(i.crew?.code ?? 'Crew')} · ${i.status === 'working' ? `${Math.round(i.progress * 100)}%` : 'on the way'}</span>`;
-        return `<li class="d-row"><button class="d-row__main" type="button" data-report="${i.id}"><strong>${esc(i.info.label)}${i.priority ? ` · ${esc(PRIORITY[i.priority])}` : ''}</strong><span>${esc(i.code)} · ${esc(i.street)} · ${waited(i)} min</span></button>${action}</li>`;
+          : `<span class="chip ${unassigned(i) ? 'chip--progress' : 'chip--assigned'}">${esc(live.crewOf(i)?.code ?? 'No crew')}</span>`;
+        return `<li class="d-row"><button class="d-row__main" type="button" data-report="${i.id}"><strong>${esc(i.info.label)}${i.priority ? ` · ${esc(PRIORITY[i.priority])}` : ''}</strong><span>${esc(i.code)} · ${esc(i.street)} · ${esc(live.reportText(i))} · ${waitText(i)}</span></button>${action}</li>`;
       }).join('');
-      return `<label class="d-switch"><input type="checkbox" id="auto-assign" ${sim.state.auto ? 'checked' : ''}> Assign crews automatically</label>
-        <p class="d-lede">Reviewers check each report and send the right crew. Turn automatic off to assign them yourself.</p>
-        <section class="d-section"><h3 class="d-h">Reports in the model city</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">No reports are waiting. New ones appear as residents send them.</p>'}</section>`;
+      return `<p class="d-lede">${canAssign ? 'Give each waiting report to a free crew. Reject or merge one on Review and assign.' : 'The reviewer gives reports to crews. You see where each one stands.'}</p>
+        <section class="d-section"><h3 class="d-h">Open reports</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">No report is open.</p>'}</section>`;
     },
     depot: () => {
-      const rows = sim.crews.map((c) => `<li class="d-row"><span class="d-row__main"><strong><span class="crew-code" data-type="${c.type}">${esc(c.code)}</span>${esc(c.name)}</strong><span>${esc(c.info.vehicleName)} · ${esc(sim.crewStatus(c))}</span></span><button class="btn btn--outline btn--sm" type="button" data-follow="${c.id}" aria-pressed="${state.follow === c}">${state.follow === c ? 'Following' : 'Follow'}</button></li>`).join('');
-      return `<div class="d-stats d-stats--3">${stat('On duty', `${sim.crews.length} of ${sim.maxCrews}`)}${stat('At the depot', String(sim.stats().crewsIdle))}${stat('Jobs done', String(sim.state.fixed))}</div>
-        <section class="d-section"><h3 class="d-h">Crews</h3><ul class="d-list">${rows}</ul></section>`;
+      const rows = live.crews.map((c) => `<li class="d-row"><span class="d-row__main"><strong><span class="crew-code" data-type="${c.type}">${esc(c.code)}</span>${esc(c.name)}</strong><span>${esc(c.truck)} · ${esc(live.crewStatus(c))}</span></span><button class="btn btn--outline btn--sm" type="button" data-follow="${c.id}" aria-pressed="${state.follow === c}">${state.follow === c ? 'Following' : 'Follow'}</button></li>`).join('');
+      const free = live.crews.filter((c) => !isBusy(c)).length;
+      return `<div class="d-stats d-stats--3">${stat('Crews', String(live.crews.length))}${stat('Free', String(free))}${stat('On a job', String(live.crews.length - free))}</div>
+        <section class="d-section"><h3 class="d-h">Crews</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">This city has no crew yet.</p>'}</section>
+        <p class="d-lede">Status is what each team leader last pressed. No van sends GPS, so its place on the streets is illustrative.</p>`;
     },
     clock: () => {
-      const avg = sim.stats().avgResponse, risk = state.orders.filter((o) => o.status !== 'extended').length;
-      const rows = state.orders.map((o) => `<li class="d-row"><span class="d-row__main"><strong>${esc(o.title)}</strong><span>${esc(o.id)} · ${esc(o.area)} · ${esc(o.crew)}</span><span>${o.status === 'extended' ? `Extended to ${esc(o.due)} · ${esc(o.reason)}` : `Due ${esc(o.due)}`}</span></span>${o.status === 'extended' ? '<span class="chip chip--resolved">Extended</span>' : `<button class="btn btn--outline btn--sm" type="button" data-act="extend" data-id="${esc(o.id)}">Extend</button>`}</li>`).join('');
-      return `<div class="d-stats">${stat('SLA met', KPI[currentRange].sla, 'target 90%')}${stat('Orders at risk', String(8 + risk))}</div>
-        <section class="d-section"><h3 class="d-h">Due soon or late</h3><ul class="d-list">${rows}</ul></section>
-        <section class="d-section"><h3 class="d-h">Targets by priority</h3><table class="d-table"><thead><tr><th scope="col">Priority</th><th scope="col">Respond</th><th scope="col">Fix</th><th scope="col">Met</th></tr></thead><tbody>
-        <tr><td><span class="chip chip--critical">Critical</span></td><td>1 h</td><td>4 h</td><td>88%</td></tr><tr><td><span class="chip chip--progress">High</span></td><td>4 h</td><td>72 h</td><td>91%</td></tr><tr><td><span class="chip">Medium</span></td><td>1 day</td><td>7 days</td><td>94%</td></tr><tr><td><span class="chip">Low</span></td><td>1 day</td><td>14 days</td><td>97%</td></tr></tbody></table></section>
-        <p class="d-lede">${avg ? `In the model city, fixes take ${avg} min on average from the report.` : 'No fixes in the model city yet this shift.'}</p>`;
+      const late = state.orders.filter((o) => o.status === 'late').length;
+      const rows = state.orders.map((o) => `<li class="d-row"><span class="d-row__main"><strong>${esc(o.title)}</strong><span><bdi>${esc(o.code)}</bdi> · ${esc(o.area || 'No area')} · ${esc(o.crew)}</span><span>${o.status === 'extended' ? `Extended to ${esc(o.due)} · ${esc(REASON[o.reason] ?? o.reason)}` : `${o.status === 'late' ? 'Was due' : 'Due'} ${esc(o.due)}`}</span></span>${o.status === 'extended' ? '<span class="chip chip--resolved">Extended</span>' : canAct ? `<button class="btn btn--outline btn--sm" type="button" data-act="extend" data-id="${o.id}">Extend</button>` : ''}</li>`).join('');
+      const CHIP = { critical: 'chip--critical', high: 'chip--progress' };
+      const targets = DB.targets.map((t) => `<tr><td><span class="chip ${CHIP[t.priority] ?? ''}">${esc(PRIORITY[t.priority] ?? t.priority)}</span></td><td>${esc(t.respond)}</td><td>${esc(t.fix)}</td></tr>`).join('');
+      return `<div class="d-stats">${stat('On time', DB.kpi.sla, 'last 30 days')}${stat('Late or due in 6 h', String(state.orders.length), late ? `${late} already late` : 'none late')}</div>
+        <section class="d-section"><h3 class="d-h">Due soon or late</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">No job is late or due in the next 6 hours.</p>'}</section>
+        ${targets ? `<section class="d-section"><h3 class="d-h">Targets by priority</h3><table class="d-table"><thead><tr><th scope="col">Priority</th><th scope="col">Respond</th><th scope="col">Fix</th></tr></thead><tbody>${targets}</tbody></table></section>` : ''}`;
     },
     observatory: () => `<button class="btn ${state.layers.heat ? 'btn--outline' : 'btn--primary'} btn--sm" type="button" data-toggle-heat aria-pressed="${state.layers.heat}">${state.layers.heat ? 'Hide the heat layer' : 'Show the heat layer on the city'}</button>
-        <section class="d-section"><h3 class="d-h">Hotspots, last 14 days</h3><ul class="d-list">
-        <li class="d-row"><span class="d-row__main"><strong>Al-Nuzha</strong><span>Potholes and drains · 46 reports</span></span><span class="chip chip--critical">Rising</span></li>
-        <li class="d-row"><span class="d-row__main"><strong>Downtown</strong><span>Lighting and sanitation · 38 reports</span></span><span class="chip chip--progress">Steady</span></li>
-        <li class="d-row"><span class="d-row__main"><strong>Al-Hashemi</strong><span>Traffic signals · 21 reports</span></span><span class="chip">Falling</span></li>
-        <li class="d-row"><span class="d-row__main"><strong>Bayt Ras</strong><span>Roads near schools · 17 reports</span></span><span class="chip">Steady</span></li></ul></section>
-        <section class="d-section"><h3 class="d-h">Forecast</h3><p class="d-lede">Rain is forecast for Thursday: expect about 30% more drainage reports in Al-Manara and Al-Andalus.</p></section>`,
-    community: () => `<ul class="d-list">${state.proposals.map((p) => {
-        const bars = p.results.map(([label, pct]) => `<div class="bar"><span>${esc(label)}</span><strong>${pct}%</strong><i class="bar__fill" data-p="${Math.round(pct / 10) * 10}"></i></div>`).join('');
-        const chip = p.status === 'decided' ? `<span class="chip chip--resolved">Decided: ${esc(p.decision)}</span>` : p.status === 'closed' ? '<span class="chip chip--progress">Ready for your decision</span>' : '<span class="chip chip--assigned">Open</span>';
-        const meta = p.status === 'open' ? `${esc(p.area)} · closes ${esc(p.closes)} · ${p.votes.toLocaleString('en')} votes so far` : `${esc(p.area)} · closed ${esc(p.closes)} · ${p.votes.toLocaleString('en')} votes`;
-        return `<li class="d-card"><p class="d-card__title">${esc(p.q)} ${chip}</p>${p.status === 'open' ? '' : bars}<p class="d-muted">${meta}</p>${p.status === 'decided' ? `<p class="d-muted">“${esc(p.message)}”</p>` : ''}${p.status === 'closed' ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="decision" data-id="${esc(p.id)}">Post decision</button></div>` : ''}</li>`;
-      }).join('')}</ul>`,
+        <p class="d-lede">The heat layer marks the open reports. Their place on the streets is illustrative.</p>
+        <section class="d-section"><h3 class="d-h">Busiest areas, last ${DB.days} days</h3>${DB.hotspots.length ? `<ul class="d-list">${DB.hotspots.map((h) => `<li class="d-row"><span class="d-row__main"><strong>${esc(h.name)}</strong><span>${h.reports} report${h.reports === 1 ? '' : 's'}</span></span></li>`).join('')}</ul>` : '<p class="d-empty">No reports in this period yet.</p>'}</section>`,
+    community: () => state.proposals.length ? `<ul class="d-list">${state.proposals.map((p) => {
+        const bars = p.results.map((r) => `<div class="bar"><span>${esc(r.label)}</span><strong>${r.pct}%</strong><i class="bar__fill" data-p="${Math.round(r.pct / 10) * 10}"></i></div>`).join('');
+        const chip = p.state === 'decided' ? `<span class="chip chip--resolved">Decided: ${esc(p.decision?.choice ?? '')}</span>` : p.state === 'closed' ? '<span class="chip chip--progress">Ready for your decision</span>' : '<span class="chip chip--assigned">Open</span>';
+        const meta = p.state === 'open' ? `Closes ${esc(p.closes)} · results after voting closes` : `Closed ${esc(p.closes)} · ${p.votes.toLocaleString('en')} vote${p.votes === 1 ? '' : 's'}`;
+        return `<li class="d-card"><p class="d-card__title">${esc(p.q)} ${chip}</p>${p.state === 'open' ? '' : bars}<p class="d-muted">${meta}</p>${p.state === 'decided' && p.decision ? `<p class="d-muted">“${esc(p.decision.message)}”</p>` : ''}${p.state === 'closed' && canAct ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="decision" data-id="${p.id}">Post decision</button></div>` : ''}</li>`;
+      }).join('')}</ul>` : '<p class="d-empty">No proposals yet. Publish one to ask residents to vote.</p>',
     home: () => {
-      const V = window.RoadNaVolunteer;
-      if (!V) return '<p class="d-empty">Volunteer data is not available.</p>';
-      const t = V.totals(), ads = V.ADS.filter((a) => a.muni === 'irbid').slice(0, 4);
-      return `<div class="d-stats">${stat('Volunteers ready', String(t.available))}${stat('Hours given', String(t.hours))}${stat('Worth', `${t.value.toLocaleString('en')} JOD`)}${stat('New offers', String(t.newOffers))}</div>
-        <section class="d-section"><h3 class="d-h">Your volunteer ads</h3><ul class="d-list">${ads.map((a) => `<li class="d-row"><span class="d-row__main"><strong>${esc(a.title)}</strong><span>${esc(a.when)} · ${a.filled} of ${a.spots} places</span></span><span class="chip ${a.status === 'full' ? '' : 'chip--resolved'}">${a.status === 'full' ? 'Full' : 'Open'}</span></li>`).join('')}</ul></section>
+      const V = DB.volunteers;
+      return `<div class="d-stats">${stat('Signed the policy', String(V.ready))}${stat('Hours given', String(V.hours))}${stat('People who helped', String(V.people))}${stat('New offers', String(V.newOffers))}</div>
+        <section class="d-section"><h3 class="d-h">Your volunteer ads</h3>${V.ads.length ? `<ul class="d-list">${V.ads.map((a) => `<li class="d-row"><span class="d-row__main"><strong>${esc(a.title)}</strong><span>${esc(a.when)} · ${a.filled} of ${a.spots} places</span></span><span class="chip ${a.full || !a.open ? '' : 'chip--resolved'}">${!a.open ? 'Ended' : a.full ? 'Full' : 'Open'}</span></li>`).join('')}</ul>` : '<p class="d-empty">No ads yet.</p>'}</section>
         <p class="d-lede">Volunteering is free. Nobody pays or is paid, and it never moves a report up the queue.</p>`;
     },
     vault: () => {
-      const F = window.RoadNaFinance;
-      if (!F) return '<p class="d-empty">Finance data is not available.</p>';
-      const t = F.totals();
-      const rows = F.DEPARTMENTS.map((d) => { const used = F.pct(d.spent, d.budget); return `<li class="d-row"><span class="d-row__main"><strong>${esc(d.name)}</strong><span>${F.money(d.budget - d.spent)} left of ${F.money(d.budget)} · ${used}% used</span><span class="meter ${used >= 90 ? 'meter--bad' : used >= 80 ? 'meter--warn' : ''}"><i data-p="${Math.min(100, Math.round(used / 10) * 10)}"></i></span></span><button class="btn btn--outline btn--sm" type="button" data-act="budget" data-id="${esc(d.key)}">Move</button></li>`; }).join('');
-      const log = state.budgetLog.map((b) => `<li class="d-row"><span class="d-row__main"><strong>${F.money(b.amount)} from ${esc(b.from)} to ${esc(b.to)}</strong><span>${esc(b.reason)} · ${esc(b.at)}</span></span><span class="chip chip--resolved">Moved</span></li>`).join('');
-      return `<div class="d-stats">${stat('Spent this year', F.money(t.spent), `${t.used}% of the budget`)}${stat('Budget left', F.money(t.left))}</div>
-        <section class="d-section"><h3 class="d-h">Departments</h3><ul class="d-list">${rows}</ul></section>
-        ${log ? `<section class="d-section"><h3 class="d-h">Moved this shift</h3><ul class="d-list">${log}</ul></section>` : ''}`;
+      const D = state.departments, spent = D.reduce((s, d) => s + d.spent, 0), budget = D.reduce((s, d) => s + d.budget, 0);
+      const pct = (a, b) => (b > 0 ? Math.round((100 * a) / b) : 0);
+      const rows = D.map((d) => { const used = pct(d.spent, d.budget); return `<li class="d-row"><span class="d-row__main"><strong>${esc(d.name)}</strong><span>${JOD(d.budget - d.spent)} left of ${JOD(d.budget)} · ${used}% used</span><span class="meter ${used >= 90 ? 'meter--bad' : used >= 80 ? 'meter--warn' : ''}"><i data-p="${Math.min(100, Math.round(used / 10) * 10)}"></i></span></span>${canAct ? `<button class="btn btn--outline btn--sm" type="button" data-act="budget" data-id="${d.id}">Move</button>` : ''}</li>`; }).join('');
+      const log = state.budgetLog.map((b) => `<li class="d-row"><span class="d-row__main"><strong>${JOD(b.amount)} from ${esc(b.from)} to ${esc(b.to)}</strong><span>${esc(b.reason)} · ${esc(b.at)}</span></span><span class="chip chip--resolved">Moved</span></li>`).join('');
+      return `<div class="d-stats">${stat(`Spent in ${DB.finance.year}`, JOD(spent), `${pct(spent, budget)}% of the budget`)}${stat('Budget left', JOD(budget - spent))}</div>
+        <section class="d-section"><h3 class="d-h">Departments</h3>${rows ? `<ul class="d-list">${rows}</ul>` : `<p class="d-empty">No department has a budget for ${DB.finance.year} yet.</p>`}</section>
+        ${log ? `<section class="d-section"><h3 class="d-h">Moved now</h3><ul class="d-list">${log}</ul></section>` : ''}`;
     },
     archive: () => {
-      const rows = state.fixedLog.slice(0, 6).map((e, i) => `<li class="d-row"><span class="d-row__main"><strong>${esc(e.title)}</strong><span>${esc(e.detail)}</span></span>${e.reopened ? '<span class="chip chip--progress">Reopened</span>' : `<button class="btn btn--outline btn--sm" type="button" data-act="reopen" data-id="${i}">Reopen</button>`}</li>`).join('');
-      return `<div class="d-stats d-stats--3">${stat('Closed this year', '1,912')}${stat('Reopened', '3.1%')}${stat('This shift', String(sim.state.fixed))}</div>
-        <section class="d-section"><h3 class="d-h">Closed in the model city</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">Fixes land here as crews finish them.</p>'}</section>`;
+      const rows = DB.live.reports.filter((r) => r.municipalityId === DB.cityId && r.status === 'fixed').slice(0, 8).map((r) => `<li class="d-row"><span class="d-row__main"><strong>${esc(r.title)}</strong><span>${esc(r.ref)} · ${esc(r.place)}</span></span><span class="chip chip--resolved">Fixed</span></li>`).join('');
+      return `<div class="d-stats">${stat('Closed, 30 days', String(DB.figures.ClosedLast30Days ?? '-'))}${stat('Ratings, 30 days', String(DB.figures.ratings ?? '-'))}</div>
+        <section class="d-section"><h3 class="d-h">Closed this week</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">Nothing was closed this week.</p>'}</section>`;
     },
     map: () => '<p class="d-lede">The public map shows residents every report in their area, without names. It opens in the classic view.</p>',
   };
   // The main action of each building sits in the drawer footer, next to Open full page.
-  const FOOT_ACT = { triage: ['log', 'Log a problem'], depot: ['crew', 'Add a crew'], community: ['proposal', 'Publish a proposal'], home: ['ad', 'Post a volunteer ad'], vault: ['budget', 'Move budget'] };
+  // The super admin looks only: the actions that change real data are left out for them.
+  const FOOT_ACT = { ...(canAct ? { community: ['proposal', 'Publish a proposal'], home: ['ad', 'Post a volunteer ad'], vault: ['budget', 'Move budget'] } : {}) };
+  if (!canAct) document.querySelectorAll('#new-menu [data-action="ad"], #new-menu [data-action="proposal"], #new-menu [data-action="budget"]').forEach((b) => b.closest('li').remove());
   const rerender = (id) => { if (state.open === id) $('#drawer-body').innerHTML = RENDER[id](); };
 
-  let currentRange = '14';
   function openPlace(id, o = {}) {
     const info = PLACES[id], place = placeOf(id); if (!info) return;
     state.open = id;
@@ -291,7 +303,7 @@ async function start() {
     const act = FOOT_ACT[id], foot = `${act ? `<button class="btn btn--primary btn--sm" type="button" data-act="${act[0]}">${icon('plus', 16)}${esc(act[1])}</button>` : ''}${fullLink(info)}`;
     const render = () => showDrawer({ eyebrow: info.name, title: info.page, iconId: info.icon, body: RENDER[id](), foot });
     render();
-    refresh = ['triage', 'depot', 'hall', 'archive'].includes(id) ? () => { if (modal.open) return; if (!drawer.contains(document.activeElement) || document.activeElement === $('#drawer-title')) { $('#drawer-body').innerHTML = RENDER[id](); } } : null;
+    refresh = ['triage', 'depot', 'hall', 'archive'].includes(id) ? () => { if (modal.open) return; if (!drawer.contains(document.activeElement) || document.activeElement === $('#drawer-title')) { repaint($('#drawer-body'), RENDER[id]()); } } : null;
     if (o.fly !== false && place) focusOn(place.center.x, place.center.z, 30);
     else rig.set({ sx: shiftX() });
   }
@@ -299,15 +311,16 @@ async function start() {
     state.open = `report:${issue.id}`;
     labels.forEach((it) => it.el.classList.remove('is-active'));
     const render = () => {
-      if (issue.status === 'fixed') return `<p class="d-lede">Fixed and closed. It is in the Records Office.</p>`;
-      const [, text] = STATUS[issue.status] || STATUS.new, crew = CREW_TYPES[CREW_FOR[issue.type]], free = sim.idleFor(issue).length;
-      const action = issue.status === 'reported' || issue.status === 'new'
-        ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="assign" data-id="${issue.id}">Assign a crew</button></div>${free ? '' : `<p class="d-empty">No ${esc(crew.name.toLowerCase())} crew is free right now.</p>`}`
-        : `<p class="d-lede">${esc(issue.crew?.name ?? 'A crew')} · ${esc(sim.crewStatus(issue.crew))}</p><div class="progress"><i class="progress__fill" data-p="${Math.round(issue.progress * 10) * 10}"></i></div>`;
-      return `<div class="d-stats">${stat('Status', text)}${stat('Priority', PRIORITY[issue.priority] || 'Not set')}${stat('Street', issue.street)}${stat(issue.status === 'new' ? 'Appeared' : 'Waiting', `${waited(issue)} min`)}</div>${action}`;
+      if (issue.live === 'fixed') return `<p class="d-lede">Fixed and closed. It is in the Records Office.</p>`;
+      const crew = live.crewOf(issue);
+      const action = unassigned(issue) && canAssign
+        ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="assign" data-id="${issue.id}">Assign a crew</button></div>`
+        : unassigned(issue) ? '<p class="d-empty">No crew yet. The reviewer assigns it.</p>'
+          : crew ? `<p class="d-lede">${esc(crew.name)} · ${esc(live.crewStatus(crew))}</p>` : '';
+      return `<div class="d-stats">${stat('Status', live.reportText(issue))}${stat('Priority', PRIORITY[issue.priority] || 'Not set')}${stat('Street', issue.street)}${stat('Reported', `${waitText(issue)} ago`)}</div>${action}`;
     };
     showDrawer({ eyebrow: issue.code, title: issue.info.label, iconId: 'dispatch', body: render(), foot: `<a class="btn btn--outline btn--sm" href="/admin/review-assign">Open Review and assign ${icon('next', 16)}</a>` });
-    refresh = () => { if (modal.open) return; if (!drawer.contains(document.activeElement) || document.activeElement === $('#drawer-title')) $('#drawer-body').innerHTML = render(); };
+    refresh = () => { if (modal.open) return; if (!drawer.contains(document.activeElement) || document.activeElement === $('#drawer-title')) repaint($('#drawer-body'), render()); };
     focusOn(issue.x, issue.z, 24);
   }
 
@@ -317,16 +330,15 @@ async function start() {
     if (t.dataset.act) ACT[t.dataset.act](t.dataset.id);
     else if (t.dataset.report) { const issue = issues.list.find((i) => i.id === Number(t.dataset.report)); if (issue) openReport(issue); }
     else if (t.dataset.follow) {
-      const crew = sim.crews.find((c) => c.id === Number(t.dataset.follow));
+      const crew = live.crews.find((c) => c.id === Number(t.dataset.follow));
       state.follow = state.follow === crew ? null : crew;
       if (state.follow && crew.van.hidden) { const d = placeOf('depot'); focusOn(d.center.x, d.center.z, 26); }
       $('#drawer-body').innerHTML = RENDER.depot();
     } else if (t.dataset.go) openPlace(t.dataset.go);
     else if (t.hasAttribute('data-toggle-heat')) { setLayer('heat', !state.layers.heat); $('#drawer-body').innerHTML = RENDER.observatory(); $('#drawer-body [data-toggle-heat]').focus(); }
   });
-  $('#drawer-body').addEventListener('change', (e) => { if (e.target.id === 'auto-assign') sim.setAuto(e.target.checked); });
 
-  // --- Glass popup: every action the manager takes from the city -----------------------------------
+  // --- Glass popup: every action taken from the city -----------------------------------
   const modal = $('#city-modal'), mform = $('#modal-form');
   let modalHandler = null, modalReturn = null;
   const fieldErr = (name) => `<p class="field__error" id="err-${name}"></p>`;
@@ -362,16 +374,19 @@ async function start() {
   }
   mform.addEventListener('input', (e) => clearErr(e.target));
   mform.addEventListener('change', (e) => clearErr(e.target));
-  mform.addEventListener('submit', (e) => {
+  mform.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!modalHandler) { closeModal(); return; }
-    const data = new FormData(mform), errors = [];
+    const data = new FormData(mform), errors = [], submit = $('#modal-submit');
     const v = {
       get: (n) => (data.get(n) ?? '').toString().trim(), on: (n) => data.has(n),
       fail: (n, msg) => errors.push([n, msg]), get ok() { return errors.length === 0; },
       error: (msg) => { $('#modal-error').textContent = msg; },
     };
-    const result = modalHandler(v);
+    // A handler that saves on the server is async; the button waits so one press sends once.
+    submit.disabled = true;
+    let result;
+    try { result = await modalHandler(v); } finally { submit.disabled = false; }
     if (errors.length) {
       for (const [n, msg] of errors) {
         const group = $(`#opts-${n}`), el = group || mform.elements[n];
@@ -388,247 +403,190 @@ async function start() {
 
   const PRIORITY = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
   const PRIORITY_OPTS = Object.entries(PRIORITY);
-  const label = (type) => sim.types[type].label;
-
-  // Log a problem: pick the type, then click the street (or let the city choose).
-  function finishLog(issue, o) {
-    issue.priority = o.priority; issue.byStaff = true;
-    sim.report(issue, 'municipal');
-    if (o.assign) { const r = sim.dispatch(issue); toast(r.ok ? `${issue.code} logged · ${r.crew.name} is on the way` : `${issue.code} logged · ${r.reason}`, r.ok ? 'good' : 'warn'); }
-    else toast(`${issue.code} logged · waiting for a crew`, 'warn');
-    openReport(issue);
-  }
-  const PLACE_HINT = { pothole: 'Click a road to place the pothole', drain: 'Click a road to place the blocked drain', light: 'Click next to a street lamp', trash: 'Click next to a street bin' };
-  function startPlacing(o) {
-    state.placing = o;
-    if (drawerOpen()) closeDrawer();
-    app.classList.add('is-placing');
-    $('#placing-text').textContent = PLACE_HINT[o.type];
-    $('#city-placing').hidden = false;
-    canvas.focus({ preventScroll: true });
-  }
-  function stopPlacing() { state.placing = null; app.classList.remove('is-placing'); $('#city-placing').hidden = true; }
-  $('#placing-cancel').addEventListener('click', stopPlacing);
-  function placeAt(cx, cy) {
-    const o = state.placing, p = engine.groundPoint(cx, cy);
-    const issue = p && sim.addIssueAt(o.type, p.x, p.z);
-    if (!issue) { $('#placing-text').textContent = o.type === 'light' ? 'No street lamp there. Click closer to a lamp.' : o.type === 'trash' ? 'No bin there. Click closer to a street bin.' : 'That spot is not on a road. Click a road.'; return; }
-    stopPlacing(); finishLog(issue, o);
-  }
 
   const ACT = {
+    // Decide an escalation: the same POST as the classic dashboard.
     decide(id) {
-      const e = state.escalations.find((x) => x.id === id); if (!e) return;
-      const CH = { move: 'Move Roads Crew 6 to Irbid Camp for two hours', extend: 'Extend WO-1190 by 24 hours', help: 'Call in the water authority with a jetter tanker', overtime: 'Approve overtime for Drainage Crew 3' };
+      const e = state.escalations.find((x) => x.id === Number(id)); if (!e || !canAct) return;
+      const CH = { move_crew: 'Move a crew here', call_help: 'Call in outside help', overtime: 'Approve overtime', extend: 'Extend the deadline by 24 hours', send_crew: 'Send another crew' };
       openModal({
-        eyebrow: `Escalation · ${e.id}`, title: e.title, iconId: 'hall', submit: 'Send decision',
-        body: note(`“${esc(e.quote)}”<br><strong>${esc(e.who)}</strong>`)
+        eyebrow: `Escalation · ${e.code}`, title: e.title, iconId: 'hall', submit: 'Send decision',
+        body: note(`“${esc(e.quote)}”<br><strong>${esc(e.who)}</strong> · ${ago(e.minutes)}`)
           + fOpts('choice', 'Your decision', [
-            { value: 'move', label: 'Move a crew here', sub: 'Roads Crew 6 leaves Al-Nuzha for two hours' },
-            { value: 'help', label: 'Call in the water authority', sub: 'They send a jetter tanker today' },
-            { value: 'overtime', label: 'Approve overtime', sub: 'Drainage Crew 3 stays until the road is clear' },
+            { value: 'move_crew', label: 'Move a crew here', sub: 'The supervisor moves one of their crews' },
+            { value: 'send_crew', label: 'Send another crew', sub: 'A second crew joins the job' },
+            { value: 'call_help', label: 'Call in outside help', sub: 'For example the water authority with a jetter tanker' },
+            { value: 'overtime', label: 'Approve overtime', sub: 'The crew on site stays until it is done' },
             { value: 'extend', label: 'Extend the deadline', sub: '24 more hours for this work order' },
           ])
-          + fArea('note', 'Message to the supervisor', { ph: 'Laila, move Crew 6 over after lunch and keep me posted.', hint: 'She sees it on her SLA screen.' }),
-        onSubmit(v) {
+          + fArea('note', 'Message to the supervisor', { ph: 'Move Crew 6 over after lunch and keep me posted.', hint: 'The supervisor sees it on the SLA screen.' }),
+        async onSubmit(v) {
           const c = v.get('choice'), msg = v.get('note');
           if (!c) v.fail('choice', 'Choose what happens next.');
-          if (msg.length < 8) v.fail('note', 'Write a short message for the supervisor.');
+          if (msg.length < 5) v.fail('note', 'Write a short message for the supervisor.');
           if (!v.ok) return;
+          // "Extend" moves the deadline 24 hours past whichever is later: the order's deadline or now (sent as UTC).
+          const order = state.orders.find((o) => o.code === e.code);
+          const base = Math.max(order ? Date.parse(`${String(order.dueAt).replace(/Z$/, '')}Z`) : 0, Date.now());
+          const newDueAt = c === 'extend' ? new Date(base + 24 * 3600e3).toISOString().slice(0, 19) : undefined;
+          const r = await post('/admin/dashboard/decide', { id: e.id, choice: c, message: msg, newDueAt });
+          if (!r.ok) { v.error(r.error || 'The decision was not saved. Try again.'); return false; }
           state.escalations = state.escalations.filter((x) => x !== e);
-          state.decisions.unshift({ id: e.id, title: e.title, choice: CH[c], note: msg, at: fmt(sim.state.clock) });
-          updateEscalations(); toast(`Decision sent to Eng. Laila Haddad · ${CH[c]}`, 'good'); rerender('hall');
+          state.decisions.unshift({ id: e.id, title: e.title, choice: CH[c], note: msg, at: ammanNow() });
+          updateEscalations(); toast(`Decision sent to ${e.who} · ${CH[c]}`, 'good'); rerender('hall');
         },
       });
     },
+    // Give a report to a crew: the same POST as Review and assign, so the crew gets a real job.
     assign(id) {
-      const issue = issues.list.find((i) => i.id === Number(id)); if (!issue || issue.status !== 'reported' && issue.status !== 'new') return;
-      const type = CREW_FOR[issue.type], crews = sim.crews.filter((c) => c.type === type), firstFree = crews.find((c) => c.state === 'idle');
-      if (!crews.length || !firstFree) {
-        openModal({
-          eyebrow: `Assign · ${issue.code}`, title: `No ${CREW_TYPES[type].name.toLowerCase()} crew is free`, iconId: 'dispatch', submit: 'Add a crew',
-          body: note(`${esc(label(issue.type))} on <strong>${esc(issue.street)}</strong>, waiting ${waited(issue)} min.`) + `<p class="d-lede">${crews.length ? `${crews.map((c) => `${esc(c.code)} is ${esc(sim.crewStatus(c).toLowerCase())}`).join('. ')}. The first one back takes it, or put another crew on duty.` : `There is no ${esc(CREW_TYPES[type].name.toLowerCase())} crew on duty. Put one on duty to fix it.`}</p>`,
-          onSubmit() { ACT.crew(type, issue); return false; },
-        });
-        return;
-      }
+      const issue = issues.list.find((i) => i.id === Number(id)); if (!issue || !canAssign || !unassigned(issue)) return;
+      const crews = live.crews.filter((c) => c.dept === issue.dept), firstFree = crews.find((c) => !isBusy(c));
       openModal({
-        eyebrow: `Assign · ${issue.code}`, title: `${label(issue.type)} on ${issue.street}`, iconId: 'dispatch', submit: 'Send crew',
-        body: note(`Waiting <strong>${waited(issue)} min</strong> · ${esc(issue.info.category)}`)
-          + fOpts('crew', 'Crew', crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, sub: c.state === 'idle' ? `Free at the depot · about ${sim.eta(issue)} min away` : sim.crewStatus(c), disabled: c.state !== 'idle', checked: c === firstFree })))
-          + `<div class="m-grid">${fSelect('priority', 'Priority', PRIORITY_OPTS, { value: issue.priority || (issue.severity > 1.3 ? 'high' : 'medium') })}${fSelect('notify', 'Tell the reporter', [['yes', 'Yes, send an update'], ['no', 'Not now']], { value: 'yes' })}</div>`
-          + fArea('brief', 'Note for the crew (optional)', { ph: 'Cones on both sides, school traffic until 8:30.' }),
-        onSubmit(v) {
-          const crew = sim.crews.find((c) => String(c.id) === v.get('crew'));
-          if (!crew) { v.fail('crew', 'Choose a free crew.'); return; }
-          issue.priority = v.get('priority');
-          const r = sim.dispatch(issue, crew);
-          if (!r.ok) { v.error(r.reason); return false; }
-          toast(`${crew.name} is on the way to ${issue.street}`, 'good');
+        eyebrow: `Assign · ${issue.code}`, title: `${issue.info.label} · ${issue.street}`, iconId: 'dispatch', submit: firstFree ? 'Send crew' : 'Close',
+        body: note(`${esc(issue.dept)} · reported <strong>${waitText(issue)} ago</strong>`)
+          + (crews.length
+            ? fOpts('crew', 'Crew', crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, sub: live.crewStatus(c), disabled: isBusy(c), checked: c === firstFree })))
+            : '<p class="d-empty">No crew of this department yet.</p>')
+          + (firstFree ? fSelect('priority', 'Priority', PRIORITY_OPTS, { value: issue.priority || 'medium' }) : ''),
+        async onSubmit(v) {
+          if (!firstFree) return;
+          const teamId = Number(v.get('crew'));
+          if (!teamId) { v.fail('crew', 'Choose a free crew.'); return; }
+          const r = await post('/admin/review-assign/assign', { id: issue.dbId, teamId, priority: v.get('priority') });
+          if (!r.ok) { v.error(r.error || 'The report was not assigned. Try again.'); return false; }
+          await refreshLive();
+          toast(r.message || 'The crew has the job', 'good');
           if (state.open === `report:${issue.id}`) openReport(issue); else rerender('triage');
         },
       });
     },
-    log() {
-      openModal({
-        eyebrow: 'Crew Depot · Dispatch', title: 'Log a problem', iconId: 'dispatch', submit: 'Continue',
-        body: fOpts('type', 'What is wrong', [
-          { value: 'pothole', label: 'Pothole', sub: 'Roads crew' }, { value: 'light', label: 'Broken streetlight', sub: 'Lighting crew' },
-          { value: 'trash', label: 'Overflowing bin', sub: 'Sanitation crew' }, { value: 'drain', label: 'Blocked drain', sub: 'Drainage crew' },
-        ], { cols: 2 })
-          + fOpts('where', 'Where', [{ value: 'click', label: 'I will click the spot', sub: 'Choose the exact street on the city', checked: true }, { value: 'any', label: 'Any street for now', sub: 'The model city picks one' }])
-          + `<div class="m-grid">${fSelect('priority', 'Priority', PRIORITY_OPTS, { value: 'medium' })}<div class="field"><span class="field__label">Crew</span>${fCheck('assign', 'Send a crew straight away')}</div></div>`,
-        onSubmit(v) {
-          const type = v.get('type');
-          if (!type) { v.fail('type', 'Choose what is wrong.'); return; }
-          const o = { type, priority: v.get('priority'), assign: v.on('assign') };
-          if (v.get('where') === 'any') {
-            const issue = sim.addIssue(type);
-            if (!issue) { v.error('There is no free spot for that right now. Try clicking a street instead.'); return false; }
-            closeModal(); finishLog(issue, o); return;
-          }
-          closeModal(); startPlacing(o);
-        },
-      });
-    },
-    crew(preType, forIssue) {
-      const full = sim.crews.length >= sim.maxCrews;
-      const count = (k) => sim.crews.filter((c) => c.type === k).length;
-      openModal({
-        eyebrow: 'Crew Depot', title: 'Put a crew on duty', iconId: 'truck', submit: full ? 'Close' : 'Put on duty',
-        body: full ? note(`All <strong>${sim.maxCrews} bays</strong> at the depot are in use. A crew has to finish its shift first.`)
-          : fOpts('type', 'Which crew', Object.entries(CREW_TYPES).map(([k, t]) => ({ value: k, label: `${t.name} crew`, sub: `${t.vehicleName} · ${count(k)} on duty`, checked: k === preType })), { cols: 2 })
-            + fSelect('shift', 'Shift', [['15', 'Until 3:00 pm'], ['19', 'Until 7:00 pm'], ['night', 'Overnight, until 6:00 am']], { value: '15' })
-            + note(`${sim.maxCrews - sim.crews.length} of ${sim.maxCrews} depot bays are free.`),
-        onSubmit(v) {
-          if (full) return;
-          const type = v.get('type');
-          if (!type) { v.fail('type', 'Choose which crew goes on duty.'); return; }
-          const c = sim.hireCrew(type);
-          if (!c) { v.error('The depot has no free bay for another crew.'); return false; }
-          toast(`${c.name} is on duty at the Crew Depot`, 'good');
-          rerender('depot');
-          if (forIssue && forIssue.status === 'reported') { closeModal(); ACT.assign(forIssue.id); return false; }
-        },
-      });
-    },
+    // Extend a job's deadline: POST /admin/sla-orders/extend (the supervisor of the crew or a manager may).
     extend(id) {
-      const o = state.orders.find((x) => x.id === id); if (!o) return;
-      const NEW = { '4h': o.due4h, '1d': 'Tomorrow, 3:00 pm', '2d': 'Mon 9 Nov, 3:00 pm' };
+      const o = state.orders.find((x) => x.id === Number(id)); if (!o || !canAct) return;
+      const base = Math.max(Date.parse(`${String(o.dueAt).replace(/Z$/, '')}Z`), Date.now());
+      const at = (h) => new Date(base + h * 3600e3);
+      const label = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+      const MORE = { '4h': 4, '1d': 24, '2d': 48 };
       openModal({
-        eyebrow: `Clock Tower · ${o.id}`, title: `Extend: ${o.title}`, iconId: 'clock', submit: 'Extend deadline',
-        body: note(`${esc(o.area)} · ${esc(o.crew)}<br>Due <strong>${esc(o.due)}</strong>`)
-          + fOpts('more', 'New deadline', [{ value: '4h', label: '4 more hours', sub: o.due4h }, { value: '1d', label: '1 more working day', sub: NEW['1d'] }, { value: '2d', label: '2 more working days', sub: NEW['2d'] }])
-          + fSelect('reason', 'Reason', [['Waiting for materials', 'Waiting for materials'], ['Rain on site', 'Rain on site'], ['Crew moved to an emergency', 'Crew moved to an emergency'], ['Road access blocked', 'Road access blocked']], { placeholder: 'Choose a reason' })
+        eyebrow: `Clock Tower · ${o.code}`, title: `Extend: ${o.title}`, iconId: 'clock', submit: 'Extend deadline',
+        body: note(`${esc(o.area || 'No area')} · ${esc(o.crew)}<br>${o.status === 'late' ? 'Was due' : 'Due'} <strong>${esc(o.due)}</strong>`)
+          + fOpts('more', 'New deadline', [{ value: '4h', label: '4 more hours', sub: label(at(4)) }, { value: '1d', label: '1 more day', sub: label(at(24)) }, { value: '2d', label: '2 more days', sub: label(at(48)) }])
+          + fSelect('reason', 'Reason', Object.entries(REASON), { placeholder: 'Choose a reason' })
           + fCheck('tell', 'Tell the residents who follow this report'),
-        onSubmit(v) {
+        async onSubmit(v) {
           const more = v.get('more'), reason = v.get('reason');
           if (!more) v.fail('more', 'Choose the new deadline.');
           if (!reason) v.fail('reason', 'Choose why it needs more time.');
           if (!v.ok) return;
-          Object.assign(o, { due: NEW[more], status: 'extended', reason });
-          toast(`${o.id} extended to ${o.due}${v.on('tell') ? ' · residents told' : ''}`, 'good'); rerender('clock');
+          const due = at(MORE[more]);
+          const r = await post('/admin/sla-orders/extend', { orderId: o.id, newDueAt: due.toISOString().slice(0, 19), reason, residentsTold: v.on('tell') });
+          if (!r.ok) { v.error(r.error || 'The deadline was not moved. Try again.'); return false; }
+          Object.assign(o, { due: label(due), status: 'extended', reason });
+          toast(`${o.code} extended to ${o.due}${v.on('tell') ? ' · residents told' : ''}`, 'good'); rerender('clock');
         },
       });
     },
+    // Post the decision on a closed vote: POST /admin/community/decide.
     decision(id) {
-      const p = state.proposals.find((x) => x.id === id); if (!p) return;
-      const D = { go: 'Go ahead', later: 'Not now', change: 'Change the plan' };
+      const p = state.proposals.find((x) => x.id === Number(id)); if (!p || !canAct) return;
+      const D = { go_ahead: 'Go ahead', not_now: 'Not now', change_plan: 'Change the plan' };
       openModal({
         eyebrow: 'Community Centre · vote closed', title: p.q, iconId: 'votes', submit: 'Post decision',
-        body: `<div class="d-list">${p.results.map(([l, pct]) => `<div class="bar"><span>${esc(l)}</span><strong>${pct}%</strong><i class="bar__fill" data-p="${Math.round(pct / 10) * 10}"></i></div>`).join('')}</div><p class="d-muted">${p.votes.toLocaleString('en')} votes · ${esc(p.area)}</p>`
-          + fOpts('decision', 'Your decision', [{ value: 'go', label: 'Go ahead', sub: 'It becomes work for the Roads Department' }, { value: 'later', label: 'Not now', sub: 'Residents see the reason' }, { value: 'change', label: 'Change the plan', sub: 'Publish a new proposal later' }])
+        body: `<div class="d-list">${p.results.map((x) => `<div class="bar"><span>${esc(x.label)}</span><strong>${x.pct}%</strong><i class="bar__fill" data-p="${Math.round(x.pct / 10) * 10}"></i></div>`).join('')}</div><p class="d-muted">${p.votes.toLocaleString('en')} vote${p.votes === 1 ? '' : 's'}</p>`
+          + fOpts('decision', 'Your decision', [{ value: 'go_ahead', label: 'Go ahead', sub: 'It becomes work for the department' }, { value: 'not_now', label: 'Not now', sub: 'Residents see the reason' }, { value: 'change_plan', label: 'Change the plan', sub: 'Publish a new proposal later' }])
           + fArea('message', 'Message to the residents who voted', { ph: 'Thank you for voting. We will build the bike lane on the north side in spring.' }),
-        onSubmit(v) {
+        async onSubmit(v) {
           const d = v.get('decision'), msg = v.get('message');
           if (!d) v.fail('decision', 'Choose your decision.');
           if (msg.length < 15) v.fail('message', 'Tell residents what happens next, in a sentence or two.');
           if (!v.ok) return;
-          Object.assign(p, { status: 'decided', decision: D[d], message: msg });
+          const r = await post('/admin/community/decide', { proposalId: p.id, choice: d, message: msg });
+          if (!r.ok) { v.error(r.error || 'The decision was not posted. Try again.'); return false; }
+          Object.assign(p, { state: 'decided', decision: { choice: D[d], message: msg } });
           toast(`Decision posted · ${p.votes.toLocaleString('en')} voters are told`, 'good'); rerender('community');
         },
       });
     },
+    // Publish a proposal: POST /admin/community/publish. Voting closes at the end of the chosen day.
     proposal() {
-      const AREAS = ['Al-Nuzha', 'Downtown', 'Al-Hashemi', 'Bayt Ras', 'Al-Manara', 'Al-Andalus', 'All of Greater Irbid'];
+      if (!canAct) return;
       openModal({
         eyebrow: 'Community Centre', title: 'Publish a proposal', iconId: 'votes', submit: 'Publish',
         body: fText('q', 'Question', { ph: 'Close Al-Bareed St to cars on Friday mornings?', hint: 'Ask one clear question residents can answer.' })
-          + `<div class="m-grid">${fSelect('area', 'Who can vote', AREAS.map((a) => [a, a]), { value: 'Al-Nuzha' })}${fSelect('days', 'Voting closes in', [['7', '7 days'], ['14', '14 days'], ['21', '21 days']], { value: '14' })}</div>`
-          + fText('c1', 'Choice 1', { ph: 'Yes' }) + fText('c2', 'Choice 2', { ph: 'No' }) + fText('c3', 'Choice 3 (optional)', { ph: 'Only in summer' }),
-        onSubmit(v) {
+          + fSelect('days', 'Voting closes in', [['7', '7 days'], ['14', '14 days'], ['21', '21 days']], { value: '14' })
+          + fText('c1', 'Choice 1', { ph: 'Yes' }) + fText('c2', 'Choice 2', { ph: 'No' }) + fText('c3', 'Choice 3 (optional)', { ph: 'Only in summer' })
+          + note('Every resident of your city can vote. Results show after voting closes.'),
+        async onSubmit(v) {
           const q = v.get('q'), c = ['c1', 'c2', 'c3'].map((n) => v.get(n));
           if (q.length < 10) v.fail('q', 'Write the question in a full sentence.');
           if (!c[0]) v.fail('c1', 'Add the first choice.');
           if (!c[1]) v.fail('c2', 'Add a second choice.');
           if (c[0] && c[1] && c[0].toLowerCase() === c[1].toLowerCase()) v.fail('c2', 'Each choice must be different.');
           if (!v.ok) return;
-          const days = Number(v.get('days')), close = new Date(2026, 10, 6 + days);
-          state.proposals.unshift({ id: `P-${state.proposals.length + 1}`, q: q.endsWith('?') ? q : `${q}?`, area: v.get('area'), status: 'open', votes: 0, closes: close.toLocaleDateString('en', { month: 'short', day: 'numeric' }), results: c.filter(Boolean).map((x) => [x, 0]) });
-          toast(`Proposal published · ${v.get('area')} can vote for ${days} days`, 'good');
+          const days = Number(v.get('days')), close = new Date(Date.now() + days * 864e5);
+          const closesOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman' }).format(close); // yyyy-mm-dd, Jordan date
+          const question = q.endsWith('?') ? q : `${q}?`;
+          const r = await post('/admin/community/publish', { question, closesOn, options: c.filter(Boolean) });
+          if (!r.ok) { v.error(r.error || 'The proposal was not published. Try again.'); return false; }
+          state.proposals.unshift({ id: 0, q: question, state: 'open', votes: 0, closes: close.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), results: [], decision: null });
+          toast(`Proposal published · residents can vote for ${days} days`, 'good');
           if (state.open === 'community') rerender('community'); else openPlace('community');
         },
       });
     },
+    // Post a volunteer ad: POST /admin/volunteers/post. Times are Jordan time, as on the classic screen.
     ad() {
-      const V = window.RoadNaVolunteer;
+      if (!canAct) return;
       openModal({
         eyebrow: 'Volunteer Centre', title: 'Post a volunteer ad', iconId: 'hand', submit: 'Post ad',
         body: fText('title', 'What is the job', { ph: 'Clean the Bayt Ras school road' })
           + fOpts('kind', 'Kind of help', [{ value: 'work', label: 'Work support', sub: 'Time and hands', checked: true }, { value: 'resources', label: 'Resources support', sub: 'Lend a truck or tools' }], { cols: 2 })
-          + `<div class="m-grid">${fText('when', 'When', { ph: 'Sat 21 Nov, 8:00 to 12:00' })}${fText('spots', 'Places', { type: 'number', value: '12', attrs: 'min="1" max="200" inputmode="numeric"' })}</div>`
-          + fText('place', 'Where', { ph: 'Bayt Ras, by the girls’ school' })
+          + `<div class="m-grid">${fText('starts', 'Starts', { type: 'datetime-local' })}${fText('ends', 'Ends (optional)', { type: 'datetime-local' })}</div>`
+          + `<div class="m-grid">${fText('place', 'Where', { ph: 'Bayt Ras, by the girls’ school' })}${fText('spots', 'Places', { type: 'number', value: '12', attrs: 'min="1" max="200" inputmode="numeric"' })}</div>`
           + fText('bring', 'What to bring (optional)', { ph: 'Gloves and water. Tools are provided.' })
           + note('Shown to residents of <strong>every city</strong> on RoadNa. You accept or decline each applicant.'),
-        onSubmit(v) {
-          const title = v.get('title'), when = v.get('when'), where = v.get('place'), spots = Number(v.get('spots'));
+        async onSubmit(v) {
+          const title = v.get('title'), starts = v.get('starts'), ends = v.get('ends'), where = v.get('place'), spots = Number(v.get('spots'));
           if (title.length < 6) v.fail('title', 'Describe the job in a few words.');
-          if (!when) v.fail('when', 'Add the day and time.');
+          if (!starts) v.fail('starts', 'Choose the day and time it starts.');
+          if (ends && starts && ends <= starts) v.fail('ends', 'It must end after it starts.');
           if (!(spots >= 1 && spots <= 200)) v.fail('spots', 'Use a number from 1 to 200.');
           if (!where) v.fail('place', 'Add where to meet.');
           if (!v.ok) return;
-          V?.ADS.unshift({ id: `VA-IR-${String(30 + (V.ADS.length % 60)).padStart(3, '0')}`, muni: 'irbid', kind: v.get('kind') || 'work', title, when, place: where, spots: Math.round(spots), filled: 0, bring: v.get('bring'), status: 'open' });
+          const r = await post('/admin/volunteers/post', { kind: v.get('kind') || 'work', title, place: where, details: v.get('bring') || undefined, spots: Math.round(spots), startsAt: starts, endsAt: ends || undefined });
+          if (!r.ok) { v.error(r.error || 'The ad was not posted. Try again.'); return false; }
+          const when = new Date(starts).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+          DB.volunteers.ads.unshift({ title, when, filled: 0, spots: Math.round(spots), open: true, full: false });
           toast('Ad posted · residents of every city can apply', 'good');
           if (state.open === 'home') rerender('home'); else openPlace('home');
         },
       });
     },
-    budget(fromKey) {
-      const F = window.RoadNaFinance; if (!F) return;
-      const opts = F.DEPARTMENTS.map((d) => [d.key, `${d.short} · ${F.money(d.budget - d.spent)} left`]);
+    // Move budget between departments: POST /admin/finance/transfer.
+    budget(fromId) {
+      const D = state.departments; if (!canAct) return;
+      if (D.length < 2) { openModal({ eyebrow: 'Treasury', title: 'Move budget', iconId: 'finance', submit: 'Close', body: note(`Two departments need a budget for ${DB.finance.year} before money can move. Set budgets on the full Finance page.`), onSubmit() {} }); return; }
+      const opts = D.map((d) => [d.id, `${d.name} · ${JOD(d.budget - d.spent)} left`]);
+      const from0 = Number(fromId) || D[0].id, to0 = D.find((d) => d.id !== from0).id;
       openModal({
         eyebrow: 'Treasury', title: 'Move budget', iconId: 'finance', submit: 'Move budget',
-        body: `<div class="m-grid">${fSelect('from', 'From', opts, { value: fromKey || 'drainage' })}${fSelect('to', 'To', opts, { value: fromKey === 'parks' ? 'roads' : 'parks' })}</div>`
+        body: `<div class="m-grid">${fSelect('from', 'From', opts, { value: from0 })}${fSelect('to', 'To', opts, { value: to0 })}</div>`
           + fText('amount', 'Amount (JOD)', { type: 'number', ph: '10000', attrs: 'min="1" step="100" inputmode="numeric"' })
           + fArea('reason', 'Reason', { ph: 'Parks is on pace to go over budget; drainage has room after the dry autumn.' })
           + note('Only money not yet spent can move. The finance office sees every move.'),
-        onSubmit(v) {
-          const from = F.dept(v.get('from')), to = F.dept(v.get('to')), amount = Number(v.get('amount')), reason = v.get('reason');
+        async onSubmit(v) {
+          const from = D.find((d) => d.id === Number(v.get('from'))), to = D.find((d) => d.id === Number(v.get('to'))), amount = Number(v.get('amount')), reason = v.get('reason');
           if (from === to) v.fail('to', 'Choose a different department.');
           if (!(amount > 0)) v.fail('amount', 'Enter an amount in JOD.');
-          else if (amount > from.budget - from.spent) v.fail('amount', `${from.short} has only ${F.money(from.budget - from.spent)} left.`);
+          else if (amount > from.budget - from.spent) v.fail('amount', `${from.name} has only ${JOD(from.budget - from.spent)} left.`);
           if (reason.length < 8) v.fail('reason', 'Say why the money moves.');
           if (!v.ok) return;
+          const r = await post('/admin/finance/transfer', { fromDepartmentId: from.id, toDepartmentId: to.id, year: DB.finance.year, amount, reason });
+          if (!r.ok) { v.error(r.error || 'The budget was not moved. Try again.'); return false; }
           from.budget -= amount; to.budget += amount;
-          state.budgetLog.unshift({ amount, from: from.short, to: to.short, reason, at: fmt(sim.state.clock) });
-          toast(`${F.money(amount)} moved from ${from.short} to ${to.short}`, 'good');
+          state.budgetLog.unshift({ amount, from: from.name, to: to.name, reason, at: ammanNow() });
+          toast(`${JOD(amount)} moved from ${from.name} to ${to.name}`, 'good');
           if (state.open === 'vault') rerender('vault'); else openPlace('vault');
-        },
-      });
-    },
-    reopen(index) {
-      const e = state.fixedLog[Number(index)]; if (!e || e.reopened) return;
-      openModal({
-        eyebrow: `Records Office · ${e.code}`, title: `Reopen: ${e.title}`, iconId: 'archive', submit: 'Reopen report',
-        body: note(esc(e.detail)) + fArea('why', 'Why is it reopened', { ph: 'The patch sank again after the rain.', hint: 'The supervisor and the reporter see this.' }),
-        onSubmit(v) {
-          const why = v.get('why');
-          if (why.length < 8) { v.fail('why', 'Say what is wrong with the repair.'); return; }
-          const issue = sim.addIssue(e.type);
-          if (!issue) { v.error('There is no free spot for that right now. Try again in a moment.'); return false; }
-          e.reopened = true; issue.priority = 'high'; sim.report(issue, 'municipal');
-          toast(`${e.code} reopened as ${issue.code}`, 'warn');
-          closeModal(); openReport(issue);
         },
       });
     },
@@ -650,12 +608,6 @@ async function start() {
     const a = $('#hall-alert'); if (a) { a.textContent = String(n); a.hidden = n === 0; }
   }
   $('#hud-escalated').addEventListener('click', () => openPlace('hall'));
-  document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => {
-    currentRange = b.dataset.range;
-    document.querySelectorAll('[data-range]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    for (const [k, v] of Object.entries(KPI[currentRange])) { const el = document.querySelector(`[data-kpi="${k}"]`); if (el) el.textContent = v; }
-    if (state.open === 'hall' || state.open === 'clock') $('#drawer-body').innerHTML = RENDER[state.open]();
-  }));
   $('#brief-close').addEventListener('click', () => { $('#city-brief').hidden = true; canvas.focus({ preventScroll: true }); });
   document.querySelectorAll('.city-brief [data-open]').forEach((b) => b.addEventListener('click', () => openPlace(b.dataset.open)));
 
@@ -670,7 +622,7 @@ async function start() {
 
   let nextIndex = 0;
   $('#next-report').addEventListener('click', () => {
-    const open = issues.list.filter((i) => i.status !== 'fixed').sort((a, b) => waited(b) - waited(a));
+    const open = openIssues().sort((a, b) => waited(b) - waited(a));
     if (!open.length) { toast('No open reports right now.', ''); return; }
     openReport(open[nextIndex++ % open.length]);
   });
@@ -701,10 +653,7 @@ async function start() {
     while (feed.children.length > 3) feed.lastElementChild.remove();
     setTimeout(() => li.classList.add('is-old'), 7000);
   }
-  sim.on((ev) => {
-    if (ev.type === 'fixed') state.fixedLog.unshift({ code: ev.issue.code, type: ev.issue.type, title: `${ev.issue.info.label} on ${ev.issue.street}`, detail: `${ev.issue.code} · ${ev.crew.name} · ${ev.minutes} min after the report` });
-    if (['reported', 'dispatch', 'fixed', 'waiting', 'protest', 'jam'].includes(ev.type)) pushFeed(ev);
-  });
+  live.on(pushFeed);
 
   // --- Pointer, wheel, touch and keyboard --------------------------------------------------------
   canvas.tabIndex = 0;
@@ -735,8 +684,7 @@ async function start() {
   const endPointer = (e) => {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
-    if (drag && !drag.moved && e.type === 'pointerup' && drag.button === 0 && state.placing) placeAt(e.clientX, e.clientY);
-    else if (drag && !drag.moved && e.type === 'pointerup' && drag.button === 0) {
+    if (drag && !drag.moved && e.type === 'pointerup' && drag.button === 0) {
       const p = engine.pickPlace(e.clientX, e.clientY);
       if (p && PLACES[p.id]) openPlace(p.id);
     }
@@ -748,7 +696,7 @@ async function start() {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); rig.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0022)); }, { passive: false });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (modal.open) return; if (state.placing) { stopPlacing(); return; } if (!newMenu.hidden) { closeNewMenu(); newBtn.focus(); return; } if ($('#places-menu').open) { $('#places-menu').open = false; return; } if (drawerOpen()) { closeDrawer(); return; } }
+    if (e.key === 'Escape') { if (modal.open) return; if (!newMenu.hidden) { closeNewMenu(); newBtn.focus(); return; } if ($('#places-menu').open) { $('#places-menu').open = false; return; } if (drawerOpen()) { closeDrawer(); return; } }
     if (e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (e.target !== canvas && e.target !== document.body) return;
     const k = e.key;
@@ -762,16 +710,16 @@ async function start() {
 
   // --- Frame hooks --------------------------------------------------------------------------------
   let tick = 0;
-  engine.onFrame((dt, time, sdt) => {
-    sim.tick(sdt);
-    const dl = engine.daylightFromClock(sim.state.clock);
+  engine.onFrame((dt) => {
+    const dark = document.documentElement.dataset.theme === 'dark';   // the dark theme is night in the city
+    const dl = dark ? { night: 0.85, warm: 0 } : engine.daylightFromClock(ammanMinutes());
     if (Math.abs(dl.night - engine.daylight.night) > 0.002 || Math.abs(dl.warm - engine.daylight.warm) > 0.002) engine.setDaylight(dl.night, dl.warm);
     if (state.follow && !state.follow.van.hidden) rig.focus({ x: state.follow.van.x, y: 0, z: state.follow.van.z });
     tick += dt;
     if (tick > 0.5) {
       tick = 0;
       syncPins(); syncTags(); if (heat.visible) syncHeat();
-      $('#city-clock').textContent = fmt(sim.state.clock);
+      $('#city-clock').textContent = ammanNow();
       refresh?.();
     }
   });
@@ -817,7 +765,7 @@ async function start() {
   app.dataset.state = 'ready';
   $('#city-loading').hidden = true;
   // Test and screenshot hook: drive frames even when the tab is hidden.
-  window.RoadNaCity = { engine, sim, openPlace, openReport, closeDrawer, setLayer, act: ACT, closeModal, placeAt, state };
+  window.RoadNaCity = { engine, live, openPlace, openReport, closeDrawer, setLayer, act: ACT, closeModal, state };
 }
 
 start().catch((error) => { console.warn('City mode:', error); fallback(); });

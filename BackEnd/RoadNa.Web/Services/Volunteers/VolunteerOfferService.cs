@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
@@ -104,7 +105,7 @@ public sealed class VolunteerOfferService(
         var offer = await offers.FindAsync(offerId);
         var manager = await users.FindAsync(managerId);
         if (offer is null) return (null, "Offer not found.");
-        if (manager is not { Role: Statuses.AppUserRole.Manager } || manager.MunicipalityId != offer.MunicipalityId) return (null, "Only the manager of the resident's city can answer this offer.");
+        if (!CityManagers.Manages(manager, offer.MunicipalityId)) return (null, "Only the manager of the resident's city can answer this offer.");
         if (offer.Status != Statuses.VolunteerOfferStatus.New) return (null, "This offer was already answered.");
         return (offer, "");
     }

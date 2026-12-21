@@ -6,9 +6,10 @@ using RoadNa.Web.Services.Common;
 
 namespace RoadNa.Web.Services.Auth;
 
-public sealed record NewStaff(string FullName, string Email, string Role, int MunicipalityId, int? DepartmentId);
+/// <summary>A new staff account. <see cref="JobTitle"/> is the person's main job (their trade, such as "Asphalt layer"), not a task.</summary>
+public sealed record NewStaff(string FullName, string Email, string Role, int MunicipalityId, int? DepartmentId, string? JobTitle = null);
 
-public sealed record StaffRow(int Id, string Name, string Email, string Role, string City, string Department, string Team, bool Active);
+public sealed record StaffRow(int Id, string Name, string Email, string Role, string City, string Department, string Team, bool Active, string? JobTitle = null);
 public sealed record TeamRow(int Id, string Name, string Department, string Leader, string Supervisor, int Members);
 public sealed record DepartmentRow(int Id, string Name, string City, string Handles, int Teams);
 public sealed record CityOption(int Id, string Name);
@@ -59,7 +60,7 @@ public sealed class StaffAccountService(
             var team = allTeams.FirstOrDefault(t => t.LeaderId == u.Id) ?? allTeams.FirstOrDefault(t => members.Any(m => m.UserId == u.Id && m.TeamId == t.Id));
             var deptId = staffInfo.GetValueOrDefault(u.Id)?.DepartmentId ?? team?.DepartmentId;
             return new StaffRow(u.Id, u.FullName, u.Email ?? "", u.Role, u.MunicipalityId is int c ? cityNames.GetValueOrDefault(c, "") : "All cities",
-                deptId is int d ? deptNames.GetValueOrDefault(d, "") : "", team?.Name ?? "", u.IsActive);
+                deptId is int d ? deptNames.GetValueOrDefault(d, "") : "", team?.Name ?? "", u.IsActive, CrewText.JobTitle(staffInfo.GetValueOrDefault(u.Id)?.JobTitle));
         }).ToList();
 
         var teamRows = allTeams.OrderBy(t => t.Name).Select(t => new TeamRow(t.Id, t.Name, deptNames.GetValueOrDefault(t.DepartmentId, ""),
@@ -86,6 +87,8 @@ public sealed class StaffAccountService(
         if (await cities.FindAsync(request.MunicipalityId) is null) return Result<int>.Fail("Choose the city this person works for.");
         if (request.DepartmentId is int departmentId && (await departments.FindAsync(departmentId))?.MunicipalityId != request.MunicipalityId)
             return Result<int>.Fail("That department does not belong to the chosen city.");
+        var job = string.IsNullOrWhiteSpace(request.JobTitle) ? null : request.JobTitle.Trim();
+        if (job is { Length: > 80 }) return Result<int>.Fail("Keep the main job short (80 characters at most).");
         if (await userManager.FindByEmailAsync(email) is not null) return Result<int>.Fail("Someone already has this email address.");
 
         var user = new AppUser { UserName = email, Email = email, FullName = name, MunicipalityId = request.MunicipalityId, Role = request.Role, EmailConfirmed = true };
@@ -93,9 +96,9 @@ public sealed class StaffAccountService(
         var created = await userManager.CreateAsync(user, $"Aa1!{Guid.NewGuid():N}");
         if (!created.Succeeded) return Result<int>.Fail(string.Join(" ", created.Errors.Select(e => e.Description)));
 
-        if (request.DepartmentId is not null)
+        if (request.DepartmentId is not null || job is not null)
         {
-            staffMembers.Add(new StaffMember { UserId = user.Id, DepartmentId = request.DepartmentId });
+            staffMembers.Add(new StaffMember { UserId = user.Id, DepartmentId = request.DepartmentId, JobTitle = job });
             await unitOfWork.SaveChangesAsync();
         }
         await auth.SendPasswordResetAsync(email);

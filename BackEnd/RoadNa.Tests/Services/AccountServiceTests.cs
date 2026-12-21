@@ -58,6 +58,54 @@ public class AccountServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task A_new_staff_account_keeps_the_main_job_it_was_given()
+    {
+        var w = await SetUpWorldAsync();
+        var admin = await SuperAdminAsync();
+        var service = Get<IStaffAccountService>();
+
+        Assert.False((await service.AddAsync(admin.Id, Reviewer(w) with { JobTitle = new string('x', 81) })).Succeeded);
+        var added = await service.AddAsync(admin.Id, Reviewer(w, "layer@roadna.test") with { Role = Statuses.AppUserRole.TeamMember, DepartmentId = null, JobTitle = "  Asphalt layer " });
+
+        Assert.True(added.Succeeded, added.Error);
+        Assert.Equal("Asphalt layer", (await Fresh().StaffMembers.SingleAsync(s => s.UserId == added.Value)).JobTitle);
+        Assert.Equal("Asphalt layer", (await service.GetBoardAsync()).Staff.Single(r => r.Id == added.Value).JobTitle);
+    }
+
+    [Fact]
+    public async Task A_staff_profile_shows_the_crew_the_department_and_the_main_job()
+    {
+        var w = await SetUpWorldAsync();
+        await ChangeAsync(db => db.StaffMembers.Add(new StaffMember { UserId = w.Member.Id, DepartmentId = w.Department.Id, JobTitle = "Asphalt layer" }));
+        var profile = Get<IProfileService>();
+
+        var member = await profile.GetStaffAsync(w.Member.Id);
+        Assert.NotNull(member);
+        Assert.Equal("Team member", member.RoleLabel);
+        Assert.Equal("Asphalt layer", member.JobTitle);
+        Assert.Equal($"{w.City.Name}, {w.Team.Name}, {w.Department.Name}", member.Line);
+        Assert.Equal(0, member.Passkeys);
+
+        Assert.Equal("Team leader", (await profile.GetStaffAsync(w.Leader.Id))!.RoleLabel);
+        Assert.Null(await profile.GetStaffAsync(w.Resident.Id));   // residents have their own profile page
+    }
+
+    [Fact]
+    public async Task Staff_change_their_name_and_phone_but_not_their_email()
+    {
+        var w = await SetUpWorldAsync();
+        var profile = Get<IProfileService>();
+
+        Assert.False((await profile.UpdateStaffDetailsAsync(w.Member.Id, "Kh", null)).Succeeded);
+        Assert.True((await profile.UpdateStaffDetailsAsync(w.Member.Id, "Khaled Al-Momani", "0791234567")).Succeeded);
+
+        var saved = await Fresh().Users.SingleAsync(u => u.Id == w.Member.Id);
+        Assert.Equal("Khaled Al-Momani", saved.FullName);
+        Assert.Equal("+962791234567", saved.PhoneNumber);   // stored in the international form
+        Assert.Equal(w.Member.Email, saved.Email);
+    }
+
+    [Fact]
     public async Task A_new_staff_account_is_checked()
     {
         var w = await SetUpWorldAsync();

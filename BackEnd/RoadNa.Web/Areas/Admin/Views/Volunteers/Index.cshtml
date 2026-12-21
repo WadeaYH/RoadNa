@@ -8,6 +8,7 @@
     ViewData["Active"] = "/admin/volunteers";
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/admin/volunteers.css">
 }
 @section Scripts {
@@ -24,6 +25,8 @@
           </div>
           @if (Model.CanChange) {<div class="page-head__actions"><button class="btn btn--primary" type="button" id="post-open">Post a volunteer ad</button></div>}
         </header>
+
+        @await Component.InvokeAsync("AiBriefing", new { section = "volunteers" })
 
         <section class="vk-stats" aria-label="Volunteer figures">
           <article class="vk-stat"><p class="vk-stat__label">Available volunteers</p><p class="vk-stat__value" id="s-vol">0</p><p class="vk-stat__note" id="s-vol-note"></p></article>

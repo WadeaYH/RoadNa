@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using RoadNa.Web.Data;
 using RoadNa.Web.Data.Entities;
@@ -11,6 +12,7 @@ public sealed class AuthModule : IFeatureModule
     public void Register(IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpContextAccessor();
+        services.AddScoped<ActingCity>();
         services.AddScoped<ICurrentUser, CurrentUser>();
 
         // Accounts live in app_user. No role tables: the role is one column, put in the cookie by AppUserClaimsPrincipalFactory.
@@ -49,6 +51,21 @@ public sealed class AuthModule : IFeatureModule
                     {
                         if (context.Request.Path.StartsWithSegments("/account/passkey")) context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                         else context.Response.Redirect(context.RedirectUri);
+                        return Task.CompletedTask;
+                    };
+                    // A signed-in person who may not use a screen: pages send them to the "not for your role" screen,
+                    // but anything that changes data (a POST) or downloads a file answers a plain 403 the scripts can read.
+                    o.Events.OnRedirectToAccessDenied = context =>
+                    {
+                        var isPage = HttpMethods.IsGet(context.Request.Method) && !context.Request.Path.StartsWithSegments("/admin/ai-documents/download");
+                        if (isPage) context.Response.Redirect(context.RedirectUri);
+                        else
+                        {
+                            // The "not found" page is shown for empty error replies; keep this one a bare 403 so scripts see it.
+                            var pages = context.HttpContext.Features.Get<IStatusCodePagesFeature>();
+                            if (pages is not null) pages.Enabled = false;
+                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        }
                         return Task.CompletedTask;
                     };
                 });

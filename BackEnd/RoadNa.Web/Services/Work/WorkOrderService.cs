@@ -35,6 +35,10 @@ public sealed class WorkOrderService(
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IWorkOrderService
 {
+    // The leader moves the job from step to step (owner's decision 2026-12-16), so the times the supervisor and the
+    // SLA read come from one person. Members add photos and notes and tell the leader when the job is ready.
+    private const string LeaderMoves = "Only the team leader moves the job to the next step. Add photos and notes, and tell your leader when it is ready.";
+
     // The job, its crew and its report, loaded once and checked once.
     private sealed record Job(WorkOrder Order, Team Team, Report Report);
 
@@ -48,6 +52,7 @@ public sealed class WorkOrderService(
     {
         var job = await LoadAsync(orderId, userId);
         if (!job.Succeeded) return job;
+        if (job.Value.Team.LeaderId != userId) return Result.Fail(LeaderMoves);
         var (order, _, _) = job.Value;
         if (order.Status != Statuses.WorkOrderStatus.Assigned) return Result.Fail("This job is not waiting for the crew to leave.");
         if (await CrewIsBusyAsync(order)) return Result.Fail("Finish the job you are on first.");
@@ -62,6 +67,7 @@ public sealed class WorkOrderService(
     {
         var job = await LoadAsync(orderId, userId);
         if (!job.Succeeded) return job;
+        if (job.Value.Team.LeaderId != userId) return Result.Fail(LeaderMoves);
         var (order, _, _) = job.Value;
         if (order.Status != Statuses.WorkOrderStatus.OnWay) return Result.Fail("Press \"On my way\" first.");
 
@@ -75,6 +81,7 @@ public sealed class WorkOrderService(
     {
         var job = await LoadAsync(orderId, userId);
         if (!job.Succeeded) return job;
+        if (job.Value.Team.LeaderId != userId) return Result.Fail(LeaderMoves);
         var (order, _, report) = job.Value;
         // After a send-back the crew starts again from where it is, without travelling.
         if (order.Status is not (Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.SentBack)) return Result.Fail("Confirm that you arrived first.");

@@ -22,6 +22,12 @@ public static class OptionsRegistration
                 .ToArray();
         });
 
+        services.Configure<AiDocumentOptions>(o =>
+        {
+            o.RootPath = Env.GetString("AI_DOCUMENT_ROOT_PATH", o.RootPath);
+            o.MaxMb = Env.GetInt("AI_DOCUMENT_MAX_MB", o.MaxMb);
+        });
+
         services.Configure<AiServiceOptions>(o =>
         {
             o.BaseUrl = Env.GetString("AI_SERVICE_BASE_URL", o.BaseUrl);

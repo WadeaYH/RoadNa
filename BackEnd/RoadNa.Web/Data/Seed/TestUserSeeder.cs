@@ -65,11 +65,31 @@ public sealed class TestUserSeeder(UserManager<AppUser> users, IOptions<SeedOpti
 
             db.UserSettings.Add(new UserSetting { UserId = user.Id });
             if (role != Statuses.AppUserRole.Resident && role != Statuses.AppUserRole.Admin)
-                db.StaffMembers.Add(new StaffMember { UserId = user.Id, DepartmentId = inRoads ? roads.Id : null, JobTitle = role });
+                db.StaffMembers.Add(new StaffMember { UserId = user.Id, DepartmentId = inRoads ? roads.Id : null, JobTitle = Trades.GetValueOrDefault(role) });
             await db.SaveChangesAsync();
         }
 
+        await FixTradesAsync(db);
         await AddCrewAsync(db, roads);
+    }
+
+    // Each test person's main job (their trade). A task is what their crew is given; this is what they do for a living.
+    private static readonly Dictionary<string, string> Trades = new()
+    {
+        [Statuses.AppUserRole.Reviewer] = "Report reviewer",
+        [Statuses.AppUserRole.TeamMember] = "Asphalt layer",
+        [Statuses.AppUserRole.TeamLeader] = "Road repair foreman",
+        [Statuses.AppUserRole.Supervisor] = "Roads engineer",
+        [Statuses.AppUserRole.Manager] = "City operations manager",
+    };
+
+    // Accounts seeded before 2026-12-16 got the role code ("team_member") as their main job: give them the trade instead.
+    private static async Task FixTradesAsync(ApplicationDbContext db)
+    {
+        var codes = Trades.Keys.ToList();
+        var roleCoded = await db.StaffMembers.Where(s => s.JobTitle != null && codes.Contains(s.JobTitle)).ToListAsync();
+        foreach (var s in roleCoded) s.JobTitle = Trades[s.JobTitle!];
+        if (roleCoded.Count > 0) await db.SaveChangesAsync();
     }
 
     // "Roads Crew 4": the team leader, a team member, and the supervisor who checks their work.

@@ -8,6 +8,9 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 /// <summary>One open work order as the SLA table shows it: its service level now, the words for it, and the badge classes.</summary>
 public sealed record SlaLine(OrderRow Order, string Level, string TimeText, string BadgeClass, string BarClass, double Used, string StatusLabel, string StatusChip)
 {
+    /// <summary>The deadline in Jordan time, relative to today: "Today, 3:00 pm", "Tomorrow, 9:30 am", "12 Dec, 2:00 pm".</summary>
+    public string Deadline { get; init; } = "";
+
     public static SlaLine From(OrderRow o, DateTime now)
     {
         var total = Math.Max(1, (o.DueAt - o.CreatedAt).TotalMinutes);
@@ -26,7 +29,8 @@ public sealed record SlaLine(OrderRow Order, string Level, string TimeText, stri
             Statuses.WorkOrderStatus.SentBack => ("Sent back", "chip--escalated"),
             _ => (o.Status, "chip--closed"),
         };
-        return new SlaLine(o, level, Words(left), badge, bar, used, label, chip);
+        var due = AmmanTime.Label(o.DueAt, now);
+        return new SlaLine(o, level, Words(left), badge, bar, used, label, chip) { Deadline = due.Length == 0 ? due : char.ToUpperInvariant(due[0]) + due[1..] };
     }
 
     // "6 h overdue", "52 min left", "6 d left"
@@ -40,7 +44,6 @@ public sealed record SlaLine(OrderRow Order, string Level, string TimeText, stri
 
     public string Priority => Order.Priority;
     public string PriorityLabel => char.ToUpperInvariant(Order.Priority[0]) + Order.Priority[1..];
-    public string Deadline => Order.DueAt.ToString("ddd d MMM, h:mm tt", CultureInfo.InvariantCulture);
 }
 
 /// <summary>The SLA &amp; work orders screen.</summary>

@@ -41,6 +41,12 @@ const apply = () => {
   });
   wrap.hidden = shown === 0;
   empty.hidden = shown !== 0;
+  // Say how much of the list is on screen, so the counts in the health card always add up.
+  const foot = document.querySelector("#orders-foot");
+  if (foot) {
+    const total = rows.length, noun = total === 1 ? "work order" : "work orders";
+    foot.textContent = shown === total ? `Showing all ${total} open ${noun}. The health counts above use the same list.` : `Showing ${shown} of the ${total} open ${noun}.`;
+  }
 };
 
 tabs.forEach((tab) => tab.addEventListener("click", () => {

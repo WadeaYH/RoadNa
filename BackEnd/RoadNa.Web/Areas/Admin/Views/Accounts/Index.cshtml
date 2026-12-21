@@ -55,7 +55,7 @@
                 @foreach (var p in Model.Board.Staff)
                 {
                   <tr data-id="@p.Id" data-search="@($"{p.Name} {p.Email} {p.City} {p.Team} {p.Department}".ToLowerInvariant())" class="@(p.Active ? "" : "acc-row--off")">
-                    <td><strong>@p.Name</strong><small>@p.Email</small></td>
+                    <td><strong>@p.Name</strong><small>@p.Email</small>@if (p.JobTitle is not null) {<small class="acc-job">@p.JobTitle</small>}</td>
                     <td>@AccountsPage.RoleLabel(p.Role)</td>
                     <td>@p.City</td>
                     <td>@p.Department</td>
@@ -79,6 +79,7 @@
                 <select class="select" id="add-city" name="city" required>@foreach (var c in Model.Board.Cities) {<option value="@c.Id">@c.Name</option>}</select></div>
               <div class="field"><label class="field__label" for="add-dept">Department</label>
                 <select class="select" id="add-dept" name="dept"><option value="">None</option>@foreach (var d in Model.Board.DepartmentOptions) {<option value="@d.Id" data-city="@d.CityId">@d.Name</option>}</select></div>
+              <div class="field"><label class="field__label" for="add-job">Main job <span class="t-muted">(optional)</span></label><input class="input" id="add-job" name="job" maxlength="80" autocomplete="off" placeholder="For example: Asphalt layer" aria-describedby="add-job-hint"><p class="field__hint" id="add-job-hint">The person's trade. Their tasks come from the jobs their crew gets.</p></div>
             </div>
             <p class="field__error" id="add-error" role="alert" hidden></p>
             <div class="acc-add__actions"><button class="btn btn--primary" type="submit">Add account</button><p class="acc-add__note">The person gets an email to set their password.</p></div>

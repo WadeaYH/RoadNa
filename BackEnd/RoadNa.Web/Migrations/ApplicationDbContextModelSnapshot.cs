@@ -18,7 +18,7 @@ namespace RoadNa.Web.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -39,6 +39,168 @@ namespace RoadNa.Web.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("user_passkey", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiBriefing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("ByModel")
+                        .HasColumnType("bit")
+                        .HasColumnName("by_model");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("generated_at");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("model");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MunicipalityId", "GeneratedAt")
+                        .HasDatabaseName("IX_ai_briefing_municipality_id_generated_at");
+
+                    b.ToTable("ai_briefing", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("int")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("ExtractedText")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("extracted_text");
+
+                    b.Property<string>("OriginalFileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)")
+                        .HasColumnName("original_file_name");
+
+                    b.Property<long>("SizeBytes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasDefaultValue("active")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StoredFileName")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("stored_file_name");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("UpdatedById")
+                        .HasColumnType("int")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("StoredFileName")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_ai_document_stored_file_name")
+                        .HasFilter("[stored_file_name] IS NOT NULL");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.ToTable("ai_document", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ai_document_status", "[status] IN ('active','blocked')");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocumentCity", b =>
+                {
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int")
+                        .HasColumnName("document_id");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.HasKey("DocumentId", "MunicipalityId");
+
+                    b.HasIndex("MunicipalityId")
+                        .HasDatabaseName("IX_ai_document_municipality_municipality_id");
+
+                    b.ToTable("ai_document_municipality", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocumentRole", b =>
+                {
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("role");
+
+                    b.HasKey("DocumentId", "Role");
+
+                    b.ToTable("ai_document_role", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ai_document_role_role", "[role] IN ('reviewer','team_member','team_leader','supervisor','manager','admin')");
+                        });
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AppUser", b =>
@@ -2264,6 +2426,72 @@ namespace RoadNa.Web.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiBriefing", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_briefing_municipality_id");
+
+                    b.Navigation("Municipality");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocument", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_document_created_by_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "UpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_document_updated_by_id");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("UpdatedBy");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocumentCity", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AiDocument", "Document")
+                        .WithMany("Cities")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_document_municipality_document_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_document_municipality_municipality_id");
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Municipality");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocumentRole", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AiDocument", "Document")
+                        .WithMany("Roles")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_document_role_document_id");
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AppUser", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.Area", "HomeArea")
@@ -3193,6 +3421,13 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("TakenBy");
 
                     b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocument", b =>
+                {
+                    b.Navigation("Cities");
+
+                    b.Navigation("Roles");
                 });
 #pragma warning restore 612, 618
         }

@@ -33,7 +33,7 @@ showDepartments();
 $("add-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("add-error").hidden = true;
-  const result = await post("/admin/accounts/add", { name: $("add-name").value, email: $("add-email").value, role: $("add-role").value, municipalityId: city.value, departmentId: dept.value });
+  const result = await post("/admin/accounts/add", { name: $("add-name").value, email: $("add-email").value, role: $("add-role").value, municipalityId: city.value, departmentId: dept.value, jobTitle: $("add-job").value });
   if (!result.ok) { $("add-error").textContent = result.error || "That did not work."; $("add-error").hidden = false; return; }
   toast("Account created. The person was emailed a link to choose a password.");
   setTimeout(() => location.reload(), 900);

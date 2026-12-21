@@ -15,4 +15,5 @@
 @section AfterShell {
   @await RenderSectionAsync("AfterShell", required: false)
 }
+@await Html.PartialAsync("_ThemeButton", "theme-btn--float")
 @RenderBody()

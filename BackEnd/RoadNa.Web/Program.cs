@@ -39,7 +39,7 @@ builder.Services.AddAppOptionsFromEnv();
 // Addresses stay lowercase and dashed (/admin/check-work); controller names are CheckWork (see SlugifyParameterTransformer).
 builder.Services.AddRouting(options => options.ConstraintMap["slugify"] = typeof(SlugifyParameterTransformer));
 // Every POST must carry the anti-forgery token (forms add it by themselves; the passkey scripts send it in a header).
-// The super admin may only look inside a city (SuperAdminViewOnlyFilter refuses every change there).
+// The super admin works inside the city they choose; SuperAdminViewOnlyFilter keeps them out of the resident and crew screens' actions.
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
@@ -87,21 +87,32 @@ app.UseStatusCodePagesWithReExecute("/not-found");
 var types = new FileExtensionContentTypeProvider();
 types.Mappings[".geojson"] = "application/geo+json";
 types.Mappings[".webmanifest"] = "application/manifest+json";
-app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = types });
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = types,
+    // Scripts and styles are checked with the server on every load (a quick 304 when unchanged), so an update
+    // never leaves a browser running an old script, such as a map that still opens on the old city.
+    OnPrepareResponse = context =>
+    {
+        var extension = Path.GetExtension(context.File.Name);
+        if (extension is ".js" or ".css") context.Context.Response.Headers.CacheControl = "no-cache";
+    }
+});
 
 app.UseRouting();
 
 // Who is it (the sign-in cookie), then may they open this page ([Authorize] on the controllers).
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<WorkingCityMiddleware>();   // the super admin's chosen city
 
-// The three role areas first: /admin/dashboard, /resident/home, /team/tasks. Each prefix opens its own front page.
+// The three role areas first: /admin/dashboard, /resident/home, /team/today. Each prefix opens its own front page.
 app.MapAreaControllerRoute(name: "admin", areaName: "Admin",
     pattern: "admin/{controller:slugify=Dashboard}/{action:slugify=Index}/{id?}");
 app.MapAreaControllerRoute(name: "resident", areaName: "Resident",
     pattern: "resident/{controller:slugify=Home}/{action:slugify=Index}/{id?}");
 app.MapAreaControllerRoute(name: "team", areaName: "Team",
-    pattern: "team/{controller:slugify=Tasks}/{action:slugify=Index}/{id?}");
+    pattern: "team/{controller:slugify=Today}/{action:slugify=Index}/{id?}");
 
 // Everything else: /account/login, /public/help ... ("/", "/directory" and "/health" are set on their controllers).
 app.MapControllerRoute(name: "default", pattern: "{controller:slugify}/{action:slugify=Index}/{id?}");

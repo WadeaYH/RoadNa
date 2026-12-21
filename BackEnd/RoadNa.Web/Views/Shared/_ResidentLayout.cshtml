@@ -12,6 +12,7 @@
   @await RenderSectionAsync("Styles", required: false)
 }
 @section Scripts {
+  @await Html.PartialAsync("_CityCenterMeta")
   <script src="/js/ui.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
   <script src="/js/access.js"></script>

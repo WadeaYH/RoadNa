@@ -1,0 +1,79 @@
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Briefings
+@model BriefingCard
+@{
+    var id = "ai-" + Model.Section.Key;
+    string When(DateTime? utc) => utc is null ? "" : AmmanTime.ToLocal(utc.Value).ToString("d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    var (levelIcon, levelText) = Model.Level switch
+    {
+        BriefingLevel.Urgent => ("i-warning", "Needs action today"),
+        BriefingLevel.Watch => ("i-visibility", "Keep an eye on it"),
+        BriefingLevel.Good => ("i-check-circle", "Going well"),
+        _ => ("i-info", "Nothing urgent"),
+    };
+}
+<section class="brief brief--@Model.Level" aria-labelledby="@id" data-reveal>
+  <header class="brief__head">
+    <span class="brief__mark">@Ui.Icon("i-sparkle", 20)</span>
+    <div class="brief__names">
+      <h2 class="brief__title" id="@id">@Model.Section.Title</h2>
+      @if (Model.State == BriefingState.Ready) { <p class="brief__time">Written @When(Model.WrittenAt). Next analysis @When(Model.NextAt).</p> }
+      else { <p class="brief__time">Daily AI analysis</p> }
+    </div>
+    @if (Model.State == BriefingState.Ready) { <span class="brief__level">@Ui.Icon(levelIcon, 16)@levelText</span> }
+  </header>
+
+  @if (Model.State == BriefingState.Preparing)
+  {
+    <div class="brief__empty">
+      <p><strong>The first analysis is being written.</strong> It takes about a minute. Open this page again to read it.</p>
+    </div>
+  }
+  else if (Model.State == BriefingState.NoData)
+  {
+    <div class="brief__empty"><p><strong>Nothing to analyse yet.</strong> @Model.Section.Empty</p></div>
+  }
+  else
+  {
+    var figures = Model.Part!.Figures;
+    <div class="brief__body @(Model.Steps.Count is 0 or > 2 ? "brief__body--wide" : null)">
+      <div class="brief__story">
+        <div>
+        <p class="brief__headline">@Model.Part.Headline</p>
+        <p class="brief__text">@Model.Part.Analysis</p>
+        <dl class="brief__metrics">
+          @foreach (var m in figures.Metrics) { <div class="brief__metric brief__metric--@m.Level"><dt>@m.Label</dt><dd>@m.Value</dd></div> }
+        </dl>
+        </div>
+        @if (figures.Bars.Count > 0)
+        {
+          <div class="brief__figures">
+          <h3 class="brief__sub">@figures.BarsTitle</h3>
+          <ul class="brief__bars">
+            @foreach (var b in figures.Bars)
+            {
+              <li><span class="brief__bar-name" title="@b.Label">@b.Label</span><span class="progress brief__bar brief__bar--@b.Level"><span data-w="@b.Percent"></span></span><span class="brief__bar-value">@b.Shown</span></li>
+            }
+          </ul>
+          </div>
+        }
+      </div>
+      @if (Model.Steps.Count > 0)
+      {
+      <div class="brief__steps">
+        @if (Model.Today.Any())
+        {
+          <h3 class="brief__sub brief__sub--today">@Ui.Icon("i-warning", 16)Do today</h3>
+          <ul class="brief__list brief__list--today">@foreach (var s in Model.Today) { <li><strong>@s.Title</strong><p>@s.Why</p>@if (s.Href is not null) { <a class="link-more" href="@s.Href">@s.PageName @Ui.Icon("i-chevron-right", 16)</a> }</li> }</ul>
+        }
+        @if (Model.Later.Any())
+        {
+          <h3 class="brief__sub">@Ui.Icon("i-lightbulb", 16)Suggested this week</h3>
+          <ul class="brief__list">@foreach (var s in Model.Later) { <li><strong>@s.Title</strong><p>@s.Why</p>@if (s.Href is not null) { <a class="link-more" href="@s.Href">@s.PageName @Ui.Icon("i-chevron-right", 16)</a> }</li> }</ul>
+        }
+      </div>
+      }
+    </div>
+    <p class="brief__note">@(Model.ByModel ? "Written by an AI model on this server, from the city's own records at that time. It advises, people decide." : "The AI model was not available, so these are the plain figures. It tries again every ten minutes.")</p>
+  }
+</section>

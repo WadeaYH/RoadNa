@@ -9,8 +9,8 @@
   const ROLES = {
     resident: { label: "Resident", home: "/resident/home" },
     reviewer: { label: "Reviewer", home: "/admin/review-assign", person: ["Hala Bani Yaseen", "Report reviewer", "HB"] },
-    team_member: { label: "Team member", home: "/team/tasks?as=member" },
-    team_leader: { label: "Team leader", home: "/team/tasks?as=leader" },
+    team_member: { label: "Team member", home: "/team/today" },
+    team_leader: { label: "Team leader", home: "/team/today" },
     supervisor: { label: "Supervisor", home: "/admin/check-work", person: ["Eng. Rana Al-Khatib", "Roads supervisor", "RK"] },
     manager: { label: "Manager", home: "/admin/dashboard", person: ["Eng. Sami Al-Zoubi", "Operations manager", "SZ"] },
     admin: { label: "Super admin", home: "/admin/municipalities", person: ["Dana Qasem", "Super admin", "DQ"] },
@@ -28,21 +28,25 @@
     "resident/community": { resident: FULL, manager: VIEW, admin: VIEW },
     "team/tasks": { team_member: FULL, team_leader: FULL, supervisor: VIEW, manager: VIEW, admin: VIEW },
     "team/task": { team_member: FULL, team_leader: FULL, supervisor: VIEW, manager: VIEW, admin: VIEW },
-    "admin/review-assign": { reviewer: FULL, supervisor: VIEW, manager: VIEW, admin: VIEW },
-    "admin/check-work": { supervisor: FULL, manager: VIEW, admin: VIEW },
-    "admin/ops-map": { reviewer: FULL, supervisor: FULL, manager: FULL, admin: VIEW },
-    "admin/dashboard": { supervisor: VIEW, manager: FULL, admin: VIEW },
-    "admin/sla-orders": { supervisor: VIEW, manager: FULL, admin: VIEW },
-    "admin/heatmap": { manager: FULL, admin: VIEW },
-    "admin/community": { manager: FULL, admin: VIEW },
+    "team/today": { team_member: FULL, team_leader: FULL, supervisor: VIEW, manager: VIEW, admin: VIEW },
+    "team/crew": { team_member: FULL, team_leader: FULL, supervisor: VIEW, manager: VIEW, admin: VIEW },
+    "team/profile": { team_member: FULL, team_leader: FULL },
+    "admin/review-assign": { reviewer: FULL, supervisor: VIEW, manager: VIEW, admin: FULL },
+    "admin/check-work": { supervisor: FULL, manager: VIEW, admin: FULL },
+    "admin/ops-map": { reviewer: FULL, supervisor: FULL, manager: FULL, admin: FULL },
+    "admin/dashboard": { supervisor: VIEW, manager: FULL, admin: FULL },
+    "admin/sla-orders": { supervisor: VIEW, manager: FULL, admin: FULL },
+    "admin/heatmap": { manager: FULL, admin: FULL },
+    "admin/community": { manager: FULL, admin: FULL },
     "admin/accounts": { admin: FULL },
+    "admin/ai-documents": { admin: FULL },
     "resident/volunteer": { resident: FULL, manager: VIEW, admin: VIEW },
-    "admin/volunteers": { manager: FULL, supervisor: VIEW, reviewer: VIEW, admin: VIEW },
-    "admin/finance": { manager: FULL, admin: VIEW },
-    "admin/archive": { supervisor: FULL, manager: FULL, reviewer: VIEW, admin: VIEW },
+    "admin/volunteers": { manager: FULL, supervisor: VIEW, reviewer: VIEW, admin: FULL },
+    "admin/finance": { manager: FULL, admin: FULL },
+    "admin/archive": { supervisor: FULL, manager: FULL, reviewer: VIEW, admin: FULL },
     "admin/municipalities": { admin: FULL },
-    "admin/city": { manager: FULL },
-    "admin/live-map": { manager: FULL },
+    "admin/city": { manager: FULL, reviewer: FULL, admin: FULL },
+    "admin/live-map": { manager: FULL, reviewer: FULL, admin: FULL },
   };
   // The sidebar lists only each role's own screens, in this order. View-only screens open from links
   // inside the work (a map card, a dashboard row) and show the View only bar.
@@ -50,11 +54,11 @@
     reviewer: ["admin/review-assign", "admin/ops-map"],
     supervisor: ["admin/check-work", "admin/ops-map", "team/tasks", "admin/sla-orders", "admin/archive"],
     manager: ["admin/dashboard", "admin/ops-map", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/volunteers", "admin/finance", "admin/archive"],
-    // The super admin runs the platform: every screen, acting as the municipality chosen in the sidebar (shared/tenants.js)
-    admin: ["admin/dashboard", "admin/ops-map", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "team/tasks", "admin/accounts"],
+    // The super admin runs the platform: every admin screen, acting as the municipality chosen in the sidebar ("Working in")
+    admin: ["admin/dashboard", "admin/ops-map", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "team/tasks", "admin/accounts", "admin/ai-documents"],
   };
   const PREFIX = "roadna-role:";
-  const CITY_ROLES = ["manager"];
+  const CITY_ROLES = ["manager", "reviewer", "admin"];
   // A page is named by its package and folder, e.g. "admin/community" (pages/admin/community/community.html).
   // Works for the static preview (pages/admin/community/community.html) and the MVC routes (/admin/community).
   const folderOf = (href) => { try { const p = new URL(href, location.href).pathname.split("/").filter(Boolean); if (p.length && p[p.length - 1].endsWith(".html")) return p.length >= 3 ? p.slice(-3, -1).join("/") : ""; return p.length >= 2 ? p.slice(-2).join("/") : ""; } catch { return ""; } };
@@ -63,10 +67,10 @@
   const getRole = () => { if (serverRole && ROLES[serverRole]) return serverRole; const m = (window.name || "").match(/(?:^|;)roadna-role:([a-z_]+)/); return m && ROLES[m[1]] ? m[1] : null; };
   // Changing role also forgets the municipality the super admin was acting as
   const setRole = (role) => { window.name = role && ROLES[role] ? PREFIX + role : ""; };
-  // The super admin may look at every screen but only change accounts and the list of municipalities (the server refuses every other change).
+  // The super admin works inside the city chosen in the sidebar: every admin screen is theirs to use; resident and crew screens are view only.
   // The other roles get what ACCESS gives them.
-  const ADMIN_CAN_CHANGE = ["admin/accounts", "admin/municipalities"];
-  const level = (screen, role) => (!role || !ACCESS[screen] ? FULL : role === "admin" ? (ADMIN_CAN_CHANGE.includes(screen) ? FULL : VIEW) : ACCESS[screen][role] || null);
+  const ADMIN_CAN_CHANGE = ["admin/accounts", "admin/municipalities", "admin/ai-documents"];
+  const level = (screen, role) => (!role || !ACCESS[screen] ? FULL : role === "admin" ? (screen.startsWith("admin/") ? FULL : VIEW) : ACCESS[screen][role] || null);
   const rolesFor = (screen) => Object.keys(ACCESS[screen] || {}).map((r) => ROLES[r].label);
 
   window.RoadNaAccess = { ROLES, ACCESS, NAV, get role() { return getRole(); }, set: setRole, clear: () => setRole(null), level, home: (role) => ROLES[role]?.home || "/public/landing" };
@@ -140,8 +144,9 @@
       });
       own.forEach((target) => { const li = [...list.querySelectorAll("a[href]")].find((a) => folderOf(a.getAttribute("href")) === target)?.closest("li"); if (li) list.append(li); });
     }
-    // The brand and the bell lead to this role's home, not to a screen of another role.
-    document.querySelectorAll(".sidebar__brand, .sidebar__bell, .admin-header__brand, .admin-header a.icon-btn[href]").forEach((a) => { a.href = info.home; });
+    // The bell leads to this role's home, not to a screen of another role. The sidebar logo opens the site's home page.
+    // Signed in, the server already points the bell at this role's waiting work (with its live count).
+    document.querySelectorAll(serverRole ? ".admin-header__brand" : ".sidebar__bell, .admin-header__brand, .admin-header a.icon-btn[href]").forEach((a) => { a.href = info.home; });
 
     // The console header names the person signed in for this role.
     const chipEl = document.querySelector(".role-chip");
@@ -160,7 +165,9 @@
       chip.className = "role-pill";
       chip.href = "/account/login";
       chip.textContent = `Preview role: ${info.label} · change`;
-      document.body.append(chip);
+      // Inside the sidebar, above the account card (a fixed pill used to cover that card); pages with no sidebar keep it floating.
+      const account = document.querySelector(".sidebar .sidebar__account");
+      if (account) { chip.classList.add("role-pill--inline"); account.before(chip); } else document.body.append(chip);
     }
 
     if (mine === VIEW) {

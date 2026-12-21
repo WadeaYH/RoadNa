@@ -48,8 +48,9 @@ body { background: var(--bg); }
 .g-community { --gc: var(--blue-ink); }
 .g-messages { --gc: var(--orange-ink); }
 .g-money { --gc: #1f6b4f; } /* deep green: money, distinct from the other groups */
+.g-ai { --gc: #0b5a8a; } /* deep sky blue: AI documents, white text holds well on it */
 .g-volunteer { --gc: #5b3f8f; } /* plum: no other group uses it, and white text holds 8:1 on it */
-.db-legend .g-org i, .db-legend .g-reports i, .db-legend .g-work i, .db-legend .g-community i, .db-legend .g-messages i, .db-legend .g-volunteer i, .db-legend .g-money i { background: var(--gc); }
+.db-legend .g-org i, .db-legend .g-reports i, .db-legend .g-work i, .db-legend .g-community i, .db-legend .g-messages i, .db-legend .g-volunteer i, .db-legend .g-ai i, .db-legend .g-money i { background: var(--gc); }
 
 .node { cursor: pointer; outline: none; transition: opacity .18s var(--ease-out); }
 .node .body { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1; }

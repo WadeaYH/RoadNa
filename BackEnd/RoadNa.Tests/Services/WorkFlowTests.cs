@@ -22,9 +22,9 @@ public class WorkFlowTests : ServiceTest
     private async Task GoOnSiteAsync(World w, int orderId)
     {
         var work = Get<IWorkOrderService>();
-        Assert.True((await work.OnMyWayAsync(orderId, w.Member.Id)).Succeeded);
-        Assert.True((await work.ArrivedAsync(orderId, w.Member.Id)).Succeeded);
-        Assert.True((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
     }
 
     private async Task PhotosAsync(World w, int orderId, bool before = true, bool after = true)
@@ -78,8 +78,8 @@ public class WorkFlowTests : ServiceTest
         var (_, orderId) = await AssignedJobAsync(w);
         var work = Get<IWorkOrderService>();
 
-        Assert.False((await work.ArrivedAsync(orderId, w.Member.Id)).Succeeded);   // not on the way yet
-        Assert.False((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded); // not arrived yet
+        Assert.False((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);   // not on the way yet
+        Assert.False((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded); // not arrived yet
         Assert.False((await work.AddNoteAsync(orderId, w.Member.Id, "Too early")).Succeeded);
         Assert.False((await work.SubmitAsync(orderId, w.Leader.Id)).Succeeded);
     }
@@ -93,6 +93,26 @@ public class WorkFlowTests : ServiceTest
 
         Assert.False((await Get<IWorkOrderService>().OnMyWayAsync(orderId, outsider.Id)).Succeeded);
         Assert.False((await Get<IWorkOrderService>().OnMyWayAsync(orderId, w.Resident.Id)).Succeeded);
+    }
+
+    [Fact]
+    public async Task Only_the_leader_moves_the_job_and_a_member_still_adds_photos_and_notes()
+    {
+        var w = await SetUpWorldAsync();
+        var (_, orderId) = await AssignedJobAsync(w);
+        var work = Get<IWorkOrderService>();
+
+        var refused = await work.OnMyWayAsync(orderId, w.Member.Id);
+        Assert.False(refused.Succeeded);
+        Assert.Contains("team leader", refused.Error);
+        Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.False((await work.ArrivedAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
+
+        Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
+        Assert.True((await work.AddNoteAsync(orderId, w.Member.Id, "Cones placed.")).Succeeded);
+        Assert.False((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
     }
 
     [Fact]
@@ -124,7 +144,7 @@ public class WorkFlowTests : ServiceTest
         var w = await SetUpWorldAsync();
         var (_, first) = await AssignedJobAsync(w);
         var work = Get<IWorkOrderService>();
-        Assert.True((await work.OnMyWayAsync(first, w.Member.Id)).Succeeded);
+        Assert.True((await work.OnMyWayAsync(first, w.Leader.Id)).Succeeded);
 
         // a second job is queued for the same crew (the reviewer picks the team by hand)
         var second = (await Get<IReportService>().CreateAsync(w.Resident.Id,
@@ -136,7 +156,7 @@ public class WorkFlowTests : ServiceTest
         }
         var queued = await Fresh().WorkOrders.SingleAsync(o => o.Code == "WO-2098-9999");
 
-        var blocked = await work.OnMyWayAsync(queued.Id, w.Member.Id);
+        var blocked = await work.OnMyWayAsync(queued.Id, w.Leader.Id);
 
         Assert.False(blocked.Succeeded);
         Assert.Contains("Finish the job", blocked.Error);
@@ -161,7 +181,7 @@ public class WorkFlowTests : ServiceTest
         Assert.Equal(Statuses.ReportStage.InProgress, report.Stage);
         Assert.Contains(await Fresh().Notifications.ToListAsync(), n => n.UserId == w.Leader.Id && n.Kind == NotificationKinds.WorkSentBack);
 
-        Assert.True((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         var oldPhoto = await work.SubmitAsync(orderId, w.Leader.Id);
         Assert.False(oldPhoto.Succeeded);                                   // the supervisor already saw that "after" photo
         await PhotosAsync(w, orderId, before: false);
@@ -184,7 +204,7 @@ public class WorkFlowTests : ServiceTest
         Assert.True((await check.SendBackAsync(orderId, w.Supervisor.Id, "First problem: edges.")).Succeeded);
         Assert.Equal(0, await Fresh().Escalations.CountAsync());
 
-        Assert.True((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         await PhotosAsync(w, orderId, before: false);
         Assert.True((await work.SubmitAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await check.SendBackAsync(orderId, w.Supervisor.Id, "Second problem: the hole is too shallow.")).Succeeded);

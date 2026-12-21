@@ -21,3 +21,6 @@ obj/
 App_Data/
 *.csproj.user
 .vs/
+
+# Holds the test password: stays on this computer
+README-QUICK-START.md

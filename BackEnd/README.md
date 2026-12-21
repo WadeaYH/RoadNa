@@ -2,7 +2,7 @@
 
 ## RoadNa.Web (ASP.NET Core MVC, .NET 10)
 
-The project serves every screen from Areas and shared layouts, loads its settings from `.env`, and has the whole database (46 tables and 7 views, EF Core on SQL Server). There is no real sign-in yet and the screens still show sample data.
+The project serves every screen from Areas and shared layouts, loads its settings from `.env`, and has the whole database (48 tables and 7 views, EF Core on SQL Server). There is no real sign-in yet and the screens still show sample data.
 
 The shape follows the TenderSystem project: one **Area per role**, each with `Controllers`, `Models` and `Views`; shared layouts and partials in `Views/Shared`; the assets in `wwwroot/css|js|lib|images|data|fonts`.
 
@@ -33,7 +33,7 @@ dotnet run --project BackEnd/RoadNa.Web --urls http://localhost:5180
 | `Models`, `ViewModels` | View models (empty so far; each page gets one when it gets real data). |
 | `Repositories` | One interface + EF class per table group (`IReportRepository`, `IWorkOrderRepository`, ...), a generic `IRepository<T>` for the simple tables, and `IUnitOfWork` (save once, or run several saves as one transaction). Only repositories touch the `DbContext`. |
 | `Services` | The business rules. `Auth` (sign-in, passkeys), `Reports` (create, review, assign, neighbour activity), `Work` (crew steps, supervisor check, escalation, deadlines, SLA dates), `Community` (proposals and votes), `Volunteers` (policy, ads, offers), `Finance`, `Figures` (SLA targets, dashboard), `Fleet` (vehicles, live positions), `Notifications`, `Ai` (AI client with keyword fallback, staff assistant), `Uploads` (photo storage), `Common` (`Result`, history). Controllers call a service and show its `Result`. Each service group is registered in its own `...Module`. |
-| `Data/Entities` | One class per table (46), matching [../DataBase](../DataBase/). |
+| `Data/Entities` | One class per table (48), matching [../DataBase](../DataBase/). |
 | `Data/Configurations` | How each entity maps to its table: snake_case names, CHECK lists, unique and filtered indexes, foreign keys. Found automatically. |
 | `Data/DbSets` | The `ApplicationDbContext` sets, one partial file per table group. |
 | `Data/Views` | Read-only rows for the SQL views (department money, work order due date, team status, volunteer places, report closed time). |

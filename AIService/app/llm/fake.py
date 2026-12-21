@@ -13,12 +13,13 @@ Reply = str | Callable[[str], str] | Exception
 
 class FakeLlmProvider:
     name = "fake"
+    model = "fake"
 
     def __init__(self, replies: dict[str, Reply] | None = None):
         self.replies = replies or {}
         self.calls: list[tuple[str, str, str]] = []   # (task, system, prompt): tests look at what was sent
 
-    async def complete(self, task: str, system: str, prompt: str, max_tokens: int = 600) -> str:
+    async def complete(self, task: str, system: str, prompt: str, max_tokens: int = 600, schema: dict | None = None) -> str:
         self.calls.append((task, system, prompt))
         reply = self.replies.get(task)
         if isinstance(reply, Exception):

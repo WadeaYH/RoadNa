@@ -124,9 +124,9 @@ public class BoardServiceTests : ServiceTest
     {
         var (_, orderId) = await AssignedJobAsync(w);
         var work = Get<IWorkOrderService>();
-        Assert.True((await work.OnMyWayAsync(orderId, w.Member.Id)).Succeeded);
-        Assert.True((await work.ArrivedAsync(orderId, w.Member.Id)).Succeeded);
-        Assert.True((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
         Assert.True((await work.AddNoteAsync(orderId, w.Member.Id, "Cones placed.")).Succeeded);
         Clock.Advance(TimeSpan.FromHours(1));
@@ -237,7 +237,7 @@ public class BoardServiceTests : ServiceTest
         Assert.False(detail.After.Single().IsNew);                          // the photo the supervisor already saw
 
         Clock.Advance(TimeSpan.FromMinutes(10));
-        Assert.True((await Get<IWorkOrderService>().StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await Get<IWorkOrderService>().StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await Get<IWorkOrderService>().AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.After, "/uploads/after2.jpg")).Succeeded);
         detail = (await tasks.GetTaskAsync(orderId, w.Member.Id, allCrews: false))!;
         Assert.Equal(["/uploads/after.jpg", "/uploads/after2.jpg"], detail.After.Select(p => p.Url));

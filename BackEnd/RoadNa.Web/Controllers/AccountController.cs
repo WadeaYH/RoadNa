@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure.Options;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.ViewModels.Account;
 
@@ -16,7 +18,8 @@ public class AccountController(
     IPasskeyService passkeys,
     UserManager<AppUser> users,
     ICurrentUser current,
-    IWebHostEnvironment env) : Controller
+    IWebHostEnvironment env,
+    IOptions<SmtpOptions> smtp) : Controller
 {
     // ---- Log in ---------------------------------------------------------------------------------------
 
@@ -101,7 +104,9 @@ public class AccountController(
         var link = await auth.SendPasswordResetAsync(model.Email);
         // The same screen whether or not the email exists, so nobody can use it to find out who has an account.
         TempData["ResetEmail"] = model.Email;
-        if (env.IsDevelopment()) TempData["DevLink"] = link;
+        // Shown only when no email can arrive: SMTP is off, or it is a seeded .test account.
+        if (env.IsDevelopment() && (!smtp.Value.Enabled || model.Email.Trim().EndsWith(".test", StringComparison.OrdinalIgnoreCase)))
+            TempData["DevLink"] = link;
         return RedirectToAction(nameof(CheckEmail));
     }
 

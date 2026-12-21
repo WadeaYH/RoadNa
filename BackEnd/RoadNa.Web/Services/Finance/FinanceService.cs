@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 
@@ -67,7 +68,7 @@ public sealed class FinanceService(
         if (order is null || person is null || team is null || report is null) return Result.Fail("Job not found.");
 
         // The crew's supervisor writes the cost down; the city manager may too.
-        var allowed = team.SupervisorId == personId || (person.Role == Statuses.AppUserRole.Manager && person.MunicipalityId == report.MunicipalityId);
+        var allowed = team.SupervisorId == personId || CityManagers.Manages(person, report.MunicipalityId);
         if (!allowed) return Result.Fail("Only the supervisor of the crew or the city manager can record a cost.");
         if (!Statuses.WorkCostKind.All.Contains(kind)) return Result.Fail("A cost is labour, materials or equipment.");
         if (amount <= 0 || amount > MaxAmount) return Result.Fail("The amount must be more than 0.");
@@ -160,7 +161,7 @@ public sealed class FinanceService(
         var manager = await users.FindAsync(managerId);
         var department = await departments.FindAsync(departmentId);
         if (department is null) return (null, "Department not found.");
-        if (manager is not { Role: Statuses.AppUserRole.Manager } || manager.MunicipalityId != department.MunicipalityId) return (null, "Only the manager of this city can change its money.");
+        if (!CityManagers.Manages(manager, department.MunicipalityId)) return (null, "Only the manager of this city can change its money.");
         return (department, "");
     }
 }

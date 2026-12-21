@@ -16,10 +16,21 @@ public sealed record ProfileView(string FullName, string Email, string Phone, in
     public string FirstName => FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? FullName;
 }
 
+/// <summary>What a staff or crew member's own profile shows: who they are, where they work, and how they sign in.
+/// <see cref="JobTitle"/> is their main job (their trade), set by the super admin on the accounts screen.</summary>
+public sealed record StaffProfileView(string FullName, string Email, string Phone, string Role, string RoleLabel, string? JobTitle, string Line, int Passkeys)
+{
+    public string Initials => CrewText.Initials(FullName);
+}
+
 /// <summary>A person's own account: details, home area, privacy switches and password. The email is the login, so it is shown but not changed here.</summary>
 public interface IProfileService
 {
     Task<ProfileView?> GetAsync(int userId);
+    /// <summary>A staff or crew account (not a resident).</summary>
+    Task<StaffProfileView?> GetStaffAsync(int userId);
+    /// <summary>Name and phone of a staff or crew account; the email is the login and the job title is set by the super admin.</summary>
+    Task<Result> UpdateStaffDetailsAsync(int userId, string fullName, string? phone);
     Task<Result> UpdateDetailsAsync(int userId, string fullName, string? phone, int? homeAreaId);
     Task<Result> SetPrivacyAsync(int userId, bool showFirstName, bool allowContact);
     Task<Result> ChangePasswordAsync(int userId, string currentPassword, string newPassword);
@@ -31,6 +42,10 @@ public sealed class ProfileService(
     IRepository<UserSetting> settings,
     IRepository<Report> reports,
     IAreaRepository areas,
+    ITeamRepository teams,
+    IRepository<StaffMember> staffMembers,
+    IRepository<Department> departments,
+    IRepository<Municipality> municipalities,
     IUnitOfWork unitOfWork) : IProfileService
 {
     public async Task<ProfileView?> GetAsync(int userId)
@@ -42,6 +57,30 @@ public sealed class ProfileService(
         return new ProfileView(user.FullName, user.Email ?? "", user.PhoneNumber ?? "", user.HomeAreaId, cityAreas.FirstOrDefault(a => a.Id == user.HomeAreaId)?.Name,
             user.CreatedAt, await reports.CountAsync(r => r.ReporterId == userId), await reports.CountAsync(r => r.ReporterId == userId && r.Stage == Statuses.ReportStage.Closed),
             setting?.ShowFirstName ?? true, setting?.AllowContact ?? true, cityAreas.Select(a => new AreaOption(a.Id, a.Name)).OrderBy(a => a.Name).ToList());
+    }
+
+    public async Task<StaffProfileView?> GetStaffAsync(int userId)
+    {
+        var user = await users.FindAsync(userId);
+        if (user is null || user.Role == Statuses.AppUserRole.Resident) return null;
+        var staff = await staffMembers.FindAsync(userId);
+        var team = await teams.FindForMemberAsync(userId);
+        var departmentId = staff?.DepartmentId ?? team?.DepartmentId;
+        var department = departmentId is int d ? await departments.FindAsync(d) : null;
+        var cityId = user.MunicipalityId ?? department?.MunicipalityId;
+        var city = cityId is int c ? (await municipalities.FindAsync(c))?.Name : null;
+        // "Irbid, Roads Crew 4, Roads Department": the city, the crew and the department, whichever the person has.
+        var line = string.Join(", ", new[] { city ?? (user.Role == Statuses.AppUserRole.Admin ? "All cities" : null), team?.Name, department?.Name }.Where(p => !string.IsNullOrEmpty(p)));
+        var passkeys = (await userManager.GetPasskeysAsync(user)).Count;
+        var role = team?.LeaderId == userId ? Statuses.AppUserRole.TeamLeader : user.Role;
+        return new StaffProfileView(user.FullName, user.Email ?? "", user.PhoneNumber ?? "", role, CrewText.Role(role), CrewText.JobTitle(staff?.JobTitle), line, passkeys);
+    }
+
+    public async Task<Result> UpdateStaffDetailsAsync(int userId, string fullName, string? phone)
+    {
+        var user = await users.FindAsync(userId);
+        if (user is null || user.Role == Statuses.AppUserRole.Resident) return Result.Fail("Account not found.");
+        return await UpdateDetailsAsync(userId, fullName, phone, user.HomeAreaId);
     }
 
     public async Task<Result> UpdateDetailsAsync(int userId, string fullName, string? phone, int? homeAreaId)

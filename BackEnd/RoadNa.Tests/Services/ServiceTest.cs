@@ -40,6 +40,7 @@ public abstract class ServiceTest : RepositoryTest
         new ServiceModule().Register(services, configuration);
         services.AddSingleton<TimeProvider>(Clock);        // the last registration wins
         services.AddSingleton<RoadNa.Web.Services.Ai.IAiClient>(Ai); // never call a real AI service from a test
+        services.AddSingleton<RoadNa.Web.Services.Auth.ICurrentUser>(new FakeCurrentUser()); // nobody signed in unless a test says so (AddMoreServices)
         AddMoreServices(services);
         return services.BuildServiceProvider();
     }
@@ -104,9 +105,9 @@ public abstract class ServiceTest : RepositoryTest
     protected async Task SubmitJobAsync(World w, int orderId, double hoursOnSite = 2)
     {
         var work = Get<IWorkOrderService>();
-        Assert.True((await work.OnMyWayAsync(orderId, w.Member.Id)).Succeeded);
-        Assert.True((await work.ArrivedAsync(orderId, w.Member.Id)).Succeeded);
-        Assert.True((await work.StartWorkAsync(orderId, w.Member.Id)).Succeeded);
+        Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
         Clock.Advance(TimeSpan.FromHours(hoursOnSite));
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.After, "/uploads/after.jpg")).Succeeded);

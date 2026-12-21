@@ -1,7 +1,4 @@
 @using System.Globalization
-@using RoadNa.Web.Areas.Team.ViewModels
-@using RoadNa.Web.Infrastructure
-@using RoadNa.Web.Services.Work
 @model TaskPage
 @{
     var d = Model.Detail;
@@ -9,13 +6,12 @@
     var r = d.Report;
     var now = Model.Now;
     var status = o.Status;
-    var lat = r.Lat.ToString(CultureInfo.InvariantCulture);
-    var lng = r.Lng.ToString(CultureInfo.InvariantCulture);
     var place = PlaceText.Of(r.Address, d.AreaName);
-    ViewData["ThemeColor"] = "#f4f9f8";
-    ViewData["Title"] = $"{r.Title} | RoadNa JO Field Team";
-    ViewData["Description"] = "Field team task: directions, photos, notes and submitting the finished work for the supervisor's check.";
-    ViewData["BodyClass"] = "page-team";
+    ViewData["Title"] = $"{r.Title} | RoadNa JO Field Crew";
+    ViewData["Description"] = "Field crew job: the next step, directions, photos, notes and submitting the finished work for the supervisor's check.";
+    ViewData["CrewTab"] = "tasks";
+
+    // Where the job is: five steps, with the same step in words (never colour alone).
     var stepAt = status switch
     {
         Statuses.WorkOrderStatus.Assigned => 0,
@@ -28,238 +24,297 @@
     };
     var steps = new[] { "Received", "On the way", "On site", "Working", "Checked" };
     var reworked = d.LastSendBack is not null;
+    var approved = status == Statuses.WorkOrderStatus.Approved;
+    var rework = status == Statuses.WorkOrderStatus.SentBack || (reworked && stepAt == 3);
+    string StepName(int i) => i == 3 && rework ? "Rework" : steps[i];
+
+    // What the crew may do now.
+    var open = status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
     var onSite = status is Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
     var canAddBefore = Model.CanAct && onSite;
     var canAddAfter = Model.CanAct && status is Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
     var hasNewAfter = d.After.Any(p => p.IsNew);
+    var afterWord = reworked ? "New after photo" : "After photo";
     var checks = new (bool Ok, string Text)[]
     {
-        (d.Before.Count > 0, "At least one before photo"),
-        (hasNewAfter, reworked ? "A new after photo of the rework" : "At least one after photo"),
-        (status == Statuses.WorkOrderStatus.InProgress, "Work has started"),
+        (d.Before.Count > 0, "Before photo"),
+        (status == Statuses.WorkOrderStatus.InProgress, "Work started"),
+        (hasNewAfter, afterWord),
     };
-    string why =
-        status is Statuses.WorkOrderStatus.Checking or Statuses.WorkOrderStatus.Approved ? "Already submitted."
-        : !Model.IsLeader ? "Only the team leader can submit the finished work."
-        : reworked && !hasNewAfter ? "Add a new after photo of the rework before resubmitting."
-        : checks.Any(c => !c.Ok) ? "Complete the items above to submit." : "";
-    string Prio(string p) => char.ToUpper(p[0]) + p[1..];
+    var doneCount = checks.Count(c => c.Ok);
+    var allChecked = doneCount == checks.Length;
+    var submitWhy = allChecked ? "" : !hasNewAfter
+        ? (reworked ? "Add a new after photo first. The old one stays in the history." : $"Add an after photo first. {doneCount} of {checks.Length} items done.")
+        : $"Finish the list first. {doneCount} of {checks.Length} items done.";
+    var leader = d.LeaderFirstName;
+    var dueText = approved ? $"Approved {TimeAgo.Since(d.ApprovedAt ?? o.CreatedAt, now)}"
+        : status == Statuses.WorkOrderStatus.Checking ? $"Sent {TimeAgo.Since(d.SubmittedAt ?? o.CreatedAt, now)}"
+        : $"Due {AmmanTime.Label(o.DueAt, now)}";
+    var late = open && o.DueAt < now;
+    string When(DateTime at) => TaskCardModel.Cap(AmmanTime.Label(at, now));
+    var lat = r.Lat.ToString(CultureInfo.InvariantCulture);
+    var lng = r.Lng.ToString(CultureInfo.InvariantCulture);
 }
 @section Styles {
-    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
-    <link rel="stylesheet" href="/css/map.css">
-    <link rel="stylesheet" href="/css/team.css">
-    <link rel="stylesheet" href="/css/team/task.css">
+  <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/map.css">
 }
 @section Scripts {
-    <script src="/lib/leaflet/leaflet.js" defer></script>
-    <script src="/js/map.js" defer></script>
-    <script src="/js/team/task.js" defer></script>
+  <script src="/lib/leaflet/leaflet.js" defer></script>
+  <script src="/js/map.js" defer></script>
+  <script src="/js/crew/crew.js" defer></script>
+  <script src="/js/team/task.js" defer></script>
 }
 
-  <header class="team-bar">
-    <a class="brand team-bar__brand" href="/team/tasks" id="home-link" aria-label="RoadNa JO field team, my tasks">
-      <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
-      <span class="console-badge">Field team</span>
-    </a>
-    <span class="team-bar__spacer"></span>
-    <span class="team-role"><span>@d.TeamName · @(Model.CanAct ? (Model.IsLeader ? "team leader" : "team member") : "view only")</span></span>
-    <a class="icon-btn" href="/account/logout" aria-label="Log out"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-logout"/></svg></a>
-  </header>
+<a class="btn btn--quiet back-link" href="/team/tasks"><svg class="icon icon--flip" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-arrow-back"/></svg>My tasks</a>
 
-  <main class="team-main" id="main" data-order-id="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place" data-can-act="@(Model.CanAct ? "true" : "false")">
-    @Html.AntiForgeryToken()
-    <a class="back-link" id="back-link" href="/team/tasks"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-arrow-back"/></svg>My tasks</a>
+<header class="task-head">
+  <p class="task-head__codes"><bdi class="ltr" dir="ltr">@o.Code</bdi> · <bdi class="ltr" dir="ltr">@r.Reference</bdi></p>
+  <h1 class="task-head__title">@r.Title</h1>
+  <div class="row"><span class="prio prio--@r.Priority">@CrewText.Priority(r.Priority)</span><span class="chip chip--@CrewText.Chip(status)">@CrewText.Status(status)</span></div>
+  <p class="meta"><span class="meta__item">@Ui.Icon("i-place", 18)@place</span><span class="meta__item due@(late ? " due--late" : "")">@Ui.Icon("i-schedule", 18)@dueText</span></p>
+</header>
 
-    <header class="task-head">
-      <p class="eyebrow"><span id="t-id">@o.Code</span> · Report <span id="t-report">@r.Reference</span></p>
-      <h1 id="t-title">@r.Title</h1>
-      <p class="task-head__meta"><span class="priority priority--@r.Priority" id="t-priority">@Prio(r.Priority) priority</span><span class="chip chip--@WorkStatusText.Tone(status)" id="t-status">@WorkStatusText.Label(status)</span><span class="task-head__due"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg><span id="t-due">@(status == Statuses.WorkOrderStatus.Approved ? $"Approved {TimeAgo.Since(d.ApprovedAt ?? o.CreatedAt, now)}" : status == Statuses.WorkOrderStatus.Checking ? $"Sent {TimeAgo.Since(d.SubmittedAt ?? o.CreatedAt, now)}" : $"Due {AmmanTime.Label(o.DueAt, now)}")</span></span></p>
-    </header>
+<div class="steps">
+  <ol class="steps__bar" aria-labelledby="steps-text">
+    @for (var i = 0; i < steps.Length; i++)
+    {
+        var done = i < stepAt || approved;
+        var current = i == stepAt && !approved;
+        <li class="step @(done ? "step--done" : current ? "step--current" : "step--todo")@(current && rework ? " step--rework" : "")" aria-current="@(current ? "step" : null)"><span class="step__line"></span><span class="step__label">@StepName(i)</span></li>
+    }
+  </ol>
+  <p class="steps__text" id="steps-text">@if (approved) {<text>All @steps.Length steps done · <strong>Checked</strong></text>} else {<text>Step @(stepAt + 1) of @steps.Length · <strong>@StepName(stepAt)</strong></text>}</p>
+</div>
 
-    <ol class="task-steps" id="t-steps" aria-label="Task progress">
-      @for (var i = 0; i < steps.Length; i++)
-      {
-          var done = i < stepAt || status == Statuses.WorkOrderStatus.Approved;
-          var current = i == stepAt && status != Statuses.WorkOrderStatus.Approved;
-          <li class="@(done ? "is-done" : current ? "is-current" : null)">@(i == 3 && (status == Statuses.WorkOrderStatus.SentBack || reworked) ? "Rework" : steps[i])</li>
-      }
-    </ol>
-
-    @{
-        var blocked = status == Statuses.WorkOrderStatus.Arrived && d.Before.Count == 0;
-    }
-    @if (!Model.CanAct)
+<div class="task-layout" id="task" data-order="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place" data-can-act="@(Model.CanAct ? "true" : "false")">
+  <div class="task-layout__work">
+    @if (reworked && !approved && status != Statuses.WorkOrderStatus.Checking)
     {
-        <section class="task-action task-action--wait" id="t-action"><p><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg> View only. The crew of this job does the work; your role can look.</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.Assigned)
-    {
-        <section class="task-action is-sticky" id="t-action" aria-live="polite"><button class="btn btn--primary btn--lg btn--block" type="button" data-do="on-my-way"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-navigation"/></svg>On my way</button><p>Tap when the team leaves for the site.</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.OnWay)
-    {
-        <section class="task-action is-sticky" id="t-action" aria-live="polite"><button class="btn btn--primary btn--lg btn--block" type="button" data-do="arrived"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-location-on"/></svg>I've arrived</button><p>Tap when you reach the location. Then take a before photo.</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.Arrived)
-    {
-        <section class="task-action@(blocked ? "" : " is-sticky")" id="t-action" aria-live="polite">
-          @if (blocked) {<label class="btn btn--outline btn--lg btn--block"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-photo-camera"/></svg>Take the before photo<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="before"></label>}
-          <button class="btn @(blocked ? "btn--ghost" : "btn--primary") btn--lg btn--block" type="button" data-do="start" aria-disabled="@(blocked ? "true" : "false")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-construction"/></svg>Start work</button>
-          <p>Take at least one before photo first, so the supervisor can compare.</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.SentBack)
-    {
-        <section class="task-action is-sticky" id="t-action" aria-live="polite"><button class="btn btn--primary btn--lg btn--block" type="button" data-do="start"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-construction"/></svg>Start rework</button><p>Read the supervisor's reason, then fix the remaining problem.</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.InProgress)
-    {
-        <section class="task-action" id="t-action" aria-live="polite"><p><strong>Work in progress.</strong> Add after photos and notes below. @(Model.IsLeader ? "When it is done, submit it for the supervisor's check." : "The team leader submits the finished work.")</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.Returned)
-    {
-        <section class="task-action task-action--wait" id="t-action"><p><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg> Returned to the reviewer: @d.ReturnedReason. It leaves your list until it is given to a team again.</p></section>
-    }
-    else if (status == Statuses.WorkOrderStatus.Checking)
-    {
-        <section class="task-action task-action--wait" id="t-action"><p><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg> Sent to @(d.SupervisorName ?? "the supervisor") for checking. You will see the result here.</p></section>
-    }
-    else
-    {
-        <section class="task-action task-action--done" id="t-action"><p><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg> Approved by the supervisor. The report is closed and the resident sees &ldquo;Fixed&rdquo;.</p></section>
-    }
-    @if (Model.CanAct && Model.IsLeader && status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack)
-    {
-        <div class="cant" id="cant-wrap"><button class="btn btn--ghost btn--sm" type="button" id="cant-btn">Can’t finish this job?</button></div>
-    }
-
-    @if (reworked && status != Statuses.WorkOrderStatus.Approved)
-    {
-        <section class="panel sent-back" id="t-sentback" aria-labelledby="sb-title">
-          <div class="panel__body">
-            <h2 class="sent-back__title" id="sb-title"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg>Sent back by <span id="sb-by">@d.LastSendBack!.By, @TimeAgo.Since(d.LastSendBack.At, now)</span></h2>
-            <p class="sent-back__reason" id="sb-reason">@d.LastSendBack.Reason</p>
-            @if (!string.IsNullOrWhiteSpace(d.LastSendBack.Reassessment))
+        var back = d.LastSendBack!;
+        <section class="alert alert--sent-back o-reason" aria-labelledby="reason-h">
+          @Ui.Icon("i-alert", 22)
+          <div class="alert__body">
+            <p class="alert__label" id="reason-h">Sent back by @back.By, @AmmanTime.Label(back.At, now)</p>
+            <p class="alert__quote">&ldquo;@back.Reason&rdquo;</p>
+            @if (!string.IsNullOrWhiteSpace(back.Reassessment))
             {
-                <div class="ai-box">
-                  <p class="ai-box__label"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>Reassessment · suggestion</p>
-                  <p id="sb-work">@d.LastSendBack.Reassessment</p>
-                </div>
+                <div class="reassess"><p class="reassess__label">Reassessment, a suggestion</p><p>@back.Reassessment</p><p class="card__sub">The supervisor’s reason comes first.</p></div>
             }
           </div>
         </section>
     }
 
-    <section class="panel" aria-labelledby="loc-title">
-      <header class="panel__head"><h2 class="panel__title" id="loc-title">Location</h2></header>
-      <div class="panel__body task-location">
-        <div class="minimap"><div class="rn-map" id="t-map"></div></div>
-        <p class="task-location__place"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-location-on"/></svg><span id="t-place">@place</span></p>
-        <div class="task-location__actions">
-          <a class="btn btn--primary" id="directions-btn" href="https://www.google.com/maps/dir/?api=1&amp;destination=@lat,@lng&amp;travelmode=driving" target="_blank" rel="noopener"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-navigation"/></svg>Get directions</a>
-          <button class="btn btn--outline" id="copy-place" type="button">Copy address</button>
-        </div>
-        <p class="task-location__hint">Opens your maps app with turn-by-turn directions. It needs a connection.</p>
-      </div>
+    <section class="card action-card o-action@(approved ? " action-card--done" : open ? "" : " action-card--wait")" aria-labelledby="act-h">
+      <h2 class="card__title" id="act-h">@(open ? "Next step" : approved ? "Done" : "Where it is")</h2>
+      @if (!Model.CanAct)
+      {
+          if (open)
+          {
+              <button class="btn btn--main" type="button" aria-disabled="true" aria-describedby="act-why">@Ui.Icon("i-lock", 20)@(status switch { Statuses.WorkOrderStatus.Assigned => "On my way", Statuses.WorkOrderStatus.OnWay => "I've arrived", Statuses.WorkOrderStatus.Arrived => "Start work", Statuses.WorkOrderStatus.SentBack => "Start rework", _ => "Submit for the supervisor’s check" })</button>
+              <p class="btn-reason" id="act-why">@Ui.Icon("i-lock", 16)<span>View only. Crew actions are turned off.</span></p>
+          }
+          else
+          {
+              <p class="action-card__hint">View only. @(approved ? "The supervisor approved this job." : status == Statuses.WorkOrderStatus.Checking ? $"It is waiting for {d.SupervisorName ?? "the supervisor"}'s check." : "It was returned to the reviewer.")</p>
+          }
+      }
+      else if (!Model.IsLeader && status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.SentBack)
+      {
+          @* The leader moves the job from step to step; a member adds photos and notes. *@
+          <div class="member-note">@Ui.Icon("i-info", 20)<p>@(status switch
+          {
+              Statuses.WorkOrderStatus.Assigned => $"{leader} taps On my way when the crew leaves.",
+              Statuses.WorkOrderStatus.OnWay => $"{leader} taps I've arrived when the crew reaches the place.",
+              Statuses.WorkOrderStatus.Arrived => d.Before.Count == 0 ? $"Take the before photo. Then {leader} starts the work." : $"The before photo is in. {leader} starts the work.",
+              _ => $"Read the supervisor’s reason. {leader} starts the rework.",
+          })</p></div>
+          if (status == Statuses.WorkOrderStatus.Arrived && d.Before.Count == 0)
+          {
+              <label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Take the before photo<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="before"></label>
+          }
+      }
+      else if (status == Statuses.WorkOrderStatus.Assigned)
+      {
+          <button class="btn btn--main" type="button" data-do="on-my-way" data-order="@o.Id">@Ui.Icon("i-truck", 22)On my way</button>
+          <p class="action-card__hint">Tap when the crew leaves for the site.</p>
+      }
+      else if (status == Statuses.WorkOrderStatus.OnWay)
+      {
+          <button class="btn btn--main" type="button" data-do="arrived" data-order="@o.Id">@Ui.Icon("i-location-on", 22)I've arrived</button>
+          <p class="action-card__hint">Tap when you reach the place. Then take the before photo.</p>
+      }
+      else if (status == Statuses.WorkOrderStatus.Arrived)
+      {
+          if (d.Before.Count == 0)
+          {
+              <label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Take the before photo<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="before"></label>
+              <div><button class="btn btn--secondary" type="button" data-do="start" data-order="@o.Id" aria-disabled="true" aria-describedby="start-why">@Ui.Icon("i-construction", 20)Start work</button>
+              <p class="btn-reason" id="start-why">@Ui.Icon("i-info", 16)<span>Take the before photo first, so the supervisor can compare.</span></p></div>
+          }
+          else
+          {
+              <button class="btn btn--main" type="button" data-do="start" data-order="@o.Id">@Ui.Icon("i-construction", 22)Start work</button>
+              <p class="action-card__hint">The before photo is in. Start when the crew begins the repair.</p>
+          }
+      }
+      else if (status == Statuses.WorkOrderStatus.SentBack)
+      {
+          <button class="btn btn--main" type="button" data-do="start" data-order="@o.Id">@Ui.Icon("i-construction", 22)Start rework</button>
+          <p class="action-card__hint">Read the supervisor’s reason, then fix what is left and take a new after photo.</p>
+      }
+      else if (status == Statuses.WorkOrderStatus.InProgress && Model.IsLeader)
+      {
+          if (allChecked)
+          {
+              <button class="btn btn--main" type="button" data-do="submit" data-order="@o.Id">@Ui.Icon("i-send", 22)Submit for the supervisor’s check</button>
+              <p class="action-card__hint">@(d.SupervisorName ?? "The supervisor") compares the before and after photos.</p>
+          }
+          else
+          {
+              if (!hasNewAfter) {<label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Add @(reworked ? "a new after photo" : "after photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="after"></label>}
+              <div><button class="btn btn--secondary" type="button" data-do="submit" data-order="@o.Id" aria-disabled="true" aria-describedby="submit-why">@Ui.Icon("i-send", 20)Submit for the supervisor’s check</button>
+              <p class="btn-reason" id="submit-why">@Ui.Icon("i-info", 16)<span>@submitWhy</span></p></div>
+          }
+      }
+      else if (status == Statuses.WorkOrderStatus.InProgress)
+      {
+          <div class="member-note">@Ui.Icon("i-info", 20)<p>Only the team leader submits work for the check. You add photos and notes, then tell @leader the job is ready.</p></div>
+          if (allChecked)
+          {
+              <button class="btn btn--main" type="button" id="ready-btn" data-leader="@leader">@Ui.Icon("i-send", 22)Tell @leader it’s ready</button>
+              <p class="action-card__hint">@leader sees it as a team note, next to your photos.</p>
+          }
+          else if (!hasNewAfter)
+          {
+              <label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Add @(reworked ? "a new after photo" : "after photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="after"></label>
+              <p class="action-card__hint">When the after photo is in, tell @leader it’s ready.</p>
+          }
+      }
+      else if (status == Statuses.WorkOrderStatus.Checking)
+      {
+          <p>Sent to @(d.SupervisorName ?? "the supervisor") for checking. You will see the result here.</p>
+      }
+      else if (status == Statuses.WorkOrderStatus.Returned)
+      {
+          <p>Returned to the reviewer: @d.ReturnedReason. It leaves your list until it is given to a crew again.</p>
+      }
+      else
+      {
+          <p>Approved by the supervisor. The report is closed and the resident sees &ldquo;Fixed&rdquo;.</p>
+      }
+      @if (Model.CanAct && Model.IsLeader && open)
+      {
+          <button class="btn btn--quiet" type="button" id="cant-btn">Can’t finish this job?</button>
+      }
     </section>
 
-    <section class="panel" aria-labelledby="report-title">
-      <header class="panel__head"><h2 class="panel__title" id="report-title">The resident's report</h2><span class="panel__sub" id="t-received">Received @AmmanTime.Label(r.CreatedAt, now)</span></header>
-      <div class="panel__body task-report">
-        @if (d.ReportPhotos.Count > 0) {<img id="t-citizen-photo" src="@d.ReportPhotos[0]" alt="Photo sent by the resident" width="320" height="200">}
-        <div><p id="t-citizen-text">&ldquo;@r.Description&rdquo;</p><p class="task-report__who"><svg class="icon" width="13" height="13" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg>Reported by a resident. Their contact details stay private.</p></div>
-      </div>
-    </section>
-
-    <section class="panel" aria-labelledby="photos-title">
-      <header class="panel__head"><div><h2 class="panel__title" id="photos-title">Photos</h2><p class="panel__sub">Take a before photo on arrival and an after photo from the same spot.</p></div></header>
-      <div class="panel__body evidence">
-        <div class="evidence__col" data-kind="before">
-          <h3>Before</h3>
-          <ul class="photos" id="before-list">
-            @foreach (var p in d.Before) {<li class="photo"><img src="@p.Url" alt="Before photo by @p.By" width="320" height="200"><span>@p.By · @AmmanTime.Clock(p.At)</span></li>}
-          </ul>
-          <div class="evidence__add@(canAddBefore ? "" : " is-locked")">
-            <label class="btn btn--outline btn--sm"><input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="before"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-photo-camera"/></svg>Add before photo</label>
-          </div>
-          <p class="evidence__hint" id="before-hint">@(canAddBefore ? "Photos stay in the record once they are added." : status is Statuses.WorkOrderStatus.Checking or Statuses.WorkOrderStatus.Approved ? "Locked after submission." : "Available when you arrive on site.")</p>
+    <section class="card o-photos" aria-labelledby="ph-h">
+      <div class="card__head"><div><h2 class="card__title" id="ph-h">Photos</h2><p class="card__sub">A before photo on arrival, an after photo from the same spot.</p></div></div>
+      <div class="photos">
+        <div class="photos__group">
+          <h3 class="section-title">Before</h3>
+          @foreach (var p in d.Before) {<div class="photo"><img src="@p.Url" alt="Before photo by @p.By" width="400" height="300" loading="lazy"></div><p class="photo__by">@p.By, @AmmanTime.Label(p.At, now)</p>}
+          @if (canAddBefore) {<label class="photo-add@(d.Before.Count > 0 ? " photo-add--small" : "")">@Ui.Icon("i-photo-camera", 24)@(d.Before.Count > 0 ? "Add another before photo" : "Take the before photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="before"></label>}
+          else if (d.Before.Count == 0) {<p class="photo-hint">@(open ? "Available when you arrive on site." : "No before photo.")</p>}
         </div>
-        <div class="evidence__col" data-kind="after">
-          <h3>After</h3>
-          <ul class="photos" id="after-list">
-            @foreach (var p in d.After) {<li class="photo"><img src="@p.Url" alt="After photo by @p.By" width="320" height="200"><span>@p.By · @AmmanTime.Clock(p.At)@(p.IsNew ? "" : " · before the send-back")</span></li>}
-          </ul>
-          <div class="evidence__add@(canAddAfter ? "" : " is-locked")">
-            <label class="btn btn--outline btn--sm"><input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="after"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-photo-camera"/></svg>Add after photo</label>
-          </div>
-          <p class="evidence__hint" id="after-hint">@(canAddAfter ? "Photos stay in the record once they are added." : status is Statuses.WorkOrderStatus.Checking or Statuses.WorkOrderStatus.Approved ? "Locked after submission." : "Available once work has started.")</p>
+        <div class="photos__group">
+          <h3 class="section-title">After</h3>
+          @foreach (var p in d.After) {<div class="photo"><img src="@p.Url" alt="After photo by @p.By" width="400" height="300" loading="lazy"></div><p class="photo__by">@p.By, @AmmanTime.Label(p.At, now)@if (!p.IsNew) {<span class="photo__old">Before the send-back</span>}</p>}
+          @if (canAddAfter) {<label class="photo-add@(d.After.Count > 0 ? " photo-add--small" : "")">@Ui.Icon("i-photo-camera", 24)@(reworked && !hasNewAfter ? "Add a new after photo" : d.After.Count > 0 ? "Add another after photo" : "Add after photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="after"></label>}
+          else if (d.After.Count == 0) {<p class="photo-hint">@(open ? "Available once work has started." : "No after photo.")</p>}
         </div>
       </div>
+      @if (!open && (d.Before.Count > 0 || d.After.Count > 0)) {<p class="photo-hint mt-10">Photos are locked once the work is sent for checking.</p>}
     </section>
 
-    <section class="panel" aria-labelledby="notes-title">
-      <header class="panel__head"><h2 class="panel__title" id="notes-title">Team notes</h2><span class="panel__sub">Only your team and the supervisor see these.</span></header>
-      <div class="panel__body">
-        <ul class="notes" id="notes">
-          @foreach (var n in d.Notes) {<li>@n.Text<small>@n.By · @AmmanTime.Clock(n.At)</small></li>}
-        </ul>
+    <section class="card o-notes" aria-labelledby="nt-h">
+      <div class="card__head"><div><h2 class="card__title" id="nt-h">Team notes</h2><p class="card__sub">Only your crew and the supervisor see these.</p></div></div>
+      <div class="stack">
+        @if (d.Notes.Count > 0) {<div class="notes-list">@foreach (var n in d.Notes) {<div class="note"><p>@n.Text</p><p class="note__by">@n.By, @AmmanTime.Label(n.At, now)</p></div>}</div>}
+        else if (!(Model.CanAct && onSite)) {<p class="card__sub">No notes yet.</p>}
         @if (Model.CanAct && onSite)
         {
+            <div class="quick-chips" role="group" aria-label="Quick notes. Tap one to add it to your note.">
+              <button class="quick-chip" type="button" data-quick="Cones placed.">Cones placed</button>
+              <button class="quick-chip" type="button" data-quick="Area made safe.">Area made safe</button>
+              <button class="quick-chip" type="button" data-quick="Extra material needed.">Extra material needed</button>
+              <button class="quick-chip" type="button" data-quick="Need a second team.">Need a second team</button>
+              <button class="quick-chip" type="button" data-quick="Road reopened.">Road reopened</button>
+              <button class="quick-chip" type="button" data-quick="Work finished and site cleaned.">Work finished</button>
+            </div>
             <form class="note-form" id="note-form">
-              <div class="quick-notes" role="group" aria-label="Quick notes. Tap to add to your note.">
-                <button type="button" class="chip-btn" data-quick="Cones placed.">Cones placed</button>
-                <button type="button" class="chip-btn" data-quick="Area made safe.">Area made safe</button>
-                <button type="button" class="chip-btn" data-quick="Extra material needed.">Extra material needed</button>
-                <button type="button" class="chip-btn" data-quick="Need a second team.">Need a second team</button>
-                <button type="button" class="chip-btn" data-quick="Road reopened.">Road reopened</button>
-                <button type="button" class="chip-btn" data-quick="Work finished and site cleaned.">Work finished</button>
-              </div>
-              <label class="sr-only" for="note-text">Add a note</label>
-              <textarea class="textarea" id="note-text" name="note" rows="2" maxlength="500" placeholder="What did you find or do on site? Tap a quick note above, or use the microphone on your keyboard." enterkeyhint="done" autocapitalize="sentences"></textarea>
-              <button class="btn btn--outline btn--sm" type="submit"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-edit"/></svg>Add note</button>
+              <label class="sr-only" for="note-text">What did you find or do on site?</label>
+              <input class="input" id="note-text" name="note" maxlength="500" placeholder="What did you find or do on site?" enterkeyhint="send" autocapitalize="sentences" autocomplete="off">
+              <button class="btn btn--secondary" type="submit">@Ui.Icon("i-edit", 20)Add note</button>
             </form>
         }
       </div>
     </section>
 
-    @if (Model.CanAct && status != Statuses.WorkOrderStatus.Approved)
+    @if (Model.CanAct && open)
     {
-        <section class="panel submit-panel" aria-labelledby="submit-title">
-          <div class="panel__body">
-            <h2 class="panel__title" id="submit-title">Finish the job</h2>
-            <ul class="submit-checks" id="submit-checks">
-              @foreach (var c in checks) {<li class="@(c.Ok ? "is-ok" : null)">@c.Text</li>}
-            </ul>
-            <button class="btn btn--primary btn--block" type="button" id="submit-btn" aria-disabled="@(why.Length > 0 ? "true" : "false")"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-send"/></svg>Submit for the supervisor's check</button>
-            <p class="submit-panel__why" id="submit-why">@why</p>
-          </div>
+        <section class="card o-finish" aria-labelledby="fi-h">
+          <div class="card__head"><h2 class="card__title" id="fi-h">Finish the job</h2><span class="card__sub">@doneCount of @checks.Length done</span></div>
+          <ul class="checklist">
+            @foreach (var c in checks) {<li class="checklist__item checklist__item--@(c.Ok ? "done" : "todo")">@Ui.Icon(c.Ok ? "i-check-circle-fill" : "i-clock", 20)@c.Text<span class="sr-only">@(c.Ok ? ", done" : ", still to do")</span></li>}
+          </ul>
         </section>
     }
+  </div>
 
-    <section class="panel" aria-labelledby="history-title">
-      <header class="panel__head"><h2 class="panel__title" id="history-title"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-history"/></svg>Activity</h2></header>
-      <div class="panel__body"><ol class="history" id="history">
-        @foreach (var h in d.History.AsEnumerable().Reverse()) {<li><time>@AmmanTime.Label(h.At, now)</time><span><strong>@h.By</strong> · @h.Text</span></li>}
-      </ol></div>
+  <div class="task-layout__side">
+    <section class="card o-place" aria-labelledby="pl-h">
+      <div class="card__head"><h2 class="card__title" id="pl-h">Place</h2></div>
+      <div class="map-still"><div class="rn-map" id="t-map" role="img" aria-label="Map of the job location"></div></div>
+      <p class="meta mt-10"><span class="meta__item">@Ui.Icon("i-location-on", 18)<span id="t-place">@place</span></span></p>
+      <div class="actions mt-10">
+        <a class="btn btn--primary" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener">@Ui.Icon("i-navigation", 20)Get directions</a>
+        <button class="btn btn--secondary" id="copy-place" type="button">@Ui.Icon("i-copy", 20)Copy address</button>
+      </div>
     </section>
 
-    <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
-  </main>
-  @if (Model.CanAct && Model.IsLeader)
+    <section class="card o-report" aria-labelledby="rp-h">
+      <div class="card__head"><div><h2 class="card__title" id="rp-h">Resident’s report</h2><p class="card__sub">Received @AmmanTime.Label(r.CreatedAt, now)</p></div></div>
+      <div class="stack">
+        @if (d.ReportPhotos.Count > 0) {<div class="photo"><img src="@d.ReportPhotos[0]" alt="Photo sent by the resident" width="400" height="300" loading="lazy"></div>}
+        <p class="report-quote">&ldquo;@r.Description&rdquo;</p>
+        <p class="report-private">@Ui.Icon("i-lock", 16)Reported by a resident. Their contact details stay private.</p>
+      </div>
+    </section>
+
+    <section class="card o-activity" aria-labelledby="ac-h">
+      <div class="card__head"><h2 class="card__title" id="ac-h">Activity</h2></div>
+      <ul>
+        @foreach (var h in d.History.AsEnumerable().Reverse()) {<li class="activity__item"><span class="activity__time">@When(h.At)</span><span><strong>@h.By</strong> · @h.Text</span></li>}
+      </ul>
+    </section>
+  </div>
+</div>
+
+@section AfterShell {
+  @if (Model.CanAct && Model.IsLeader && open)
   {
-      <dialog class="preview-dialog cant-dialog" id="cant-dialog" aria-labelledby="cant-title">
-        <form method="dialog" id="cant-form">
-          <h2 id="cant-title">Return this job to the reviewer</h2>
-          <p>The reviewer gives it to another team or department. It leaves your list.</p>
-          <fieldset class="cant-reasons"><legend class="field__label">What is the problem?</legend>
-            <label><input type="radio" name="why" value="It belongs to another department" checked> It belongs to another department</label>
-            <label><input type="radio" name="why" value="It needs equipment or another team"> It needs equipment or another team</label>
-            <label><input type="radio" name="why" value="Blocked by weather or access"> Blocked by weather or access</label>
-            <label><input type="radio" name="why" value="Not safe to work"> Not safe to work</label>
+      <dialog class="dialog" id="cant-dialog" aria-labelledby="cant-h">
+        <form class="dialog__form" method="dialog" id="cant-form">
+          <h2 class="dialog__title" id="cant-h">Can’t finish this job?</h2>
+          <p class="card__sub">The job goes back to the reviewer with your reason, and its status becomes Returned. It leaves your list.</p>
+          <fieldset class="stack fieldset-plain">
+            <legend class="field__label">Why?</legend>
+            <label class="choice"><input type="radio" name="why" value="It belongs to another department" checked>It belongs to another department</label>
+            <label class="choice"><input type="radio" name="why" value="It needs equipment or another team">It needs equipment or another team</label>
+            <label class="choice"><input type="radio" name="why" value="Blocked by weather or access">Blocked by weather or access</label>
+            <label class="choice"><input type="radio" name="why" value="It is not safe to work">It is not safe to work</label>
           </fieldset>
-          <label class="field__label" for="cant-note">Note for the reviewer</label>
-          <textarea class="textarea" id="cant-note" rows="2" maxlength="200" placeholder="For example: the cover frame needs a crane"></textarea>
-          <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" id="cant-cancel">Cancel</button><button class="btn btn--primary" type="submit" value="send">Return the job</button></div>
+          <div class="field">
+            <label class="field__label" for="cant-note">Note for the reviewer</label>
+            <textarea class="input" id="cant-note" rows="3" maxlength="200" placeholder="For example: the patch needs a cutting machine"></textarea>
+          </div>
+          <div class="actions actions--stack">
+            <button class="btn btn--danger-solid" type="submit" value="send">@Ui.Icon("i-close", 20)Return the job</button>
+            <button class="btn btn--secondary" type="button" id="cant-cancel">Cancel</button>
+          </div>
         </form>
       </dialog>
   }
+}

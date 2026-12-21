@@ -1,7 +1,7 @@
 /* Field team screens: phone-first layout shared by My Tasks and the task page. */
 .page-team { min-height: 100vh; background: var(--bg); }
 
-.team-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); background: rgb(255 255 255 / 94%); backdrop-filter: blur(10px); }
+.team-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding-block: 10px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); border-bottom: 1px solid var(--line); background: rgb(255 255 255 / 94%); backdrop-filter: blur(10px); }
 .team-bar__brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .team-bar__brand .brand__name { font: 700 17px/1 var(--font-head); }
 .team-bar__spacer { flex: 1; }
@@ -15,7 +15,12 @@
 .team-head p:not(.eyebrow) { font-size: 14px; color: var(--muted); }
 .team-note { padding: 10px 14px; border: 1px solid var(--amber-line); border-radius: var(--radius-sm); background: var(--amber-wash); color: var(--amber-ink); font-size: 13px; line-height: 18px; }
 
-.back-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; min-height: 36px; font-size: 14px; font-weight: 600; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; min-height: 48px; font-size: 14px; font-weight: 600; }
+
+/* Crew screens are used outdoors, often with gloves: every control is at least 48 px high, the step's main action 56 px (task.css). */
+.page-team .btn, .page-team .btn--sm, .page-team .icon-btn { min-height: 48px; }
+.page-team .icon-btn { width: 48px; height: 48px; }
+.page-team .btn--sm { padding-inline: 16px; font-size: 14px; }
 
 /* Shared task card */
 .task-list { display: flex; flex-direction: column; gap: 10px; }
@@ -47,4 +52,11 @@
 .team-bar::after {
   content: ""; position: absolute; inset-inline: max(16px, env(safe-area-inset-left)); bottom: -2px; height: 3px; border-radius: 2px; pointer-events: none;
   background: linear-gradient(90deg, var(--lane) 0 14px, transparent 14px) 0 0 / 24px 3px round;
+}
+
+/* Wide screens (a supervisor at a desk, a leader on a tablet in landscape): use the width instead of one 720 px column. */
+.tasks-cols, .tasks-cols__side { display: flex; flex-direction: column; gap: 20px; }
+@media (min-width: 1200px) {
+  .team-main--wide { width: min(100%, 1180px); padding-inline: 32px; }
+  .tasks-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 28px; align-items: start; }
 }

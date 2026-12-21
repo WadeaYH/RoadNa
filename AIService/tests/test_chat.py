@@ -74,13 +74,19 @@ def test_nothing_related_does_not_call_the_model(client, llm):
 def test_model_answer_is_used_with_sources(make_client):
     client = make_client(FakeLlmProvider({"chat": "Four hours."}))
     text = ask(client).json()["text"]
-    assert text.startswith("Four hours.") and "Sources: Response times Irbid" in text
+    assert text.startswith("Four hours.") and "Sources: [1] Response times Irbid" in text
+
+
+def test_special_spaces_become_normal_ones(make_client):
+    client = make_client(FakeLlmProvider({"chat": "Within 1\u202fhour, or 24\u00a0hours. [1]"}))
+    text = client.post("/chat", json={"municipalityId": 1, "role": "reviewer", "question": "How fast must a critical report get a crew on site?"}).json()["text"]
+    assert text.startswith("Within 1 hour, or 24 hours. [1]")
 
 
 def test_model_failure_quotes_the_closest_passage(make_client):
     client = make_client(FakeLlmProvider({"chat": LlmError("down")}))
     text = ask(client).json()["text"]
-    assert "4 hours" in text and "could not write an answer" in text
+    assert "4 hours" in text and "closest text from your documents" in text
 
 
 def test_question_is_marked_as_data(client, llm):
@@ -91,7 +97,7 @@ def test_question_is_marked_as_data(client, llm):
 
 @pytest.mark.parametrize("payload", [
     {"municipalityId": 1, "role": "manager", "question": ""},
-    {"municipalityId": 1, "role": "manager", "question": "ab"},
+    {"municipalityId": 1, "role": "manager", "question": ""},
     {"municipalityId": 1, "role": "manager", "question": "x" * 1001},
     {"municipalityId": 1, "role": "", "question": "How long?"},
     {"municipalityId": "one", "role": "manager", "question": "How long?"},
@@ -106,3 +112,21 @@ def test_bad_input_is_rejected(client, llm, payload):
 
 def test_not_json_is_rejected(client):
     assert client.post("/chat", content="hello", headers={"Content-Type": "application/json"}).status_code == 422
+
+
+@pytest.mark.parametrize("greeting", ["hi", "Hello", "hey!", "مرحبا", "السلام عليكم"])
+def test_greetings_get_a_friendly_answer_without_the_model(client, llm, greeting):
+    reply = ask(client, question=greeting)
+    assert reply.status_code == 200
+    assert "RoadNa Assistant" in reply.json()["text"]
+    assert llm.calls == []
+
+
+def test_thanks_gets_a_short_answer(client, llm):
+    assert "welcome" in ask(client, question="thanks").json()["text"].lower()
+    assert llm.calls == []
+
+
+def test_an_unrelated_question_says_what_it_can_help_with(client):
+    text = ask(client, question="zzzzqqqq").json()["text"]
+    assert text == NOT_FOUND and "response times" in text

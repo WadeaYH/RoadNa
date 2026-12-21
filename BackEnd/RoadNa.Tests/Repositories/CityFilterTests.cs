@@ -78,4 +78,20 @@ public class CityFilterTests : RepositoryTest
         Assert.Null(await new WorkOrderRepository(asA).FindOpenForReportAsync(reportB.Id));
         Assert.Equal(order.Id, (await new WorkOrderRepository(asB).FindOpenForReportAsync(reportB.Id))?.Id);
     }
+
+    [Fact]
+    public async Task A_super_admin_working_in_one_city_sees_that_city_and_their_own_account_only()
+    {
+        var a = await AddCityAsync("TA");
+        var b = await AddCityAsync("TB");
+        var inA = await AddUserAsync(a);
+        var inB = await AddUserAsync(b);
+        var admin = await AddUserAsync(null, Statuses.AppUserRole.Admin);
+
+        await using var db = As(new FakeCurrentUser(a.Id, Statuses.AppUserRole.Admin, admin.Id));
+
+        Assert.NotNull(await db.Users.FindAsync(admin.Id));   // still themselves, though they belong to no city
+        Assert.NotNull(await db.Users.FindAsync(inA.Id));
+        Assert.Null(await db.Users.FindAsync(inB.Id));         // the other city is out of reach
+    }
 }

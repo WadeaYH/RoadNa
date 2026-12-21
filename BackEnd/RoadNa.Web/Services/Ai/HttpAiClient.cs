@@ -9,12 +9,14 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
 {
     // A new report is waiting for this answer, so it gets a short limit. The other calls wait as long as the settings say.
     private static readonly TimeSpan AnalyzeLimit = TimeSpan.FromSeconds(5);
+    // Written in the background, by a local model that may first have to load into memory.
+    private static readonly TimeSpan BriefingLimit = TimeSpan.FromMinutes(10);
 
     public Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default) =>
         PostAsync<AiReportRequest, AiReportReply>("analyze-report", request, AnalyzeLimit, cancel);
 
-    public Task<AiTextReply?> SummarizeAsync(AiFiguresRequest request, CancellationToken cancel = default) =>
-        PostAsync<AiFiguresRequest, AiTextReply>("summarize", request, null, cancel);
+    public Task<AiBriefingReply?> WriteBriefingAsync(AiBriefingRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiBriefingRequest, AiBriefingReply>("briefing", request, BriefingLimit, cancel);
 
     public Task<AiTextReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
         PostAsync<AiChatRequest, AiTextReply>("chat", request, null, cancel);

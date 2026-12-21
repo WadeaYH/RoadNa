@@ -9,8 +9,8 @@ public static class RoleHome
     {
         Statuses.AppUserRole.Resident => "/resident/home",
         Statuses.AppUserRole.Reviewer => "/admin/review-assign",
-        Statuses.AppUserRole.TeamMember => "/team/tasks?as=member",
-        Statuses.AppUserRole.TeamLeader => "/team/tasks?as=leader",
+        Statuses.AppUserRole.TeamMember => "/team/today",
+        Statuses.AppUserRole.TeamLeader => "/team/today",
         Statuses.AppUserRole.Supervisor => "/admin/check-work",
         Statuses.AppUserRole.Manager => "/admin/dashboard",
         Statuses.AppUserRole.Admin => "/admin/municipalities",

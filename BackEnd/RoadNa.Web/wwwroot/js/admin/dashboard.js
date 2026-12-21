@@ -1,7 +1,7 @@
 "use strict";
 
-// The server draws the dashboard. This script does four small things: the period buttons reload the page,
-// the AI card loads its text after the page is up, a manager's decision on an escalation is posted,
+// The server draws the dashboard. This script does three small things: the period buttons reload the page,
+// a manager's decision on an escalation is posted,
 // and the key numbers count up the first time they are seen.
 const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? "";
 
@@ -10,40 +10,14 @@ document.querySelectorAll("#range button").forEach((button) => {
   button.addEventListener("click", () => { window.location.search = `?days=${button.dataset.range}`; });
 });
 
-// AI daily summary (plain text from the city's own figures when the AI service is off)
-const aiText = document.querySelector("#ai-text");
-const aiTime = document.querySelector("#ai-time");
-const regen = document.querySelector("#regen");
-const loadSummary = async () => {
-  regen.disabled = true;
-  aiTime.textContent = "Preparing the summary…";
-  try {
-    const response = await fetch("/admin/dashboard/summary", { credentials: "same-origin" });
-    const result = await response.json();
-    aiText.textContent = result.ok ? result.text : result.error || "The summary is not available.";
-    aiTime.textContent = result.ok ? (result.fromAi ? "Written by the AI service just now" : "Worked out from the figures just now (AI service off)") : "";
-  } catch {
-    aiText.textContent = "We could not reach the server.";
-    aiTime.textContent = "";
-  }
-  regen.disabled = false;
-};
-regen.addEventListener("click", () => {
-  regen.classList.remove("is-spinning");
-  void regen.offsetWidth;
-  regen.classList.add("is-spinning");
-  loadSummary();
-});
-loadSummary();
-
 // Escalations: the manager chooses what happens and tells the supervisor
 const escList = document.querySelector("#esc-list");
 const escStatus = document.querySelector("#esc-status");
-escList.addEventListener("change", (event) => {
+escList?.addEventListener("change", (event) => {
   if (event.target.name !== "choice") return;
   event.target.closest("form").querySelector("[data-due]").hidden = event.target.value !== "extend";
 });
-escList.addEventListener("submit", async (event) => {
+escList?.addEventListener("submit", async (event) => {
   const form = event.target.closest("[data-decide]");
   if (!form) return;
   event.preventDefault();

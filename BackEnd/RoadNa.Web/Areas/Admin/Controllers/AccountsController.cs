@@ -10,6 +10,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 // The super admin may manage accounts even though they may not act inside a city, so these actions are marked [AllowSuperAdminAction].
 [Area("Admin")]
 [AllowRoles()]
+[AllCities]   // the super admin manages every city's accounts here, not only the working city's
 public class AccountsController(IStaffAccountService accounts, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
@@ -17,9 +18,9 @@ public class AccountsController(IStaffAccountService accounts, ICurrentUser user
     public async Task<IActionResult> Index() => View(new AccountsPage(await accounts.GetBoardAsync()));
 
     [HttpPost, AllowSuperAdminAction]
-    public async Task<IActionResult> Add(string name, string email, string role, int municipalityId, int? departmentId)
+    public async Task<IActionResult> Add(string name, string email, string role, int municipalityId, int? departmentId, string? jobTitle)
     {
-        var result = await accounts.AddAsync(Me, new NewStaff(name ?? "", email ?? "", role ?? "", municipalityId, departmentId));
+        var result = await accounts.AddAsync(Me, new NewStaff(name ?? "", email ?? "", role ?? "", municipalityId, departmentId, jobTitle));
         return Reply(result.Succeeded, result.Error);
     }
 

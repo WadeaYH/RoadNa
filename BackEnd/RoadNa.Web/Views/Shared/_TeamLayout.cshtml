@@ -1,18 +1,74 @@
-@* Field team screens (phone first). Each page draws its own top bar and lists /css/team.css itself (it must come after the map CSS on the task page). *@
+@*
+    Field crew shell (RoadNa-redesign/mockups/crew-Shell): phones get a top bar and four bottom tabs, from 1024 px the teal sidebar.
+    Each crew view sets ViewData["CrewTab"] to "today", "tasks", "crew" or "profile" (a job page counts as "tasks"),
+    and draws only what goes inside <main>. A supervisor or manager who opens a crew screen sees the View only bar.
+    Crew pages load base.css + crew.css (not the staff console's app.css); page CSS comes after them.
+*@
+@inject RoadNa.Web.Services.Work.ICrewService CrewService
+@inject RoadNa.Web.Services.Auth.ICurrentUser CurrentUser
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var shell = await CrewService.GetShellAsync(CurrentUser.UserId ?? 0, CurrentUser.Role);
+    var tab = ViewData["CrewTab"] as string ?? "";
+    string? Cur(string name) => tab == name ? "page" : null;
+    var body = ViewData["BodyClass"] as string;
+    ViewData["BodyClass"] = string.IsNullOrEmpty(body) ? "page-crew" : $"page-crew {body}";
+    ViewData["ThemeColor"] ??= "#f4f9f8";
+    var home = RoadNa.Web.Services.Auth.RoleHome.For(CurrentUser.Role);
 }
 @section Styles {
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/crew.css">
   @await RenderSectionAsync("Styles", required: false)
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
-  <script src="/js/access.js"></script>
-  <script src="/js/tenants.js"></script>
 }
 @section AfterShell {
   @await RenderSectionAsync("AfterShell", required: false)
 }
-@RenderBody()
+<div class="app">
+  <aside class="sidebar sidebar--crew" aria-label="Field crew">
+    <div class="sidebar__plate"><div class="sidebar__face">
+      <div class="sidebar__brand">
+        <a class="logo logo--on-teal" href="/" dir="ltr" aria-label="RoadNa JO home page"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#f2a33a" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></a>
+        <span class="sidebar__tag">Field crew</span>
+      </div>
+      <div class="lane" aria-hidden="true"></div>
+      <nav aria-label="Field crew">
+        <p class="sidebar__label">Field crew</p>
+        <a class="nav-item" href="/team/today" aria-current="@Cur("today")">@Ui.Icon("i-calendar", 20)<span>Today</span></a>
+        <a class="nav-item" href="/team/tasks" aria-current="@Cur("tasks")">@Ui.Icon("i-list-alt", 20)<span>My tasks</span>@if (shell.Todo > 0) {<span class="nav-item__count"><bdi>@shell.Todo</bdi><span class="sr-only"> to do</span></span>}</a>
+        <a class="nav-item" href="/team/crew" aria-current="@Cur("crew")">@Ui.Icon("i-groups", 20)<span>Crew</span></a>
+        <a class="nav-item" href="/team/profile" aria-current="@Cur("profile")">@Ui.Icon("i-account-circle", 20)<span>Profile</span></a>
+      </nav>
+      <div class="sidebar__foot">
+        <div class="lane" aria-hidden="true"></div>
+        @await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")
+        <a class="sidebar__user" href="/team/profile" aria-current="@Cur("profile")"><span class="avatar avatar--on-teal" aria-hidden="true">@shell.Initials</span><span class="sidebar__user-text"><span class="sidebar__user-name">@shell.Name</span><span class="sidebar__user-role">@shell.RoleLabel@(shell.CanAct ? "" : " · view only")</span></span></a>
+      </div>
+    </div></div>
+  </aside>
+  <div class="app__col">
+    @if (!shell.CanAct)
+    {
+        <div class="viewonly-bar" role="status">@Ui.Icon("i-lock", 18)<p class="viewonly-bar__text"><strong>View only.</strong> You are looking at the crew screens as @shell.Name (@shell.RoleLabel.ToLowerInvariant()). Crew actions are turned off.</p><a href="@home">Back to your work</a></div>
+    }
+    <header class="topbar">
+      <a class="logo" href="/team/today" dir="ltr" aria-label="RoadNa JO field crew, today"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></a>
+      <span class="topbar__spacer"></span>
+      @if (shell.TeamName is not null) {<span class="topbar__crew">@shell.TeamName</span>}
+      @await Html.PartialAsync("_ThemeButton", "")
+      <a class="topbar__avatar" href="/team/profile" aria-label="Your profile"><span class="avatar" aria-hidden="true">@shell.Initials</span></a>
+    </header>
+    <main class="app__main" id="main">
+      @RenderBody()
+    </main>
+    <nav class="tabbar" aria-label="Crew navigation">
+      <a class="tabbar__item" href="/team/today" aria-current="@Cur("today")">@Ui.Icon("i-calendar", 22)<span>Today</span></a>
+      <a class="tabbar__item" href="/team/tasks" aria-current="@Cur("tasks")">@if (shell.SentBack > 0) {<span class="tabbar__badge"><bdi>@shell.SentBack</bdi><span class="sr-only"> sent back</span></span>}@Ui.Icon("i-list-alt", 22)<span>My tasks</span></a>
+      <a class="tabbar__item" href="/team/crew" aria-current="@Cur("crew")">@Ui.Icon("i-groups", 22)<span>Crew</span></a>
+      <a class="tabbar__item" href="/team/profile" aria-current="@Cur("profile")">@Ui.Icon("i-account-circle", 22)<span>Profile</span></a>
+    </nav>
+  </div>
+</div>

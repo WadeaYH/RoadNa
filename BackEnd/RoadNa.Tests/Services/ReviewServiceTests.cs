@@ -151,7 +151,7 @@ public class ReviewServiceTests : ServiceTest
     {
         var w = await SetUpWorldAsync();
         var (_, firstOrder) = await AssignedJobAsync(w);
-        Assert.True((await Get<IWorkOrderService>().OnMyWayAsync(firstOrder, w.Member.Id)).Succeeded);
+        Assert.True((await Get<IWorkOrderService>().OnMyWayAsync(firstOrder, w.Leader.Id)).Succeeded);
         var urgentId = await NewReportAsync(w);
         await ChangeAsync(db => db.Reports.Single(r => r.Id == urgentId).Priority = Statuses.ReportPriority.Critical);
 
@@ -176,9 +176,9 @@ public class ReviewServiceTests : ServiceTest
         var w = await SetUpWorldAsync();
         var (_, firstOrder) = await AssignedJobAsync(w);
         var work = Get<IWorkOrderService>();
-        Assert.True((await work.OnMyWayAsync(firstOrder, w.Member.Id)).Succeeded);
-        Assert.True((await work.ArrivedAsync(firstOrder, w.Member.Id)).Succeeded);
-        Assert.True((await work.StartWorkAsync(firstOrder, w.Member.Id)).Succeeded);
+        Assert.True((await work.OnMyWayAsync(firstOrder, w.Leader.Id)).Succeeded);
+        Assert.True((await work.ArrivedAsync(firstOrder, w.Leader.Id)).Succeeded);
+        Assert.True((await work.StartWorkAsync(firstOrder, w.Leader.Id)).Succeeded);
         var urgentId = await NewReportAsync(w);
         await ChangeAsync(db => db.Reports.Single(r => r.Id == urgentId).Priority = Statuses.ReportPriority.Critical);
 

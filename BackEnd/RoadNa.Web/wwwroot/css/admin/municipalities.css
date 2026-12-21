@@ -1,7 +1,7 @@
 /* Municipalities: platform totals, a map of Jordan, and one card per municipality */
 .plat-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
 .plat-total { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.plat-total__num { font: 700 28px/1.1 var(--font-head); letter-spacing: -.02em; color: var(--teal-deep); font-variant-numeric: tabular-nums; }
+.plat-total__num { font: 700 28px/1.1 var(--font-head); letter-spacing: -.02em; color: light-dark(var(--teal-deep), #7fd3d5); font-variant-numeric: tabular-nums; }
 .plat-total__label { font-size: 13px; color: var(--muted); }
 
 .plat-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }

@@ -182,6 +182,22 @@ export function createIssues(world, traffic, people, fx, opts = {}) {
     fx.ripple(issue.x, (issue.y ?? LOT) + 0.03, issue.z, '#4f9a6b', 3, 1.2);
   }
 
+  // A crew paused or handed the job back: take the cones and the worker away, the problem stays.
+  function stopWork(issue) {
+    if (issue.works) { traffic.removeHazard(issue.works); issue.works = null; }
+    if (issue.worker) { people.removeWorker(issue.worker); issue.worker = null; }
+    dropMesh(issue.meshes.cones); delete issue.meshes.cones;
+    setStatus(issue, 'assigned');
+  }
+  // A report that was rejected or merged: gone, with nothing fixed.
+  function remove(issue) {
+    stopWork(issue);
+    if (issue.hazard) traffic.removeHazard(issue.hazard);
+    if (issue.lamp) issue.lamp.broken = false;
+    Object.values(issue.meshes).forEach(dropMesh);
+    const i = list.indexOf(issue); if (i >= 0) list.splice(i, 1);
+  }
+
   function dropMesh(m) { if (!m) return; m.removeFromParent(); if (m.userData.fade) m.userData.fade.dispose(); if (m.geometry !== capGeo) m.geometry.dispose(); if (m.material?.isMeshBasicMaterial) m.material.dispose(); }
 
   let stinkClock = 0;
@@ -234,7 +250,7 @@ export function createIssues(world, traffic, people, fx, opts = {}) {
   }
 
   return {
-    list, spawn, spawnNear, setStatus, workSpot, startWork, finish, update, clear, group,
+    list, spawn, spawnNear, setStatus, workSpot, startWork, stopWork, finish, remove, update, clear, group,
     open: () => list.filter((i) => i.status !== 'fixed'),
     dispose() { clear(); ringGeo.dispose(); capGeo.dispose(); capMat.dispose(); },
   };

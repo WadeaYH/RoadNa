@@ -1,5 +1,6 @@
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Ai;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Community;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Finance;
@@ -24,12 +25,15 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ISlaService, SlaService>();
         // The AI service is optional: AiReportAnalyzer falls back to the keyword version when it cannot answer.
-        services.AddHttpClient<IAiClient, HttpAiClient>();
+        // No client-wide limit (the default is 100 s): each call sets its own, and the daily analysis takes minutes.
+        services.AddHttpClient<IAiClient, HttpAiClient>(http => http.Timeout = Timeout.InfiniteTimeSpan);
         services.AddScoped<KeywordReportAnalyzer>();
         services.AddScoped<IReportAnalyzer, AiReportAnalyzer>();
         services.AddScoped<IAiAssistantService, AiAssistantService>();
+        services.AddScoped<IWorkingCityService, WorkingCityService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IReportDetailsService, ReportDetailsService>();
+        services.AddScoped<IPublicPageService, PublicPageService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IWorkOrderService, WorkOrderService>();
         services.AddScoped<IEscalationService, EscalationService>();
@@ -37,6 +41,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IReviewBoardService, ReviewBoardService>();
         services.AddScoped<ICheckBoardService, CheckBoardService>();
         services.AddScoped<ITaskBoardService, TaskBoardService>();
+        services.AddScoped<ICrewService, CrewService>();
         services.AddScoped<IReassessmentAdvisor, RuleReassessmentAdvisor>(); // plain rules today; an AI version replaces this line
         services.AddScoped<IProposalService, ProposalService>();
         services.AddScoped<IProposalBoardService, ProposalBoardService>();
@@ -49,6 +54,8 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ISlaTargetService, SlaTargetService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IOverviewService, OverviewService>();
+        services.AddScoped<ILiveMapService, LiveMapService>();
+        services.AddScoped<IStaffBadgeService, StaffBadgeService>();
         services.AddScoped<IPlatformService, PlatformService>();
         services.AddScoped<IFleetService, FleetService>();
     }

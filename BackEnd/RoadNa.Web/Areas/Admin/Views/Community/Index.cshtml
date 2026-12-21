@@ -10,6 +10,7 @@
     ViewData["Active"] = "/admin/community";
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/community.css">
     <link rel="stylesheet" href="/css/admin/community.css">
 }
@@ -26,6 +27,8 @@
             <p>Publish a question, let residents vote, review the results when voting closes, then post your decision.</p>
           </div>
         </header>
+
+        @await Component.InvokeAsync("AiBriefing", new { section = "community" })
 
         <div class="cp-grid">
           @if (!Model.ViewOnly) {<section class="panel" aria-labelledby="pub-title">

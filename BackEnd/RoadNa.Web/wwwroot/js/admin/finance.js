@@ -159,6 +159,7 @@ document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("cli
 // ---------- Volunteer help: what free work and lent resources were worth ----------
 (() => {
   const list = [...V.DONE].sort((a, b) => b.value - a.value);
+  if (list.length === 0) { $("camp-chart").innerHTML = `<p class="panel__sub">No volunteer help recorded yet.</p>`; return; }
   const max = list[0].value;
   $("camp-chart").innerHTML = list.map((d, i) => `<div class="fin-stack" tabindex="0" aria-label="${esc(d.title)}: ${V.HELP[d.kind].label.toLowerCase()}, worth about ${D.money(d.value)}.">
       <span class="fin-stack__name">${esc(d.title)}<small>${esc(V.HELP[d.kind].label)}${d.hours ? `, ${d.hours} hours` : ""}</small></span>
@@ -174,40 +175,6 @@ document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("cli
   $("camp-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Help</th><th scope="col">Kind</th><th scope="col" class="num">Hours</th><th scope="col" class="num">Worth</th></tr></thead><tbody>${
     list.map((d) => `<tr><td>${esc(d.title)}</td><td>${esc(V.HELP[d.kind].short)}</td><td class="num">${d.hours || "-"}</td><td class="num">${D.money(d.value)}</td></tr>`).join("")}</tbody></table>`;
 })();
-
-// ---------- AI summary (from the AI service, or plain text from the figures) and suggestions ----------
-(() => {
-  const list = $("ai-lines");
-  const note = document.querySelector(".fin-ai__note");
-  fetch(`/admin/finance/analysis?year=${D.YEAR}`, { credentials: "same-origin" })
-    .then((r) => r.json())
-    .then((result) => {
-      const sentences = result.ok ? result.text.split(/(?<=[.!?])\s+/).filter(Boolean) : [result.error || "The summary is not available."];
-      list.innerHTML = sentences.map((l, i) => `<li data-i="${i}">${esc(l)}</li>`).join("");
-      note.textContent = result.ok ? (result.fromAi ? "Written by the AI service from this year's department figures." : "Worked out from this year's department figures (AI service off).") : "";
-    })
-    .catch(() => { list.innerHTML = "<li>We could not reach the server.</li>"; });
-
-  const tips = [];
-  if (RISKS.length) {
-    const risk = RISKS[0];
-    const spare = [...RISKS].sort((a, b) => a.over - b.over)[0];
-    if (risk.over > 0 && spare.key !== risk.key) tips.push({ title: `Move about ${D.money(Math.ceil(risk.over / 1000) * 1000)} to ${risk.short}`, text: `${spare.short} has the most room (${D.pct(spare.forecast, spare.budget)}% forecast). Moving money now avoids stopping ${risk.short.toLowerCase()} work later in the year.`, ask: `Why is ${risk.short} going over budget?` });
-    const topCost = [...RISKS].sort((a, b) => b.avg - a.avg)[0];
-    if (topCost.avg > 0) tips.push({ title: `Look at why ${topCost.short.toLowerCase()} jobs cost ${D.money(topCost.avg)}`, text: `That is the highest cost per fixed report across the departments.`, ask: `Why are ${topCost.short.toLowerCase()} repairs so expensive?` });
-  }
-  if (VT.newOffers) tips.push({ title: `Answer ${VT.newOffers} offers of free help`, text: "Accepting an offer for an open job saves crew hours at no cost.", href: "/admin/volunteers", link: "Open Volunteer work" });
-  $("tips").innerHTML = tips.length
-    ? tips.map((t, i) => `<li class="fin-tip-item" data-i="${i}"><span class="fin-tip-item__n">${i + 1}</span><div><p class="fin-tip-item__title">${esc(t.title)}</p><p class="fin-tip-item__text">${esc(t.text)}</p>
-    ${t.ask ? `<button class="fin-tip-item__go" type="button" data-ask="${esc(t.ask)}">Ask RoadNa AI</button>` : `<a class="fin-tip-item__go" href="${t.href}">${esc(t.link)}</a>`}</div></li>`).join("")
-    : '<li class="fin-tip-item"><div><p class="fin-tip-item__text">Nothing needs a decision right now.</p></div></li>';
-})();
-
-// Buttons that hand a question to the floating assistant
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-ask]");
-  if (b) window.RoadNaAI?.ask(b.dataset.ask);
-});
 
 // ---------- What each repair cost ----------
 (() => {
@@ -231,5 +198,5 @@ document.addEventListener("click", (e) => {
 
 // ---------- Bars grow when their panel comes into view ----------
 const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("is-in"); io.unobserve(en.target); } }), { threshold: .25 });
-document.querySelectorAll(".fin-panel, .fin-ai").forEach((p) => io.observe(p));
+document.querySelectorAll(".fin-panel").forEach((p) => io.observe(p));
 applyVars(document);

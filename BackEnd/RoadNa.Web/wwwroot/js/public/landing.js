@@ -37,10 +37,10 @@ window.addEventListener('scroll', () => { if (!progressFrame) progressFrame = re
 window.addEventListener('resize', updateProgress);
 updateProgress();
 
-// ---- Landing extras: counters, before/after slider, sample vote, scroll guide ----
+// ---- Landing extras: counters, before/after slider, community vote, scroll guide ----
 {
-// Landing page extras: count-up numbers, before/after slider, sample community vote, scroll guide.
-// Presentation only. Nothing is stored or sent; the vote below is a visual preview.
+// Landing page extras: count-up numbers, before/after slider, the city's community vote, scroll guide.
+// A resident's vote is saved through /resident/community/vote; guests and staff only see the question.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Count-up numbers start when they scroll into view.
@@ -92,33 +92,36 @@ if (ba && range) {
   }
 }
 
-// Sample community vote: one choice per resident, changeable until the vote closes. Nothing is recorded.
-// Only a signed-in resident's vote counts. A visitor can pick a choice, but is asked to create an account
-// or log in first; a staff preview is told that only residents vote.
+// The city's open community question. A signed-in resident's vote is saved for real (the same POST as the
+// Community votes page) and can be changed until voting closes. A visitor is asked to create an account or
+// log in first; staff are told that only residents vote. data-role comes from the server.
 const proposal = document.getElementById('proposal');
 if (proposal) {
   const meta = document.getElementById('proposal-meta');
   const button = proposal.querySelector('button[type="submit"]');
   const gate = document.getElementById('proposal-gate');
-  const access = window.RoadNaAccess;
-  const role = access?.role || null;
-  if (!role) meta.textContent = 'Closes Oct 31 · log in or create a free account to vote';
-  proposal.addEventListener('submit', (event) => {
+  const role = proposal.dataset.role;
+  proposal.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!proposal.reportValidity()) return;
-    const choice = proposal.querySelector('input[name="vote"]:checked').nextElementSibling.textContent;
+    const picked = proposal.querySelector('input[name="vote"]:checked');
+    const choice = picked.nextElementSibling.textContent;
     if (role === 'resident') {
       gate.hidden = true;
+      button.disabled = true;
+      const result = await window.RoadNa.post('/resident/community/vote', { proposalId: proposal.dataset.proposal, optionId: picked.value });
+      button.disabled = false;
+      if (!result.ok) return;
       button.textContent = 'Change my vote';
-      meta.textContent = `Vote saved (preview): ${choice}. You can change it until Oct 31. Results appear after voting closes.`;
+      meta.textContent = `You voted: ${choice}. You can change it until ${proposal.dataset.end}.`;
       return;
     }
-    if (role) {
+    if (role === 'staff') {
       document.getElementById('gate-title').textContent = 'Only resident accounts vote';
-      document.getElementById('gate-text').textContent = `You are previewing as ${access.ROLES[role].label.toLowerCase()}. Votes come from residents, so staff cannot sway the result.`;
-      document.getElementById('gate-actions').innerHTML = '<a class="btn proposal__login" href="/account/login?switch=1">Switch to a resident</a>';
+      document.getElementById('gate-text').textContent = 'Votes come from residents, so staff cannot sway the result.';
+      document.getElementById('gate-actions').hidden = true;
     } else {
-      document.getElementById('gate-text').textContent = `Your choice, “${choice}”, is not counted yet. One vote per resident, so every vote belongs to an account.`;
+      document.getElementById('gate-text').textContent = `Your choice, "${choice}", is not counted yet. One vote per resident, so every vote belongs to an account.`;
     }
     gate.hidden = false;
   });
@@ -129,7 +132,7 @@ const guide = document.getElementById('guide');
 if (guide) {
   const bubble = document.getElementById('guide-bubble');
   const tips = [
-    ['explore', 'Ready? Tap to report an issue.'],
+    ['explore', guide.getAttribute('href') === '/resident/create-report' ? 'Ready? Tap to report an issue.' : 'Tap to go back to your home.'],
     ['how-it-works', 'Three steps. That is all it takes.'],
     ['impact', 'These numbers update as streets get fixed.'],
     ['before-after', 'Drag the line to see a fix.'],

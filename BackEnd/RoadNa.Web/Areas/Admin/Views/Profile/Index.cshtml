@@ -1,0 +1,19 @@
+@model RoadNa.Web.Services.Auth.StaffProfileView
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Profile | RoadNa JO Admin";
+    ViewData["Description"] = "Your staff account: name, phone, password, passkeys and sign out.";
+    ViewData["BodyClass"] = "page-staff-profile";
+    ViewData["Active"] = "/admin/profile";
+    ViewData["ProfilePost"] = "/admin/profile";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/profile.css">
+}
+@section Scripts {
+    <script src="/js/account/profile.js" defer></script>
+}
+
+<main class="app-content" id="main">
+  @await Html.PartialAsync("~/Views/Shared/_StaffProfile.cshtml", Model)
+</main>

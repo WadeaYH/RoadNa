@@ -1,8 +1,10 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model CityPage
 @{
     Layout = "~/Views/Shared/_MapLayout.cshtml";
     ViewData["ThemeColor"] = "#12302f";
     ViewData["Title"] = "City mode | RoadNa JO Admin";
-    ViewData["Description"] = "City mode for the operations manager: the live 3D city is the dashboard and the navigation.";
+    ViewData["Description"] = "City mode: the live 3D city is the dashboard and the navigation.";
     ViewData["BodyClass"] = "page-city";
     ViewData["SkipTo"] = "#city-places";
     ViewData["SkipText"] = "Skip to the list of places";
@@ -11,13 +13,13 @@
     <link rel="stylesheet" href="/css/admin/city.css">
 }
 @section Scripts {
-    <script src="/js/data/volunteer-data.js" defer></script>
-    <script src="/js/data/finance-data.js" defer></script>
+    @* The city's real figures for the building drawers, and its real crews and reports for the streets. *@
+    <script type="application/json" id="city-db">@Ui.Json(Model.Data)</script>
     <script type="module" src="/js/admin/city.js"></script>
 }
 
   <div class="city" id="city" data-state="loading">
-    <canvas class="city__canvas" id="city-canvas" aria-label="A 3D model of the city with live reports and crews. Use the list of places to open a building." role="img"></canvas>
+    <canvas class="city__canvas" id="city-canvas" aria-label="A 3D model of the city with its open reports and crews. Use the list of places to open a building." role="img"></canvas>
     <div class="city__layer" id="city-layer"></div>
     <p class="city__loading" id="city-loading" role="status">Raising the city…</p>
 
@@ -26,55 +28,50 @@
         <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
       </a>
       <nav class="view-switch" aria-label="View">
-        <a class="view-switch__opt" href="/admin/dashboard" data-view="classic">Classic</a>
+        <a class="view-switch__opt" href="@Model.ClassicHome" data-view="classic">Classic</a>
         <a class="view-switch__opt" href="/admin/city" data-view="city" aria-current="page">City</a>
         <a class="view-switch__opt" href="/admin/live-map" data-view="map">Map</a>
       </nav>
-      <p class="city-top__where"><strong>Greater Irbid Municipality</strong> <span>Live preview · <time id="city-clock">09:40</time></span></p>
+      <p class="city-top__where"><strong>@Model.CityName</strong> <span>Real reports and crews · <time id="city-clock">--:--</time></span></p>
       <form class="city-search" id="city-search" role="search">
         <label class="sr-only" for="city-q">Find a place or a report</label>
         <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg>
-        <input id="city-q" type="search" placeholder="Finance, RN-1043, Crew Depot…" autocomplete="off" aria-describedby="city-q-msg">
+        <input id="city-q" type="search" placeholder="@(Model.CanAssign ? "RN-2026-0001, Crew Depot…" : "Finance, RN-2026-0001, Crew Depot…")" autocomplete="off" aria-describedby="city-q-msg">
         <p class="city-search__msg" id="city-q-msg" role="status"></p>
       </form>
-      <div class="city-new">
+      <div class="city-new" hidden="@Model.CanAssign">
         <button class="btn btn--primary" type="button" id="new-btn" aria-haspopup="true" aria-expanded="false" aria-controls="new-menu"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span class="city-new__text">New</span></button>
         <ul class="new-menu" id="new-menu" hidden>
-          <li><button type="button" data-action="log"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-pin"/></svg><span><strong>Log a problem</strong>Place it on a street</span></button></li>
-          <li><button type="button" data-action="crew"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg><span><strong>Add a crew</strong>Put another team on duty</span></button></li>
           <li><button type="button" data-action="ad"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hand"/></svg><span><strong>Post a volunteer ad</strong>Shown to residents of every city</span></button></li>
           <li><button type="button" data-action="proposal"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-votes"/></svg><span><strong>Publish a proposal</strong>Ask residents to vote</span></button></li>
           <li><button type="button" data-action="budget"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-finance"/></svg><span><strong>Move budget</strong>Between departments</span></button></li>
         </ul>
       </div>
-      <p class="city-top__who"><span class="avatar" aria-hidden="true">SZ</span><span><strong>Eng. Sami Al-Zoubi</strong> Operations manager</span></p>
+      @await Html.PartialAsync("_ThemeButton", "")
+      <p class="city-top__who"><span class="avatar" aria-hidden="true">@Model.Initials</span><span><strong>@Model.ViewerName</strong> @Model.RoleLabel</span></p>
     </header>
 
     <section class="city-hud" aria-label="Key numbers">
       <ul class="city-hud__stats">
-        <li class="hud-stat"><span>Open incidents</span><strong data-kpi="open">128</strong></li>
-        <li class="hud-stat"><span>Avg response</span><strong data-kpi="response">41.3 h</strong></li>
-        <li class="hud-stat"><span>SLA met</span><strong data-kpi="sla">91.4%</strong></li>
-        <li class="hud-stat"><span>Satisfaction</span><strong data-kpi="rating">4.3 / 5</strong></li>
-        <li class="hud-stat hud-stat--alert"><button type="button" id="hud-escalated" aria-describedby="hud-escalated-note"><span>Escalated to you</span><strong data-kpi="escalated">1</strong></button><span class="sr-only" id="hud-escalated-note">Opens City Hall</span></li>
+        <li class="hud-stat"><span>Open incidents</span><strong data-kpi="open">@Model.OpenText</strong></li>
+        <li class="hud-stat"><span>Avg fix time, 30 days</span><strong data-kpi="response">@Model.ResponseText</strong></li>
+        <li class="hud-stat"><span>On time, 30 days</span><strong data-kpi="sla">@Model.SlaText</strong></li>
+        <li class="hud-stat"><span>Satisfaction</span><strong data-kpi="rating">@Model.RatingText</strong></li>
+        <li class="hud-stat hud-stat--alert@(Model.Escalated == 0 ? " is-clear" : "")" hidden="@Model.CanAssign"><button type="button" id="hud-escalated" aria-describedby="hud-escalated-note"><span>Escalated to you</span><strong data-kpi="escalated">@Model.Escalated</strong></button><span class="sr-only" id="hud-escalated-note">Opens City Hall</span></li>
       </ul>
-      <div class="seg" role="group" aria-label="Time range">
-        <button type="button" data-range="today" aria-pressed="false">Today</button>
-        <button type="button" data-range="14" aria-pressed="true">14 days</button>
-        <button type="button" data-range="30" aria-pressed="false">30 days</button>
-      </div>
     </section>
 
     <section class="city-brief" id="city-brief" aria-labelledby="brief-title">
-      <p class="city-brief__eyebrow"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg> AI morning briefing</p>
-      <h2 id="brief-title">Good morning, Sami</h2>
+      <p class="city-brief__eyebrow"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg> Your briefing</p>
+      <h2 id="brief-title">@Model.Greeting, @Model.FirstName</h2>
       <ul>
-        <li><strong>214 reports</strong> arrived in the last day, 9% above the weekly average.</li>
-        <li><strong>3 incidents breach SLA</strong> today, all in Al-Nuzha, where two crews are off shift.</li>
-        <li><strong>One escalation</strong> waits at City Hall: a storm drain flooding the road near Irbid Camp.</li>
+        @foreach (var line in Model.Briefing.Take(Model.CanAssign ? 2 : 3))
+        {
+            <li><strong>@line.Lead</strong> @line.Text</li>
+        }
       </ul>
       <div class="city-brief__actions">
-        <button class="btn btn--primary btn--sm" type="button" data-open="hall">Go to City Hall</button>
+        <button class="btn btn--primary btn--sm" type="button" data-open="@(Model.CanAssign ? "triage" : "hall")">@(Model.CanAssign ? "Go to Dispatch" : "Go to City Hall")</button>
         <button class="btn btn--outline btn--sm" type="button" id="brief-close">Got it</button>
       </div>
     </section>
@@ -92,7 +89,6 @@
       <footer class="city-drawer__foot" id="drawer-foot"></footer>
     </aside>
 
-    <p class="city-placing" id="city-placing" role="status" hidden><strong id="placing-text">Click a street to place it</strong> <span>Esc to cancel</span><button class="btn btn--outline btn--sm" type="button" id="placing-cancel">Cancel</button></p>
 
     <dialog class="city-modal" id="city-modal" aria-labelledby="modal-title">
       <form class="city-modal__panel" id="modal-form" novalidate>
@@ -132,12 +128,12 @@
         <button type="button" class="dock-btn dock-btn--icon" id="rot-r" aria-label="Rotate right"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-rotr"/></svg></button>
         <button type="button" class="dock-btn dock-btn--icon" id="reset-view" aria-label="Show the whole city"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-center"/></svg></button>
       </div>
-      <p class="dock-legend" aria-label="Pin colours"><span class="dot dot--new"></span>Not reported <span class="dot dot--reported"></span>Waiting <span class="dot dot--working"></span>Crew on it</p>
+      <p class="dock-legend" aria-label="Pin colours"><span class="dot dot--reported"></span>Waiting <span class="dot dot--working"></span>Crew on it</p>
     </div>
 
     <section class="city-fallback" id="city-fallback" hidden aria-labelledby="fallback-title">
       <h1 id="fallback-title">City mode needs 3D graphics</h1>
       <p id="fallback-text">This device or browser can't draw the 3D city. Every screen is still in the classic view.</p>
-      <a class="btn btn--primary" href="/admin/dashboard">Go to the classic dashboard</a>
+      <a class="btn btn--primary" href="@Model.ClassicHome">Go to the classic view</a>
     </section>
   </div>

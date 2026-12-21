@@ -1,0 +1,48 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model StaffNotificationsPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "Notifications | RoadNa JO Admin";
+    ViewData["Description"] = "Your messages: new reports, returned jobs, escalations and decisions.";
+    ViewData["BodyClass"] = "page-heatmap";
+    ViewData["Active"] = "/admin/notifications";
+}
+@section Scripts {
+    <script src="/js/admin/notifications.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Notifications</h1>
+      <p role="status" id="notes-status">@(Model.Unread == 0 ? "You are all caught up." : $"{Model.Unread} unread.")</p>
+    </div>
+    @if (Model.Unread > 0)
+    {
+      <button class="btn btn--outline btn--sm" type="button" id="mark-all">Mark all as read</button>
+    }
+  </header>
+
+  @foreach (var (heading, notes) in new[] { ("Today", Model.Today), ("Earlier", Model.Earlier) })
+  {
+    if (notes.Count == 0) { continue; }
+    <section class="panel" aria-label="@heading">
+      <header class="panel__head"><h2 class="panel__title">@heading</h2></header>
+      <ul class="note-list">
+        @foreach (var n in notes)
+        {
+          <li class="note-list__item@(n.Unread ? " is-unread" : "")">
+            <strong>@n.Title</strong>
+            <span>@n.Body</span>
+            <small>@RoadNa.Web.Infrastructure.TimeAgo.Since(n.At, DateTime.UtcNow)</small>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  @if (Model.Today.Count + Model.Earlier.Count == 0)
+  {
+    <section class="panel"><p><strong>No messages yet.</strong> New reports, returned jobs and escalations will show up here.</p></section>
+  }
+</main>

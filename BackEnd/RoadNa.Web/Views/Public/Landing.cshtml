@@ -1,3 +1,20 @@
+@model RoadNa.Web.Services.Reports.LandingPage
+@using System.Globalization
+@using RoadNa.Web.Services.Auth
+@inject ICurrentUser Me
+@{
+    var cityName = Model.City?.Name ?? "your municipality";
+    var city = Model.City?.ShortName ?? "your city";
+    var f = Model.Figures;
+    var role = !Me.IsSignedIn ? "" : Me.Role == Statuses.AppUserRole.Resident ? "resident" : "staff";
+    string Inv(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+    string Short(string text, int max) => text.Length <= max ? text : text[..text.LastIndexOf(' ', max)].TrimEnd(',', '.') + "...";
+    string[] tones = ["", " qav--amber", " qav--green"];
+    var home = Me.IsSignedIn ? RoleHome.For(Me.Role) : null;
+    var canReport = role != "staff";
+    var photos = Model.Photos;
+    var latest = Model.Recent.FirstOrDefault();
+}
 @{
     ViewData["ThemeColor"] = "#fafaf6";
     ViewData["Title"] = "RoadNa JO | See it. Report it. Get it fixed.";
@@ -28,8 +45,19 @@
         <span class="site-nav__lane" aria-hidden="true"></span>
       </nav>
       <div class="site-actions">
-        <a class="btn btn--ghost" href="/account/login">Log in</a>
-        <a class="btn btn--primary" href="/resident/create-report"><img class="figma-icon" src="/images/public/landing/icon-19.svg" alt="">Report an issue</a>
+        @await Html.PartialAsync("_ThemeButton", "")
+        @if (home is null)
+        {
+          <a class="btn btn--ghost" href="/account/login">Log in</a>
+        }
+        else
+        {
+          <a class="btn btn--ghost" href="@home">My home</a>
+        }
+        @if (canReport)
+        {
+          <a class="btn btn--primary" href="/resident/create-report"><img class="figma-icon" src="/images/public/landing/icon-19.svg" alt="">Report an issue</a>
+        }
       </div>
     </div>
     <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress"></span></div>
@@ -60,7 +88,7 @@
           <article class="chapter" data-chapter="1" id="chapter-2">
             <p class="chapter__eyebrow">The unexpected</p>
             <h2 class="chapter__title" data-split>One small problem can affect an entire community.</h2>
-            <p class="chapter__text" data-split>A pothole on Al-Zaytoun Avenue. One car stops. Then the next. Then the next.</p>
+            <p class="chapter__text" data-split>A pothole on a busy street. One car stops. Then the next. Then the next.</p>
           </article>
           <article class="chapter" data-chapter="2" id="chapter-3">
             <p class="chapter__eyebrow">Make it visible</p>
@@ -89,12 +117,12 @@
           <div class="report__photo"><svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice"><rect width="220" height="96" fill="#3d474c"/><path d="M0 70h220" stroke="#efe9d8" stroke-width="3" stroke-dasharray="16 12"/><path d="M58 40c-6-14 22-24 52-21 26 3 50 6 58 18 8 13-2 27-26 30-24 3-52-2-68-8-8-3-12-10-16-19z" fill="#1d2428"/><path d="M76 42c-3-9 15-15 34-13 18 2 33 5 38 13 4 8-2 16-18 18-17 2-36-1-46-6-5-2-7-7-8-12z" fill="#11171a"/><circle cx="196" cy="18" r="10" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M190 18h12M196 12v12" stroke="#fff" stroke-width="2.5"/></svg><span>Photo</span></div>
           <ol class="report__lines">
             <li data-at="0.455"><span class="report__tick"></span>Photo attached</li>
-            <li data-at="0.475"><span class="report__tick"></span>Al-Zaytoun Avenue · location pinned</li>
+            <li data-at="0.475"><span class="report__tick"></span>Location pinned on the map</li>
             <li data-at="0.495"><span class="report__tick"></span>Pothole · road damage</li>
             <li data-at="0.52"><span class="report__tick"></span>Sent to the municipality</li>
           </ol>
           <ol class="report__track" aria-hidden="true"><li>Received</li><li>In progress</li><li>Fixed</li></ol>
-          <small>Sample report · an illustration of the flow</small>
+          <small>How every report moves, from photo to fix</small>
         </aside>
 
         <nav class="story__labels" id="story-labels" aria-label="City landmarks" hidden>
@@ -166,9 +194,9 @@
             <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-account-balance"/></svg>
             <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
           </a>
-          <a class="sign sign--info" href="/resident/report-details">
+          <a class="sign sign--info" href="@(latest is null ? "/public/public-map" : $"/public/public-map?report={latest.Id}")">
             <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-campaign"/></svg></span>
-            <span class="sign__text"><strong>Example report</strong><small>Follow one pothole from the photo to the fix.</small></span>
+            <span class="sign__text"><strong>Newest report</strong><small>@(latest is null ? $"See every report in {city} on the map." : Short(latest.Title, 48))</small></span>
             <span class="sign__steps" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
           </a>
@@ -179,7 +207,7 @@
             <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
           </a>
         </nav>
-        <details class="story-transcript" id="story-transcript" data-reveal><summary>The city story in words</summary><ol><li><strong>Every city has a story.</strong> Every street, every neighbourhood, every voice matters.</li><li><strong>One small problem can affect an entire community.</strong> A teal car stops safely before a pothole on Al-Zaytoun Avenue, and the cars behind it queue up.</li><li><strong>See it. Report it.</strong> A neighbour photographs the pothole. A sample report attaches the photo, pins the location, names the category and sends it to the municipality.</li><li><strong>Get it fixed.</strong> A crew van leaves the depot, the road is patched and the report moves from Assigned to Resolved. Traffic flows again.</li><li><strong>Together, we make our city better.</strong> Explore RoadNa JO through the city landmarks, CityWorld, or the links above.</li></ol></details>
+        <details class="story-transcript" id="story-transcript" data-reveal><summary>The city story in words</summary><ol><li><strong>Every city has a story.</strong> Every street, every neighbourhood, every voice matters.</li><li><strong>One small problem can affect an entire community.</strong> A teal car stops safely before a pothole on a busy street, and the cars behind it queue up.</li><li><strong>See it. Report it.</strong> A neighbour photographs the pothole. A sample report attaches the photo, pins the location, names the category and sends it to the municipality.</li><li><strong>Get it fixed.</strong> A crew van leaves the depot, the road is patched and the report moves from Assigned to Resolved. Traffic flows again.</li><li><strong>Together, we make our city better.</strong> Explore RoadNa JO through the city landmarks, CityWorld, or the links above.</li></ol></details>
       </div>
     </section>
 
@@ -212,7 +240,7 @@
       </div>
     </section>
 
-    <dialog class="city-info" id="city-info" aria-labelledby="city-info-title"><div class="city-info__head"><h2 id="city-info-title">A direct line to a safer street.</h2><form method="dialog"><button class="icon-btn" aria-label="Close explanation">×</button></form></div><ol><li><span>01</span><div><h3>Spot a problem.</h3><p>A pothole, a broken streetlight, or a hazard that needs attention.</p></div></li><li><span>02</span><div><h3>Report its location.</h3><p>Use the account flow to preview adding details and photos.</p></div></li><li><span>03</span><div><h3>Follow the repair progress.</h3><p>Explore the report timeline and see how municipal teams coordinate.</p></div></li></ol><a class="btn btn--primary" href="/resident/create-report">Report an issue</a><p class="city-info__note">This is a frontend preview. Reports and municipal activity are examples.</p></dialog>
+    <dialog class="city-info" id="city-info" aria-labelledby="city-info-title"><div class="city-info__head"><h2 id="city-info-title">A direct line to a safer street.</h2><form method="dialog"><button class="icon-btn" aria-label="Close explanation">×</button></form></div><ol><li><span>01</span><div><h3>Spot a problem.</h3><p>A pothole, a broken streetlight, or a hazard that needs attention.</p></div></li><li><span>02</span><div><h3>Report its location.</h3><p>Add a photo and a short note. RoadNa pins the place and sends it to the right team.</p></div></li><li><span>03</span><div><h3>Follow the repair progress.</h3><p>See each step on the report, and get a message when the crew has fixed it.</p></div></li></ol><a class="btn btn--primary" href="/resident/create-report">Report an issue</a><p class="city-info__note">Every report on RoadNa is real and comes from residents of @city.</p></dialog>
     <section class="how" id="how-it-works" aria-labelledby="how-title">
       <div class="container">
         <div class="how__grid">
@@ -255,43 +283,59 @@
     <section class="impact" id="impact" aria-labelledby="impact-title">
       <div class="container">
         <header class="impact__head" data-reveal>
-          <p class="t-eyebrow">Sample figures</p>
+          <p class="t-eyebrow">@city in @Model.Year</p>
           <h2 class="t-h1" id="impact-title">Streets are getting fixed</h2>
-          <p class="impact__sub">A preview of the numbers every resident will be able to see for their own municipality.</p>
+          <p class="impact__sub">Live figures from @cityName, counted from 1 January.</p>
         </header>
         <ul class="impact__stats">
           <li class="impact__stat" data-reveal>
-            <p class="impact__num"><span data-count="1284">1,284</span></p>
+            <p class="impact__num"><span data-count="@f.FixedThisYear">@f.FixedThisYear.ToString("N0")</span></p>
             <p class="impact__label">Reports fixed this year</p>
           </li>
           <li class="impact__stat" data-reveal data-reveal-delay="80">
-            <p class="impact__num"><span data-count="3.2" data-decimals="1">3.2</span> <small>days</small></p>
-            <p class="impact__label">Average time to fix</p>
+            @if (f.AverageFixDays is double days)
+            {
+              <p class="impact__num"><span data-count="@Inv(days)" data-decimals="1">@Inv(days)</span> <small>days</small></p>
+              <p class="impact__label">Average time to fix</p>
+            }
+            else
+            {
+              <p class="impact__num">-</p>
+              <p class="impact__label">Average time to fix, once the first report is fixed</p>
+            }
           </li>
           <li class="impact__stat" data-reveal data-reveal-delay="160">
-            <p class="impact__num"><span data-count="92">92</span><small>%</small></p>
-            <p class="impact__label">Of fixes rated 4 stars or more</p>
+            @if (f.GoodRatingPercent is int good)
+            {
+              <p class="impact__num"><span data-count="@good">@good</span><small>%</small></p>
+              <p class="impact__label">Of fixes rated 4 stars or more</p>
+            }
+            else
+            {
+              <p class="impact__num">-</p>
+              <p class="impact__label">Of fixes rated 4 stars or more, once residents rate a repair</p>
+            }
           </li>
           <li class="impact__stat" data-reveal data-reveal-delay="240">
-            <p class="impact__num"><span data-count="18400">18,400</span></p>
+            <p class="impact__num"><span data-count="@f.Voters">@f.Voters.ToString("N0")</span></p>
             <p class="impact__label">Neighbours who voted</p>
           </li>
         </ul>
       </div>
-      <div class="ticker" role="region" aria-label="Recently fixed, sample activity">
+      @if (Model.Fixed.Count > 0)
+      {
+      <div class="ticker" role="region" aria-label="Recently fixed in @city">
         <ul class="ticker__track">
-          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Damaged curb ramp · Al-Hashemi St · 3 days ago</li>
-          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Blocked storm drain · Irbid Camp · 2 days ago</li>
-          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Speed limit sign replaced · Emaar Irbid Park · Yesterday</li>
-          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Cracked sidewalk slab · Yarmouk University · 4 days ago</li>
-          <li><span class="chip chip--bordered chip--resolved">Fixed</span>Street lamp replaced · Bayt Ras · 5 days ago</li>
-          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Damaged curb ramp · Al-Hashemi St · 3 days ago</li>
-          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Blocked storm drain · Irbid Camp · 2 days ago</li>
-          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Speed limit sign replaced · Emaar Irbid Park · Yesterday</li>
-          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Cracked sidewalk slab · Yarmouk University · 4 days ago</li>
-          <li aria-hidden="true"><span class="chip chip--bordered chip--resolved">Fixed</span>Street lamp replaced · Bayt Ras · 5 days ago</li>
+          @foreach (var copy in new[] { false, true })
+          {
+            foreach (var r in Model.Fixed)
+            {
+              <li aria-hidden="@(copy ? "true" : null)"><span class="chip chip--bordered chip--resolved">Fixed</span>@r.Title@(r.Area is null ? "" : $", {r.Area}") · @PublicText.Ago(r.ClosedAt!.Value, Model.Now)</li>
+            }
+          }
         </ul>
       </div>
+      }
     </section>
 
     <section class="ba" id="before-after" aria-labelledby="ba-title">
@@ -307,6 +351,15 @@
           </ul>
         </header>
         <figure class="ba__frame u-pos-50" id="ba" data-reveal>
+          @if (photos is not null)
+          {
+            <img class="ba__img" src="@photos.BeforeUrl" alt="Before: @photos.Title" draggable="false">
+            <div class="ba__after">
+              <img class="ba__img" src="@photos.AfterUrl" alt="After: the crew's photo of the finished repair" draggable="false">
+            </div>
+          }
+          else
+          {
           <svg class="ba__img" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Before: a deep pothole in the road next to a pedestrian crossing">
             <rect width="640" height="360" fill="#4b4f55"/>
             <g opacity=".5" fill="#5d6269"><circle cx="70" cy="60" r="3"/><circle cx="210" cy="300" r="4"/><circle cx="480" cy="90" r="3"/><circle cx="560" cy="270" r="4"/><circle cx="330" cy="40" r="2"/><circle cx="130" cy="210" r="3"/></g>
@@ -335,12 +388,20 @@
               <rect x="121" y="113" width="318" height="238" rx="5" fill="none" stroke="#5a5f66" stroke-width="1.5" opacity=".7"/>
             </svg>
           </div>
+          }
           <span class="ba__tag ba__tag--before">Before</span>
           <span class="ba__tag ba__tag--after">After</span>
           <span class="ba__handle" aria-hidden="true"><i></i></span>
           <label class="sr-only" for="ba-range">Compare before and after</label>
           <input class="ba__range" id="ba-range" type="range" min="0" max="100" value="50">
-          <figcaption class="ba__cap">Illustration. Real fixes show the crew's own photos.</figcaption>
+          @if (photos is not null)
+          {
+            <figcaption class="ba__cap">@photos.Title@(photos.Area is null ? "" : ", " + photos.Area). Fixed @AmmanTime.ToLocal(photos.ClosedAt).ToString("d MMM", CultureInfo.InvariantCulture).</figcaption>
+          }
+          else
+          {
+            <figcaption class="ba__cap">A drawing until the first fix in @city has its photos.</figcaption>
+          }
         </figure>
       </div>
     </section>
@@ -349,84 +410,103 @@
       <div class="container">
         <header class="recent__head" data-reveal>
           <div>
-            <p class="t-eyebrow">Sample activity</p>
             <h2 class="t-h1" id="recent-title">Recent community reports</h2>
           </div>
-          <p class="recent__sub">Example reports showing how a community can follow infrastructure problems.</p>
+          <p class="recent__sub">The newest problems residents of @city reported, and where each one stands.</p>
         </header>
+        @if (Model.Recent.Count == 0)
+        {
+          <p class="recent__empty" data-reveal>No reports in @city yet. The first one a resident sends will show here.</p>
+        }
+        else
+        {
         <div class="recent__grid">
-          <a class="mini-report mini-report--feature" href="/public/public-map" data-reveal>
-            <div class="mini-report__top"><span class="chip chip--bordered chip--progress">In progress</span><span class="t-caption">5 hours ago</span></div>
-            <h3>Severe asphalt pothole</h3>
-            <p>Deep rim-damaging asphalt crater in eastbound lane right before pedestrian curb ramp. A roads team is scheduled for this afternoon.</p>
-            <ol class="mini-steps mini-report__steps" aria-label="Progress: step 2 of 3"><li class="is-done">Received</li><li class="is-current">In progress</li><li>Fixed</li></ol>
-            <div class="mini-report__foot"><span><img class="figma-icon" src="/images/public/landing/icon-3.svg" alt="">University St</span><span class="is-strong"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up-filled"/></svg>68 following</span></div>
-          </a>
-          <a class="mini-report" href="/public/public-map" data-reveal data-reveal-delay="90">
-            <div class="mini-report__top"><span class="chip chip--bordered chip--submitted">Received</span><span class="t-caption">2 hours ago</span></div>
-            <h3>Broken streetlight assembly #402</h3>
-            <p>Pedestrian pathway luminaire is cycling on and off repeatedly, leaving walkway dim at night.</p>
-            <div class="mini-report__foot"><span><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>King Abdullah II Park</span><span><img class="figma-icon" src="/images/public/landing/icon-4.svg" alt="">14</span></div>
-          </a>
-          <a class="mini-report" href="/public/public-map" data-reveal data-reveal-delay="180">
-            <div class="mini-report__top"><span class="chip chip--bordered chip--resolved">Fixed</span><span class="t-caption">Yesterday</span></div>
-            <h3>Damaged speed limit sign replaced</h3>
-            <p>Sign post straightened and standard 40 km/h sign re-installed with reflective backing by the roads team.</p>
-            <div class="mini-report__foot"><span><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>Emaar Irbid Park</span><span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>42</span></div>
-          </a>
+          @for (var i = 0; i < Model.Recent.Count; i++)
+          {
+            var r = Model.Recent[i];
+            var (key, label) = PublicText.Status(r.Stage);
+            var step = key == "submitted" ? 1 : key == "progress" ? 2 : 3;
+            var place = PlaceText.Of(r.Address, r.Area ?? "");
+            <a class="mini-report@(i == 0 ? " mini-report--feature" : "")" href="/public/public-map?report=@r.Id" data-reveal data-reveal-delay="@(i * 90)">
+              <div class="mini-report__top"><span class="chip chip--bordered chip--@key">@label</span><span class="t-caption">@PublicText.Ago(r.CreatedAt, Model.Now)</span></div>
+              <h3>@r.Title</h3>
+              <p>@Short(r.Description, i == 0 ? 180 : 110)</p>
+              @if (i == 0)
+              {
+                <ol class="mini-steps mini-report__steps" aria-label="Progress: step @step of 3"><li class="@(step > 1 ? "is-done" : "is-current")">Received</li><li class="@(step > 2 ? "is-done" : step == 2 ? "is-current" : "")">In progress</li><li class="@(step == 3 ? "is-current" : "")">Fixed</li></ol>
+              }
+              <div class="mini-report__foot"><span><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>@place</span><span class="@(i == 0 ? "is-strong" : "")"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>@r.Votes @(r.Votes == 1 ? "vote" : "votes")</span></div>
+            </a>
+          }
         </div>
+        }
       </div>
     </section>
 
     <section class="voices" id="voices" aria-labelledby="voices-title">
       <div class="container">
         <header class="voices__head" data-reveal>
-          
           <h2 class="t-h1" id="voices-title">Neighbours report. Neighbours decide.</h2>
         </header>
-        <div class="voices__grid">
+        <div class="voices__grid@(Model.Quotes.Count == 0 ? " voices__grid--single" : "")">
+          @if (Model.Quotes.Count > 0)
+          {
           <ul class="quotes">
-            <li class="quote" data-reveal>
-              <p>I sent a photo of the lamp on my way to work. Two days later it was fixed, and I got a message.</p>
-              <p class="quote__who"><span class="qav" aria-hidden="true">LH</span>Layla, Al-Hashemi St <small>Sample quote</small></p>
-            </li>
-            <li class="quote" data-reveal data-reveal-delay="90">
-              <p>Seeing the before and after photos made me trust the process. Nothing just disappears.</p>
-              <p class="quote__who"><span class="qav qav--amber" aria-hidden="true">OK</span>Omar, University St <small>Sample quote</small></p>
-            </li>
-            <li class="quote" data-reveal data-reveal-delay="180">
-              <p>My whole street voted for the drain on our corner. It moved up the list quickly.</p>
-              <p class="quote__who"><span class="qav qav--green" aria-hidden="true">RS</span>Rana, Irbid Camp <small>Sample quote</small></p>
-            </li>
+            @for (var i = 0; i < Model.Quotes.Count; i++)
+            {
+              var q = Model.Quotes[i];
+              var who = q.FirstName ?? "A resident";
+              <li class="quote" data-reveal data-reveal-delay="@(i * 90)">
+                <p>@Short(q.Comment, 160)</p>
+                <p class="quote__who"><span class="qav@(tones[i % tones.Length])" aria-hidden="true">@who[0]</span>@who@(q.Area is null ? "" : $", {q.Area}") <small>Rated the repair @q.Stars of 5</small></p>
+              </li>
+            }
           </ul>
+          }
 
-          <form class="proposal" id="proposal" data-reveal data-reveal-delay="120">
-            <p class="proposal__tag"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>Community vote · sample</p>
-            <h3>Plant shade trees along University St?</h3>
-            <p class="proposal__text">The municipality is asking residents what to do with the empty strip next to the pavement.</p>
+          @if (Model.Proposal is { } p)
+          {
+          <form class="proposal" id="proposal" data-reveal data-reveal-delay="120" data-role="@role" data-proposal="@p.Id" data-end="@AmmanTime.ToLocal(p.ClosesAt).ToString("MMM d", CultureInfo.InvariantCulture)">
+            <p class="proposal__tag"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>Community vote</p>
+            <h3>@p.Question</h3>
+            @if (p.Details is not null) {<p class="proposal__text">@p.Details</p>}
             <fieldset class="proposal__options">
               <legend class="sr-only">Your choice</legend>
-              <label><input type="radio" name="vote" value="trees" required><span>Yes, plant shade trees</span></label>
-              <label><input type="radio" name="vote" value="lights"><span>Better lighting first</span></label>
-              <label><input type="radio" name="vote" value="later"><span>Not now</span></label>
+              @for (var i = 0; i < p.Choices.Count; i++)
+              {
+                <label><input type="radio" name="vote" value="@p.Choices[i].Id" required="@(i == 0 ? "required" : null)"><span>@p.Choices[i].Label</span></label>
+              }
             </fieldset>
             <div class="proposal__foot">
               <button class="btn btn--primary" type="submit">Cast my vote</button>
-              <p class="proposal__meta" id="proposal-meta">Closes Oct 31 · results appear after voting closes</p>
+              @{ var left = Math.Max(1, (int)Math.Ceiling((p.ClosesAt - Model.Now).TotalDays)); }
+              <p class="proposal__meta" id="proposal-meta">Closes @AmmanTime.ToLocal(p.ClosesAt).ToString("MMM d", CultureInfo.InvariantCulture) · @left @(left == 1 ? "day" : "days") left</p>
             </div>
             <div class="proposal__gate" id="proposal-gate" role="status" hidden>
               <p class="proposal__gate-title" id="gate-title">Create a free account to vote</p>
               <p class="proposal__gate-text" id="gate-text">One vote per resident, so every vote belongs to an account.</p>
               <div class="proposal__gate-actions" id="gate-actions">
                 <a class="btn btn--primary" href="/account/register">Create an account</a>
-                <a class="btn proposal__login" href="/account/login?next=vote">Log in</a>
+                <a class="btn proposal__login" href="/account/login?returnUrl=%2Fresident%2Fcommunity">Log in</a>
               </div>
             </div>
           </form>
+          }
+          else
+          {
+          <div class="proposal proposal--empty" data-reveal data-reveal-delay="120">
+            <p class="proposal__tag"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>Community vote</p>
+            <h3>No open question right now</h3>
+            <p class="proposal__text">When @cityName asks residents to decide something, the question shows here. Every resident account gets one vote.</p>
+            @if (role == "resident") {<a class="btn proposal__login" href="/resident/community">See past votes</a>}
+          </div>
+          }
         </div>
       </div>
     </section>
 
+    @if (canReport)
+    {
     <section class="cta" aria-labelledby="cta-title">
       <div class="container cta__inner" data-reveal>
         <span class="cta__icon"><img class="figma-icon" src="/images/public/landing/icon-6.svg" alt=""></span>
@@ -434,13 +514,21 @@
           <h2 class="t-h1" id="cta-title">Ready to make your neighbourhood better?</h2>
           <p class="cta__sub">Connect what you see on the street with the teams that can help.</p>
         </div>
-        <a class="btn btn--primary btn--lg" href="/account/register">Create an Account <img class="figma-icon" src="/images/public/landing/icon-7.svg" alt=""></a>
+        @if (home is null)
+        {
+          <a class="btn btn--primary btn--lg" href="/account/register">Create an account <img class="figma-icon" src="/images/public/landing/icon-7.svg" alt=""></a>
+        }
+        else
+        {
+          <a class="btn btn--primary btn--lg" href="/resident/create-report">Report an issue <img class="figma-icon" src="/images/public/landing/icon-7.svg" alt=""></a>
+        }
       </div>
     </section>
+    }
 
   </main>
-  <a class="guide" id="guide" href="/resident/create-report" aria-label="Report an issue" hidden>
-    <span class="guide__bubble" id="guide-bubble" role="status">Ready? Tap to report an issue.</span>
+  <a class="guide" id="guide" href="@(canReport ? "/resident/create-report" : home)" aria-label="@(canReport ? "Report an issue" : "Back to my home")" hidden>
+    <span class="guide__bubble" id="guide-bubble" role="status">@(canReport ? "Ready? Tap to report an issue." : "Tap to go back to your home.")</span>
     <span class="guide__pin" aria-hidden="true"><svg class="icon" width="26" height="26" focusable="false"><use href="#i-pin-drop"/></svg></span>
   </a>
   <footer class="site-footer">
@@ -450,23 +538,22 @@
           <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
             <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
           </a>
-          <p class="site-footer__blurb">A frontend preview of a direct line between residents and municipal public works.</p>
+          <p class="site-footer__blurb">A direct line between the residents of @city and the teams that fix their streets.</p>
         </div>
         <nav aria-label="Issue categories" data-reveal>
           <h2>Issue categories</h2>
           <ul>
-            <li><a href="/public/public-map">Roadways &amp; Potholes</a></li>
-            <li><a href="/public/public-map">Streetlights &amp; Signals</a></li>
-            <li><a href="/public/public-map">Sanitation &amp; Debris</a></li>
-            <li><a href="/public/public-map">Parks &amp; Public Trees</a></li>
-            <li><a href="/public/public-map">Water Main &amp; Drainage</a></li>
+            @foreach (var kind in Model.Categories)
+            {
+              <li><a href="/public/public-map?category=@Uri.EscapeDataString(kind)">@kind</a></li>
+            }
           </ul>
         </nav>
         <nav aria-label="Civic resources" data-reveal>
           <h2>Civic resources</h2>
           <ul>
-            <li><a href="/directory">All preview screens</a></li>
             <li><a href="/public/public-map">Public reports map</a></li>
+            <li><a href="/public/help">Help and questions</a></li>
             <li><a href="/public/help#council">City council calendars</a></li>
             <li><a href="/public/help#emergency">Emergency contacts</a></li>
             <li><a href="/public/help#audit">Annual infrastructure audit</a></li>
@@ -484,7 +571,7 @@
         </nav>
       </div>
       <div class="site-footer__bottom">
-        <p>© 2026 RoadNa JO. A frontend preview for Jordanian municipalities.</p>
+        <p>© @Model.Year RoadNa JO. Built for Jordanian municipalities.</p>
         
       </div>
     </div>

@@ -18,6 +18,14 @@ public sealed class UploadOptions
     public long MaxBytes => MaxMb * 1024L * 1024L;
 }
 
+/// <summary>Where the files the staff AI chat reads are kept (outside wwwroot, never served as pages) and how big they may be.</summary>
+public sealed class AiDocumentOptions
+{
+    public string RootPath { get; set; } = "App_Data/ai-documents";
+    public int MaxMb { get; set; } = 20;
+    public long MaxBytes => MaxMb * 1024L * 1024L;
+}
+
 /// <summary>The AIService that classifies reports, reassesses rejected work and writes summaries.</summary>
 public sealed class AiServiceOptions
 {

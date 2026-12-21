@@ -1,13 +1,16 @@
 "use strict";
 
 // Real map for every 2D map in the preview: Leaflet (shared/vendor/leaflet, BSD-2) with
-// OpenStreetMap tiles, locked to Jordan and opening on Irbid. Tiles need an internet
-// connection; the pins and their positions are sample data in real Irbid locations.
+// OpenStreetMap tiles, locked to Jordan and opening on the signed-in person's city (the page names its centre in
+// <meta name="roadna-city-center">; the super admin's is the city they are working in). Tiles need an internet connection.
 (() => {
   const L = window.L;
   const JORDAN = [[29.0, 34.8], [33.5, 39.4]];
-  // Maps open on Irbid, or on the municipality the super admin is acting as
-  const IRBID = window.RoadNaTenants?.acting() ? window.RoadNaTenants.current().center : [32.5556, 35.85];
+  // Maps open on this city. Irbid is only the fallback when a page does not say.
+  const CITY = (() => {
+    const at = document.querySelector('meta[name="roadna-city-center"]')?.content.split(",").map(Number);
+    return at?.length === 2 && at.every(Number.isFinite) ? at : [32.5556, 35.85];
+  })();
   const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -38,7 +41,7 @@
     if (!L || !el) { el?.classList.add("rn-map--offline"); return null; }
     const still = Boolean(opts.still);
     const map = L.map(el, {
-      center: opts.center || IRBID,
+      center: opts.center || CITY,
       zoom: opts.zoom ?? 14,
       minZoom: opts.minZoom ?? 7,
       maxZoom: 18,
@@ -127,12 +130,12 @@
       el.replaceChildren();
       const still = el.dataset.rnMap === "still";
       const zoom = Number(el.dataset.zoom) || 15;
-      const map = create(el, { still, zoom, center: pins[0] ? [pins[0].lat, pins[0].lng] : IRBID });
+      const map = create(el, { still, zoom, center: pins[0] ? [pins[0].lat, pins[0].lng] : CITY });
       pins.forEach((p) => pin(map, { ...p, size: "sm", interactive: !still }));
       if (pins.length > 1) fit(map, pins.map((p) => [p.lat, p.lng]), 26, zoom);
     });
   }
 
-  window.RoadNaMap = { IRBID, JORDAN, create, pin, heat, ring, fit };
+  window.RoadNaMap = { CITY, JORDAN, create, pin, heat, ring, fit };
   auto();
 })();

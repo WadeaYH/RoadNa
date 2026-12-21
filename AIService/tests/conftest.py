@@ -33,8 +33,9 @@ class SlowProvider(FakeLlmProvider):
 
 
 @pytest.fixture
-def settings():
-    return Settings(api_key=KEY, analyze_timeout_seconds=0.3, llm_timeout_seconds=0.5)
+def settings(tmp_path):
+    # Its own empty data folder, so a test that pushes documents never writes into the real AIService/data/managed.
+    return Settings(api_key=KEY, analyze_timeout_seconds=0.3, llm_timeout_seconds=0.5, data_dir=tmp_path / "data")
 
 
 @pytest.fixture

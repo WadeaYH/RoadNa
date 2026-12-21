@@ -1,0 +1,40 @@
+/* AI documents (super admin). Builds on app.css panels, tables and form controls. */
+.aid-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; padding: 16px 20px; margin-bottom: 16px; }
+.aid-status__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.aid-status__line { font-size: 14px; color: var(--muted); }
+.aid-status__line--ok { color: var(--green-ink); }
+.aid-status__line--wait { color: var(--amber-ink); }
+.aid-status__line--off { color: var(--red-ink); }
+
+.panel + .panel { margin-top: 16px; }
+.aid-tabs { align-self: center; }
+.aid-form { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.aid-form[hidden] { display: none; }
+.aid-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.aid-grid__wide { grid-column: span 3; }
+.aid-grid__full { grid-column: 1 / -1; }
+.aid-grid__two { grid-column: span 2; }
+.aid-roles { display: flex; flex-wrap: wrap; gap: 4px 20px; min-width: 0; padding: 0; border: 0; }
+.aid-roles legend { width: 100%; margin-bottom: 4px; }
+.aid-check { padding: 4px 0; font-size: 14px; color: var(--text); }
+.aid-check--all { width: 100%; font-weight: 600; }
+/* Cities: many boxes, so they sit in an even grid under "All cities" */
+.aid-cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 20px; width: 100%; }
+.aid-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.aid-empty { padding: 20px; color: var(--muted); }
+.aid-table td { vertical-align: middle; }
+.aid-table td strong { display: block; }
+.aid-table td small { display: block; color: var(--muted); font-size: 12px; }
+.aid-table .aid-wait { color: var(--amber-ink); font-weight: 600; }
+.aid-row--blocked td:not(:last-child) { opacity: .7; }
+.aid-actions-cell { display: flex; flex-wrap: wrap; gap: 6px; min-width: 220px; }
+
+.aid-dialog { width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.aid-dialog form { display: flex; flex-direction: column; gap: 14px; text-align: start; }
+.aid-dialog p { margin: 0; }
+.aid-dialog .preview-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.field__error { color: var(--red-ink); font-size: 13px; }
+
+@media (max-width: 900px) { .aid-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aid-grid__wide { grid-column: 1 / -1; } .aid-grid__two { grid-column: auto; } }
+@media (max-width: 560px) { .aid-grid { grid-template-columns: 1fr; } .aid-actions-cell { min-width: 0; } .aid-tabs { width: 100%; } .aid-tabs button { flex: 1; } }

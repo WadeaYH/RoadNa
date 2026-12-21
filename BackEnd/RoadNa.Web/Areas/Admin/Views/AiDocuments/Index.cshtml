@@ -1,0 +1,180 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model AiDocumentsPage
+@{
+    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["Title"] = "AI documents | RoadNa JO Admin";
+    ViewData["Description"] = "Super admin: the documents the staff AI chat reads, who may read them and which cities they belong to.";
+    ViewData["BodyClass"] = "page-heatmap";
+    ViewData["Active"] = "/admin/ai-documents";
+    var board = Model.Board;
+}
+@functions {
+    // The same role checkboxes are used in the add form and in the edit dialog.
+    Microsoft.AspNetCore.Html.IHtmlContent RoleChecks() => new Microsoft.AspNetCore.Html.HtmlString(
+        $"<label class=\"check aid-check aid-check--all\"><input type=\"checkbox\" data-all-roles checked> <span>All staff roles</span></label>" +
+        string.Concat(AiDocumentsPage.Roles.Select(r =>
+            $"<label class=\"check aid-check\"><input type=\"checkbox\" name=\"roles\" value=\"{r}\" checked> <span>{AiDocumentsPage.RoleLabel(r)}</span></label>")));
+
+    // The same city checkboxes too. "All cities" also covers cities registered later; the boxes below it pick some cities only.
+    Microsoft.AspNetCore.Html.IHtmlContent CityChecks() => new Microsoft.AspNetCore.Html.HtmlString(
+        "<label class=\"check aid-check aid-check--all\"><input type=\"checkbox\" name=\"allCities\" value=\"true\" data-all-cities checked> <span>All cities</span></label>" +
+        "<span class=\"aid-cities\">" + string.Concat(Model.Board.Cities.Select(c =>
+            $"<label class=\"check aid-check\"><input type=\"checkbox\" name=\"cities\" value=\"{c.Id}\" checked> <span>{System.Net.WebUtility.HtmlEncode(c.Name)}</span></label>")) + "</span>");
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-documents.css">
+}
+@section Scripts {
+    <script src="/js/admin/ai-documents.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>AI documents</h1>
+      <p>The documents the staff AI chat reads. Choose which cities and which roles may read each one. A blocked document is never shown to the AI. Residents never use the chat.</p>
+    </div>
+  </header>
+
+  <section class="panel aid-status" aria-labelledby="aid-status-title">
+    <div class="aid-status__text">
+      <h2 class="panel__title" id="aid-status-title">The AI service</h2>
+      @if (!board.Sync.Online)
+      {
+        <p class="aid-status__line aid-status__line--off" id="aid-status-line">Not answering. Your changes are saved and are sent when it is back.@if (board.Sync.Waiting > 0) { <text> @board.Sync.Waiting waiting.</text> }</p>
+      }
+      else if (board.Sync.Waiting > 0)
+      {
+        <p class="aid-status__line aid-status__line--wait" id="aid-status-line">Running. @board.Sync.Waiting @(board.Sync.Waiting == 1 ? "document is" : "documents are") not up to date there yet.</p>
+      }
+      else
+      {
+        <p class="aid-status__line aid-status__line--ok" id="aid-status-line">Running, and it holds every active document below.</p>
+      }
+    </div>
+    <button class="btn btn--ghost" type="button" id="sync-now">Sync now</button>
+  </section>
+
+  <section class="panel" aria-labelledby="aid-add-title">
+    <header class="panel__head">
+      <div><h2 class="panel__title" id="aid-add-title">Add a document</h2><p class="panel__sub">Upload a file or paste the text. Up to @board.MaxMb MB per file.</p></div>
+      <div class="segmented aid-tabs" role="tablist" aria-label="How to add">
+        <button type="button" role="tab" id="tab-file" aria-controls="add-file-form" aria-selected="true">Upload a file</button>
+        <button type="button" role="tab" id="tab-text" aria-controls="add-text-form" aria-selected="false" tabindex="-1">Paste text</button>
+      </div>
+    </header>
+
+    <form class="aid-form" id="add-file-form" role="tabpanel" aria-labelledby="tab-file" action="/admin/ai-documents/add-file" novalidate>
+      <div class="aid-grid">
+        <div class="field aid-grid__wide"><label class="field__label" for="add-file">File</label>
+          <input class="input" id="add-file" type="file" name="file" required aria-describedby="add-file-hint">
+          <p class="field__hint" id="add-file-hint">Text, Markdown, CSV, JSON, HTML, PDF, Word, Excel or PowerPoint. Pictures, scans and programs cannot be read and are refused.</p></div>
+        <div class="field aid-grid__two"><label class="field__label" for="add-file-title">Title <span class="t-muted">(optional)</span></label>
+          <input class="input" id="add-file-title" name="title" maxlength="200" autocomplete="off" aria-describedby="add-file-title-hint">
+          <p class="field__hint" id="add-file-title-hint">Shown in the chat's Sources line. Empty uses the file name.</p></div>
+        <div class="field"><label class="field__label" for="add-file-status">Status</label>
+          <select class="select" id="add-file-status" name="status"><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
+        <fieldset class="aid-roles aid-grid__wide"><legend class="field__label">Who may read it</legend>@RoleChecks()</fieldset>
+        <fieldset class="aid-roles aid-roles--cities aid-grid__wide"><legend class="field__label">Which cities</legend>@CityChecks()</fieldset>
+      </div>
+      <p class="field__error" role="alert" data-error hidden></p>
+      <div class="aid-actions"><button class="btn btn--primary" type="submit">Add document</button></div>
+    </form>
+
+    <form class="aid-form" id="add-text-form" role="tabpanel" aria-labelledby="tab-text" action="/admin/ai-documents/add-text" novalidate hidden>
+      <div class="aid-grid">
+        <div class="field aid-grid__two"><label class="field__label" for="add-text-title">Title</label>
+          <input class="input" id="add-text-title" name="title" maxlength="200" required autocomplete="off"></div>
+        <div class="field"><label class="field__label" for="add-text-status">Status</label>
+          <select class="select" id="add-text-status" name="status"><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
+        <div class="field aid-grid__full"><label class="field__label" for="add-text-body">Text</label>
+          <textarea class="textarea" id="add-text-body" name="text" rows="8" required></textarea></div>
+        <fieldset class="aid-roles aid-grid__full"><legend class="field__label">Who may read it</legend>@RoleChecks()</fieldset>
+        <fieldset class="aid-roles aid-roles--cities aid-grid__full"><legend class="field__label">Which cities</legend>@CityChecks()</fieldset>
+      </div>
+      <p class="field__error" role="alert" data-error hidden></p>
+      <div class="aid-actions"><button class="btn btn--primary" type="submit">Add document</button></div>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="aid-list-title">
+    <header class="panel__head">
+      <div><h2 class="panel__title" id="aid-list-title">Documents <span class="num t-muted">@board.Documents.Count</span></h2>
+        <p class="panel__sub">The sample policies in the AI service's own folder keep working next to these.</p></div>
+    </header>
+    @if (board.Documents.Count == 0)
+    {
+      <p class="aid-empty">No documents yet. Add one above and the chat can answer from it.</p>
+    }
+    else
+    {
+      <div class="table-wrap table-wrap--scroll">
+        <table class="table aid-table">
+          <thead><tr><th scope="col">Document</th><th scope="col">Cities</th><th scope="col">Who may read it</th><th scope="col">Status</th><th scope="col">Last change</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="doc-rows">
+            @foreach (var row in board.Documents)
+            {
+              var d = row.Document;
+              var blocked = d.Status == "blocked";
+              <tr data-id="@d.Id" data-title="@d.Title" data-cities="@string.Join(",", d.CityIds)" data-roles="@string.Join(",", d.Roles)" data-status="@d.Status" data-typed="@(d.HasFile ? "false" : "true")" class="@(blocked ? "aid-row--blocked" : "")">
+                <td data-label="Document"><strong>@d.Title</strong>
+                  <small>@(d.HasFile ? d.OriginalFileName + ", " + AiDocumentsPage.SizeText(d.SizeBytes) : "Typed text") (<bdi>@d.Characters.ToString("N0")</bdi> characters)</small></td>
+                <td data-label="Cities">@if (d.AllCities) {<text>All cities</text>} else if (d.CityNames.Count <= 3) {@string.Join(", ", d.CityNames)} else {<span title="@string.Join(", ", d.CityNames)">@string.Join(", ", d.CityNames.Take(2)) and @(d.CityNames.Count - 2) more</span>}</td>
+                <td data-label="Who may read it">@AiDocumentsPage.RolesText(d.Roles)</td>
+                <td data-label="Status">
+                  <span class="chip @(blocked ? "chip--closed" : "chip--resolved")">@(blocked ? "Blocked" : "Active")</span>
+                  @if (!board.Sync.Online) {<small>Not checked, the AI service is off</small>}
+                  else if (!row.InSync) {<small class="aid-wait">Waiting to sync</small>}
+                  else if (blocked) {<small>Hidden from the AI</small>}
+                  else {<small>With the AI</small>}
+                </td>
+                <td data-label="Last change"><bdi>@AiDocumentsPage.When(d.UpdatedAt)</bdi><small>by @d.UpdatedByName</small></td>
+                <td class="aid-actions-cell">
+                  <button class="btn btn--ghost btn--sm" type="button" data-edit>Edit</button>
+                  <button class="btn btn--ghost btn--sm" type="button" data-toggle-status>@(blocked ? "Unblock" : "Block")</button>
+                  @if (d.HasFile) {<a class="btn btn--ghost btn--sm" href="/admin/ai-documents/download/@d.Id">Download</a>}
+                  <button class="btn btn--danger btn--sm" type="button" data-delete>Delete</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</main>
+
+@section AfterShell {
+  <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+  <dialog class="preview-dialog aid-dialog" id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" novalidate>
+      <h2 id="edit-title">Edit document</h2>
+      <input type="hidden" name="id">
+      <div class="field"><label class="field__label" for="edit-doc-title">Title</label><input class="input" id="edit-doc-title" name="title" maxlength="200" required autocomplete="off"></div>
+      <div class="field"><label class="field__label" for="edit-doc-status">Status</label>
+        <select class="select" id="edit-doc-status" name="status"><option value="active">Active</option><option value="blocked">Blocked</option></select></div>
+      <fieldset class="aid-roles"><legend class="field__label">Who may read it</legend>@RoleChecks()</fieldset>
+      <fieldset class="aid-roles aid-roles--cities"><legend class="field__label">Which cities</legend>@CityChecks()</fieldset>
+      <div class="field" id="edit-text-field" hidden><label class="field__label" for="edit-doc-text">Text</label><textarea class="textarea" id="edit-doc-text" name="text" rows="8"></textarea></div>
+      <div class="field" id="edit-file-field" hidden>
+        <label class="field__label" for="edit-doc-file">Replace the file</label>
+        <input class="input" id="edit-doc-file" type="file" aria-describedby="edit-file-hint">
+        <p class="field__hint" id="edit-file-hint">Pick a new file, then press Replace file. Title, cities, roles and status stay as set above.</p>
+        <button class="btn btn--ghost btn--sm" type="button" id="edit-replace">Replace file</button>
+      </div>
+      <p class="field__error" role="alert" data-error hidden></p>
+      <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" id="edit-cancel">Cancel</button><button class="btn btn--primary" type="submit">Save</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="preview-dialog aid-dialog" id="delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog" id="delete-form">
+      <h2 id="delete-title">Delete this document?</h2>
+      <p id="delete-about"></p>
+      <p>The AI stops using it at once. The saved original is moved to a "removed" folder on the server, not erased.</p>
+      <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" id="delete-cancel">Cancel</button><button class="btn btn--danger" type="submit" value="delete">Delete document</button></div>
+    </form>
+  </dialog>
+}

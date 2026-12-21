@@ -1,7 +1,10 @@
 // Live map (manager): a dark 3D map of Jordan with black buildings and 3D crew vans on real roads.
-// Each municipality sees only its own crews and reports (municipality_id) inside its own boundary.
-// The manager can send a crew, change a crew's stops and decide escalations. Heat, Replay and Coverage
-// are switches. Positions are simulated from stored routes (shared/live-routes.js); ASP.NET will send GPS.
+// The crews, their jobs, the reports and the escalations are real (the server puts them in #live-db, already
+// limited to the viewer's city). Only the van positions are drawn on the page: a crew on the way drives to its job,
+// a crew on site stays there, the others wait at the depot. No vehicle sends GPS yet.
+// The reviewer can give a report to a free crew; the manager decides escalations. Both post to the server, and the
+// page asks the server again every few seconds, so a job moves only when its team leader moves it.
+// City outlines and depots come from /js/data/live-data.js, stored routes from /js/data/live-routes.js.
 // Map data © OpenStreetMap contributors, tiles by OpenFreeMap, buildings © Microsoft (ODbL).
 import * as THREE from '/js/cityworld/three.js';
 
@@ -15,8 +18,9 @@ const KIND_COLOR = { roads: '#e0862f', lighting: '#d6a72a', sanitation: '#3f9a6d
 const KIND_CODE = { roads: 'R', lighting: 'L', sanitation: 'S', parks: 'P', drainage: 'D' };
 const VEHICLE = { patch: 'Asphalt patch truck', bucket: 'Bucket truck', compactor: 'Compactor truck', jetter: 'Jetter tanker' };
 const BUILDINGS = ['irbid', 'amman', 'zarqa']; // municipalities with stored building footprints
-const SPEED = 8; // simulated seconds per real second
-const DAY_START = 6 * 60 + 30, NOW_MIN = 10 * 60 + 40; // the shift began 06:30; the map opens at 10:40
+const SPEED = 8; // a van on the way is drawn eight times faster than real time
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+const NOW_MIN = nowMin(), DAY_START = NOW_MIN; // Replay and Coverage cover the time since the map was opened
 const toRad = Math.PI / 180;
 const fmtClock = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 
@@ -37,18 +41,32 @@ function along(p, d) {
 const ringHas = (ring, [x, y]) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
 const inBoundary = (mp, pt) => mp.coordinates.some((poly) => ringHas(poly[0], pt) && !poly.slice(1).some((h) => ringHas(h, pt)));
 const bboxOf = (mp) => { const pts = mp.coordinates.flatMap((poly) => poly[0]); return [[Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))], [Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]]; };
-function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // --- Who is looking: a municipality sees its own data only ---------------------------------------------
-function scopeFor(D) {
-  const role = window.RoadNaAccess?.role || 'manager';
-  const acting = (window.name || '').match(/(?:^|;)roadna-muni:([a-z]+)/)?.[1];
-  if (role === 'admin') {
+// The server says whose city it is (null = the super admin, who may look at all cities or pick one).
+function scopeFor(D, DB) {
+  const role = DB.role;
+  if (DB.municipalityId == null) {
+    const acting = (window.name || '').match(/(?:^|;)roadna-muni:([a-z]+)/)?.[1];
     const m = D.MUNICIPALITIES.find((x) => x.key === acting);
     return { role, all: !m, munis: m ? [m] : D.MUNICIPALITIES };
   }
-  // Managers and other staff belong to one municipality. In the preview every staff account is Greater Irbid's.
-  return { role, all: false, munis: [D.MUNICIPALITIES.find((x) => x.key === 'irbid')] };
+  return { role, all: false, munis: [D.MUNICIPALITIES.find((x) => x.id === DB.municipalityId) ?? D.MUNICIPALITIES[0]] };
+}
+
+// The server's rows in the shapes the map code uses (report numbers are the ids on the map).
+function fromServer(BASE, DB) {
+  const REPORTS = DB.reports.map((r) => ({
+    id: r.ref, dbId: r.id, municipality_id: r.municipalityId, title: r.title, place: r.place || r.category, dept: r.dept,
+    lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, createdAt: r.createdAt, note: '',
+    escalation: r.escalation ? { id: r.escalation.id, order: r.escalation.order, by: r.escalation.by, quote: r.escalation.quote, minutes: r.escalation.minutes, dueAt: r.escalation.dueAt } : null,
+  }));
+  const known = new Set(REPORTS.map((r) => r.id));
+  const CREWS = DB.crews.map((c) => ({
+    id: c.id, municipality_id: c.municipalityId, name: c.name, kind: c.kind, vehicle: c.vehicle, plate: c.plate || 'no vehicle yet',
+    leader: c.leader, members: c.members, supervisor: c.supervisor, dept: c.dept, doing: c.doing, plan: c.plan.filter((ref) => known.has(ref)),
+  }));
+  return { MUNICIPALITIES: BASE.MUNICIPALITIES, CREWS, REPORTS };
 }
 
 // --- The dark style: grey ground, lighter roads, black extruded buildings ------------------------------
@@ -105,14 +123,23 @@ function style(scope) {
 }
 
 function start() {
-  const D = window.RoadNaLiveData, ROUTES = window.RoadNaLiveRoutes, ML = window.maplibregl;
-  if (!D || !ROUTES || !ML) { fallback('The map files did not load. The 2D operations map shows the same crews.'); return; }
+  let DB = null;
+  try { DB = JSON.parse($('#live-db')?.textContent || 'null'); } catch { DB = null; }
+  const BASE = window.RoadNaLiveData, ROUTES = window.RoadNaLiveRoutes, ML = window.maplibregl;
+  if (!DB || !BASE || !ROUTES || !ML) { fallback('The map files did not load. The 2D operations map shows the same crews.'); return; }
   if (!webglAvailable()) { fallback(); return; }
 
-  const scope = scopeFor(D), ids = new Set(scope.munis.map((m) => m.id));
+  const D = fromServer(BASE, DB);
+  // The reviewer gives reports to crews; the manager decides escalations. Each only watches the other's work.
+  const canAssign = DB.canAssign === true, canDecide = DB.canDecide === true;
+  const scope = scopeFor(D, DB), ids = new Set(scope.munis.map((m) => m.id));
   const muniOf = (id) => D.MUNICIPALITIES.find((m) => m.id === id);
+  const serverNow = new Date(DB.now + (String(DB.now).endsWith('Z') ? '' : 'Z')).getTime();
+  const minutesSince = (iso) => Math.max(0, Math.round((serverNow - new Date(iso + (String(iso).endsWith('Z') ? '' : 'Z')).getTime()) / 60000));
   // Only rows whose municipality_id is this municipality, and only points inside its boundary.
-  const reports = D.REPORTS.filter((r) => ids.has(r.municipality_id) && inBoundary(muniOf(r.municipality_id).boundary, [r.lng, r.lat])).map((r, i) => ({ ...r, waitMin: r.status === 'waiting' || r.status === 'progress' ? (r.escalation ? r.escalation.minutes + 40 : 60 + ((i * 53) % 90)) : 0, decided: null }));
+  // A report not yet given to a crew counts its wait from the moment it was sent.
+  const reports = D.REPORTS.filter((r) => ids.has(r.municipality_id) && inBoundary(muniOf(r.municipality_id).boundary, [r.lng, r.lat]))
+    .map((r) => ({ ...r, waitMin: r.status === 'waiting' || r.status === 'review' ? minutesSince(r.createdAt) : 0, decided: null }));
   const reportById = new Map(reports.map((r) => [r.id, r]));
 
   // --- Routing on the stored road network --------------------------------------------------------------
@@ -126,47 +153,31 @@ function start() {
     return { dist: d, dur: d / 8, coords: [A, B] };
   }
 
-  // --- Crews: plans the manager can change ------------------------------------------------------------
+  // --- Crews: their open jobs in order, and where the van is drawn ----------------------------------------
   const crews = D.CREWS.filter((c) => ids.has(c.municipality_id)).map((c) => {
     const muni = muniOf(c.municipality_id), n = c.name.match(/\d+/)?.[0] ?? '1';
-    return { ...c, muni, code: `${KIND_CODE[c.kind]}-${n}`, color: KIND_COLOR[c.kind], at: 'depot', from: 'depot', to: null, leg: null, d: 0, phase: 'idle', wait: 0, pos: muni.depot, heading: 0, speedMs: 0, ping: 0, plan: [...c.plan], done: [], trail: [], legSpeed: 7, segI: 0 };
+    const depot = muni.depot ?? muni.center;
+    return { ...c, muni: { ...muni, depot }, code: `${KIND_CODE[c.kind]}-${n}`, color: KIND_COLOR[c.kind], at: 'depot', from: 'depot', to: null, leg: null, d: 0, phase: 'idle', hold: true, wait: 0, pos: depot, heading: 0, speedMs: 0, ping: 0, plan: [...c.plan], serverPlan: String(c.plan), done: [], trail: [], legSpeed: 7, segI: 0 };
   });
   const crewById = new Map(crews.map((c) => [c.id, c]));
   function startLeg(c, to) {
     const r = route(c.muni, c.at, to);
     c.from = c.at; c.to = to; c.leg = path(r ? r.coords : [c.pos, c.pos]); c.d = 0; c.phase = 'drive'; c.legSpeed = r ? Math.max(5.5, r.dist / Math.max(1, r.dur)) : 7;
   }
-  // Send a crew somewhere new from wherever it is: back to the last stop or on to the next, whichever is shorter.
-  function divert(c, to) {
-    if (c.phase !== 'drive') { if (c.phase === 'work' && c.at !== 'depot' && c.at !== to) c.plan.unshift(c.at); startLeg(c, to); return; }
-    const viaFrom = route(c.muni, c.from, to), viaTo = route(c.muni, c.to, to);
-    const costFrom = c.d + (viaFrom?.dist ?? 0), costTo = (c.leg.length - c.d) + (c.to === to ? 0 : viaTo?.dist ?? Infinity);
-    const at = along(c.leg, c.d);
-    const coords = costFrom <= costTo
-      ? [c.pos, ...c.leg.coords.slice(0, at.i + 1).reverse(), ...(viaFrom?.coords.slice(1) ?? [])]
-      : [c.pos, ...c.leg.coords.slice(at.i + 1), ...(c.to === to ? [] : viaTo?.coords.slice(1) ?? [])];
-    if (c.to && c.to !== to && c.to !== 'depot') c.plan.unshift(c.to);
-    c.to = to; c.leg = path(coords); c.d = 0; c.phase = 'drive';
-  }
-  const workTime = (c) => (c.to === 'depot' ? 90 : 240 + (c.id * 53 + c.done.length * 71) % 240); // 4 to 8 simulated minutes on site
   let simT = 0;
   function advance(c, sdt, live) {
     if (c.phase === 'drive') {
       const v = c.legSpeed * (0.85 + 0.15 * Math.sin(simT / 30 + c.id));
       c.speedMs = v; c.d += v * sdt;
+      // A crew "on the way" has not arrived until its leader says so: the drawn van stops short and waits.
+      if (c.doing === 'on_way' && c.to !== 'depot') { const stop = c.leg.length * 0.9; if (c.d >= stop) { c.d = stop; c.speedMs = 0; } }
       if (c.d >= c.leg.length) {
         c.d = c.leg.length; c.at = c.to; c.speedMs = 0;
         if (c.to === 'depot' && !c.plan.length) { c.phase = 'idle'; if (live) note(`${c.name} is back at the depot`, 'Free for the next job', 'good'); }
-        else { c.phase = 'work'; c.wait = workTime(c); if (live && c.to !== 'depot') note(`${c.code} arrived`, `${reportById.get(c.to)?.title ?? 'On site'} · ${reportById.get(c.to)?.place ?? ''}`, ''); }
+        else if (c.to === 'depot') { c.phase = 'idle'; c.hold = true; } // the next job waits for "On my way"
+        else c.phase = 'work';
       }
-    } else if (c.phase === 'work') {
-      c.wait -= sdt;
-      if (c.wait <= 0) {
-        if (live && reportById.has(c.at)) { c.done.push(c.at); fixed.add(c.at); note(`${c.at} fixed`, `${c.name} · ${reportById.get(c.at).place}`, 'good'); }
-        const next = c.plan.shift() ?? 'depot';
-        if (next === c.at) c.phase = 'idle'; else startLeg(c, next);
-      }
-    } else if (c.phase === 'idle' && c.plan.length) startLeg(c, c.plan.shift());
+    } else if (c.phase === 'idle' && c.plan.length && !c.hold) startLeg(c, c.plan.shift());
     if (c.leg) { const at = along(c.leg, c.d); c.pos = at.p; c.segI = at.i; }
   }
   function aim(c, dt) {
@@ -178,40 +189,25 @@ function start() {
     c.heading += delta * Math.min(1, dt * 6);
   }
 
-  // The morning already happened: run it quickly so Replay and Coverage have today's tracks.
+  // Where each crew is now, from the status of its current job: on the way (driving, part of the way there),
+  // arrived or working (on site), or only assigned (waiting at the depot until the crew presses "On my way").
   const fixed = new Set(reports.filter((r) => r.status === 'fixed').map((r) => r.id));
-  let clock = DAY_START;
-  (function morning() {
-    for (const c of crews) {
-      const pool = reports.filter((r) => r.municipality_id === c.municipality_id && r.status !== 'fixed' && !c.plan.includes(r.id)).map((r) => r.id);
-      c.livePlan = c.plan;
-      c.plan = pool.length ? [pool[(c.id * 3) % pool.length], pool[(c.id * 5 + 1) % pool.length]].filter((v, i, a) => a.indexOf(v) === i) : [];
+  let clock = NOW_MIN;
+  function place(c) {
+    const first = c.plan[0];
+    if (!first) return;
+    if (c.doing === 'on_way') { c.plan.shift(); c.hold = false; startLeg(c, first); c.d = c.leg.length * 0.35; }
+    else if (c.doing === 'arrived' || c.doing === 'in_progress') {
+      c.plan.shift(); c.hold = false; startLeg(c, first);
+      c.d = c.leg.length; c.at = first; c.phase = 'work';
     }
-    const stepS = 5, total = (NOW_MIN - DAY_START) * 60;
-    for (let t = 0; t < total; t += stepS) {
-      simT = t;
-      for (const c of crews) { advance(c, stepS, false); if (t % 20 === 0) c.trail.push([DAY_START + t / 60, c.pos[0], c.pos[1]]); }
-    }
-    clock = NOW_MIN;
-    for (const c of crews) {
-      c.plan = c.livePlan; delete c.livePlan;
-      if (c.phase === 'work') c.wait = Math.min(c.wait, 90);
-      else if (c.phase === 'drive' && c.plan.length) divert(c, c.plan.shift());
-      else if (c.phase === 'idle' && c.plan.length) startLeg(c, c.plan.shift());
-      // Spread the crews out, as a real morning would have them: one already working, the others at different
-      // points of their drive, so the map never shows every crew doing the same thing at once.
-      if (c.phase === 'drive' && c.from === 'depot' && c.d < 1) {
-        const slot = c.id % 3;
-        if (slot === 0 && c.to !== 'depot') { c.d = c.leg.length; c.at = c.to; c.phase = 'work'; c.wait = 120 + (c.id * 37) % 180; }
-        else c.d = c.leg.length * (slot === 1 ? 0.55 : 0.12 + (c.id % 4) * 0.05);
-      }
-      if (c.leg) { const at = along(c.leg, c.d); c.pos = at.p; c.segI = at.i; }
-    }
-  })();
+    if (c.leg) { const at = along(c.leg, c.d); c.pos = at.p; c.segI = at.i; }
+  }
+  crews.forEach(place);
 
   function step(dt) {
     const sdt = dt * SPEED;
-    simT += sdt; clock = (clock + sdt / 60) % 1440;
+    simT += sdt; clock = nowMin(); // the clock is the real time; only the drive is drawn faster
     for (const c of crews) {
       advance(c, sdt, true); aim(c, dt); c.ping += dt;
       const last = c.trail[c.trail.length - 1];
@@ -234,9 +230,7 @@ function start() {
   const STATE_TEXT = { review: 'To review', waiting: 'Waiting for a crew', queued: 'Next on a crew’s route', enroute: 'Crew on the way', working: 'Crew working on it', check: 'Done, waiting for the check', fixed: 'Fixed' };
   const TONE = { review: 'review', waiting: 'waiting', queued: 'queued', enroute: 'progress', working: 'progress', check: 'check', fixed: 'fixed' };
   const crewFor = (r) => crews.find((c) => c.to === r.id || (c.at === r.id && c.phase === 'work')) || crews.find((c) => c.plan.includes(r.id));
-  const remaining = (c) => (c.phase === 'drive' && c.leg ? Math.max(0, c.leg.length - c.d) : 0);
-  const etaMin = (c) => (c.phase === 'drive' ? Math.max(1, Math.round(remaining(c) / c.legSpeed / SPEED * SPEED / 60)) : 0);
-  const statusText = (c) => c.phase === 'drive' ? (c.to === 'depot' ? 'Driving back to the depot' : 'On the way') : c.phase === 'work' ? (c.at === 'depot' ? 'At the depot, loading up' : 'On site, working') : 'Free at the depot';
+  const statusText = (c) => c.phase === 'drive' ? (c.to === 'depot' ? 'Driving back to the depot' : 'On the way') : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived at the site' : 'On site, working') : c.plan.length ? `At the depot · ${c.plan.length} job${c.plan.length > 1 ? 's' : ''} assigned` : 'Free at the depot';
   const placeOf = (id) => (id === 'depot' ? 'Depot' : reportById.get(id)?.place ?? id);
 
   // --- Map --------------------------------------------------------------------------------------------
@@ -332,7 +326,7 @@ function start() {
     render(gl, matrix) {
       const t = performance.now() / 1000, k = Math.min(16, Math.max(1, 2 ** (17.6 - map.getZoom())));
       for (const c of crews) {
-        const shown = replay.on ? replayAt(c, replay.t) : { pos: c.pos, heading: c.heading, working: c.phase === 'work' && c.at !== 'depot' };
+        const shown = replay.on ? replayAt(c, replay.t) : { pos: c.pos, heading: c.heading, working: c.phase === 'work' && c.at !== 'depot' && c.doing === 'in_progress' };
         const [x, z] = local(shown.pos[0], shown.pos[1]);
         const v = c.van, u = v.userData;
         v.position.set(x, 0, z); v.rotation.y = shown.heading; v.scale.setScalar(2.6 * k); v.visible = state.layers.crews;
@@ -349,13 +343,14 @@ function start() {
   };
 
   // --- Markers and data layers ---------------------------------------------------------------------------
-  const reportMarkers = reports.map((r) => {
+  function reportMarker(r) {
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'rep-pin';
     el.innerHTML = '<span class="rep-pin__dot"></span><span class="rep-pin__flag" aria-hidden="true">!</span>';
     el.addEventListener('click', (e) => { e.stopPropagation(); selectReport(r); });
     return { r, el, marker: new ML.Marker({ element: el, anchor: 'center' }).setLngLat([r.lng, r.lat]) };
-  });
+  }
+  const reportMarkers = reports.map(reportMarker);
   const crewMarkers = crews.map((c) => {
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'van-tag'; el.dataset.kind = c.kind;
@@ -386,19 +381,9 @@ function start() {
   const trailUntil = (c, T) => c.trail.filter((p) => p[0] <= T).map((p) => [p[1], p[2]]);
   const coverageData = (T = clock) => FC(crews.map((c) => line(trailUntil(c, T), { color: c.color })));
   const coverageKm = (T = clock) => crews.reduce((s, c) => s + path(trailUntil(c, T)).length, 0) / 1000;
-  // Fourteen days of reports for the heat layer: sample points around today's reports, inside the boundary.
-  function heatData() {
-    const R = rng(20261106), pts = [];
-    for (const m of scope.munis) {
-      const mine = reports.filter((r) => r.municipality_id === m.id); if (!mine.length) continue;
-      for (let i = 0; i < 180; i++) {
-        const base = mine[Math.floor(R() * mine.length)], spread = 0.003 + R() * 0.01, a = R() * Math.PI * 2, d = spread * Math.sqrt(R());
-        const p = [base.lng + Math.cos(a) * d, base.lat + Math.sin(a) * d * 0.85];
-        if (inBoundary(m.boundary, p)) pts.push({ type: 'Feature', properties: { w: 0.4 + R() * 0.6 }, geometry: { type: 'Point', coordinates: p } });
-      }
-    }
-    return FC(pts);
-  }
+  // The heat layer: every report on the map (open ones and the ones fixed this week); open and urgent ones weigh more.
+  const WEIGHT = { critical: 1, high: 0.8, medium: 0.6, low: 0.45 };
+  const heatData = () => FC(reports.map((r) => ({ type: 'Feature', properties: { w: (WEIGHT[r.priority] ?? 0.5) * (r.status === 'fixed' ? 0.5 : 1) }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } })));
 
   map.on('load', () => {
     map.addSource('routes', { type: 'geojson', data: routesData() });
@@ -477,8 +462,8 @@ function start() {
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => setLayer(b.dataset.layer, !state.layers[b.dataset.layer])));
   function updateInsight() {
     const bits = [];
-    if (state.layers.heat) bits.push('Heat: reports in the last 14 days');
-    if (state.layers.coverage) bits.push(`Coverage: ${coverageKm(replay.on ? replay.t : clock).toFixed(1)} km of streets driven today`);
+    if (state.layers.heat) bits.push('Heat: open reports and the ones fixed this week');
+    if (state.layers.coverage) bits.push(`Coverage: ${coverageKm(replay.on ? replay.t : clock).toFixed(1)} km driven since you opened the map`);
     $('#insight').textContent = bits.join(' · '); $('#insight').hidden = !bits.length;
   }
 
@@ -536,7 +521,7 @@ function start() {
     for (const c of crews) {
       const b = list.querySelector(`[data-crew="${c.id}"]`);
       b.querySelector('.crew-row__status').textContent = `${statusText(c)}${c.phase !== 'idle' && c.to && c.to !== 'depot' ? ` · ${placeOf(c.to)}` : ''}`;
-      b.querySelector('.crew-row__eta').textContent = c.phase === 'drive' ? `${etaMin(c)} min` : c.phase === 'work' && c.at !== 'depot' ? 'On site' : c.phase === 'idle' ? 'Free' : 'Depot';
+      b.querySelector('.crew-row__eta').textContent = c.phase === 'drive' ? 'On the way' : c.phase === 'work' && c.at !== 'depot' ? 'On site' : c.phase === 'idle' ? 'Free' : 'Depot';
       b.classList.toggle('is-selected', state.selected === c); b.dataset.phase = c.phase;
     }
   }
@@ -558,20 +543,21 @@ function start() {
   }
   $('#detail-close').addEventListener('click', closeDetail);
 
+  const busy = (c) => ['on_way', 'arrived', 'in_progress'].includes(c.doing);
   function crewBody(c) {
-    const dest = c.to && c.to !== 'depot' && c.phase !== 'idle' ? reportById.get(c.to) : null, km = (remaining(c) / 1000).toFixed(1);
-    const ago = c.ping < 1.5 ? 'just now' : `${Math.round(c.ping)} s ago`;
-    const cur = c.phase !== 'idle' && c.to ? `<li class="stop is-now"><span class="stop__dot"></span><span><strong>${c.to === 'depot' ? 'Back to the depot' : esc(dest?.title)}</strong><small>${c.to === 'depot' ? 'Depot' : `${esc(dest?.id)} · ${esc(dest?.place)}`} · ${c.phase === 'drive' ? `arriving in ${etaMin(c)} min` : 'here now'}</small></span></li>` : '';
-    const planned = c.plan.map((s, i) => {
+    const dest = c.to && c.to !== 'depot' && c.phase !== 'idle' ? reportById.get(c.to) : null;
+    const cur = c.phase !== 'idle' && c.to ? `<li class="stop is-now"><span class="stop__dot"></span><span><strong>${c.to === 'depot' ? 'Back to the depot' : esc(dest?.title)}</strong><small>${c.to === 'depot' ? 'Depot' : `${esc(dest?.id)} · ${esc(dest?.place)}`} · ${c.phase === 'drive' ? 'on the way' : 'here now'}</small></span></li>` : '';
+    // The order of the jobs is the crew's queue on its task list; the map shows it, the crew works through it.
+    const planned = c.plan.map((s) => {
       const r = reportById.get(s);
-      return `<li class="stop"><span class="stop__dot"></span><span><strong>${esc(r?.title ?? s)}</strong><small>${esc(r?.id ?? '')} · ${esc(r?.place ?? '')}</small></span><span class="stop__tools"><button class="tool-btn" type="button" data-move="${i}" data-dir="-1" aria-label="Move ${esc(s)} earlier" ${i === 0 ? 'disabled' : ''}>▲</button><button class="tool-btn" type="button" data-move="${i}" data-dir="1" aria-label="Move ${esc(s)} later" ${i === c.plan.length - 1 ? 'disabled' : ''}>▼</button><button class="tool-btn tool-btn--text" type="button" data-next="${i}" aria-label="Go to ${esc(s)} now">Now</button><button class="tool-btn" type="button" data-drop="${i}" aria-label="Remove ${esc(s)} from the route">✕</button></span></li>`;
+      return `<li class="stop"><span class="stop__dot"></span><span><strong>${esc(r?.title ?? s)}</strong><small>${esc(r?.id ?? '')} · ${esc(r?.place ?? '')}</small></span></li>`;
     }).join('');
     const done = c.done.map((s) => `<li class="stop is-done"><span class="stop__dot"></span><span><strong>${esc(reportById.get(s)?.title ?? s)}</strong><small>Fixed today · ${esc(reportById.get(s)?.place ?? '')}</small></span></li>`).join('');
     const back = c.phase !== 'idle' && c.to !== 'depot' ? '<li class="stop"><span class="stop__dot"></span><span><strong>Back to the depot</strong><small>When the route is done</small></span></li>' : '';
-    return `<p class="live-status" data-phase="${c.phase}"><span class="live-dot" aria-hidden="true"></span>${esc(statusText(c))} · GPS ${ago}</p>
-      <div class="d-stats">${stat('Going to', c.phase === 'idle' ? 'Waiting at the depot' : placeOf(c.to), dest ? dest.id : '')}${stat(c.phase === 'drive' ? 'Arrives in' : c.phase === 'work' ? 'On site for' : 'Status', c.phase === 'drive' ? `${etaMin(c)} min` : c.phase === 'work' ? `${Math.max(1, Math.round(c.wait / 60))} more min` : 'Free')}${stat('Distance left', `${c.phase === 'drive' ? km : '0'} km`)}${stat('Speed', `${Math.round(c.speedMs * 3.6)} km/h`)}</div>
+    return `<p class="live-status" data-phase="${c.phase}"><span class="live-dot" aria-hidden="true"></span>${esc(statusText(c))} · position drawn, no GPS yet</p>
+      <div class="d-stats">${stat('Going to', c.phase === 'idle' ? 'Waiting at the depot' : placeOf(c.to), dest ? dest.id : '')}${stat('Status', c.phase === 'drive' ? 'On the way' : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived' : 'Working') : c.plan.length ? 'Not left yet' : 'Free')}${stat('Jobs waiting', String(c.plan.length))}</div>
       ${dest ? `<section class="d-card"><p class="d-card__eyebrow">Destination</p><p class="d-card__title">${esc(dest.title)}</p><p class="d-muted">${esc(dest.id)} · ${esc(dest.place)} · ${esc(dest.dept)}</p><div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-report="${esc(dest.id)}">${icon('pin', 16)}Show the report</button></div></section>` : ''}
-      <section class="d-section"><div class="d-section__head"><h3 class="d-h">Today’s route</h3><button class="btn btn--outline btn--sm" type="button" data-add-stop>+ Add a stop</button></div><ol class="stops">${done}${cur}${planned}${back}</ol></section>
+      <section class="d-section"><div class="d-section__head"><h3 class="d-h">Jobs in order</h3>${canAssign && !busy(c) ? '<button class="btn btn--outline btn--sm" type="button" data-add-stop>+ Give a job</button>' : ''}</div><ol class="stops">${done}${cur}${planned}${back}</ol></section>
       <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ')}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${esc(VEHICLE[c.vehicle] ?? 'Crew van')} · ${esc(c.plate)}</dd></div><div><dt>Municipality</dt><dd>${esc(c.muni.short)} · ID ${c.municipality_id}</dd></div></dl></section>`;
   }
   const followBtn = () => `<button class="btn btn--primary btn--sm" type="button" id="follow-btn" aria-pressed="${state.follow}">${icon('follow', 16)}<span>${state.follow ? 'Following' : 'Follow'}</span></button><a class="btn btn--outline btn--sm" href="/admin/ops-map">Operations map ${icon('next', 16)}</a>`;
@@ -585,9 +571,10 @@ function start() {
   }
   function reportBody(r) {
     const st = reportState(r), c = crewFor(r);
-    const crewLine = c ? (st === 'enroute' ? `${c.name} is on the way · ${etaMin(c)} min` : st === 'working' ? `${c.name} is working on it now` : `Next on ${c.name}’s route`) : fixed.has(r.id) ? 'Fixed' : 'No crew yet';
-    const canSend = ['waiting', 'review', 'queued'].includes(st);
-    const escCard = r.escalation && !r.decided ? `<section class="d-card d-card--alert"><p class="d-card__eyebrow">Escalated to you · ${esc(r.escalation.order)} · ${r.escalation.minutes} min ago</p><p class="d-card__title">“${esc(r.escalation.quote)}”</p><p class="d-muted">${esc(r.escalation.by)}</p><div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-decide="${esc(r.id)}">Decide</button></div></section>`
+    const crewLine = c ? (st === 'enroute' ? `${c.name} is on the way` : st === 'working' ? `${c.name} is working on it now` : `Next on ${c.name}’s route`) : fixed.has(r.id) ? 'Fixed' : 'No crew yet';
+    // Only a report no crew has yet can be sent; moving a job between crews is not part of the flow.
+    const canSend = canAssign && ['waiting', 'review'].includes(r.status) && !crews.some((x) => x.plan.includes(r.id) || x.to === r.id);
+    const escCard = r.escalation && !r.decided ? `<section class="d-card d-card--alert"><p class="d-card__eyebrow">Escalated to the manager · ${esc(r.escalation.order)} · ${r.escalation.minutes} min ago</p><p class="d-card__title">“${esc(r.escalation.quote)}”</p><p class="d-muted">${esc(r.escalation.by)}</p>${canDecide ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-decide="${esc(r.id)}">Decide</button></div>` : ''}</section>`
       : r.decided ? `<section class="d-card d-card--done"><p class="d-card__eyebrow">Decided</p><p class="d-card__title">${esc(r.decided.choice)}</p><p class="d-muted">“${esc(r.decided.note)}”</p></section>` : '';
     return `<p class="live-status" data-tone="${TONE[st]}"><span class="live-dot" aria-hidden="true"></span>${esc(STATE_TEXT[st])}${st === 'waiting' && r.waitMin ? ` · ${r.waitMin} min${r.waitMin > 90 ? ', late' : ''}` : ''}</p>
       ${escCard}
@@ -616,19 +603,17 @@ function start() {
     else if (b.dataset.send) sendCrew(reportById.get(b.dataset.send));
     else if (b.dataset.decide) decide(reportById.get(b.dataset.decide));
     else if (b.hasAttribute('data-add-stop') && c) addStop(c);
-    else if (c && b.dataset.move) {
-      const i = Number(b.dataset.move), j = i + Number(b.dataset.dir);
-      [c.plan[i], c.plan[j]] = [c.plan[j], c.plan[i]];
-      note(`${c.code} route changed`, `${c.plan[j]} moved ${Number(b.dataset.dir) < 0 ? 'earlier' : 'later'}`, '');
-      redraw(); ($(`#detail-body [data-move="${j}"][data-dir="${b.dataset.dir}"]:not([disabled])`) || $('#detail-title')).focus();
-    } else if (c && b.dataset.next) {
-      const [s] = c.plan.splice(Number(b.dataset.next), 1); divert(c, s);
-      note(`${c.code} is heading to ${s} now`, `${placeOf(s)} · the job it left goes next`, 'good'); redraw(); $('#detail-title').focus();
-    } else if (c && b.dataset.drop) {
-      const [s] = c.plan.splice(Number(b.dataset.drop), 1);
-      note(`${s} removed from ${c.code}’s route`, 'It is back in the waiting list', 'warn'); redraw(); $('#detail-title').focus();
-    }
   });
+
+  // Gives a report to a crew on the server (the same call as Review and assign). The crew sees it on its task list;
+  // its van leaves only when the crew presses "On my way".
+  async function assign(r, c) {
+    const result = await window.RoadNa.post('/admin/review-assign/assign', { id: r.dbId, teamId: c.id });
+    if (!result.ok) return false;
+    r.status = 'progress'; c.plan.push(r.id);
+    note(`${r.id} given to ${c.name}`, `${r.place} · it is on the crew’s task list now`, 'good');
+    return true;
+  }
 
   // --- Glass popup: send a crew, add a stop, decide an escalation -----------------------------------------------
   const modal = $('#live-modal'), mform = $('#modal-form');
@@ -646,58 +631,48 @@ function start() {
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
   const clearErr = () => { $('#modal-error').textContent = ''; mform.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid')); };
   mform.addEventListener('change', clearErr); mform.addEventListener('input', clearErr);
-  mform.addEventListener('submit', (e) => {
+  mform.addEventListener('submit', async (e) => {
     e.preventDefault(); if (!handler) { closeModal(); return; }
-    const data = new FormData(mform);
+    const data = new FormData(mform), submit = $('#modal-submit');
     const fail = (msg, field) => { $('#modal-error').textContent = msg; if (field) { $(`#modal-body [name="${field}"]`)?.closest('.opts, .field')?.setAttribute('aria-invalid', 'true'); $(`#modal-body [name="${field}"]:not([disabled])`)?.focus(); } return 'fail'; };
-    if (handler(data, fail) !== 'fail') closeModal();
+    submit.disabled = true; // one press sends once
+    try { if (await handler(data, fail) !== 'fail') closeModal(); } finally { submit.disabled = false; }
   });
   const opt = (nm, value, label, sub, o = {}) => `<label class="opt"><input type="radio" name="${nm}" value="${esc(value)}" ${o.checked ? 'checked' : ''} ${o.disabled ? 'disabled' : ''}><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${o.badge ? `<em>${esc(o.badge)}</em>` : ''}</label>`;
   const opts = (nm, legend, items) => `<fieldset class="opts" aria-describedby="modal-error"><legend>${esc(legend)}</legend>${items}</fieldset>`;
   const sameDept = (r) => crews.filter((c) => c.municipality_id === r.municipality_id && c.dept === r.dept);
-  // Minutes until a crew reaches the report: now (it turns around), or after its current job.
-  function etaTo(c, r, when) {
-    const v = c.legSpeed || 7;
-    if (when === 'now' || c.phase === 'idle') {
-      let m;
-      if (c.phase === 'drive') { const a = route(c.muni, c.from, r.id), b = route(c.muni, c.to, r.id); m = Math.min(c.d + (a?.dist ?? 0), remaining(c) + (c.to === r.id ? 0 : b?.dist ?? Infinity)); }
-      else m = route(c.muni, c.at, r.id)?.dist ?? 0;
-      return Math.max(1, Math.round(m / v / 60));
-    }
-    const here = c.phase === 'drive' ? remaining(c) / v : 0, work = c.phase === 'work' ? Math.max(0, c.wait) : workTime(c);
-    return Math.max(1, Math.round((here + work + (route(c.muni, c.to ?? c.at, r.id)?.dist ?? 0) / v) / 60));
-  }
   function sendCrew(r) {
     const list = sameDept(r);
     if (!list.length) { openModal({ eyebrow: `Send a crew · ${r.id}`, title: `No ${r.dept} crew is live`, body: `<p class="m-note">${esc(muniOf(r.municipality_id).short)} has no crew from ${esc(r.dept)} on duty right now.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
-    const sorted = [...list].sort((a, b) => etaTo(a, r, 'now') - etaTo(b, r, 'now'));
+    // Free crews first: the server gives a job only to a free one.
+    // The same rule as the server: busy means on the way, arrived or working; queued jobs do not block.
+    const free = (c) => !busy(c);
+    const sorted = [...list].sort((a, b) => free(b) - free(a));
     openModal({
-      eyebrow: `Send a crew · ${r.id}`, title: r.title, submit: 'Send crew',
+      eyebrow: `Send a crew · ${r.id}`, title: r.title, submit: free(sorted[0]) ? 'Give the job' : 'Close',
       body: `<p class="m-note">${esc(r.place)} · ${esc(r.dept)} · ${esc(STATE_TEXT[reportState(r)])}</p>`
-        + opts('crew', 'Crew, nearest first', sorted.map((c, i) => opt('crew', c.id, `${c.code} · ${c.name}`, `${statusText(c)}${c.to && c.to !== 'depot' && c.phase !== 'idle' ? ` · ${placeOf(c.to)}` : ''}`, { checked: i === 0, badge: `${etaTo(c, r, 'now')} min` })).join(''))
-        + opts('when', 'When', opt('when', 'now', 'Now', 'The crew turns around; the job it leaves goes next on its route', { checked: true }) + opt('when', 'after', 'After its current job', 'Added as its next stop')),
-      onSubmit(data, fail) {
-        const c = crewById.get(Number(data.get('crew'))), when = data.get('when');
+        + opts('crew', 'Crew, free ones first', sorted.map((c, i) => opt('crew', c.id, `${c.code} · ${c.name}`, statusText(c), { checked: i === 0 && free(c), disabled: !free(c), badge: !free(c) ? 'Busy' : c.plan.length ? `${c.plan.length} waiting` : 'Free' })).join(''))
+        + '<p class="m-note">The crew sees the job on its task list. Its van moves when the team leader presses “On my way”.</p>',
+      async onSubmit(data, fail) {
+        if (!free(sorted[0])) return;
+        const c = crewById.get(Number(data.get('crew')));
         if (!c) return fail('Choose a crew.', 'crew');
-        for (const x of crews) { const i = x.plan.indexOf(r.id); if (i >= 0) x.plan.splice(i, 1); }
-        const eta = etaTo(c, r, when);
-        if (when === 'after' && c.phase !== 'idle') c.plan.unshift(r.id); else divert(c, r.id);
-        note(`${c.name} sent to ${r.id}`, `${r.place} · about ${eta} min`, 'good');
+        if (!(await assign(r, c))) return 'fail';
         selectCrew(c);
       },
     });
   }
   function addStop(c) {
-    const pool = reports.filter((r) => r.municipality_id === c.municipality_id && r.dept === c.dept && ['waiting', 'review'].includes(reportState(r)));
-    if (!pool.length) { openModal({ eyebrow: `${c.code} · add a stop`, title: 'Nothing waiting for this crew', body: `<p class="m-note">There are no waiting ${esc(c.dept)} reports in ${esc(c.muni.short)}.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
+    const pool = reports.filter((r) => r.municipality_id === c.municipality_id && r.dept === c.dept && ['waiting', 'review'].includes(r.status) && !crews.some((x) => x.plan.includes(r.id)));
+    if (!pool.length) { openModal({ eyebrow: `${c.code} · give a job`, title: 'Nothing waiting for this crew', body: `<p class="m-note">There are no waiting ${esc(c.dept)} reports in ${esc(c.muni.short)}.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
     openModal({
-      eyebrow: `${c.code} · add a stop`, title: `Add a stop for ${c.name}`, submit: 'Add to route',
+      eyebrow: `${c.code} · give a job`, title: `Give ${c.name} a job`, submit: 'Give the job',
       body: opts('report', `Waiting ${c.dept} reports`, pool.map((r, i) => opt('report', r.id, `${r.id} · ${r.title}`, `${r.place}${r.waitMin ? ` · waiting ${r.waitMin} min` : ''}`, { checked: i === 0, badge: r.escalation && !r.decided ? 'Escalated' : '' })).join(''))
-        + opts('where', 'Where on the route', opt('where', 'next', 'Next stop', 'Right after the current job', { checked: true }) + opt('where', 'last', 'Last stop', 'Before driving back to the depot')),
-      onSubmit(data, fail) {
-        const id = data.get('report'); if (!id) return fail('Choose a report.', 'report');
-        if (data.get('where') === 'last') c.plan.push(id); else c.plan.unshift(id);
-        note(`${id} added to ${c.code}’s route`, reportById.get(id).place, 'good'); redraw();
+        + '<p class="m-note">The crew sees it on its task list.</p>',
+      async onSubmit(data, fail) {
+        const r = reportById.get(data.get('report')); if (!r) return fail('Choose a report.', 'report');
+        if (!(await assign(r, c))) return 'fail';
+        redraw();
       },
     });
   }
@@ -706,16 +681,20 @@ function start() {
     openModal({
       eyebrow: `Escalation · ${e.order}`, title: r.title, submit: 'Send decision',
       body: `<p class="m-note">“${esc(e.quote)}”<br><strong>${esc(e.by)}</strong></p>`
-        + opts('choice', 'Your decision', opt('choice', 'send', 'Send the nearest crew now', 'Opens the crew list next') + opt('choice', 'overtime', 'Approve overtime', 'The crew on site stays until it is done') + opt('choice', 'help', 'Call in the water authority', 'They send a jetter tanker today') + opt('choice', 'extend', 'Extend the deadline', '24 more hours'))
+        + opts('choice', 'Your decision', opt('choice', 'send_crew', 'Send another crew', 'Opens the crew list next') + opt('choice', 'move_crew', 'Move a crew here', 'The supervisor moves one of their crews') + opt('choice', 'overtime', 'Approve overtime', 'The crew on site stays until it is done') + opt('choice', 'call_help', 'Call in outside help', 'For example the water authority with a jetter tanker') + opt('choice', 'extend', 'Extend the deadline', '24 more hours'))
         + '<div class="field"><label class="field__label" for="m-note">Message to the supervisor</label><textarea class="textarea" id="m-note" name="note" rows="3" placeholder="Send Crew 3 straight after lunch and keep me posted."></textarea></div>',
-      onSubmit(data, fail) {
+      async onSubmit(data, fail) {
         const ch = data.get('choice'), msg = String(data.get('note') || '').trim();
         if (!ch) return fail('Choose what happens next.', 'choice');
-        if (msg.length < 8) return fail('Write a short message for the supervisor.', 'note');
-        const LABEL = { send: 'Send the nearest crew now', overtime: 'Approve overtime', help: 'Call in the water authority', extend: 'Extend the deadline by 24 hours' };
-        r.decided = { choice: LABEL[ch], note: msg }; note('Decision sent', `${e.by.split(',')[0]} · ${LABEL[ch]}`, 'good');
-        if (ch === 'send') { redraw(); sendCrew(r); return 'fail'; }
+        if (msg.length < 5) return fail('Write a short message for the supervisor.', 'note');
+        // "Extend" moves the job's deadline 24 hours on (sent as UTC without a zone, as the server stores it).
+        const newDueAt = ch === 'extend' ? new Date(Math.max(Date.parse(`${String(e.dueAt).replace(/Z$/, '')}Z`), Date.now()) + 24 * 3600e3).toISOString().slice(0, 19) : undefined;
+        const result = await window.RoadNa.post('/admin/dashboard/decide', { id: e.id, choice: ch, message: msg, newDueAt });
+        if (!result.ok) return fail(result.error || 'The decision was not saved.');
+        const LABEL = { send_crew: 'Send another crew', move_crew: 'Move a crew here', overtime: 'Approve overtime', call_help: 'Call in outside help', extend: 'Extend the deadline by 24 hours' };
+        r.decided = { choice: LABEL[ch], note: msg }; note('Decision sent', `${e.by} · ${LABEL[ch]}`, 'good');
         redraw();
+        if (ch === 'send_crew' && ['waiting', 'review'].includes(r.status)) { closeModal(); sendCrew(r); return 'fail'; }
       },
     });
   }
@@ -742,7 +721,7 @@ function start() {
     }
     for (const m of crewMarkers) {
       m.el.classList.toggle('is-selected', state.selected === m.c);
-      m.el.querySelector('span').textContent = replay.on ? fmtClock(replay.t) : m.c.phase === 'drive' ? `${etaMin(m.c)} min` : m.c.phase === 'work' && m.c.at !== 'depot' ? 'On site' : m.c.phase === 'idle' ? 'Free' : 'Depot';
+      m.el.querySelector('span').textContent = replay.on ? fmtClock(replay.t) : m.c.phase === 'drive' ? 'On the way' : m.c.phase === 'work' && m.c.at !== 'depot' ? 'On site' : m.c.phase === 'idle' ? 'Free' : 'Depot';
     }
   }
   document.addEventListener('keydown', (e) => {
@@ -751,7 +730,49 @@ function start() {
     if (!detail.hidden) closeDetail();
   });
 
+  // --- Keeping up with the teams: ask the server again and redraw what changed -------------------------
+  async function refreshLive() {
+    let data;
+    try {
+      const res = await fetch('/admin/city/live', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      data = fromServer(BASE, await res.json());
+    } catch { return; } // the next poll tries again
+    let changed = false;
+    for (const row of data.REPORTS) {
+      if (!ids.has(row.municipality_id) || !inBoundary(muniOf(row.municipality_id).boundary, [row.lng, row.lat])) continue;
+      const r = reportById.get(row.id);
+      if (r) { changed ||= r.status !== row.status || !!r.escalation !== !!row.escalation; Object.assign(r, { status: row.status, priority: row.priority, escalation: row.escalation }); }
+      else {
+        changed = true;
+        const fresh = { ...row, waitMin: 0, decided: null };
+        reports.push(fresh); reportById.set(fresh.id, fresh);
+        const m = reportMarker(fresh); reportMarkers.push(m); m.marker.addTo(map);
+        note(`New report · ${fresh.title}`, `${fresh.id} · ${fresh.place}`, 'warn');
+      }
+      if (row.status === 'fixed') fixed.add(row.id); else fixed.delete(row.id);
+    }
+    for (const row of data.CREWS) {
+      const c = crewById.get(row.id); if (!c) continue;
+      const before = `${c.doing}:${c.serverPlan}`, now = `${row.doing}:${row.plan}`;
+      if (before === now) continue;
+      changed = true;
+      c.doing = row.doing; c.serverPlan = String(row.plan); c.plan = [...row.plan]; c.hold = true;
+      if (row.plan.length) { c.phase = 'idle'; c.leg = null; place(c); }
+      else if (c.at !== 'depot') startLeg(c, 'depot');
+      else { c.phase = 'idle'; c.leg = null; c.pos = c.muni.depot; }
+      note(`${c.name}: ${statusText(c)}`, row.plan[0] ?? '', '');
+    }
+    if (!changed) return;
+    map.getSource('heat')?.setData(heatData());
+    redraw();
+  }
+  setInterval(() => { if (!document.hidden && !modal.open && app.dataset.state === 'ready') refreshLive(); }, 10000);
+
   // --- Loop ----------------------------------------------------------------------------------------------------
+  // The panels are redrawn on a timer: only touch the page when something really changed, or a click that lands
+  // between two redraws is lost.
+  const repaint = (el, html) => { const next = document.createElement('template'); next.innerHTML = html; if (next.innerHTML !== el.innerHTML) el.innerHTML = html; };
   let last = performance.now(), slow = 0;
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -768,9 +789,9 @@ function start() {
       if (replay.on) slider.max = String(Math.floor(clock));
       if (state.selected) {
         map.getSource('active')?.setData(activeData());
-        if (!modal.open && (!detail.contains(document.activeElement) || document.activeElement === $('#detail-title') || document.activeElement?.id === 'follow-btn')) $('#detail-body').innerHTML = crewBody(state.selected);
+        if (!modal.open && (!detail.contains(document.activeElement) || document.activeElement === $('#detail-title') || document.activeElement?.id === 'follow-btn')) repaint($('#detail-body'), crewBody(state.selected));
         state.selected.ping = 0;
-      } else if (state.report && !modal.open && !detail.contains(document.activeElement)) $('#detail-body').innerHTML = reportBody(state.report);
+      } else if (state.report && !modal.open && !detail.contains(document.activeElement)) repaint($('#detail-body'), reportBody(state.report));
     }
     map.triggerRepaint();
     requestAnimationFrame(loop);

@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 
@@ -31,7 +32,7 @@ public sealed class FleetService(
         var manager = await users.FindAsync(managerId);
         var department = await departments.FindAsync(departmentId);
         if (department is null) return Result<Vehicle>.Fail("Department not found.");
-        if (manager is not { Role: Statuses.AppUserRole.Manager } || manager.MunicipalityId != department.MunicipalityId) return Result<Vehicle>.Fail("Only the manager of this city can add a vehicle.");
+        if (!CityManagers.Manages(manager, department.MunicipalityId)) return Result<Vehicle>.Fail("Only the manager of this city can add a vehicle.");
         plate = plate.Trim().ToUpperInvariant();
         if (plate.Length is < 3 or > 20) return Result<Vehicle>.Fail("The plate must be 3 to 20 characters.");
         if (!Statuses.VehicleKind.All.Contains(kind)) return Result<Vehicle>.Fail("Unknown vehicle kind.");
@@ -50,7 +51,7 @@ public sealed class FleetService(
         var manager = await users.FindAsync(managerId);
         var department = team is null ? null : await departments.FindAsync(team.DepartmentId);
         if (team is null || department is null) return Result.Fail("Team not found.");
-        if (manager is not { Role: Statuses.AppUserRole.Manager } || manager.MunicipalityId != department.MunicipalityId) return Result.Fail("Only the manager of this city can do this.");
+        if (!CityManagers.Manages(manager, department.MunicipalityId)) return Result.Fail("Only the manager of this city can do this.");
 
         if (vehicleId is int id)
         {

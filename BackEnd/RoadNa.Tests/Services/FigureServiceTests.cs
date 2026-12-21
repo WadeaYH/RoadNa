@@ -34,7 +34,7 @@ public class FigureServiceTests : ServiceTest
         Assert.Equal(2, queued.InProgress);   // both reports are assigned
         Assert.Equal(1, queued.TeamsFree);    // a queued job does not make the crew busy
 
-        await Get<IWorkOrderService>().OnMyWayAsync(first, w.Member.Id);
+        await Get<IWorkOrderService>().OnMyWayAsync(first, w.Leader.Id);
         var onTheRoad = await dashboard.GetFiguresAsync();
         Assert.Equal(1, onTheRoad.TeamsBusy);
         Assert.Equal(0, onTheRoad.TeamsFree);

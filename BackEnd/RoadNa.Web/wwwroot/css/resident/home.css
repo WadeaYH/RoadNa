@@ -14,7 +14,7 @@
   border-radius: var(--radius-pill); background: var(--surface); font-size: 12px; line-height: 16px; font-weight: 700; color: var(--muted);
   transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
 }
-.vote-btn:hover { border-color: var(--teal); color: var(--teal-deep); }
+.vote-btn:hover { border-color: var(--teal); color: light-dark(var(--teal-deep), #7fd3d5); }
 .vote-btn:active { transform: scale(.96); }
 .vote-btn[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
 

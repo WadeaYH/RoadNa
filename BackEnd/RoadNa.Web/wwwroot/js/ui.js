@@ -228,19 +228,6 @@ window.RoadNaTenants?.flush();
   });
 })();
 
-// Sample dates count from today, so the preview never shows a voting deadline that has already passed.
-// data-days is days from today (negative = in the past); ASP.NET will send real dates instead.
-(() => {
-  const label = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("en", { month: "short", day: "numeric" });
-  document.querySelectorAll("[data-days]").forEach((el) => {
-    const n = Number(el.dataset.days);
-    const day = label(n);
-    if (el.matches("form")) el.dataset.end = day;
-    else if ("until" in el.dataset) el.textContent = el.textContent.replace(/until [A-Z][a-z]{2} \d+/, `until ${day}`);
-    else el.textContent = n >= 0 ? `Closes ${day} · ${n} day${n === 1 ? "" : "s"} left` : `Closed ${day}${el.dataset.suffix || ""}`;
-  });
-})();
-
 // Account menu: the avatar in every console, resident and field-team header opens a small
 // "direction sign" with the person's own links and Sign out. Without JavaScript the header
 // links keep working (profile, or the log-out icon). Disclosure pattern, not an ARIA menu,
@@ -347,11 +334,11 @@ window.RoadNaTenants?.flush();
       sub = [...chip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() || "Operations console";
       initials = trigger.querySelector(".avatar")?.textContent.trim() || "";
       // The sidebar already lists the work screens, so the sign keeps only the account lines
-      links = [HELP, SWITCH].filter(Boolean);
+      links = [signedIn ? { label: "Your profile", href: "/admin/profile", icon: "profile" } : null, HELP, SWITCH].filter(Boolean);
     } else {
       const p = teamPerson();
       who = p.name; sub = p.sub; initials = p.initials;
-      links = [{ label: "My tasks", href: `/team/tasks?as=${p.member ? "member" : "leader"}`, icon: "list" }, HELP, SWITCH].filter(Boolean);
+      links = [{ label: "Today", href: "/team/today", icon: "list" }, HELP, SWITCH].filter(Boolean);
     }
     if (signedIn) links.push({ label: "Face ID and passkeys", href: "/account/security", icon: "profile" });
     const item = (l, extra = "") => {
@@ -485,7 +472,7 @@ document.querySelectorAll(".progress > span[data-w], .result__bar > i[data-w]").
 document.querySelectorAll("[data-sx]").forEach((el) => { el.style.transform = `scaleX(${el.dataset.sx})`; });
 document.querySelectorAll("[data-flex]").forEach((el) => { el.style.flex = el.dataset.flex; });
 
-// Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST with the anti-forgery
+// Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST (or a FormData with files) with the anti-forgery
 // token and answers { ok, error, ...extra }. RoadNa.toast(text) shows a short message at the bottom.
 window.RoadNa = (() => {
   const csrf = () => document.querySelector('meta[name="roadna-csrf"]')?.content || "";
@@ -497,8 +484,13 @@ window.RoadNa = (() => {
   };
   const post = async (url, data = {}) => {
     try {
-      const body = new URLSearchParams({ __RequestVerificationToken: csrf() });
-      for (const [key, value] of Object.entries(data)) for (const one of [].concat(value)) if (one !== undefined && one !== null) body.append(key, one);
+      // A FormData (a page that uploads a file) is sent as it is; a plain object becomes a small form.
+      let body;
+      if (data instanceof FormData) { body = data; body.set("__RequestVerificationToken", csrf()); }
+      else {
+        body = new URLSearchParams({ __RequestVerificationToken: csrf() });
+        for (const [key, value] of Object.entries(data)) for (const one of [].concat(value)) if (one !== undefined && one !== null) body.append(key, one);
+      }
       const response = await fetch(url, { method: "POST", credentials: "same-origin", body });
       const result = await response.json();
       if (!result.ok) toast(result.error || "That did not work. Please try again.");

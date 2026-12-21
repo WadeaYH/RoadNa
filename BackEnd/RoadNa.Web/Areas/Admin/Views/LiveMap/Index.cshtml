@@ -1,8 +1,10 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@model LiveMapPage
 @{
     Layout = "~/Views/Shared/_MapLayout.cshtml";
     ViewData["ThemeColor"] = "#0b0e10";
     ViewData["Title"] = "Live map | RoadNa JO Admin";
-    ViewData["Description"] = "Live 3D map for the operations manager: only this municipality's crews and reports, inside its own boundary.";
+    ViewData["Description"] = "Live 3D map: only this municipality's crews and reports, inside its own boundary.";
     ViewData["BodyClass"] = "page-live";
     ViewData["SkipTo"] = "#crew-list";
     ViewData["SkipText"] = "Skip to the list of crews";
@@ -14,6 +16,8 @@
 }
 @section Scripts {
     <script src="/lib/maplibre/maplibre-gl.js" defer></script>
+    <script type="application/json" id="live-db">@Ui.Json(Model.Data)</script>
+    @* City outlines and depots only; the crews and reports come from live-db above. *@
     <script src="/js/data/live-data.js" defer></script>
     <script src="/js/data/live-routes.js" defer></script>
     <script type="module" src="/js/admin/live-map.js"></script>
@@ -24,31 +28,32 @@
     <p class="live__loading" id="live-loading" role="status">Loading the map of Jordan…</p>
 
     <header class="live-top glass">
-      <a class="live-top__brand brand" href="/admin/dashboard" aria-label="RoadNa JO operations dashboard">
+      <a class="live-top__brand brand" href="@Model.ClassicHome" aria-label="RoadNa JO operations dashboard">
         <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#f2a33a" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
       </a>
       <nav class="view-switch" aria-label="View">
-        <a class="view-switch__opt" href="/admin/dashboard" data-view="classic">Classic</a>
+        <a class="view-switch__opt" href="@Model.ClassicHome" data-view="classic">Classic</a>
         <a class="view-switch__opt" href="/admin/city" data-view="city">City</a>
         <a class="view-switch__opt" href="/admin/live-map" data-view="map" aria-current="page">Map</a>
       </nav>
-      <p class="live-top__where"><strong id="live-scope">Greater Irbid Municipality</strong> <span><span class="live-dot" aria-hidden="true"></span><span id="live-scope-id">Municipality ID 1</span> · Live <time id="live-clock">10:40</time> · sample data</span></p>
+      <p class="live-top__where"><strong id="live-scope">Greater Irbid Municipality</strong> <span><span class="live-dot" aria-hidden="true"></span><span id="live-scope-id">Municipality ID 1</span> · <time id="live-clock">10:40</time> · real jobs, van positions simulated</span></p>
       <label class="muni-pick" id="muni-pick" hidden><span class="sr-only">Municipality</span><select id="muni-select"></select></label>
       <div class="hud" role="group" aria-label="Needs your attention">
-        <button type="button" class="hud-chip hud-chip--esc" id="hud-esc"><strong>0</strong> Escalated</button>
+        <button type="button" class="hud-chip hud-chip--esc" id="hud-esc" hidden="@Model.CanAssign"><strong>0</strong> Escalated</button>
         <button type="button" class="hud-chip hud-chip--late" id="hud-late"><strong>0</strong> Late</button>
       </div>
       <div class="seg" role="group" aria-label="Zoom to">
         <button type="button" data-fly="area" aria-pressed="false">Municipality</button>
         <button type="button" data-fly="streets" aria-pressed="true">Streets</button>
       </div>
-      <p class="live-top__who"><span class="avatar" aria-hidden="true">SZ</span><span><strong>Eng. Sami Al-Zoubi</strong> Operations manager</span></p>
+      @await Html.PartialAsync("_ThemeButton", "")
+      <p class="live-top__who"><span class="avatar" aria-hidden="true">@Model.Initials</span><span><strong>@Model.ViewerName</strong> @Model.RoleLabel</span></p>
     </header>
 
     <aside class="live-list glass" aria-labelledby="list-title">
       <div class="live-list__head">
         <h2 id="list-title">Crews on duty</h2>
-        <p id="list-sum">6 crews · 0 on the road</p>
+        <p id="list-sum">Loading crews…</p>
       </div>
       <ul class="crew-list" id="crew-list"></ul>
     </aside>
@@ -82,7 +87,7 @@
         <button type="button" class="dock-btn" id="tilt" aria-pressed="true">3D</button>
         <button type="button" class="dock-btn dock-btn--icon" id="rot-l" aria-label="Rotate left"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-rotl"/></svg></button>
         <button type="button" class="dock-btn dock-btn--icon" id="rot-r" aria-label="Rotate right"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-rotr"/></svg></button>
-        <button type="button" class="dock-btn dock-btn--icon" id="reset-view" aria-label="Back to all of Irbid"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-center"/></svg></button>
+        <button type="button" class="dock-btn dock-btn--icon" id="reset-view" aria-label="Back to the whole city"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-center"/></svg></button>
       </div>
       <p class="dock-legend" aria-label="Report colours"><span class="dot dot--waiting"></span>Waiting <span class="dot dot--queued"></span>Queued <span class="dot dot--progress"></span>Crew on it <span class="dot dot--fixed"></span>Fixed</p>
     </div>

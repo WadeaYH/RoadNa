@@ -10,6 +10,7 @@
     var total = Model.Lines.Count;
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/admin/sla-orders.css">
 }
 @section Scripts {
@@ -28,6 +29,8 @@
         </header>
         <p class="esc-done" id="esc-done" role="status" hidden><span id="esc-done-text"></span> <a id="esc-done-link" href="/admin/dashboard">See it on the dashboard</a></p>
 
+        @await Component.InvokeAsync("AiBriefing", new { section = "deadlines" })
+
         <section class="panel sla-summary" aria-labelledby="sum-title" data-reveal>
           <div class="sla-summary__head">
             <div><h2 class="panel__title" id="sum-title">Service-level health</h2><p class="panel__sub">@total open work orders now</p></div>
@@ -43,7 +46,8 @@
           </ul>
         </section>
 
-        <div class="cols cols--main-side sla-cols">
+        @* The orders table takes the full width; the targets and the escalation path sit below it. *@
+        <div class="stack sla-cols">
           <section class="panel" aria-labelledby="orders-title">
             <header class="panel__head">
               <h2 class="panel__title" id="orders-title">Work orders</h2>
@@ -56,17 +60,20 @@
                 <button class="tab" type="button" aria-pressed="false" data-filter="breach">Breached <span class="tab__count">@Model.Count("breach")</span></button>
               </div>
             </div>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable report table" id="orders-wrap" @(total == 0 ? "hidden" : null)>
+            <div class="table-wrap table-wrap--scroll" tabindex="0" role="region" aria-label="Work orders, scrolls sideways on small screens" id="orders-wrap" @(total == 0 ? "hidden" : null)>
               <table class="table orders" id="orders">
+                <colgroup><col class="orders__c-order"><col class="orders__c-priority"><col class="orders__c-unit"><col class="orders__c-due"><col class="orders__c-left"><col class="orders__c-status"><col class="orders__c-action"></colgroup>
                 <thead><tr><th scope="col">Work order</th><th scope="col">Priority</th><th scope="col">Unit</th><th scope="col">Deadline</th><th scope="col">Time left</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
                 <tbody>
                   @foreach (var l in Model.Lines)
                   {
                     <tr data-sla="@l.Level" data-order="@l.Order.WorkOrderId">
-                      <td><strong>@l.Order.Title</strong><span class="mono">@l.Order.Code · @l.Order.Reference</span></td>
-                      <td><span class="priority priority--@l.Priority">@l.PriorityLabel</span></td><td>@l.Order.Team</td><td>@l.Deadline</td>
-                      <td><span class="@l.BadgeClass">@l.TimeText</span><div class="@l.BarClass"><span data-sx="@l.Used.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"></span></div></td>
-                      <td><span class="chip @l.StatusChip">@l.StatusLabel</span></td>
+                      <td><strong>@l.Order.Title</strong><span class="mono"><bdi>@l.Order.Code</bdi> · <bdi>@l.Order.Reference</bdi></span></td>
+                      <td data-label="Priority"><span class="priority priority--@l.Priority">@l.PriorityLabel</span></td>
+                      <td data-label="Unit"><span>@l.Order.Team</span></td>
+                      <td data-label="Deadline"><span>@l.Deadline</span></td>
+                      <td data-label="Time left"><span><span class="@l.BadgeClass">@l.TimeText</span><span class="@l.BarClass"><span data-sx="@l.Used.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"></span></span></span></td>
+                      <td data-label="Status"><span class="chip @l.StatusChip">@l.StatusLabel</span></td>
                       <td class="cell-action">
                         @if (Model.CanEscalate) { <button class="btn @(l.Level == "breach" ? "btn--danger" : "btn--outline") btn--sm" type="button" data-escalate>Escalate</button> }
                       </td>
@@ -75,6 +82,8 @@
                 </tbody>
               </table>
             </div>
+            @* The health card, the tabs and this table count the same list: every open work order of the city. *@
+            <p class="orders__foot" id="orders-foot" role="status" data-total="@total">Showing all @total open work order@(total == 1 ? "" : "s"). The health counts above use the same list.</p>
             <div class="empty" id="orders-empty" @(total == 0 ? null : "hidden")>
               <span class="empty__art">@Ui.Icon("i-done", 30)</span>
               <h2>No work orders here</h2>
@@ -82,7 +91,7 @@
             </div>
           </section>
 
-          <div class="stack">
+          <div class="sla-below">
             <section class="panel" aria-labelledby="targets-title">
               <header class="panel__head">
                 <div><h2 class="panel__title" id="targets-title">SLA targets</h2><p class="panel__sub">Hours to respond and to fix, by priority</p></div>

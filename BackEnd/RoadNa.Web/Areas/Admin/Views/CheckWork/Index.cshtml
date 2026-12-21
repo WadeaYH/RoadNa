@@ -29,8 +29,6 @@
 }
 @section Scripts {
     <script src="/js/admin/check-work.js" defer></script>
-    <script src="/js/data/volunteer-data.js" defer></script>
-    <script src="/js/data/finance-data.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
 
@@ -98,6 +96,19 @@
               <span class="chip" id="d-status"></span>
             </header>
             <div class="panel__body review-body">
+              <figure class="slide" id="d-slide" hidden>
+                <div class="slide__frame" id="d-slide-frame">
+                  <img class="slide__img" id="d-slide-before" alt="" draggable="false">
+                  <div class="slide__after"><img class="slide__img" id="d-slide-after" alt="" draggable="false"></div>
+                  <span class="slide__tag slide__tag--before" aria-hidden="true">Before</span>
+                  <span class="slide__tag slide__tag--after" aria-hidden="true">After</span>
+                  <span class="slide__handle" aria-hidden="true"><i></i></span>
+                  <label class="sr-only" for="d-slide-range">Compare the before and after photos</label>
+                  <input class="slide__range" id="d-slide-range" type="range" min="0" max="100" value="50">
+                </div>
+                <figcaption class="slide__cap">Drag the line to compare the same spot. Every photo, with who took it and when, is below.</figcaption>
+              </figure>
+
               <div class="compare">
                 <figure><figcaption>Before</figcaption><div class="compare__photos" id="d-before"></div></figure>
                 <figure><figcaption>After</figcaption><div class="compare__photos" id="d-after"></div></figure>
@@ -119,7 +130,7 @@
                   }
                 </fieldset>
                 <div class="review-actions">
-                  <button class="btn btn--primary" type="button" id="approve-btn" data-action><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>Approve and close</button>
+                  <button class="btn btn--primary" type="button" id="approve-btn" data-action aria-describedby="approve-why"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>Approve and close</button>
                   <button class="btn btn--outline" type="button" id="sendback-btn" data-action><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg>Send back</button>
                 </div>
                 <p class="review-why" id="approve-why"></p>

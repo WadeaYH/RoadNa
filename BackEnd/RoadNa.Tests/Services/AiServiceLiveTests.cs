@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RoadNa.Web.Infrastructure.Options;
 using RoadNa.Web.Services.Ai;
-using RoadNa.Web.Services.Figures;
 
 namespace RoadNa.Tests.Services;
 
@@ -43,15 +42,15 @@ public class AiServiceLiveTests
     }
 
     [LiveFact]
-    public async Task Dashboard_and_finance_summaries_come_back_as_text()
+    public async Task The_daily_analysis_comes_back_for_every_subject()
     {
-        var dashboard = await Client().SummarizeAsync(new AiFiguresRequest(1, "dashboard",
-            new CityFigures(5, 2, 7, 3, 40, 4, 87.5, 30.2, 1, 6)));
-        Assert.False(string.IsNullOrWhiteSpace(dashboard?.Text));
-
-        var finance = await Client().SummarizeAsync(new AiFiguresRequest(1, "finance",
-            new { year = 2026, departments = new[] { new { departmentId = 1, name = "Roads", year = 2026, budget = 100000m, spent = 95000m } } }));
-        Assert.Contains("Roads", finance?.Text);
+        var reply = await Client().WriteBriefingAsync(new AiBriefingRequest("Test city", "22 December 2026",
+        [
+            new("deadlines", [new("D1", "urgent", "3 of 4 open jobs are past the deadline.", "Finish RN-2026-0005, or escalate it to the manager")]),
+            new("money", [new("M1", "good", "Roads has used 35% of its 2026 budget: 7,000 JOD of 20,000 JOD.", null)]),
+        ]));
+        Assert.Equal(["deadlines", "money"], reply!.Sections.Keys.Order());
+        Assert.Contains(reply.Actions, a => a.Facts.Contains("D1") && a.Urgency == "today");
     }
 
     [LiveFact]
@@ -59,7 +58,7 @@ public class AiServiceLiveTests
     {
         var staff = await Client().ChatAsync(new AiChatRequest(1, "reviewer", "How fast must a critical report get a crew on site?"));
         Assert.NotNull(staff);
-        Assert.Contains("4 hours", staff.Text);
+        Assert.Contains("1 hour", staff.Text);                  // data/1/response-times-irbid.md
 
         Assert.Null(await Client().ChatAsync(new AiChatRequest(1, "resident", "How fast must a critical report get a crew on site?")));
     }

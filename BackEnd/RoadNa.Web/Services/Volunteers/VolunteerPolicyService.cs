@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
@@ -27,14 +28,14 @@ public sealed class VolunteerPolicyService(
     IRepository<AppUser> users,
     INotificationService notifications,
     IUnitOfWork unitOfWork,
-    TimeProvider clock) : IVolunteerPolicyService
+    TimeProvider clock, ICurrentUser current) : IVolunteerPolicyService
 {
     private const int MaxSignatureBytes = 200_000;
 
     public async Task<Result<VolunteerPolicy>> PublishAsync(int managerId, string body, string? changes)
     {
         var manager = await users.FindAsync(managerId);
-        if (manager is not { Role: Statuses.AppUserRole.Manager, MunicipalityId: int cityId }) return Result<VolunteerPolicy>.Fail("Only a city manager can publish the policy.");
+        if (CityManagers.CityOf(manager, current.MunicipalityId) is not int cityId) return Result<VolunteerPolicy>.Fail("Only a city manager can publish the policy.");
         body = body.Trim();
         if (body.Length < 20) return Result<VolunteerPolicy>.Fail("Write the policy text (at least 20 characters).");
         if (changes is { Length: > 400 }) return Result<VolunteerPolicy>.Fail("The summary of changes is too long (up to 400 characters).");

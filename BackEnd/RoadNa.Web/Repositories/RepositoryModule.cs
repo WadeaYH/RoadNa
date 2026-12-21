@@ -24,7 +24,12 @@ public sealed class RepositoryModule : IFeatureModule
         services.AddScoped<IProposalRepository, ProposalRepository>();
         services.AddScoped<IVolunteerRepository, VolunteerRepository>();
         services.AddScoped<IFigureRepository, FigureRepository>();
+        services.AddScoped<IStaffWorkRepository, StaffWorkRepository>();
         services.AddScoped<IOverviewRepository, OverviewRepository>();
+        services.AddScoped<ILiveMapRepository, LiveMapRepository>();
         services.AddScoped<IVehicleRepository, VehicleRepository>();
+        services.AddScoped<IPublicRepository, PublicRepository>();
+        services.AddScoped<IAiDocumentRepository, AiDocumentRepository>();
+        services.AddScoped<IAiBriefingRepository, AiBriefingRepository>();
     }
 }

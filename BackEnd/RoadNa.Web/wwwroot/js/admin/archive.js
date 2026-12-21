@@ -29,12 +29,14 @@ async function show(row) {
   selected = row;
   const button = row.querySelector(".row-btn");
   $("detail").hidden = false;
-  $("detail-title").textContent = `${button.textContent} (${row.querySelector(".mono").textContent})`;
-  $("detail-sub").textContent = `${row.children[1].textContent} · ${row.children[2].firstChild.textContent}`;
+  const text = (sel) => row.querySelector(sel)?.textContent.trim() ?? "";
+  $("detail-title").textContent = `${button.textContent} (${text(".mono")})`;
+  $("detail-sub").textContent = `${row.children[1].textContent.trim()} · ${text(".js-dept")}`;
   const chip = row.querySelector(".chip");
   $("detail-chip").className = chip.className;
   $("detail-chip").textContent = chip.textContent;
-  const facts = [["Finished", row.children[4].firstChild.textContent], ["Open for", row.children[4].querySelector("small").textContent.replace("open ", "")], ["Resident rating", row.children[5].textContent.trim()]];
+  const open = text(".js-open");
+  const facts = [["Finished", text(".js-finished")], ["Open for", open.startsWith("open ") ? open.slice(5) : "Less than a day"], ["Resident rating", text(".js-rating")]];
   $("detail-facts").replaceChildren(...facts.map(([k, v]) => {
     const wrap = document.createElement("div");
     wrap.append(Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: v }));

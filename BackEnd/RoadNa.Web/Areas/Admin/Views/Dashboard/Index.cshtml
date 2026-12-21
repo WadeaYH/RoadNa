@@ -15,6 +15,7 @@
     string Label(string p) => char.ToUpperInvariant(p[0]) + p[1..];
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/admin/dashboard.css">
 }
 @section Scripts {
@@ -73,6 +74,8 @@
           <p class="sr-only" id="esc-status" role="status" aria-live="polite"></p>
         </section>
 
+        @await Component.InvokeAsync("AiBriefing", new { section = "operations" })
+
         <section class="stats" aria-label="Key performance indicators">
           <article class="stat" data-reveal>
             <p class="stat__label">@Ui.Icon("i-list-alt", 16)Open incidents</p>
@@ -125,20 +128,6 @@
             </div>
           </section>
 
-          <section class="panel ai-card" aria-labelledby="ai-title" data-reveal>
-            <header class="panel__head">
-              <h2 class="panel__title" id="ai-title">@Ui.Icon("i-sparkle", 16) AI daily summary</h2>
-              <button class="btn btn--ghost btn--sm" type="button" id="regen">@Ui.Icon("i-refresh", 14)<span>Regenerate</span></button>
-            </header>
-            <div class="panel__body ai-card__body">
-              <p class="ai-card__time" id="ai-time">Preparing the summary…</p>
-              <p class="ai-card__text" id="ai-text" role="status" aria-live="polite"></p>
-              <p class="ai-card__note">Advisory only. Written from this city's figures; the people decide.</p>
-            </div>
-          </section>
-        </div>
-
-        <div class="cols dash-three">
           <section class="panel" aria-labelledby="cat-title" data-reveal>
             <header class="panel__head"><h2 class="panel__title" id="cat-title">Reports by category</h2><span class="panel__sub">Last @data.Days days</span></header>
             <ul class="bars panel__body">
@@ -149,7 +138,9 @@
               @if (data.Categories.Count == 0) { <li><span>No reports in this period.</span></li> }
             </ul>
           </section>
+        </div>
 
+        <div class="cols dash-pair">
           <section class="panel" aria-labelledby="load-title" data-reveal>
             <header class="panel__head"><h2 class="panel__title" id="load-title">Department workload</h2><span class="panel__sub">Share of crews busy now</span></header>
             <ul class="bars panel__body">

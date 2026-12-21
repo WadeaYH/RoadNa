@@ -24,7 +24,11 @@ public sealed record TaskDetail(
     WorkOrder Order, Report Report, string TeamName, string? SupervisorName, string AreaName, string? ReturnedReason,
     IReadOnlyList<string> ReportPhotos, IReadOnlyList<TaskPhoto> Before, IReadOnlyList<TaskPhoto> After,
     IReadOnlyList<TaskNote> Notes, IReadOnlyList<TaskHistoryLine> History, SendBackInfo? LastSendBack,
-    DateTime? SubmittedAt, DateTime? ApprovedAt);
+    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null)
+{
+    /// <summary>The leader's first name, for "Tell Omar it's ready" on a member's screen.</summary>
+    public string LeaderFirstName => LeaderName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? "the team leader";
+}
 
 /// <summary>The read side of the crew screens (the actions are in <see cref="IWorkOrderService"/>).</summary>
 public interface ITaskBoardService
@@ -106,7 +110,7 @@ public sealed class TaskBoardService(
         var crewPhotos = (await photos.ListAsync(p => p.WorkOrderId == orderId)).OrderBy(p => p.TakenAt).ToList();
 
         var peopleIds = crewPhotos.Select(p => p.TakenById).Concat(crewNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId))
-            .Concat(events.Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Append(team.SupervisorId).Distinct().ToList();
+            .Concat(events.Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Append(team.SupervisorId).Append(team.LeaderId).Distinct().ToList();
         var people = (await users.ListAsync(u => peopleIds.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
         string Name(int? id) => id is int key ? people.GetValueOrDefault(key, "A team member") : "System";
 
@@ -130,7 +134,8 @@ public sealed class TaskBoardService(
             History: history.OrderBy(h => h.At).ToList(),
             LastSendBack: lastBack is null ? null : new SendBackInfo(Name(lastBack.SupervisorId), lastBack.CheckedAt, lastBack.Reason ?? "", lastBack.AiReassessment),
             SubmittedAt: events.LastOrDefault(e => e.Step == Statuses.WorkOrderEventStep.Submitted)?.CreatedAt,
-            ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt);
+            ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
+            LeaderName: people.GetValueOrDefault(team.LeaderId));
     }
 
     // Cards for a set of jobs, with their reports, areas and the newest send-back reason.

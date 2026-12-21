@@ -5,6 +5,7 @@
 .task-head__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .task-head__due { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
 
+.task-steps__label { margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--text); }
 .task-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; counter-reset: step; }
 .task-steps li { position: relative; padding-top: 12px; font-size: 12px; line-height: 14px; font-weight: 600; color: var(--muted); }
 .task-steps li::before { content: ""; position: absolute; inset-inline: 0; top: 0; height: 5px; border-radius: var(--radius-pill); background: var(--surface-3); }
@@ -14,7 +15,8 @@
 .task-steps li.is-current::before { background: var(--amber); }
 
 .task-action { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--teal-line); border-radius: var(--radius-md); background: var(--teal-wash); }
-.task-action .btn { min-height: 52px; font-size: 16px; }
+/* The one main action of each step is 56 px high, for gloved hands in the sun. */
+.task-action .btn, .btn--main { min-height: 56px; font-size: 16px; }
 .task-action p { font-size: 13px; line-height: 18px; color: var(--teal-ink); }
 .task-action--wait { border-color: var(--line); background: var(--surface-2); }
 .task-action--wait p { font-size: 14px; color: var(--text); }
@@ -65,7 +67,7 @@
 .submit-checks li.is-ok::before { border-color: var(--green); background: var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E") center / 12px no-repeat; }
 .submit-panel__why { font-size: 13px; line-height: 18px; color: var(--muted); }
 .submit-panel__why:empty { display: none; }
-#submit-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.submit-panel__why { color: var(--text); }
 
 .history { display: flex; flex-direction: column; gap: 10px; }
 .history li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; font-size: 13px; line-height: 18px; }
@@ -97,3 +99,19 @@
 .cant-dialog form { display: flex; flex-direction: column; gap: 10px; text-align: start; }
 .cant-reasons { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
 .cant-reasons label { display: flex; align-items: center; gap: 8px; }
+
+/* Phones: the wrappers step aside and the panels follow the job: place, report, photos, notes, finish, activity. */
+.task-cols, .task-cols__main, .task-cols__side { display: contents; }
+.task-cols__sentback { order: 1; }
+.task-cols__loc { order: 2; }
+.task-cols__report { order: 3; }
+.task-cols__photos { order: 4; }
+.task-cols__notes { order: 5; }
+.task-cols__submit { order: 6; }
+.task-cols__history { order: 7; }
+/* From 1200 px: the work on the left, the place, the report and the activity beside it. */
+@media (min-width: 1200px) {
+  .task-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 28px; align-items: start; }
+  .task-cols__main, .task-cols__side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .task-cols__side { position: sticky; top: 84px; }
+}

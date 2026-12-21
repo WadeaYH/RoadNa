@@ -22,6 +22,7 @@
       </nav>
       <span class="res-top__spacer"></span>
       <a class="btn btn--primary" href="/resident/create-report" aria-current="@Cur("/resident/create-report")"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
+      @await Html.PartialAsync("_ThemeButton", "")
       <a class="icon-btn" href="/resident/notifications" aria-label="@(unread == 0 ? "Notifications" : $"Notifications, {unread} unread")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>@if (unread > 0){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
       <a class="user-chip" href="/resident/profile" aria-current="@Cur("/resident/profile")" aria-label="Your profile"><span class="avatar">@initials</span><span>@firstName</span></a>
     </header>

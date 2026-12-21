@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
@@ -32,12 +33,12 @@ public sealed class VolunteerAdService(
     IRepository<AppUser> users,
     INotificationService notifications,
     IUnitOfWork unitOfWork,
-    TimeProvider clock) : IVolunteerAdService
+    TimeProvider clock, ICurrentUser current) : IVolunteerAdService
 {
     public async Task<Result<VolunteerAd>> PostAsync(int managerId, NewAd request)
     {
         var manager = await users.FindAsync(managerId);
-        if (manager is not { Role: Statuses.AppUserRole.Manager, MunicipalityId: int cityId }) return Result<VolunteerAd>.Fail("Only a city manager can post an ad.");
+        if (CityManagers.CityOf(manager, current.MunicipalityId) is not int cityId) return Result<VolunteerAd>.Fail("Only a city manager can post an ad.");
 
         var title = request.Title.Trim();
         var place = request.Place.Trim();
@@ -165,7 +166,7 @@ public sealed class VolunteerAdService(
         var manager = await users.FindAsync(managerId);
         var ad = await ads.FindAsync(adId);
         if (ad is null) return (null, "Ad not found.");
-        if (manager is not { Role: Statuses.AppUserRole.Manager } || manager.MunicipalityId != ad.MunicipalityId) return (null, "Only the manager of the city that posted the ad can do this.");
+        if (!CityManagers.Manages(manager, ad.MunicipalityId)) return (null, "Only the manager of the city that posted the ad can do this.");
         return (ad, "");
     }
 

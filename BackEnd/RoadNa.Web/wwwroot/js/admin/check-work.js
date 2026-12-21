@@ -55,6 +55,24 @@ function renderList() {
   none.textContent = { checking: "No work is waiting for a check.", sent_back: "No job is out for rework.", approved: "No approved jobs yet." }[tab];
 }
 
+// The slider puts the newest before photo and the newest after photo on one frame. It shows only when both exist;
+// the full photo lists (who took each one, and when) stay below it.
+const slideFrame = $("d-slide-frame");
+const slideRange = $("d-slide-range");
+slideRange.addEventListener("input", () => slideFrame.style.setProperty("--pos", `${slideRange.value}%`));
+function showSlide(id) {
+  const before = [...part(id, "before").querySelectorAll("img")].pop();
+  const after = [...part(id, "after").querySelectorAll("img")].pop();
+  $("d-slide").hidden = !(before && after);
+  if (!before || !after) return;
+  $("d-slide-before").src = before.getAttribute("src");
+  $("d-slide-before").alt = before.alt;
+  $("d-slide-after").src = after.getAttribute("src");
+  $("d-slide-after").alt = after.alt;
+  slideRange.value = "50";
+  slideFrame.style.setProperty("--pos", "50%");
+}
+
 function renderDetail() {
   $("detail").hidden = !current;
   if (!current) return;
@@ -67,6 +85,7 @@ function renderDetail() {
   $("d-before").innerHTML = part(d.id, "before").innerHTML;
   $("d-after").innerHTML = part(d.id, "after").innerHTML;
   $("d-notes").innerHTML = part(d.id, "notes").innerHTML;
+  showSlide(d.id);
   $("d-reopened").hidden = !d.reopened;
   $("d-reopened").textContent = d.reopened ? `${d.reopened}. Check the repair again and send the team back if needed.` : "";
 
@@ -91,7 +110,7 @@ function renderDetail() {
 function updateApprove() {
   const missing = boxes.filter((box) => !box.checked).length;
   $("approve-btn").setAttribute("aria-disabled", String(missing > 0));
-  $("approve-why").textContent = missing ? `Tick all ${boxes.length} checks to approve.` : "";
+  $("approve-why").textContent = missing ? `Approve opens when all ${boxes.length} checks are ticked (${missing} left).` : "";
 }
 
 const render = () => { renderList(); renderDetail(); };

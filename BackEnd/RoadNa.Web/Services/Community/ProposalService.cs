@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
@@ -33,12 +34,12 @@ public sealed class ProposalService(
     IRepository<Area> areas,
     INotificationService notifications,
     IUnitOfWork unitOfWork,
-    TimeProvider clock) : IProposalService
+    TimeProvider clock, ICurrentUser current) : IProposalService
 {
     public async Task<Result<Proposal>> PublishAsync(int managerId, NewProposal request)
     {
         var manager = await users.FindAsync(managerId);
-        if (manager is not { Role: Statuses.AppUserRole.Manager, MunicipalityId: int cityId }) return Result<Proposal>.Fail("Only a city manager can publish a proposal.");
+        if (CityManagers.CityOf(manager, current.MunicipalityId) is not int cityId) return Result<Proposal>.Fail("Only a city manager can publish a proposal.");
 
         var question = request.Question.Trim();
         var labels = request.Options.Select(o => o.Trim()).ToList();
@@ -102,7 +103,7 @@ public sealed class ProposalService(
         var proposal = await proposals.FindAsync(proposalId);
         var manager = await users.FindAsync(managerId);
         if (proposal is null || manager is null) return Result.Fail("Proposal not found.");
-        if (manager.Role != Statuses.AppUserRole.Manager || manager.MunicipalityId != proposal.MunicipalityId) return Result.Fail("Only the manager of this city can decide.");
+        if (!CityManagers.Manages(manager, proposal.MunicipalityId)) return Result.Fail("Only the manager of this city can decide.");
         if (clock.GetUtcNow().UtcDateTime < proposal.ClosesAt) return Result.Fail("Wait until voting has closed.");
         if (await proposals.FindDecisionAsync(proposalId) is not null) return Result.Fail("This proposal already has a decision.");
         if (!Statuses.ProposalDecisionChoice.All.Contains(choice)) return Result.Fail("Choose one of the listed decisions.");

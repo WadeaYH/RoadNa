@@ -14,12 +14,12 @@
 .note { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--line); transition: background-color .2s ease; }
 .note:last-child { border-bottom: 0; }
 .note[hidden] { display: none; }
-.note:hover { background: #fafcff; }
-.note.is-unread { background: #f4fbfc; }
+.note:hover { background: light-dark(#fafcff, #192323); }
+.note.is-unread { background: light-dark(#f4fbfc, #121919); }
 .note.is-unread::before { content: ""; position: absolute; inset-inline-start: 8px; top: 28px; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
-.note__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #e6f4f6; color: var(--teal-deep); }
-.note__icon--amber { background: #fef3c7; color: #b45309; }
-.note__icon--green { background: var(--green-wash); color: var(--green); }
+.note__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: light-dark(#e6f4f6, #1b3337); color: light-dark(var(--teal-deep), #7fd3d5); }
+.note__icon--amber { background: light-dark(#fef3c7, #40391f); color: light-dark(#b45309, #e0ac85); }
+.note__icon--green { background: var(--green-wash); color: light-dark(var(--green), #63d3a6); }
 .note__icon--slate { background: var(--surface-3); color: var(--muted); }
 .note__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .note__title { font-size: 14px; line-height: 20px; font-weight: 600; }

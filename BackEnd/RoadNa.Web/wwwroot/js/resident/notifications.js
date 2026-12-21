@@ -53,10 +53,6 @@ document.querySelector("#mark-all").addEventListener("click", async () => {
   apply();
 });
 
-syncCounts();
-  apply();
-});
-
 // Following a link or pressing a card marks it as read.
 notes.forEach((note) => {
   note.addEventListener("click", () => {

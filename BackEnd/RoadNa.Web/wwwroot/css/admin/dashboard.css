@@ -1,7 +1,7 @@
 /* Admin Dashboard — screen-specific styles. Shared: ../../../css/base.css, ../../../css/app.css */
 
-.dash-row, .dash-three { margin-top: 24px; }
-.dash-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-row, .dash-pair { margin-top: 24px; }
+.dash-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .attention { margin-top: 24px; }
 
 .legend { display: flex; gap: 16px; font-size: 12px; line-height: 16px; color: var(--muted); }
@@ -19,16 +19,6 @@
 .chart__series { animation: chart-in .9s cubic-bezier(.2, .7, .2, 1) backwards; }
 @keyframes chart-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-.ai-card__body { display: flex; flex-direction: column; gap: 14px; }
-.ai-card__time { font-size: 12px; line-height: 16px; color: var(--muted); }
-.ai-card__list { display: flex; flex-direction: column; gap: 12px; padding-inline-start: 18px; list-style: disc; font-size: 13px; line-height: 19px; color: var(--text); }
-.ai-card__list li::marker { color: var(--teal); }
-.ai-card__list strong { font-weight: 600; color: var(--text); }
-.ai-card__rec { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--teal-line); border-radius: var(--radius-sm); background: var(--teal-wash); font-size: 13px; line-height: 18px; }
-.ai-card__rec strong { font-size: 12px; line-height: 14px; letter-spacing: .5px; text-transform: uppercase; color: var(--teal-deep); }
-.ai-card__note { font-size: 12px; line-height: 16px; color: var(--muted); }
-#regen.is-spinning .icon { animation: spin .8s linear; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 .bars { display: flex; flex-direction: column; gap: 14px; }
 .bars li { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr) 36px; align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
@@ -51,7 +41,7 @@
 .sla-badge--risk { background: var(--amber-tint); color: var(--amber-ink); }
 
 @media (max-width: 1180px) {
-  .dash-three { grid-template-columns: minmax(0, 1fr); }
+  .dash-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .page-head__actions .segmented { width: 100%; }
@@ -93,4 +83,3 @@
 .escalated__form { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .escalated__form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .escalated__message { flex: 1 1 260px; }
-.ai-card__text { font-size: 14px; line-height: 21px; color: var(--text); }

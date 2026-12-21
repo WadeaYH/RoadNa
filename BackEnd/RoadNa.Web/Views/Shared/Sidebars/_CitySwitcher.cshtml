@@ -1,0 +1,24 @@
+@* The super admin's city switcher: which city they are working in. Posts to /platform/working-city (js/admin/city-switcher.js). *@
+@inject RoadNa.Web.Services.Auth.IWorkingCityService WorkingCities
+@{
+    var info = await WorkingCities.GetAsync();
+}
+@if (info.Current is { } current)
+{
+    <div class="muni">
+      <button class="muni__btn" type="button" id="muni-btn" aria-expanded="false" aria-controls="muni-menu">
+        <span class="muni__code">@current.Code</span><span class="muni__text"><small>Working in</small><strong>@current.ShortName</strong></span>
+        <svg class="icon muni__chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+      </button>
+      <div class="muni__menu" id="muni-menu" hidden>
+        <p class="muni__head">Cities on RoadNa</p>
+        <ul class="muni__list">
+          @foreach (var city in info.Cities)
+          {
+              <li><button class="muni__opt" type="button" data-city="@city.Id" aria-current="@(city.Id == current.Id ? "true" : null)"><span class="muni__code">@city.Code</span><span class="muni__opt-text"><strong>@city.ShortName</strong></span></button></li>
+          }
+        </ul>
+        <a class="muni__manage" href="/admin/municipalities">Manage municipalities</a>
+      </div>
+    </div>
+}

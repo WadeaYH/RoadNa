@@ -75,8 +75,49 @@ class TextReply(Camel):
     text: str
 
 
+# ---------- /briefing (a city's daily analysis) ----------
+SectionKey = Literal["operations", "deadlines", "places", "money", "community", "volunteers"]
+
+
+class BriefingFact(Camel):
+    id: str = Field(pattern=r"^[A-Z]\d{1,2}$")
+    level: Literal["urgent", "watch", "good", "info"]
+    text: str = Field(min_length=1, max_length=400)
+    next: str | None = Field(default=None, max_length=200)   # the step the web app allows here, from the real status
+
+
+class BriefingSection(Camel):
+    key: SectionKey
+    facts: list[BriefingFact] = Field(min_length=1, max_length=14)
+
+
+class BriefingRequest(Camel):
+    city: str = Field(min_length=1, max_length=120)
+    date: str = Field(min_length=1, max_length=40)
+    sections: list[BriefingSection] = Field(min_length=1, max_length=6)
+
+
+class BriefingPart(Camel):
+    headline: str
+    analysis: str
+
+
+class BriefingAction(Camel):
+    title: str
+    why: str
+    urgency: Literal["today", "this_week", "this_month"]
+    facts: list[str]
+
+
+class BriefingReply(Camel):
+    by_model: bool          # False = the model was off and the plain text was used
+    model: str
+    sections: dict[str, BriefingPart]
+    actions: list[BriefingAction]
+
+
 # ---------- /chat ----------
 class ChatRequest(Camel):
     municipality_id: int = Field(ge=0)
     role: str = Field(min_length=1, max_length=40)
-    question: str = Field(min_length=3, max_length=1000)
+    question: str = Field(min_length=1, max_length=1000)

@@ -6,21 +6,21 @@ namespace RoadNa.Web.Infrastructure;
 
 /// <summary>
 /// Marks a controller or an action the super admin may still use to change things.
-/// Today that is only account management; everything else inside a city is view only for the super admin.
+/// Kept for the rare action in a resident or crew area the super admin may still use.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class AllowSuperAdminActionAttribute : Attribute;
 
 /// <summary>
-/// The "view only" rule of the super admin. The super admin belongs to no city and may look at every city,
-/// but must not act inside one: no assigning, approving, publishing, posting, moving money or deciding.
-/// Runs on every request, so a screen cannot forget it. Reading (GET) is always fine.
+/// The super admin belongs to no city; they work inside the city they choose (switcher in the sidebar) and act there as its manager
+/// on the admin screens. The resident and crew screens belong to residents and crews, so the super admin only looks at them:
+/// no reporting, voting, task steps. Runs on every request, so a screen cannot forget it. Reading (GET) is always fine.
 /// </summary>
 public sealed class SuperAdminViewOnlyFilter(ICurrentUser user) : IAsyncActionFilter
 {
-    public const string Refusal = "The super admin can view every city and manage accounts, but cannot act inside a city. Sign in as that city's own staff to do this.";
+    public const string Refusal = "The super admin manages cities from the admin screens. Resident and crew actions belong to residents and crews.";
 
-    private static readonly string[] CityAreas = ["Admin", "Resident", "Team"];
+    private static readonly string[] CityAreas = ["Resident", "Team"];
     private static readonly string[] ReadingMethods = [HttpMethods.Get, HttpMethods.Head, HttpMethods.Options, HttpMethods.Trace];
 
     /// <summary>True when this person, area and method together are "a super admin acting inside a city".</summary>

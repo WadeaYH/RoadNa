@@ -1,0 +1,96 @@
+@*
+    The body of a staff or crew member's own profile (mockups crew-Profile and staff-StaffProfile): the teal header,
+    details (name and phone; the email is the login), security (password here, passkeys on /account/security) and sign out.
+    Used by /team/profile inside the crew shell and by /admin/profile inside the staff console. ViewData["ProfilePost"] is
+    where the forms post: "/team/profile" or "/admin/profile". Styles: /css/profile.css. Script: /js/account/profile.js.
+*@
+@using RoadNa.Web.Infrastructure
+@model RoadNa.Web.Services.Auth.StaffProfileView
+@{
+    var post = ViewData["ProfilePost"] as string ?? "/team/profile";
+    var who = Model.Role switch
+    {
+        Statuses.AppUserRole.TeamLeader or Statuses.AppUserRole.TeamMember => "Your supervisor and crew can see your name and phone.",
+        Statuses.AppUserRole.Supervisor => "Crews you supervise can see your name and phone.",
+        _ => "Colleagues at the municipality can see your name and phone.",
+    };
+    var keys = Model.Passkeys switch { 0 => "No passkey on this account yet.", 1 => "1 passkey on this account.", var n => $"{n} passkeys on this account." };
+}
+<div class="profile-page">
+  <section class="profile-head" aria-labelledby="profile-name">
+    <span class="profile-head__avatar" aria-hidden="true">@Model.Initials</span>
+    <div class="profile-head__text">
+      <h1 class="profile-head__name" id="profile-name">@Model.FullName</h1>
+      <span class="profile-head__role">@Model.RoleLabel</span>
+      @if (Model.Line.Length > 0 || Model.JobTitle is not null) {<p class="profile-head__line">@string.Join(" · ", new[] { Model.JobTitle, Model.Line }.Where(s => !string.IsNullOrEmpty(s)))</p>}
+    </div>
+  </section>
+
+  <div class="grid-profile">
+    <section class="profile-card" aria-labelledby="details-h">
+      <div class="profile-card__head"><h2 class="profile-card__title" id="details-h">Your details</h2><p class="profile-card__sub">@who</p></div>
+      <form class="profile-form" data-post="@post/details" data-done="Details saved.">
+        <div class="field field--wide">
+          <label class="field__label" for="full-name">Full name</label>
+          <input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" minlength="3" maxlength="120" required>
+        </div>
+        <div class="field field--wide">
+          <label class="field__label" for="email">Email <span class="badge-verified">@Ui.Icon("i-check-circle-fill", 12)Verified</span></label>
+          <input class="input" id="email" type="email" value="@Model.Email" dir="ltr" readonly aria-describedby="email-hint">
+          <p class="field__hint" id="email-hint">Your email is how you sign in, so it is not changed here.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="phone">Phone</label>
+          <input class="input" id="phone" name="phone" type="tel" value="@Model.Phone" dir="ltr" autocomplete="tel" inputmode="tel" placeholder="079 123 4567">
+        </div>
+        @if (Model.JobTitle is not null)
+        {
+            <div class="field field--wide">
+              <label class="field__label" for="job">Main job</label>
+              <input class="input" id="job" type="text" value="@Model.JobTitle" readonly aria-describedby="job-hint">
+              <p class="field__hint" id="job-hint">Your department sets your main job. Ask the super admin to change it.</p>
+            </div>
+        }
+        <div class="field--wide profile-actions"><button class="btn btn--primary" type="submit">Save changes</button><button class="btn btn--ghost" type="reset">Cancel</button></div>
+      </form>
+    </section>
+
+    <div class="profile-stack">
+      <section class="profile-card" aria-labelledby="security-h">
+        <div class="profile-card__head"><h2 class="profile-card__title" id="security-h">Security</h2></div>
+        <div class="setting-row">
+          <span class="setting-row__text"><span class="setting-row__title">Password</span><span class="setting-row__sub">Change the password you use to sign in.</span></span>
+          <button class="btn btn--outline" type="button" id="password-open" aria-expanded="false" aria-controls="password-form">@Ui.Icon("i-key", 18)Change password</button>
+        </div>
+        <form class="profile-form password-form" id="password-form" data-post="@post/password" data-done="Password updated." hidden>
+          <div class="field field--wide">
+            <label class="field__label" for="current-password">Current password</label>
+            <div class="input-wrap"><input class="input input--pw" id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
+              <button class="pw-toggle" type="button" data-toggle-password="#current-password" aria-pressed="false" aria-label="Show password">@Ui.Icon("i-visibility", 18)</button></div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="new-password">New password</label>
+            <div class="input-wrap"><input class="input input--pw" id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pw-hint">
+              <button class="pw-toggle" type="button" data-toggle-password="#new-password" aria-pressed="false" aria-label="Show password">@Ui.Icon("i-visibility", 18)</button></div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="confirm-password">Repeat new password</label>
+            <div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required>
+              <button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password">@Ui.Icon("i-visibility", 18)</button></div>
+          </div>
+          <p class="field__hint field--wide" id="pw-hint">At least 8 characters, with upper and lower case, a number and a symbol.</p>
+          <div class="field--wide profile-actions"><button class="btn btn--primary" type="submit">Update password</button></div>
+        </form>
+        <div class="setting-row">
+          <span class="setting-row__text"><span class="setting-row__title">Passkeys</span><span class="setting-row__sub">Sign in with Face ID or your fingerprint, no password needed. @keys</span></span>
+          <a class="btn btn--outline" href="/account/security">@Ui.Icon("i-verified-user", 18)@(Model.Passkeys == 0 ? "Add a passkey" : "Manage passkeys")</a>
+        </div>
+      </section>
+
+      <section class="profile-card profile-out" aria-labelledby="out-h">
+        <div class="profile-card__head"><h2 class="profile-card__title" id="out-h">Sign out</h2><p class="profile-card__sub">You sign out on this device only.</p></div>
+        <a class="btn btn--danger" href="/account/logout">@Ui.Icon("i-logout", 18)Sign out</a>
+      </section>
+    </div>
+  </div>
+</div>

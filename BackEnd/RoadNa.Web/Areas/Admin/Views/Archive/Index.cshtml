@@ -32,20 +32,21 @@
 
         <section class="panel" aria-labelledby="arch-title">
           <header class="panel__head"><h2 class="panel__title" id="arch-title">Closed reports</h2><p class="panel__sub" id="arch-count" role="status"></p></header>
-          <div class="table-wrap">
+          <div class="table-wrap table-wrap--scroll">
             <table class="table arch-table">
               <thead><tr><th scope="col">Report</th><th scope="col">Place</th><th scope="col">Department and team</th><th scope="col">Outcome</th><th scope="col">Closed</th><th scope="col">Resident rating</th></tr></thead>
               <tbody id="rows">
+                @* Newest closing first (the server sorts by Finished). Each cell keeps its value in one element so the phone cards line up. *@
                 @foreach (var l in Model.Lines)
                 {
                   var r = l.Row;
                   <tr data-id="@r.ReportId" data-outcome="@l.Outcome" data-dept="@r.Department" data-age="@((int)(Model.Now - l.Finished).TotalDays)" data-text="@($"{r.Reference} {r.Title} {r.Area} {r.Department}".ToLowerInvariant())" aria-selected="false">
-                    <td><button class="row-btn" type="button" data-id="@r.ReportId">@r.Title</button><small class="mono">@r.Reference</small></td>
-                    <td>@(r.Area ?? "-")</td>
-                    <td>@(r.Department ?? "No department")<small>@(r.Department is null ? "Closed at review" : r.Category)</small></td>
-                    <td><span class="chip @l.Chip">@l.OutcomeLabel</span></td>
-                    <td>@l.FinishedText<small>open @l.OpenDays day@(l.OpenDays == 1 ? "" : "s")</small></td>
-                    <td>@if (l.Outcome != "fixed") { <small>Not rated</small> } else if (r.Stars is int stars) { <span class="num">@stars</span> <text>of 5</text> } else { <small>Not rated yet</small> }</td>
+                    <td><button class="row-btn" type="button" data-id="@r.ReportId">@r.Title</button><small class="mono"><bdi>@r.Reference</bdi></small></td>
+                    <td data-label="Place"><span>@(r.Area ?? "-")</span></td>
+                    <td data-label="Department"><span class="js-dept">@(r.Department ?? "No department")</span><small>@(r.Department is null ? "Closed at review" : r.Category)</small></td>
+                    <td data-label="Outcome"><span class="chip @l.Chip">@l.OutcomeLabel</span></td>
+                    <td data-label="Closed"><span class="js-finished">@l.FinishedText</span><small class="js-open">@l.OpenText</small></td>
+                    <td data-label="Rating"><span class="js-rating">@if (l.Outcome != "fixed") { <text>Not rated</text> } else if (r.Stars is int stars) { <bdi class="num">@stars of 5</bdi> } else { <text>Not rated yet</text> }</span></td>
                   </tr>
                 }
               </tbody>

@@ -9,6 +9,7 @@
     ViewData["Active"] = "/admin/heatmap";
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
     <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/admin/heatmap.css">
@@ -28,6 +29,8 @@
             <p>Where residents are reporting problems. Use it to place crews before the calls arrive.</p>
           </div>
 </header>
+
+        @await Component.InvokeAsync("AiBriefing", new { section = "places" })
 
         <div class="filters panel" role="group" aria-label="Map filters">
           <label class="filters__field"><span class="field__label">Category</span>

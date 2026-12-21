@@ -1,0 +1,141 @@
+using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Data;
+using RoadNa.Web.Infrastructure;
+
+namespace RoadNa.Web.Repositories;
+
+/// <summary>A report as anyone may see it: no reporter, no photos, no staff notes.</summary>
+public sealed record PublicReportRow(
+    int Id, string Reference, string Title, string Description, int CategoryId, string Category, string? Area, string? Address,
+    decimal Lat, decimal Lng, string Stage, DateTime CreatedAt, DateTime? ClosedAt, int Votes, int Followers);
+
+/// <summary>The city's figures for the landing page. A null figure means there is nothing to count yet.</summary>
+public sealed record PublicFigures(int FixedThisYear, double? AverageFixDays, int? GoodRatingPercent, int Voters);
+
+/// <summary>A resident's comment on a finished repair. The name is the first name only, or null when they keep it hidden.</summary>
+public sealed record PublicQuote(string Comment, byte Stars, string? FirstName, string? Area);
+
+/// <summary>An open question of the city, with its choices in order.</summary>
+public sealed record PublicProposal(int Id, string Question, string? Details, DateTime ClosesAt, IReadOnlyList<PublicChoice> Choices);
+
+public sealed record PublicChoice(int Id, string Label);
+
+/// <summary>The crew's before and after photos of one finished repair, for the landing page slider.</summary>
+public sealed record PublicFixPhotos(int ReportId, string Title, string? Area, string BeforeUrl, string AfterUrl, DateTime ClosedAt);
+
+/// <summary>
+/// Read queries for the public screens (landing page and public map). Visitors who are not signed in have no city,
+/// so every query names the city itself instead of relying on the city filter.
+/// </summary>
+public interface IPublicRepository
+{
+    /// <summary>Reports the public may see: open ones, and fixed ones closed since a date, newest first. Rejected, merged and withdrawn reports never show.</summary>
+    Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take);
+    Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since);
+    /// <summary>Comments from reporters who rated a repair 4 or 5 stars, newest first.</summary>
+    Task<List<PublicQuote>> ListQuotesAsync(int municipalityId, int take);
+    /// <summary>The open question that closes soonest, or null when the city asks nothing right now.</summary>
+    Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now);
+    /// <summary>The newest fix of the city whose crew took both a before and an after photo, or null when there is none.</summary>
+    Task<PublicFixPhotos?> GetLatestFixPhotosAsync(int municipalityId);
+}
+
+public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepository
+{
+    private static readonly string[] Shown = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];
+
+    public async Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take)
+    {
+        var rows = await (from r in db.Reports
+                          where r.MunicipalityId == municipalityId && Shown.Contains(r.Stage)
+                          join c in db.ReportClosed on r.Id equals c.ReportId into closed
+                          from c in closed.DefaultIfEmpty()
+                          join a in db.Areas on r.AreaId equals a.Id into areas
+                          from a in areas.DefaultIfEmpty()
+                          where r.Stage != Statuses.ReportStage.Closed || c.ClosedAt >= closedSince
+                          orderby r.CreatedAt descending
+                          select new
+                          {
+                              r.Id, r.Reference, r.Title, r.Description, r.CategoryId, Category = r.Category.Name, Area = a.Name, r.Address,
+                              r.Lat, r.Lng, r.Stage, r.CreatedAt, ClosedAt = (DateTime?)c.ClosedAt,
+                              Votes = db.ReportVotes.Count(v => v.ReportId == r.Id),
+                              Followers = db.ReportFollows.Count(f => f.ReportId == r.Id),
+                          }).Take(take).ToListAsync();
+        return rows.Select(x => new PublicReportRow(x.Id, x.Reference, x.Title, x.Description, x.CategoryId, x.Category, x.Area, x.Address,
+            x.Lat, x.Lng, x.Stage, x.CreatedAt, x.ClosedAt, x.Votes, x.Followers)).ToList();
+    }
+
+    public async Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since)
+    {
+        var fixes = await (from r in db.Reports
+                           where r.MunicipalityId == municipalityId && r.Stage == Statuses.ReportStage.Closed
+                           join c in db.ReportClosed on r.Id equals c.ReportId
+                           where c.ClosedAt >= since
+                           select new { r.CreatedAt, c.ClosedAt }).ToListAsync();
+        var stars = await (from x in db.Ratings
+                           join r in db.Reports on x.ReportId equals r.Id
+                           where r.MunicipalityId == municipalityId && x.CreatedAt >= since
+                           select (int)x.Stars).ToListAsync();
+        // A neighbour who upvoted a report or voted on a question of this city, counted once.
+        var reportVoters = from v in db.ReportVotes join r in db.Reports on v.ReportId equals r.Id where r.MunicipalityId == municipalityId select v.UserId;
+        var proposalVoters = from v in db.ProposalVotes join p in db.Proposals on v.ProposalId equals p.Id where p.MunicipalityId == municipalityId select v.UserId;
+        var voters = await reportVoters.Union(proposalVoters).CountAsync();
+
+        return new PublicFigures(
+            FixedThisYear: fixes.Count,
+            AverageFixDays: fixes.Count == 0 ? null : fixes.Average(f => (f.ClosedAt - f.CreatedAt).TotalDays),
+            GoodRatingPercent: stars.Count == 0 ? null : (int)Math.Round(100.0 * stars.Count(s => s >= 4) / stars.Count),
+            Voters: voters);
+    }
+
+    public async Task<List<PublicQuote>> ListQuotesAsync(int municipalityId, int take)
+    {
+        var rows = await (from x in db.Ratings
+                          join r in db.Reports on x.ReportId equals r.Id
+                          where r.MunicipalityId == municipalityId && x.Stars >= 4 && x.Comment != null && x.Comment != ""
+                          join u in db.AppUsers on r.ReporterId equals u.Id
+                          join s in db.UserSettings on u.Id equals s.UserId into settings
+                          from s in settings.DefaultIfEmpty()
+                          join a in db.Areas on r.AreaId equals a.Id into areas
+                          from a in areas.DefaultIfEmpty()
+                          orderby x.CreatedAt descending
+                          select new { x.Comment, x.Stars, u.FullName, Show = s == null || s.ShowFirstName, Area = a.Name })
+                         .Take(take).ToListAsync();
+        return rows.Select(x => new PublicQuote(x.Comment!.Trim(), x.Stars, x.Show ? FirstName(x.FullName) : null, x.Area)).ToList();
+    }
+
+    public async Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now)
+    {
+        var proposal = await db.Proposals
+            .Where(p => p.MunicipalityId == municipalityId && p.ClosesAt > now && !db.ProposalDecisions.Any(d => d.ProposalId == p.Id))
+            .OrderBy(p => p.ClosesAt).FirstOrDefaultAsync();
+        if (proposal is null) return null;
+        var choices = await db.ProposalOptions.Where(o => o.ProposalId == proposal.Id).OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new PublicChoice(o.Id, o.Label)).ToListAsync();
+        return new PublicProposal(proposal.Id, proposal.Question, proposal.Details, proposal.ClosesAt, choices);
+    }
+
+    public async Task<PublicFixPhotos?> GetLatestFixPhotosAsync(int municipalityId)
+    {
+        var fixes = await (from r in db.Reports
+                           where r.MunicipalityId == municipalityId && r.Stage == Statuses.ReportStage.Closed
+                           join c in db.ReportClosed on r.Id equals c.ReportId
+                           join a in db.Areas on r.AreaId equals a.Id into areas
+                           from a in areas.DefaultIfEmpty()
+                           orderby c.ClosedAt descending
+                           select new { r.Id, r.Title, Area = a.Name, c.ClosedAt }).Take(20).ToListAsync();
+        foreach (var fix in fixes)
+        {
+            var photos = await (from p in db.WorkPhotos
+                                join w in db.WorkOrders on p.WorkOrderId equals w.Id
+                                where w.ReportId == fix.Id
+                                orderby p.TakenAt descending
+                                select new { p.Kind, p.Url }).ToListAsync();
+            var before = photos.FirstOrDefault(p => p.Kind == Statuses.WorkPhotoKind.Before)?.Url;
+            var after = photos.FirstOrDefault(p => p.Kind == Statuses.WorkPhotoKind.After)?.Url;
+            if (before is not null && after is not null) return new PublicFixPhotos(fix.Id, fix.Title, fix.Area, before, after, fix.ClosedAt);
+        }
+        return null;
+    }
+
+    private static string? FirstName(string full) => full.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+}

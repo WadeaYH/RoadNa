@@ -7,6 +7,7 @@ namespace RoadNa.Web.Services.Ai;
 public interface IAiClient
 {
     Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default);
-    Task<AiTextReply?> SummarizeAsync(AiFiguresRequest request, CancellationToken cancel = default);
+    /// <summary>The city's daily analysis, written by the model that runs on our own machine. Takes up to a few minutes: background only.</summary>
+    Task<AiBriefingReply?> WriteBriefingAsync(AiBriefingRequest request, CancellationToken cancel = default);
     Task<AiTextReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default);
 }

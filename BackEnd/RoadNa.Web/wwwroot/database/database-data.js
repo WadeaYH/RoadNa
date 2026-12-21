@@ -24,6 +24,7 @@
     community: { label: "Community votes", note: "Proposals and decisions" },
     volunteer: { label: "Volunteer work", note: "Policy, signatures, ads, offers" },
     messages: { label: "Messages", note: "What residents and staff are told" },
+    ai: { label: "AI documents", note: "What the staff chat may read" },
   };
 
   const TABLES = [
@@ -181,6 +182,16 @@
     t("notification", "messages", "A message to a person, for example 'your report is fixed'.",
       c("id", "INT", "pk"), c("user_id", "INT", "fk"), c("report_id", "INT", "fk null"), c("kind", "NVARCHAR(30)"),
       c("body", "NVARCHAR(300)"), c("is_read", "BIT", "def0"), c("created_at", NOW, "now")),
+    // --- AI documents ------------------------------------------------------------------------------
+    t("ai_document", "ai", "A document the staff AI chat reads: an uploaded file (its text is taken out when it is saved) or text the super admin typed. Its cities are in ai_document_municipality: none means every city. Blocked means the AI never sees it. Only the super admin manages these.",
+      c("id", "INT", "pk"), c("title", "NVARCHAR(200)"), c("original_file_name", "NVARCHAR(260)", "null"), c("stored_file_name", "NVARCHAR(64)", "null uq"),
+      c("content_type", "NVARCHAR(100)", "null"), c("size_bytes", "BIGINT", "def0"), c("extracted_text", "NVARCHAR(MAX)"),
+      c("status", "NVARCHAR(8)", "", "active,blocked"),
+      c("created_by_id", "INT", "fk"), c("updated_by_id", "INT", "fk"), c("created_at", NOW, "now"), c("updated_at", NOW, "now")),
+    t("ai_document_role", "ai", "Which staff roles may read a document. A document with no row here is read by nobody.",
+      c("document_id", "INT", "pk fk"), c("role", "NVARCHAR(20)", "pk", "reviewer,team_member,team_leader,supervisor,manager,admin")),
+    t("ai_document_municipality", "ai", "Which cities' staff may read a document. A document with no row here is for every city, also cities added later.",
+      c("document_id", "INT", "pk fk"), c("municipality_id", "INT", "pk fk")),
   ];
 
   // from.col references to's key. fromCard is how many `from` rows one `to` row can have; toCard how many `to` rows one `from` row has.
@@ -285,6 +296,11 @@
 
     r("notification", "user_id", "app_user", "zeroMany", "one", "sent to"),
     r("notification", "report_id", "report", "zeroMany", "zeroOne", "is about"),
+    r("ai_document", "created_by_id", "app_user", "zeroMany", "one", "added by"),
+    r("ai_document", "updated_by_id", "app_user", "zeroMany", "one", "changed by"),
+    r("ai_document_role", "document_id", "ai_document", "zeroMany", "one", "opens"),
+    r("ai_document_municipality", "document_id", "ai_document", "zeroMany", "one", "opens"),
+    r("ai_document_municipality", "municipality_id", "municipality", "zeroMany", "one", "for"),
   ];
 
   // One list per column of the diagrams, top to bottom.
@@ -294,7 +310,7 @@
     ["report", "report_photo", "report_flag", "report_event", "comment", "report_vote", "report_follow", "rating", "reopen_request"],
     ["work_order", "work_order_event", "work_photo", "work_note", "work_check", "deadline_extension", "escalation", "escalation_decision"],
     ["work_cost", "budget_transfer", "proposal", "proposal_option", "proposal_vote", "proposal_decision"],
-    ["volunteer_policy", "volunteer_signature", "volunteer_ad", "volunteer_application", "volunteer_offer"],
+    ["volunteer_policy", "volunteer_signature", "volunteer_ad", "volunteer_application", "volunteer_offer", "ai_document", "ai_document_role", "ai_document_municipality"],
   ];
 
   // Statements the column definitions cannot express: composite rules, indexes, and the views that give back

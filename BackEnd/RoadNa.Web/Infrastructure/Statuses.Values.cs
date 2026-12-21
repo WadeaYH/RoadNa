@@ -213,4 +213,17 @@ public static partial class Statuses
         public const string Withdrawn = "withdrawn";
         public static readonly string[] All = [New, Accepted, Declined, Withdrawn];
     }
+
+    public static class AiDocumentStatus
+    {
+        public const string Active = "active";
+        public const string Blocked = "blocked";
+        public static readonly string[] All = [Active, Blocked];
+    }
+
+    /// <summary>The staff roles a document can be opened to (residents never use the AI chat).</summary>
+    public static class AiDocumentRoleRole
+    {
+        public static readonly string[] All = [AppUserRole.Reviewer, AppUserRole.TeamMember, AppUserRole.TeamLeader, AppUserRole.Supervisor, AppUserRole.Manager, AppUserRole.Admin];
+    }
 }

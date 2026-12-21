@@ -15,7 +15,8 @@ public sealed class TestReportSeeder(IOptions<SeedOptions> options) : ISeeder
 {
     public async Task SeedAsync(ApplicationDbContext db)
     {
-        if (!options.Value.TestUsers || await db.Reports.AnyAsync()) return;
+        if (!options.Value.TestUsers) return;
+        if (await db.Reports.AnyAsync()) { await AddMissingClosedEventsAsync(db); return; }
 
         var irbid = await db.Municipalities.FirstOrDefaultAsync(m => m.Code == "IR");
         var team = await db.Teams.FirstOrDefaultAsync();
@@ -87,7 +88,30 @@ public sealed class TestReportSeeder(IOptions<SeedOptions> options) : ISeeder
         var approved = NewOrder(NewReport("Pothole on the ring road", "A pothole on the ring road slip lane.", "Irbid Camp", Statuses.ReportPriority.Medium, Statuses.ReportStage.Closed, 2000, "/images/samples/road-pothole.svg"), Statuses.WorkOrderStatus.Approved, 4, -10);
         Evidence(approved, 1500, afterToo: true);
         db.WorkChecks.Add(new WorkCheck { WorkOrder = approved, SupervisorId = supervisor.Id, Decision = Statuses.WorkCheckDecision.Approved, CheckedAt = now.AddMinutes(-1400) });
+        // Approving closes the report, and the report's history says when (the screens read "fixed on" from this event).
+        db.ReportEvents.Add(new ReportEvent { Report = approved.Report, EventType = Statuses.ReportEventEventType.Closed, CreatedAt = now.AddMinutes(-1400) });
 
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Test data seeded before 2026-12-16 closed a report without the "closed" history event, so the public pages
+    /// could not tell when it was fixed. Adds the event at the time the supervisor approved the work. Safe to run every start.
+    /// </summary>
+    private static async Task AddMissingClosedEventsAsync(ApplicationDbContext db)
+    {
+        var missing = await db.Reports.IgnoreQueryFilters()
+            .Where(r => r.Stage == Statuses.ReportStage.Closed && !db.ReportEvents.Any(e => e.ReportId == r.Id && e.EventType == Statuses.ReportEventEventType.Closed))
+            .Select(r => new
+            {
+                r.Id,
+                r.CreatedAt,
+                Approved = db.WorkChecks.Where(c => c.WorkOrder.ReportId == r.Id && c.Decision == Statuses.WorkCheckDecision.Approved)
+                    .OrderByDescending(c => c.CheckedAt).Select(c => (DateTime?)c.CheckedAt).FirstOrDefault(),
+            }).ToListAsync();
+        if (missing.Count == 0) return;
+        foreach (var r in missing)
+            db.ReportEvents.Add(new ReportEvent { ReportId = r.Id, EventType = Statuses.ReportEventEventType.Closed, CreatedAt = r.Approved ?? r.CreatedAt });
         await db.SaveChangesAsync();
     }
 }

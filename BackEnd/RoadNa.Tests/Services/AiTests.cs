@@ -72,35 +72,6 @@ public class AiTests : ServiceTest
     }
 
     [Fact]
-    public async Task The_dashboard_summary_falls_back_to_plain_text()
-    {
-        var w = await SetUpWorldAsync();
-        await AssignedJobAsync(w);
-
-        var plain = await Get<IAiAssistantService>().SummarizeDashboardAsync(w.Manager.Id);
-
-        Assert.True(plain.Succeeded, plain.Error);
-        Assert.False(plain.Value.FromAi);
-        Assert.Contains("crews are free", plain.Value.Text);
-
-        Ai.Text = new AiTextReply("One job is in the queue.");
-        var smart = await Get<IAiAssistantService>().SummarizeDashboardAsync(w.Manager.Id);
-        Assert.True(smart.Value.FromAi);
-    }
-
-    [Fact]
-    public async Task Finance_analysis_is_for_managers_only()
-    {
-        var w = await SetUpWorldAsync();
-        var assistant = Get<IAiAssistantService>();
-
-        Assert.False((await assistant.AnalyzeFinanceAsync(w.Reviewer.Id, 2098)).Succeeded);
-        var result = await assistant.AnalyzeFinanceAsync(w.Manager.Id, 2098);
-        Assert.True(result.Succeeded, result.Error);
-        Assert.Contains("No budget", result.Value.Text);
-    }
-
-    [Fact]
     public async Task The_http_client_sends_the_key_and_reads_the_answer()
     {
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { text = "Hello" }) });
