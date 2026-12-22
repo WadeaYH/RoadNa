@@ -105,10 +105,10 @@
               <label class="sr-only" for="d-slide-range">Slide between the before and after photos</label>
               <input class="slide__range" id="d-slide-range" type="range" min="0" max="100" value="58" aria-valuetext="58 percent before">
               <span class="slide__line" aria-hidden="true"><i>@Ui.Icon("i-chevron-left", 18)@Ui.Icon("i-chevron-right", 18)</i></span>
-              <span class="slide__tag slide__tag--before" id="tag-before"></span>
-              <span class="slide__tag slide__tag--after" id="tag-after"></span>
+              <span class="slide__tag slide__tag--before" id="tag-before">Before<span></span></span>
+              <span class="slide__tag slide__tag--after" id="tag-after">After<span></span></span>
             </div>
-            <figcaption id="d-by"></figcaption>
+            <figcaption><span class="slide__times" id="d-times"><span></span><span></span></span><span id="d-by"></span></figcaption>
           </figure>
           <div class="pics__none" id="d-nophotos" hidden>@Ui.Icon("i-image", 28)<p>This job has no photos.</p></div>
           <div class="pairs" id="d-pairs" role="group" aria-label="Photos of this job" hidden></div>

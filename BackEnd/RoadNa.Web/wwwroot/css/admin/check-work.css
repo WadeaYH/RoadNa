@@ -27,7 +27,7 @@
 /* ---------- The photos ---------- */
 @property --pos { syntax: "<percentage>"; inherits: true; initial-value: 58%; }
 .checking .pics { display: grid; gap: 12px; padding: 14px; }
-.slide { margin: 0; }
+.slide { container: slide / inline-size; margin: 0; }
 .slide[hidden] { display: none; }
 .slide__frame { --pos: 58%; position: relative; aspect-ratio: 1200 / 700; overflow: hidden; border-radius: 18px; background: var(--surface-3); touch-action: pan-y; user-select: none; }
 .slide__img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -44,6 +44,7 @@
 .slide__range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
 .slide__range:focus-visible ~ .slide__line i { box-shadow: 0 0 0 4px var(--accent); }
 .slide.is-single .slide__line, .slide.is-single .slide__range { display: none; }
+.slide__times { display: none; }
 .slide figcaption { margin-top: 10px; padding-inline: 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
 /* The first time a job's photos come into view, the line crosses the street once. Then it is yours to drag. */
 .slide__frame.is-wiping { animation: photo-wipe 1.1s var(--ease-out) both; }
@@ -117,5 +118,10 @@
   .slide__tag { top: 10px; font-size: 13px; }
   .slide__tag--before { left: 10px; }
   .slide__tag--after { right: 10px; }
+}
+/* No room for two labels with a time: only "Before" and "After" stay on the photo, the times go under it. */
+@container slide (max-width: 420px) {
+  .slide__tag span { display: none; }
+  .slide__times { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; margin-bottom: 4px; color: var(--text); }
 }
 @media (prefers-reduced-motion: reduce) { .slide__frame.is-wiping { animation: none; } }

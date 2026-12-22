@@ -89,7 +89,12 @@ const wipe = async () => {
 };
 new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; wipe(); }, { threshold: 0.4 }).observe(frame);
 
-const tag = (el, word, at) => { el.hidden = !at; el.textContent = at ? `${word}, ${at}` : ""; };
+// The time stands in the label on the photo, and under the photo where there is no room for it (check-work.css shows one of the two).
+const tag = (el, line, word, at) => {
+  el.hidden = line.hidden = !at;
+  el.querySelector("span").textContent = at ? `, ${at}` : "";
+  line.textContent = at ? `${word} ${at}` : "";
+};
 function showPair(pair) {
   const p = pair.dataset;
   const both = Boolean(p.before && p.after);
@@ -98,8 +103,9 @@ function showPair(pair) {
   set($("d-slide-before"), p.before, "Before the repair");
   set($("d-slide-after"), p.after, "After the repair");
   setLine(both ? REST : p.after ? 0 : 100);
-  tag($("tag-before"), "Before", p.beforeAt);
-  tag($("tag-after"), "After", p.afterAt);
+  const [beforeTime, afterTime] = $("d-times").children;
+  tag($("tag-before"), beforeTime, "Before:", p.beforeAt);
+  tag($("tag-after"), afterTime, "After:", p.afterAt);
   const same = p.beforeBy === p.afterBy || !p.beforeBy || !p.afterBy;
   $("d-by").textContent = same ? `Taken by ${p.beforeBy || p.afterBy}.` : `Before taken by ${p.beforeBy}, after by ${p.afterBy}.`;
   if (!both) $("d-by").textContent += p.after ? " There is no before photo." : " There is no after photo.";

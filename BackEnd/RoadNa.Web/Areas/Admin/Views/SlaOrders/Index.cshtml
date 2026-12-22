@@ -53,7 +53,7 @@
       </div>
       <label class="search-field dues__search"><span class="sr-only">Search the jobs</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" placeholder="Job, number or crew" autocomplete="off"></label>
     </header>
-    <div id="orders-wrap" @(total == 0 ? "hidden" : null)>
+    <div class="dues__wrap" id="orders-wrap" @(total == 0 ? "hidden" : null)>
       <ul class="dues__list" id="orders" role="list">
         @foreach (var l in Model.Lines)
         {
@@ -70,8 +70,9 @@
             </div>
             <span class="due-row__crew">@o.Team</span>
             <div class="due-row__acts">
-              <button class="btn btn--outline btn--sm" type="button" data-more aria-label="More time for @o.Title">More time</button>
-              @if (Model.CanEscalate) { <button class="btn btn--danger btn--sm" type="button" data-escalate aria-label="Escalate @o.Title">Escalate</button> }
+              @if (Model.CanGiveTime(l)) { <button class="btn btn--outline btn--sm" type="button" data-more aria-label="More time for @o.Title">More time</button> }
+              @if (o.Escalated) { <span class="chip chip--escalated">Escalated</span> }
+              @if (Model.CanEscalate(l)) { <button class="btn btn--danger btn--sm" type="button" data-escalate aria-label="Escalate @o.Title">Escalate</button> }
             </div>
           </li>
         }
@@ -149,7 +150,7 @@
       <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Give more time</button></div>
     </form>
   </dialog>
-  @if (Model.CanEscalate)
+  @if (Model.SupervisorId is not null)
   {
     <dialog class="preview-dialog sla-dialog" id="esc-dialog" aria-labelledby="esc-dialog-title">
       <form id="esc-form">

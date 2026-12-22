@@ -51,9 +51,6 @@ filters.forEach((button) => button.addEventListener("click", () => {
 }));
 $("orders-search").addEventListener("input", apply);
 apply();
-// The time axis under the list leaves the same room for the buttons as the rows do.
-const acts = rows[0]?.querySelector(".due-row__acts");
-if (acts) new ResizeObserver(() => { const row = rows.find((r) => !r.hidden); if (row) $("orders-wrap").style.setProperty("--acts", `${row.querySelector(".due-row__acts").offsetWidth}px`); }).observe($("orders-wrap"));
 
 // ----- Windows -----
 let picked = null;

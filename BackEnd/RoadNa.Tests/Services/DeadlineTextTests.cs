@@ -35,6 +35,19 @@ public class DeadlineTextTests
         Assert.Equal("In progress", line.StatusLabel);
     }
 
-    private static OrderRow Job(DateTime due) =>
-        new(1, "WO-1", 1, "RN-1", "Deep pothole", Statuses.ReportPriority.High, Statuses.WorkOrderStatus.InProgress, "Roads", "Roads Crew 1", null, "Omar", Now.AddHours(-20), due, 0, "Roads & Potholes");
+    [Theory]
+    [InlineData(7, false, true, true)]     // a supervisor, their own crew
+    [InlineData(7, true, true, false)]     // already with the manager: the page shows the "Escalated" tag instead
+    [InlineData(8, false, false, false)]   // another supervisor's crew
+    [InlineData(null, false, true, false)] // a manager moves any deadline and never escalates
+    public void Only_the_crews_own_supervisor_gets_the_buttons(int? viewer, bool escalated, bool moreTime, bool escalate)
+    {
+        var line = SlaLine.From(Job(Now.AddHours(3), supervisorId: 7, escalated), Now);
+        var page = new SlaPage([line], [], null, viewer, CanEditTargets: viewer is null);
+
+        Assert.Equal((moreTime, escalate), (page.CanGiveTime(line), page.CanEscalate(line)));
+    }
+
+    private static OrderRow Job(DateTime due, int supervisorId = 7, bool escalated = false) =>
+        new(1, "WO-1", 1, "RN-1", "Deep pothole", Statuses.ReportPriority.High, Statuses.WorkOrderStatus.InProgress, "Roads", "Roads Crew 1", null, "Omar", Now.AddHours(-20), due, 0, "Roads & Potholes", supervisorId, escalated);
 }

@@ -772,3 +772,17 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Pictures and recording:** `../RoadNa-before/phase-5` and `../RoadNa-after/phase-5` (outside the repo).
 - **Tools/patterns:** partial views, small helper classes, server-made bars, IntersectionObserver, container queries. Not added: Docker, RabbitMQ, Nginx, CI/CD (could run the tests and these page checks on every push).
 - **Next:** phase 6 (maps; a new report's pin lands once), after the owner's OK.
+
+### Session 2026-12-22 - four fixes after phase 5
+- **Residents never see a promised date.** "More time" now tells them "The repair of RN-... needs more time.", with the title "The repair takes longer". There is one text for Deadlines, City mode, the 3D map and the manager's decision (`EscalationService.AddExtensionAsync`). Messages saved earlier with a date are shown without it (`NoteRow.WithoutDate`); the saved rows are not changed.
+- **Deadlines, supervisor:** "More time" and "Escalate" only on jobs of their own crews (`SlaPage.CanGiveTime`, `CanEscalate`). Other crews' jobs stay visible without buttons. The server already refused them. The manager still has "More time" on every job.
+- **Escalated tag:** a job with an open escalation shows "Escalated" instead of the button, for everyone who sees the page and also after a refresh (`OrderRow.Escalated`). It goes away when the manager decides.
+- **Time bars:** the rows and the hours under them share one CSS grid (subgrid), so the bars stay lined up when a row has no buttons. The script that measured the buttons is gone.
+- **Check work on phones:** when the photo is 420 px wide or less, only "Before" and "After" stay on it and the times stand under it.
+- **Pressed to the end on a test copy:** emergency send (the crew's job went back to "assigned", its leader and the resident were told), waiting list (the report moved to Waiting), password change (wrong current password and two different new ones refused, new one logs in, old one does not). Also escalate, more time, and the manager's decision with a new deadline. "Withdraw" was not pressed.
+- **Checked:** Deadlines and Check work in light at 1440 and 768 and dark at 390, no contrast failure; photo labels at 360, 390, 414, 768, 1024, 1200 and 1440. City mode's own window was not clicked; it posts to the same action as Deadlines.
+- **Tests:** 304 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped. Ollama was off during the page checks, so the AI card showed its plain version.
+- **Known:** a crew that got an emergency counts as "free" until its leader presses "On the way", because only on the way, arrived and working count as busy. So the page can offer the same crew again at once.
+- **For phase 9:** the resident's "takes longer" message has a tick icon; a clock fits better.
+- **No migration, no new table.** Pictures: `../RoadNa-after/phase-5/fixes`.
+- **Next:** phase 6 (maps), after the owner's OK.

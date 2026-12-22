@@ -35,10 +35,11 @@ public sealed record ArchiveRow(
     string? Department, DateTime CreatedAt, DateTime? ClosedAt, int? Stars,
     string? Team, string? BeforeUrl, string? AfterUrl, decimal Lat, decimal Lng);
 
-/// <summary>An open work order with what the SLA screen shows.</summary>
+/// <summary>An open work order with what the Deadlines screen shows. <paramref name="Escalated"/>: it waits for the manager's decision.</summary>
 public sealed record OrderRow(
     int WorkOrderId, string Code, int ReportId, string Reference, string Title, string Priority, string Status,
-    string Department, string Team, string? Area, string Leader, DateTime CreatedAt, DateTime DueAt, int ReworkCount, string Category);
+    string Department, string Team, string? Area, string Leader, DateTime CreatedAt, DateTime DueAt, int ReworkCount, string Category,
+    int SupervisorId, bool Escalated);
 
 /// <summary>
 /// Read queries that join several tables for the staff screens (dashboard, SLA, archive). Like <see cref="IFigureRepository"/>
@@ -83,7 +84,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
     public async Task<List<OrderRow>> ListOpenOrdersAsync() =>
         (await OrderQuery().OrderBy(o => o.DueAt).ToListAsync())
         .Select(o => new OrderRow(o.WorkOrderId, o.Code, o.ReportId, o.Reference, o.Title, o.Priority, o.Status,
-            o.Department, o.Team, o.Area, o.Owner, o.CreatedAt, o.DueAt, o.ReworkCount, o.Category)).ToList();
+            o.Department, o.Team, o.Area, o.Owner, o.CreatedAt, o.DueAt, o.ReworkCount, o.Category, o.SupervisorId, o.Escalated)).ToList();
 
     // One query shape for "open work orders with their report, crew, department, leader and deadline".
     private IQueryable<OrderLine> OrderQuery() =>
@@ -100,7 +101,8 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         {
             WorkOrderId = w.Id, Code = w.Code, ReportId = r.Id, Reference = r.Reference, Title = r.Title, Priority = r.Priority,
             Status = w.Status, Department = d.Name, Team = t.Name, Area = a.Name, Owner = l.FullName,
-            CreatedAt = w.CreatedAt, DueAt = due.DueAt, ReworkCount = due.ReworkCount, Category = r.Category.Name,
+            CreatedAt = w.CreatedAt, DueAt = due.DueAt, ReworkCount = due.ReworkCount, Category = r.Category.Name, SupervisorId = t.SupervisorId,
+            Escalated = db.Escalations.Any(e => e.WorkOrderId == w.Id && !db.EscalationDecisions.Any(d => d.EscalationId == e.Id)),
         };
 
     private static AttentionRow ToAttention(OrderLine o) =>
@@ -124,6 +126,8 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         public DateTime CreatedAt { get; init; }
         public DateTime DueAt { get; init; }
         public int ReworkCount { get; init; }
+        public int SupervisorId { get; init; }
+        public bool Escalated { get; init; }
     }
 
     public async Task<List<DayCount>> CountPerDayAsync(DateTime since, DateTime until)

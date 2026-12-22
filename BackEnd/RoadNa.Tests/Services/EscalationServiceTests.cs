@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Areas.Resident.ViewModels;
+using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Reports;
 using RoadNa.Web.Services.Work;
@@ -72,7 +75,7 @@ public class EscalationServiceTests : ServiceTest
 
         await using var db = Fresh();
         Assert.Equal(due.AddDays(2), (await db.DeadlineExtensions.SingleAsync()).NewDueAt);
-        Assert.Contains(await db.Notifications.ToListAsync(), n => n.UserId == w.Resident.Id && n.Kind == NotificationKinds.DeadlineMoved);
+        await AssertNoDateAsync(w);
     }
 
     [Fact]
@@ -91,5 +94,40 @@ public class EscalationServiceTests : ServiceTest
 
         await using var db = Fresh();
         Assert.Equal(1, await db.Notifications.CountAsync(n => n.Kind == NotificationKinds.DeadlineMoved)); // only the second one told the resident
+        await AssertNoDateAsync(w);
+    }
+
+    [Fact]
+    public async Task An_open_escalation_shows_on_the_job_until_the_manager_decides()
+    {
+        var w = await SetUpWorldAsync();
+        var orderId = await AssignedOrderAsync(w);
+        var service = Get<IEscalationService>();
+        async Task<OrderRow> JobAsync() => (await Get<IOverviewRepository>().ListOpenOrdersAsync()).Single(o => o.WorkOrderId == orderId);
+
+        var job = await JobAsync();
+        Assert.Equal((w.Supervisor.Id, false), (job.SupervisorId, job.Escalated));
+        await service.RaiseAsync(orderId, w.Supervisor.Id, "The crew is short of people.");
+        Assert.True((await JobAsync()).Escalated);
+        var open = (await service.ListOpenAsync(w.Manager.Id)).Single();
+        await service.DecideAsync(open.Id, w.Manager.Id, Statuses.EscalationDecisionChoice.CallHelp, "Sending two people.");
+        Assert.False((await JobAsync()).Escalated);
+    }
+
+    [Fact]
+    public void An_old_message_that_named_a_date_shows_without_it()
+    {
+        var note = NoteRow.From(new Notification { Kind = NotificationKinds.DeadlineMoved, Body = "The repair of RN-2026-0005 is now expected by 14 Dec 2026." });
+
+        Assert.Equal(("The repair takes longer", "The repair of RN-2026-0005 needs more time."), (note.Title, note.Body));
+    }
+
+    // Residents never see a promised date, only that the repair needs more time.
+    private async Task AssertNoDateAsync(World w)
+    {
+        await using var db = Fresh();
+        var note = await db.Notifications.SingleAsync(n => n.UserId == w.Resident.Id && n.Kind == NotificationKinds.DeadlineMoved);
+        var reference = (await db.Reports.SingleAsync(r => r.Id == note.ReportId)).Reference;
+        Assert.Equal($"The repair of {reference} needs more time.", note.Body);
     }
 }

@@ -7,10 +7,12 @@
 .dues__head .panel__title { flex: 1 1 200px; }
 .dues__search { width: 240px; }
 
-/* Each row: the job, its time, its crew, what you can do. The axis uses the same columns, so 3 h is 3 h everywhere. */
-.due-row, .dues__axis { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr) 136px auto; gap: 18px; align-items: center; }
-.dues__axis { grid-template-columns: minmax(200px, 270px) minmax(0, 1fr) 136px var(--acts, 0); }
-.dues__list { display: grid; margin: 0; padding: 0; list-style: none; }
+/* Each row: the job, its time, its crew, what you can do. The axis uses the same columns, so 3 h is 3 h everywhere,
+   also when a row has no buttons (a job of another supervisor's crew). */
+.dues__wrap:not([hidden]) { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr) 136px auto; column-gap: 18px; }
+.dues__wrap > * { grid-column: 1 / -1; }
+.dues__list, .due-row, .dues__axis { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.dues__list { margin: 0; padding: 0; list-style: none; }
 .due-row { padding: 12px 0; }
 .due-row + .due-row { border-top: 1px solid var(--line); }
 .due-row[hidden] { display: none; }
@@ -31,13 +33,16 @@
 .due-row--breach .due-row__bar + b { color: var(--red-ink); }
 .due-row__when { font-size: 13px; line-height: 18px; color: var(--muted); }
 .due-row__crew { font-size: 14px; line-height: 20px; color: var(--muted); overflow-wrap: anywhere; }
-.due-row__acts { display: flex; gap: 6px; justify-content: flex-end; }
+.due-row__acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.due-row__acts:empty { display: none; }
+.chip--escalated { --chip-bg: var(--red-wash); --chip-ink: var(--red-ink); --chip-dot: var(--red); --chip-line: var(--red-line); }
 .dues__axis p { position: relative; height: 24px; font-size: 13px; color: var(--muted); }
 .dues__axis i { position: absolute; top: 4px; font-style: normal; white-space: nowrap; }
 .dues__axis i:nth-child(2) { left: 25%; } .dues__axis i:nth-child(3) { left: 50%; } .dues__axis i:nth-child(4) { left: 75%; } .dues__axis i:nth-child(5) { right: 0; }
 .dues__foot { margin-top: 8px; font-size: 14px; color: var(--muted); }
 
 @container (max-width: 940px) {
+  .dues__wrap:not([hidden]), .dues__list { grid-template-columns: minmax(0, 1fr); }
   .due-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 16px 0; }
   .due-row__time { grid-column: 1 / -1; order: 1; }
   .due-row__crew { order: 2; align-self: center; }

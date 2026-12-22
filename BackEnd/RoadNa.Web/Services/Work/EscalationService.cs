@@ -112,8 +112,9 @@ public sealed class EscalationService(
             WorkOrderId = order.Id, ExtendedById = personId, NewDueAt = newDueAt, Reason = reason,
             Note = note is { Length: > 300 } ? note[..300] : note, ResidentsTold = residentsTold, CreatedAt = clock.GetUtcNow().UtcDateTime,
         });
+        // Residents never see a promised date, only that it takes longer.
         if (residentsTold)
-            await notifications.SendToReportPeopleAsync(report, NotificationKinds.DeadlineMoved, $"The repair of {report.Reference} is now expected by {newDueAt:d MMM yyyy}.");
+            await notifications.SendToReportPeopleAsync(report, NotificationKinds.DeadlineMoved, $"The repair of {report.Reference} needs more time.");
         return Result.Ok();
     }
 }
