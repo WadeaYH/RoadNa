@@ -253,8 +253,22 @@ button { cursor: pointer; }
 .btn--lg { min-height: 52px; padding: 13px 24px; font-size: 16px; }
 .btn--sm { min-height: 36px; padding: 5px 14px; border-radius: var(--radius-sm); font-size: 14px; }
 .btn--block { width: 100%; }
+/* While it sends (RoadNa.sending in ui.js): the road draws inside the button, then a tick. The label keeps its place, so the size stays. */
+button.is-sending { position: relative; color: transparent; cursor: progress; }
+button.is-sending > :not(.btn__road) { opacity: 0; }
+.btn__road { position: absolute; inset: 0; display: grid; place-items: center; color: var(--btn-ink); }
+.btn__road svg { grid-area: 1 / 1; width: 22px; height: 24px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.btn__road svg:first-child { stroke-width: 12; }
+.btn__road svg:first-child path:first-child { opacity: .28; }
+.btn__road svg:first-child path:last-child { stroke-dasharray: 100 200; animation: btn-road 2s cubic-bezier(.55, .1, .35, 1) infinite; }
+.btn__road svg:last-child { stroke-width: 3; }
+.btn__road svg:last-child path { stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+.is-sent .btn__road svg:first-child { opacity: 0; transition: opacity .12s; }
+.is-sent .btn__road svg:last-child path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .35s cubic-bezier(.25, .8, .25, 1); }
+@keyframes btn-road { 0% { stroke-dashoffset: 100; } 48%, 56% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .btn__road svg:first-child path:last-child { animation: none; } }
 /* A button that cannot be used yet stays readable (no fading): a dashed outline, no fill. The reason sits next to it in text. */
-.btn[disabled], .btn[aria-disabled="true"] { pointer-events: none; background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); box-shadow: none; }
+.btn[disabled]:not([aria-busy="true"]), .btn[aria-disabled="true"] { pointer-events: none; background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); box-shadow: none; }
 
 /* Status chips: pill with a dot and always a word. Variants only swap the custom properties. */
 .chip {

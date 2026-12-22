@@ -26,6 +26,7 @@ NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 PERIOD = re.compile(r"\bwithin (?:the next )?\d+ (?:hours?|days?|weeks?)\b", re.IGNORECASE)
 MONEY = re.compile(r"\b(?:JOD|dinars?|budgets?|spen[dt]\w*|costs?|money|funds?|funding)\b", re.IGNORECASE)
 FACT_ID = re.compile(r"\s*[\[(](?:[A-Z]\d{1,2})(?:,\s*[A-Z]\d{1,2})*[\])]")
+WEATHER = re.compile(r"\b(?:rain\w*|storms?|snow\w*|weather|heatwaves?)\b", re.IGNORECASE)
 SHARE = re.compile(r"\b(?:half|third|quarter|twice|double|doubled|triple)\b", re.IGNORECASE)
 WORDS = {w: str(n) for n, w in enumerate(
     "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(), 2)}
@@ -49,12 +50,17 @@ class Checker:
         everything = " ".join(f.text for s in request.sections for f in s.facts) + f" {request.date} {request.city}"
         self._numbers = _numbers(everything)
         self._codes = set(CODE.findall(everything))
-        self._shares = {s.lower() for s in SHARE.findall(everything)}
+        self._claims = self._claims_in(everything)
         self.wrong: set[str] = set()      # sentences the second call found misleading
         self.dropped: list[str] = []
 
+    @staticmethod
+    def _claims_in(text: str) -> set[str]:
+        """Words that say something the text needs a fact for: shares ("half") and the weather, which the city has no data on."""
+        return {w.lower() for w in SHARE.findall(text) + WEATHER.findall(text)}
+
     def is_true(self, text: str) -> bool:
-        if text in self.wrong or not {s.lower() for s in SHARE.findall(text)} <= self._shares:
+        if text in self.wrong or not self._claims_in(text) <= self._claims:
             return False
         return set(CODE.findall(text)) <= self._codes and _numbers(PERIOD.sub(" ", text)) <= self._numbers
 
@@ -75,7 +81,7 @@ def sentences_of(text: object) -> list[str]:
 def plain_part(facts: list[BriefingFact]) -> BriefingPart:
     """The section without a model: its most important facts, as they are."""
     top = sorted(facts, key=lambda f: RANK[f.level])[:2]
-    headline = {"urgent": "Something here needs action today", "watch": "Keep an eye on this", "good": "This is going well", "info": "Where things stand"}
+    headline = {"urgent": "Something here needs action", "watch": "Keep an eye on this", "good": "This is going well", "info": "Where things stand"}
     return BriefingPart(headline=headline[top[0].level] if top else "Nothing to show yet", analysis=" ".join(f.text for f in top))
 
 

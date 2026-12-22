@@ -28,7 +28,7 @@ document.querySelectorAll(".prop__vote").forEach((form) => {
     if (!choice) { meta.textContent = "Choose one option first."; return; }
     const result = await post("/resident/community/vote", { proposalId: form.dataset.proposal, optionId: choice.value });
     if (!result.ok) { meta.textContent = result.error || "Your vote was not saved."; return; }
-    button.textContent = "Change my vote";
+    button.firstChild.textContent = "Change my vote";
     button.classList.remove("btn--primary");
     button.classList.add("btn--outline");
     meta.textContent = `You voted: ${choice.nextElementSibling.textContent}. You can change it until ${form.dataset.end}.`;

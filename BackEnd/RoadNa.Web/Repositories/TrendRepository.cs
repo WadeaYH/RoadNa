@@ -13,7 +13,7 @@ public sealed record CrewNameRow(int TeamId, string Name, string Leader, string 
 /// <summary>A job a crew still has to do.</summary>
 public sealed record CrewJobRow(int TeamId, string Title, string? Area, string Status, DateTime DueAt);
 
-/// <summary>How many jobs a crew handed in since a moment, and how many of all its jobs wait for the supervisor.</summary>
+/// <summary>How many jobs a crew handed in during a time, and how many of all its jobs wait for the supervisor.</summary>
 public sealed record CrewDoneRow(int TeamId, int Done, int Checking);
 
 /// <summary>
@@ -33,7 +33,8 @@ public interface ITrendRepository
     Task<List<CrewNameRow>> ListCrewsAsync();
     /// <summary>The jobs crews still have to do. The one the crew is on comes first, then the queue.</summary>
     Task<List<CrewJobRow>> ListCrewJobsAsync();
-    Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since);
+    /// <summary>What each crew handed in from <paramref name="since"/> until <paramref name="until"/> (or until now).</summary>
+    Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since, DateTime? until = null);
 }
 
 public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
@@ -95,12 +96,12 @@ public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
                 select new { w.TeamId, r.Title, Area = a.Name, w.Status, due.DueAt }).ToListAsync())
         .Select(x => new CrewJobRow(x.TeamId, x.Title, x.Area, x.Status, x.DueAt)).ToList();
 
-    public async Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since)
+    public async Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since, DateTime? until = null)
     {
         // Reopening a report also writes a "submitted" step, by the resident. That is not work the crew did.
         var orders = await (from w in db.WorkOrders
                             where HandedIn.Contains(w.Status)
-                            let done = db.WorkOrderEvents.Any(e => e.WorkOrderId == w.Id && e.Step == Statuses.WorkOrderEventStep.Submitted && e.CreatedAt >= since
+                            let done = db.WorkOrderEvents.Any(e => e.WorkOrderId == w.Id && e.Step == Statuses.WorkOrderEventStep.Submitted && e.CreatedAt >= since && (until == null || e.CreatedAt < until)
                                 && !db.ReopenRequests.Any(q => q.WorkOrderId == w.Id && q.RequestedById == e.ActorId))
                             where done || w.Status == Statuses.WorkOrderStatus.Checking
                             select new { w.TeamId, w.Status, Done = done }).ToListAsync();

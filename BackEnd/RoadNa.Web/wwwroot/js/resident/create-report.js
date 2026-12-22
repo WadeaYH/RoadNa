@@ -203,10 +203,9 @@ const fillSummary = () => {
 
 const sendButton = document.querySelector("#send-btn");
 const sendError = document.querySelector("#send-error");
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
+form.addEventListener("submit", (event) => { event.preventDefault(); window.RoadNa.sending(sendReport(), sendButton); });
+async function sendReport() {
   sendError.hidden = true;
-  sendButton.disabled = true;
   try {
     // A new reading right before sending, so the server sees a fresh position.
     fix = await getFix();
@@ -227,12 +226,13 @@ form.addEventListener("submit", async (event) => {
     const result = await response.json().catch(() => ({ ok: false, error: "Something went wrong. Please try again." }));
     if (!result.ok) throw new Error(result.error);
     window.location.href = result.redirect;
+    return true;
   } catch (error) {
     sendError.textContent = error.message;
     sendError.hidden = false;
-    sendButton.disabled = false;
+    return false;
   }
-});
+}
 
 // Entrance
 if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

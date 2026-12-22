@@ -57,16 +57,19 @@ const KEEP = "roadna-review-toast";
 try { const kept = sessionStorage.getItem(KEEP); if (kept) { sessionStorage.removeItem(KEEP); showToast(kept); } } catch { /* the toast is a nicety */ }
 
 // POST one action. On success remember the server's message and reload; otherwise show the reason.
-const send = async (action, id, data = {}) => {
+const send = (action, id, data = {}) => window.RoadNa.sending(request(action, id, data));
+const request = async (action, id, data) => {
   const body = new URLSearchParams({ __RequestVerificationToken: token, ...data });
   try {
     const response = await fetch(`/admin/review-assign/${action}/${id}`, { method: "POST", body, credentials: "same-origin" });
     const reply = await response.json();
-    if (!reply.ok) { showToast(reply.error || "That did not work. Please try again."); return; }
+    if (!reply.ok) { showToast(reply.error || "That did not work. Please try again."); return false; }
     try { sessionStorage.setItem(KEEP, reply.message || "Done."); } catch { /* ignore */ }
     window.location.reload();
+    return true;
   } catch {
     showToast("We could not reach the server. Please try again.");
+    return false;
   }
 };
 
@@ -200,7 +203,6 @@ form.addEventListener("submit", (event) => {
   const data = { priority: currentPriority(), categoryId: catSelect.value };
   const picked = form.querySelector('input[name="team"]:checked');
   if (picked) data.teamId = picked.value; // no team = the server picks one, or pulls a crew for an emergency
-  confirmBtn.disabled = true;
   send("assign", current.dataset.id, data);
 });
 el("#reject-btn").addEventListener("click", () => { rejectBox.hidden = !rejectBox.hidden; });

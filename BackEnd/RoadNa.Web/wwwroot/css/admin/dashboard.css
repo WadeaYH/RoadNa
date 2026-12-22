@@ -89,12 +89,12 @@
 .columns li { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 18px; }
 .columns__track { display: flex; align-items: flex-end; height: 186px; border-radius: var(--radius-md); }
 .columns__track b { padding: 9px 12px; font: 600 24px/30px var(--font-head); font-variant-numeric: tabular-nums; }
-.columns__bar { width: 100%; min-height: 48px; border-radius: var(--radius-md); color: var(--on-status); }
-.columns__bar b { display: block; }
-.columns__bar--review { background: var(--chart-main); color: var(--nav-active-text); }
-.columns__bar--waiting { background: var(--red); }
-.columns__bar--fixing { background: var(--amber); }
-.columns__bar--check { background: var(--violet); }
+.columns__bar { position: relative; width: 100%; min-height: 48px; color: var(--on-status); }
+.columns__bar b { position: absolute; inset: 0; border-radius: var(--radius-md); background: var(--fill); }
+.columns__bar--review { --fill: var(--chart-main); color: var(--nav-active-text); }
+.columns__bar--waiting { --fill: var(--red); }
+.columns__bar--fixing { --fill: var(--amber); }
+.columns__bar--check { --fill: var(--violet); }
 
 /* ---------- Fixed on time ---------- */
 .gauge { position: relative; margin: 14px auto; width: 100%; max-width: 260px; }
@@ -102,6 +102,7 @@
 .gauge path { fill: none; stroke-width: 3.4; stroke-linecap: round; }
 .gauge__filled { stroke: var(--accent); }
 .gauge__rest { stroke: var(--surface-3); }
+.gauge .gauge__sweep { stroke: #fff; stroke-width: 34; stroke-linecap: butt; stroke-dasharray: 100; }
 .gauge p { position: absolute; inset: auto 0 2px; text-align: center; font: 600 34px/40px var(--font-head); letter-spacing: -.03em; }
 .facts { display: grid; gap: 6px; margin-top: auto; padding-top: 8px; font-size: 13px; line-height: 18px; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; }
@@ -116,9 +117,9 @@
 .load__name { font-size: 14px; line-height: 20px; }
 .load__count { font-size: 13px; line-height: 18px; color: var(--muted); }
 .load__crews { grid-column: 2 / -1; display: flex; gap: 3px; }
-.load__crews i { flex: 1; height: 7px; border-radius: 9px; background: var(--surface-3); }
-.load__crews .is-out { background: var(--accent); }
-.load__crews--full .is-out { background: var(--red); }
+.load__crews i { flex: 1; height: 7px; border-radius: 9px; background: var(--surface-3); overflow: hidden; }
+.load__crews .is-out::before { content: ""; display: block; height: 100%; background: var(--accent); transform-origin: left; }
+.load__crews--full .is-out::before { background: var(--red); }
 
 /* ---------- Tables ---------- */
 .tile .table-wrap { margin-top: 10px; }
@@ -214,3 +215,22 @@
   .dash .segmented { width: 100%; }
   .dash .segmented button { flex: 1; }
 }
+
+/* ---------- The charts draw once, when their card first comes into view (dashboard.js adds .is-seen) ----------
+   Only the marks move. The numbers are there from the start. Paper and reduced motion get the finished charts. */
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .week__drawing { animation: draw-right .9s cubic-bezier(.45, .1, .25, 1) backwards paused; }
+  /* A column is uncovered from below. Until then the same number stands behind it in the text colour, so it can always be read. */
+  .columns__bar::before { content: attr(data-n) / ""; position: absolute; inset: 0; padding: 9px 12px; font: 600 24px/30px var(--font-head); font-variant-numeric: tabular-nums; color: var(--text); }
+  .columns__bar b { animation: grow-up .6s cubic-bezier(.2, .7, .2, 1) backwards paused; }
+  .columns li:nth-child(2) b { animation-delay: .07s; }
+  .columns li:nth-child(3) b { animation-delay: .14s; }
+  .columns li:nth-child(4) b { animation-delay: .21s; }
+  [data-draws] .progress > span, .load__crews .is-out::before { animation: grow-right .7s cubic-bezier(.2, .7, .2, 1) backwards paused; }
+  .gauge .gauge__sweep { animation: sweep .9s cubic-bezier(.45, .1, .25, 1) backwards paused; }
+  .is-seen :is(.week__drawing, .columns__bar b, .progress > span, .gauge__sweep), .is-seen .load__crews .is-out::before { animation-play-state: running; }
+}
+@keyframes draw-right { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
+@keyframes grow-up { from { clip-path: inset(100% 0 0 round var(--radius-md)); } to { clip-path: inset(0 round var(--radius-md)); } }
+@keyframes grow-right { from { transform: scaleX(0); } }
+@keyframes sweep { from { stroke-dashoffset: 100; } }

@@ -99,7 +99,7 @@
 .page-crew .btn--danger-solid { background: var(--red-solid); border-color: var(--red); color: #fff; }
 .page-crew .btn--danger-solid:hover { background: var(--red-solid); }
 /* Readable when it cannot be used yet: a dashed outline, never faded. The reason sits under it in .btn-reason. */
-.page-crew .btn[disabled], .page-crew .btn[aria-disabled="true"] { pointer-events: auto; cursor: not-allowed; background: var(--surface-3); border: 1px dashed var(--line-strong); color: var(--muted); }
+.page-crew .btn[disabled]:not([aria-busy="true"]), .page-crew .btn[aria-disabled="true"] { pointer-events: auto; cursor: not-allowed; background: var(--surface-3); border: 1px dashed var(--line-strong); color: var(--muted); }
 @media (max-width: 1023.98px) { .page-crew .btn--main { width: 100%; } }
 /* A camera button is a label around a hidden file input: the ring follows the input's focus */
 .page-crew label.btn { cursor: pointer; }

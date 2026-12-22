@@ -8,8 +8,7 @@ document.querySelectorAll("[data-money-form]").forEach((form) => {
     const body = new URLSearchParams(new FormData(form));
     body.set("__RequestVerificationToken", document.querySelector('input[name="__RequestVerificationToken"]').value);
     try {
-      const response = await fetch(`/admin/finance/${form.dataset.moneyForm}`, { method: "POST", body, credentials: "same-origin" });
-      const result = await response.json();
+      const result = await window.RoadNa.sending(fetch(`/admin/finance/${form.dataset.moneyForm}`, { method: "POST", body, credentials: "same-origin" }).then((r) => r.json()));
       if (!result.ok) { status.textContent = result.error || "That did not work."; return; }
       window.location.reload();
     } catch {

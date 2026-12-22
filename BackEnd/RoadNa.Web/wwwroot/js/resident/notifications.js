@@ -46,7 +46,7 @@ tabs.forEach((tab) => {
 
 document.querySelector("#mark-all").addEventListener("click", async () => {
   const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-  const response = await fetch("/resident/notifications/mark-all-read", { method: "POST", body: new URLSearchParams({ __RequestVerificationToken: token }), credentials: "same-origin" });
+  const response = await window.RoadNa.sending(fetch("/resident/notifications/mark-all-read", { method: "POST", body: new URLSearchParams({ __RequestVerificationToken: token }), credentials: "same-origin" }));
   if (!response.ok) return;
   notes.forEach((note) => note.classList.remove("is-unread"));
   syncCounts();

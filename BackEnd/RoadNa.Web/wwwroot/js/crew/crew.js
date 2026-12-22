@@ -37,7 +37,8 @@ window.Crew = (() => {
   };
 
   // POST one action for a job. data may be an object or FormData (photos). Answers true when it went through.
-  const send = async (action, orderId, data = {}, what = "That didn't go through.") => {
+  const send = (action, orderId, data = {}, what = "That didn't go through.") => window.RoadNa.sending(request(action, orderId, data, what));
+  const request = async (action, orderId, data, what) => {
     const body = data instanceof FormData ? new FormData() : new URLSearchParams();
     for (const [key, value] of data instanceof FormData ? data.entries() : Object.entries(data)) body.append(key, value);
     body.append("__RequestVerificationToken", csrf());

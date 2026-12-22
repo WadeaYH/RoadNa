@@ -4,7 +4,16 @@
   position: relative; container-type: inline-size; margin-bottom: 14px; padding: 24px; overflow: hidden;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
 }
-.brief::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
+/* The lane is one dash (52px) wider than the card, so it can slide right without an empty start. It drives for about 5 seconds when the page
+   opens and then rests; "again" is a second, paused movement that only runs under the pointer or keyboard focus, so the lane never jumps. */
+.brief::before { content: ""; position: absolute; top: 0; left: -52px; right: 0; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
+@media (prefers-reduced-motion: no-preference) {
+  .brief::before { animation: lane-open 2.4s linear 2, lane-again 2.4s linear infinite; animation-play-state: running, paused; }
+  .brief:has(:focus-visible)::before { animation-play-state: paused, running; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) { .brief:hover::before { animation-play-state: paused, running; } }
+@keyframes lane-open { to { translate: 52px 0; } }
+@keyframes lane-again { to { transform: translateX(52px); } }
 
 .brief__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .brief__mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--teal); color: var(--on-brand); }
@@ -19,24 +28,67 @@
 
 .brief__headline { margin-top: 16px; max-width: 26em; font: 600 25px/31px var(--font-head); letter-spacing: -.02em; text-wrap: balance; }
 .brief__text { max-width: 64ch; margin-top: 10px; font-size: 15px; line-height: 23px; text-wrap: pretty; }
-.brief__metrics { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 22px 0 0; }
+.brief__story > .brief__sub { margin-top: 22px; }
+.brief__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 18px 0 0; }
+.brief__sub + .brief__metrics { margin-top: 8px; }
+.brief__metric { min-width: 0; padding: 11px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
 .brief__metric dt { font-size: 13px; line-height: 18px; color: var(--muted); }
-.brief__metric dd { margin: 0; font: 600 21px/28px var(--font-head); font-variant-numeric: tabular-nums; }
-.brief__metric--urgent dd { color: var(--red-ink); }
-.brief__metric--watch dd { color: var(--amber-ink); }
+.brief__metric dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 9px; margin: 2px 0 0; font: 600 21px/28px var(--font-head); font-variant-numeric: tabular-nums; }
+.brief__metric--urgent dd > span { color: var(--red-ink); }
+.brief__metric--watch dd > span { color: var(--amber-ink); }
+.brief__change { display: inline-flex; align-items: center; gap: 4px; font: 400 13px/18px var(--font-body); color: var(--muted); }
+.brief__change--good { color: var(--green-ink); }
+.brief__change--bad { color: var(--red-ink); }
+.brief__arrow { display: inline-flex; }
+.brief__arrow.is-down { rotate: 180deg; }
 
 .brief__side { min-width: 0; margin-top: 24px; }
 .brief__sub { font: 400 13px/18px var(--font-body); color: var(--muted); }
-.brief__sub--today { font-weight: 500; color: var(--red-ink); }
-.brief__sub:not(:first-child) { margin-top: 20px; }
-.brief__steps { display: grid; gap: 8px; margin-top: 8px; }
-.brief__steps li { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--radius-md); background: var(--surface-2); overflow-wrap: anywhere; }
-.brief__number { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--surface-3); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.brief__steps--today .brief__number { background: var(--red-tint); color: var(--red-ink); }
-.brief__step { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; }
+.brief__group { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.brief__group h3 { font: 600 16px/22px var(--font-head); }
+.brief__group p { font-size: 14px; line-height: 20px; color: var(--muted); }
+.brief__group strong { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.brief__later { min-width: 0; margin-top: 22px; }
+.brief__progress { height: 6px; margin-top: 10px; background: var(--surface-3); }
+.brief__progress > span { background: var(--green); }
+
+.brief__steps { display: grid; gap: 8px; margin-top: 12px; }
+.brief__item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 11px 12px; border-radius: var(--radius-md); background: var(--surface-2); overflow-wrap: anywhere; }
+.brief__number { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: var(--surface-3); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.brief__step { min-width: 0; font-size: 14px; line-height: 20px; }
 .brief__step strong { font-weight: 500; }
 .brief__step p { font-size: 13px; line-height: 18px; color: var(--muted); }
+.brief__item.is-done strong { color: var(--muted); }
+.brief__number i { font-style: normal; }
+.brief__item.is-done .brief__number { background: var(--green); color: var(--on-status); }
+.brief__item.is-done .brief__number i { position: absolute; opacity: 0; }
+.brief__step .brief__done { color: var(--green-ink); }
+/* A step that was finished since the last look (ai-briefing.js): the number turns into the tick and the bar fills, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .brief__item.is-new .brief__number { animation: step-green .4s backwards; }
+  .brief__item.is-new .brief__number i { animation: step-number .3s backwards; }
+  .brief__item.is-new .brief__number svg { animation: step-tick .45s cubic-bezier(.2, .9, .3, 1.25) .18s backwards; }
+  .brief__progress.is-new > span { animation: step-bar .6s cubic-bezier(.2, .7, .2, 1) .2s backwards; }
+  .brief :is(.is-new .brief__number, .is-new .brief__number i, .is-new .brief__number svg, .is-new > span) { animation-play-state: paused; }
+  .brief.is-seen :is(.is-new .brief__number, .is-new .brief__number i, .is-new .brief__number svg, .is-new > span) { animation-play-state: running; }
+}
+@keyframes step-green { from { background: var(--surface-3); color: var(--text); } }
+@keyframes step-number { from { opacity: 1; } to { opacity: 0; transform: scale(.6); } }
+@keyframes step-tick { from { opacity: 0; transform: scale(.3) rotate(-25deg); } }
+@keyframes step-bar { from { transform: scaleX(var(--from, 0)); } }
+.brief__acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.brief__why { min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); font: 400 14px/20px var(--font-body); cursor: pointer; transition: background-color .15s, color .15s; }
+.brief__why:hover, .brief__why[aria-expanded="true"] { background: var(--surface-3); color: var(--text); }
+.brief__why:active { translate: 0 1px; }
 .brief__go { flex: none; padding-inline: 14px; font-size: 14px; white-space: nowrap; }
+.brief__fact { grid-column: 2 / -1; margin: 10px 0 4px; padding-inline-start: 13px; border-inline-start: 3px solid var(--lane); font-size: 14px; line-height: 21px; }
+
+.brief__more { margin-top: 8px; }
+.brief__more summary { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-md); color: var(--muted); font-size: 14px; cursor: pointer; list-style: none; }
+.brief__more summary::-webkit-details-marker { display: none; }
+.brief__more summary:hover { background: var(--surface-2); color: var(--text); }
+.brief__more[open] summary svg { rotate: 180deg; }
+.brief__more .brief__steps { margin-top: 4px; }
 
 .brief__bars { display: grid; gap: 10px; margin-top: 10px; }
 .brief__bars li { display: grid; grid-template-columns: minmax(88px, 34%) minmax(0, 1fr) minmax(40px, auto); align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
@@ -52,15 +104,17 @@
 .brief__wait { display: grid; gap: 8px; }
 .brief__wait span { height: 56px; border-radius: var(--radius-md); background: var(--surface-2); }
 
-/* Wide: the story on the left, the steps on the right */
+/* Wide: the story on the left, today's steps on the right, this week's steps below in two columns */
 @media (min-width: 1100px) {
   .brief:has(.brief__side) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 36px; align-items: start; }
   .brief__side { margin-top: 0; }
-  .brief__note { grid-column: 1 / -1; }
+  .brief__later, .brief__note { grid-column: 1 / -1; }
 }
-@container (max-width: 480px) {
-  .brief__steps li { flex-wrap: wrap; }
-  .brief__go { width: 100%; }
+@container (min-width: 860px) { .brief__later .brief__steps:not(:has(> :only-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 560px) {
+  .brief__item { grid-template-columns: 32px minmax(0, 1fr); }
+  .brief__acts { grid-column: 2; justify-content: flex-start; margin: 6px 0 0 -12px; }
+  .brief__metrics { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
   .brief__headline { font-size: 22px; line-height: 28px; }
 }
 @media (max-width: 720px) { .brief { padding: 22px 16px 18px; } }

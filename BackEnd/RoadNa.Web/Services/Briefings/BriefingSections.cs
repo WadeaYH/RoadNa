@@ -22,10 +22,10 @@ public static class BriefingSections
     public static readonly IReadOnlyList<BriefingSection> All =
     [
         new(Operations, "Today in the city", "Dashboard", "/admin/dashboard", "The analysis starts with the first report. It will show what waits, what is late and what to do first.", [Supervisor, Manager]),
-        new(Deadlines, "Deadlines today", "Work orders", "/admin/sla-orders", "No crew has a job yet. Late jobs and jobs close to their deadline will be explained here.", [Supervisor, Manager]),
-        new(Places, "Where problems gather", "Heatmap", "/admin/heatmap", "No reports in the last 30 days. The busiest areas and the most common problems will be explained here.", [Manager]),
-        new(Money, "Budget health", "Finance", "/admin/finance", "No budget and no repair costs yet. Spending against the year will be explained here.", [Manager]),
-        new(Community, "What residents wait for", "Community", "/admin/community", "No proposal yet. Votes and the decisions residents wait for will be explained here.", [Manager]),
+        new(Deadlines, "Deadlines today", "Deadlines", "/admin/sla-orders", "No crew has a job yet. Late jobs and jobs close to their deadline will be explained here.", [Supervisor, Manager]),
+        new(Places, "Where problems gather", "Heat map", "/admin/heatmap", "No reports in the last 30 days. The busiest areas and the most common problems will be explained here.", [Manager]),
+        new(Money, "Budget health", "Budget and costs", "/admin/finance", "No budget and no repair costs yet. Spending against the year will be explained here.", [Manager]),
+        new(Community, "What residents wait for", "Community votes", "/admin/community", "No proposal yet. Votes and the decisions residents wait for will be explained here.", [Manager]),
         new(Volunteers, "Volunteer help today", "Volunteer work", "/admin/volunteers", "No ads or offers yet. Free places and people who wait for an answer will be explained here.", [Manager, Supervisor, Reviewer]),
     ];
 

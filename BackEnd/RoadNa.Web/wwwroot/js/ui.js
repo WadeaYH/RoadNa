@@ -389,7 +389,63 @@ document.querySelectorAll("[data-top]").forEach((el) => { el.style.top = `${el.d
 
 // Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST (or a FormData with files) with the anti-forgery
 // token and answers { ok, error, ...extra }. RoadNa.toast(text) shows a short message at the bottom.
+// RoadNa.sending(work) shows a promise inside the button that was pressed: a road while it runs, a tick when it worked.
+// It answers what the promise answers; false, null or { ok: false } means it did not work. A second press does nothing meanwhile.
 window.RoadNa = (() => {
+  const ROAD = "M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55";
+  const state = new WeakMap();      // button -> { running, timer }
+  let pressed = null;
+
+  // Before every other listener: remember the pressed button (Enter in a form also "clicks" its button) and stop a second press.
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("button") ?? null;
+    if (button?.getAttribute("aria-busy") === "true") { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    pressed = button;
+  }, true);
+  document.addEventListener("change", () => { pressed = null; }, true);
+
+  const rest = (button) => {
+    clearTimeout(state.get(button)?.timer);
+    state.delete(button);
+    button.removeAttribute("aria-busy");
+    button.classList.remove("is-sending", "is-sent");
+    button.querySelector(".btn__road")?.remove();
+  };
+  const start = (button) => {
+    const now = state.get(button) ?? { running: 0 };
+    clearTimeout(now.timer);
+    now.running += 1;
+    state.set(button, now);
+    button.setAttribute("aria-busy", "true");
+    button.classList.remove("is-sent");
+    if (!button.matches(".btn, .acct-submit") || button.querySelector(".btn__road")) return;
+    button.style.setProperty("--btn-ink", getComputedStyle(button).color);
+    button.insertAdjacentHTML("beforeend", `<span class="btn__road" aria-hidden="true"><svg viewBox="3 0 53 64"><path d="${ROAD}"/><path d="${ROAD}" pathLength="100"/></svg><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="100"/></svg></span>`);
+    button.classList.add("is-sending");
+  };
+  const end = (button, worked) => {
+    const now = state.get(button);
+    if (!now || --now.running > 0) return;
+    if (!worked || !button.matches(".is-sending")) { rest(button); return; }
+    button.classList.add("is-sent");
+    now.timer = setTimeout(() => rest(button), 900);
+  };
+  const sending = async (work, button = pressed) => {
+    if (!button) return work;
+    start(button);
+    let worked = false;
+    try {
+      const result = await work;
+      worked = result !== false && result !== null && result?.ok !== false;
+      return result;
+    } finally { end(button, worked); }
+  };
+  // A plain form (log in, create account) leaves the page: its button stays busy until the next page is there.
+  document.addEventListener("submit", (event) => {
+    if (!event.defaultPrevented && event.target.method === "post" && event.submitter) start(event.submitter);
+  });
+  window.addEventListener("pageshow", (event) => { if (event.persisted) document.querySelectorAll("button[aria-busy]").forEach(rest); });
+
   const csrf = () => document.querySelector('meta[name="roadna-csrf"]')?.content || "";
   let toastEl, timer;
   const toast = (text) => {
@@ -397,7 +453,8 @@ window.RoadNa = (() => {
     toastEl.textContent = text; toastEl.hidden = false;
     clearTimeout(timer); timer = setTimeout(() => { toastEl.hidden = true; }, 4000);
   };
-  const post = async (url, data = {}) => {
+  const post = (url, data = {}) => sending(request(url, data));
+  const request = async (url, data) => {
     try {
       // A FormData (a page that uploads a file) is sent as it is; a plain object becomes a small form.
       let body;
@@ -416,5 +473,5 @@ window.RoadNa = (() => {
     }
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  return { post, toast, esc };
+  return { post, sending, toast, esc };
 })();

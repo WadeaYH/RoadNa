@@ -15,6 +15,13 @@ public static class AmmanTime
     /// <summary>Midnight in Jordan of today (or some days back), as UTC: where a local day starts in the database.</summary>
     public static DateTime DayStart(DateTime nowUtc, int daysBack = 0) => ToUtc(ToLocal(nowUtc).Date.AddDays(-daysBack));
 
+    /// <summary>The last time the clock in Jordan showed this hour (today, or yesterday when it is still earlier), as UTC.</summary>
+    public static DateTime LastAt(int hour, DateTime nowUtc)
+    {
+        var today = DayStart(nowUtc).AddHours(hour);
+        return today <= nowUtc ? today : today.AddDays(-1);
+    }
+
     /// <summary>"Good morning" until noon, Jordan time, then afternoon and evening.</summary>
     public static string Greeting(DateTime nowUtc) => ToLocal(nowUtc).Hour switch { < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
 

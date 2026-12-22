@@ -1,5 +1,6 @@
 using System.Text.Json;
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Ai;
 using RoadNa.Web.Services.Auth;
@@ -7,14 +8,30 @@ using RoadNa.Web.Services.Briefings.Sections;
 
 namespace RoadNa.Web.Services.Briefings;
 
-public sealed record BriefingStep(string Title, string Why, string When, string? PageName, string? Href);
+/// <summary>
+/// One step on a card. <see cref="Benefit"/> is the model's line (empty without it); <see cref="Fact"/> is the saved record behind the step.
+/// <see cref="Done"/> says how it ended, or is null while it is still to do.
+/// </summary>
+public sealed record BriefingStep(string Title, string Benefit, string Fact, string When, string? Done, string? PageName, string? Href);
+
+/// <summary>One figure of the card. <see cref="Was"/> is its value in the earlier analysis; <see cref="Up"/> is null when it did not change.</summary>
+public sealed record BriefingNumber(BriefingMetric Metric, string? Was = null, bool? Up = null)
+{
+    /// <summary>"good", "bad", or empty when neither way is good news.</summary>
+    public string Tone => Up is null || Metric.Better.Length == 0 ? "" : Up == (Metric.Better == BriefingMetric.Higher) ? "good" : "bad";
+}
 
 public enum BriefingState { Preparing, NoData, Ready }
 
-/// <summary>One AI card: a page's part of the city's daily analysis.</summary>
+/// <summary>One AI card: a page's part of the city's daily analysis, with its steps checked again when the page opened.</summary>
 public sealed record BriefingCard(BriefingSection Section, BriefingState State, string Level, BriefingPart? Part, List<BriefingStep> Steps,
     bool ByModel, DateTime? WrittenAt, DateTime? NextAt)
 {
+    public List<BriefingNumber> Numbers { get; init; } = [];
+    /// <summary>When the figures are compared with an earlier analysis: its time. Null = there is nothing to compare with.</summary>
+    public DateTime? ComparedWith { get; init; }
+    public bool AllDone => Steps.Count > 0 && Steps.All(s => s.Done is not null);
+
     public IEnumerable<BriefingStep> Today => Steps.Where(s => s.When == "today");
     public IEnumerable<BriefingStep> Later => Steps.Where(s => s.When != "today");
 }
@@ -23,7 +40,7 @@ public interface IBriefingService
 {
     /// <summary>The card of one page for the signed-in person, or null when they may not read it (or have no city).</summary>
     Task<BriefingCard?> GetCardAsync(string section);
-    /// <summary>True when the city's analysis is a day old (or was written without the model ten minutes ago, or does not exist yet).</summary>
+    /// <summary>True when 6:00 am has passed since the city's analysis (or it was written without the model ten minutes ago, or does not exist yet).</summary>
     Task<bool> IsDueAsync(int municipalityId);
     /// <summary>Reads the city's figures, lets the local model write the analysis, and saves it.</summary>
     Task WriteAsync(int municipalityId, CancellationToken cancel = default);
@@ -33,12 +50,16 @@ public sealed class BriefingService(
     IAiBriefingRepository briefings, IRepository<Municipality> cities, IEnumerable<IBriefingSource> sources,
     IAiClient ai, ICurrentUser user, IUnitOfWork unitOfWork, TimeProvider clock) : IBriefingService
 {
-    public static readonly TimeSpan Life = TimeSpan.FromHours(24);
+    /// <summary>The hour in Jordan when the analysis is written, before the shift.</summary>
+    public const int MorningHour = 6;
     /// <summary>How soon to try again when the model could not write it.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(10);
-    private const int StepsOnDashboard = 5;
+    private const int NumbersShown = 3;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The next 6:00 am in Jordan, as UTC.</summary>
+    public static DateTime NextMorning(DateTime now) => AmmanTime.LastAt(MorningHour, now).AddDays(1);
 
     public async Task<BriefingCard?> GetCardAsync(string key)
     {
@@ -47,24 +68,48 @@ public sealed class BriefingService(
         var row = await briefings.LatestAsync(cityId);
         if (row is null) return new(section, BriefingState.Preparing, BriefingLevel.Info, null, [], false, null, null);
 
-        var content = JsonSerializer.Deserialize<BriefingContent>(row.Content, Json)!;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var content = Read(row);
         var part = content.Parts.FirstOrDefault(p => p.Figures.Key == key);
-        var next = row.GeneratedAt + (row.ByModel ? Life : RetryAfter);
+        var next = row.ByModel ? NextMorning(now) : row.GeneratedAt + RetryAfter;
         if (part is null || part.Figures.Facts.Count == 0) return new(section, BriefingState.NoData, BriefingLevel.Info, null, [], row.ByModel, row.GeneratedAt, next);
 
         // The dashboard collects the steps of every subject this person may read; the other pages show only their own.
-        var steps = content.Actions
-            .Where(a => key == BriefingSections.Operations ? BriefingSections.CanRead(user.Role, a.Section) : a.Section == key)
-            .OrderBy(a => a.When == "today" ? 0 : 1).Take(StepsOnDashboard)
-            .Select(a => Step(a, key, content)).ToList();
-        var level = BriefingLevel.Worst(part.Figures.Facts.Select(f => f.Level).Append(steps.Any(s => s.When == "today") ? BriefingLevel.Urgent : BriefingLevel.Info));
-        return new(section, BriefingState.Ready, level, part, steps, row.ByModel, row.GeneratedAt, next);
+        var actions = BriefingProgress.Plan(content.Actions)
+            .Where(a => key == BriefingSections.Operations ? BriefingSections.CanRead(user.Role, a.Section) : a.Section == key).ToList();
+        // The same rules look at the city again, only for the subjects of these steps. The model is not asked.
+        var current = new List<BriefingFigures>();
+        foreach (var source in sources.Where(s => actions.Any(a => a.Section == s.Key))) current.Add(await source.ReadAsync(cityId, now));
+        var steps = actions.Select(a => Step(a, key, content, current)).ToList();
+        var facts = current.SelectMany(f => f.Facts).ToList();
+
+        var level = BriefingProgress.Level(steps, part.Figures.Facts, facts);
+        if (BriefingProgress.Story(steps, part.Analysis, facts, row.GeneratedAt, next, now) is { } story) part = part with { Headline = story.Headline, Analysis = story.Text };
+        // The dashboard shows where the open reports are in a card of its own. (Analyses from before that change still hold the bars.)
+        if (key == BriefingSections.Operations) part = part with { Figures = part.Figures with { Bars = [] } };
+
+        var (numbers, comparedWith) = await NumbersAsync(cityId, key, part.Figures.Metrics, row.GeneratedAt);
+        return new(section, BriefingState.Ready, level, part, steps, row.ByModel, row.GeneratedAt, next) { Numbers = numbers, ComparedWith = comparedWith };
     }
+
+    /// <summary>The figures next to those of the last analysis the model wrote on an earlier day. Two amounts that read the same on the card count as the same.</summary>
+    private async Task<(List<BriefingNumber>, DateTime?)> NumbersAsync(int cityId, string key, List<BriefingMetric> metrics, DateTime writtenAt)
+    {
+        var shown = metrics.Take(NumbersShown).ToList();
+        var earlier = await briefings.LatestByModelBeforeAsync(cityId, AmmanTime.DayStart(writtenAt));
+        var before = earlier is null ? null : Read(earlier).Parts.FirstOrDefault(p => p.Figures.Key == key)?.Figures.Metrics;
+        var numbers = shown.Select(m => before?.FirstOrDefault(b => b.Label == m.Label) is { Amount: { } was } old && m.Amount is { } now
+            ? new BriefingNumber(m, old.Value, now == was || m.Value == old.Value ? null : now > was) : new BriefingNumber(m)).ToList();
+        return (numbers, numbers.Any(n => n.Was is not null) ? earlier!.GeneratedAt : null);
+    }
+
+    private static BriefingContent Read(AiBriefing row) => JsonSerializer.Deserialize<BriefingContent>(row.Content, Json)!;
 
     public async Task<bool> IsDueAsync(int municipalityId)
     {
         var row = await briefings.LatestAsync(municipalityId);
-        return row is null || clock.GetUtcNow().UtcDateTime - row.GeneratedAt >= (row.ByModel ? Life : RetryAfter);
+        var now = clock.GetUtcNow().UtcDateTime;
+        return row is null || row.GeneratedAt < AmmanTime.LastAt(MorningHour, now) || (!row.ByModel && now - row.GeneratedAt >= RetryAfter);
     }
 
     public async Task WriteAsync(int municipalityId, CancellationToken cancel = default)
@@ -112,17 +157,18 @@ public sealed class BriefingService(
         var top = f.Facts.OrderBy(x => BriefingLevel.Rank(x.Level)).Take(2).ToList();
         var headline = top.Count == 0 ? "" : top[0].Level switch
         {
-            BriefingLevel.Urgent => "Something here needs action today", BriefingLevel.Watch => "Keep an eye on this",
+            BriefingLevel.Urgent => "Something here needs action", BriefingLevel.Watch => "Keep an eye on this",
             BriefingLevel.Good => "This is going well", _ => "Where things stand",
         };
         return new(f, headline, string.Join(" ", top.Select(x => x.Text)));
     }
 
-    private static BriefingStep Step(BriefingAction action, string shownOn, BriefingContent content)
+    private static BriefingStep Step(BriefingAction action, string shownOn, BriefingContent content, List<BriefingFigures> current)
     {
         var fact = content.Parts.SelectMany(p => p.Figures.Facts).First(f => f.Id == action.FactId);
         var home = BriefingSections.Get(action.Section);
         var elsewhere = action.Section != shownOn;
-        return new(action.Title, action.Why.Length > 0 ? action.Why : fact.Text, action.When, elsewhere ? home.PageName : null, elsewhere ? home.Href : null);
+        var done = StepKey.DoneText(fact, current.FirstOrDefault(f => f.Key == action.Section)?.Steps);
+        return new(action.Title, action.Why, fact.Text, action.When, done, elsewhere ? home.PageName : null, elsewhere ? home.Href : null);
     }
 }

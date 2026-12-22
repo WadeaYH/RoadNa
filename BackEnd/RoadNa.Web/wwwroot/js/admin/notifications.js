@@ -8,7 +8,7 @@
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
-      const response = await fetch("/admin/notifications/mark-all-read", { method: "POST", headers: { RequestVerificationToken: csrf ?? "" } });
+      const response = await window.RoadNa.sending(fetch("/admin/notifications/mark-all-read", { method: "POST", headers: { RequestVerificationToken: csrf ?? "" } }));
       if (!response.ok) throw new Error("failed");
       document.querySelectorAll(".note-list__item.is-unread").forEach((li) => li.classList.remove("is-unread"));
       document.querySelector(".icon-btn__dot")?.remove();

@@ -6,10 +6,11 @@ using RoadNa.Web.Services.Auth;
 namespace RoadNa.Web.Services.Briefings;
 
 /// <summary>
-/// Keeps every live city's daily analysis fresh. It looks every five minutes and writes the ones that are a day old, one city after the other,
+/// Writes every live city's daily analysis at 6:00 am in Jordan, before the shift, or when the site starts if it was off at that time.
+/// It also looks every five minutes, to try again when the model was not available. One city after the other,
 /// so the local model never has two jobs from here. Pages only read what is saved: they never wait for the model.
 /// </summary>
-public sealed class BriefingWorker(IServiceScopeFactory scopes, ILogger<BriefingWorker> logger) : BackgroundService
+public sealed class BriefingWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<BriefingWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan Wait = TimeSpan.FromMinutes(5);
 
@@ -20,8 +21,15 @@ public sealed class BriefingWorker(IServiceScopeFactory scopes, ILogger<Briefing
         while (!stop.IsCancellationRequested)
         {
             foreach (var cityId in await ListCitiesAsync()) await TryWriteAsync(cityId, stop);
-            await Task.Delay(Wait, stop);
+            await Task.Delay(NextLook(clock.GetUtcNow().UtcDateTime), stop);
         }
+    }
+
+    /// <summary>Five minutes, or less when 6:00 am comes first.</summary>
+    public static TimeSpan NextLook(DateTime now)
+    {
+        var untilMorning = BriefingService.NextMorning(now) - now;
+        return untilMorning < Wait ? untilMorning : Wait;
     }
 
     private async Task<List<int>> ListCitiesAsync()

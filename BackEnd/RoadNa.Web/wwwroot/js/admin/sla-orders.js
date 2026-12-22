@@ -19,7 +19,8 @@ const showToast = (message) => {
   toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3600);
 };
 
-const post = async (action, data) => {
+const post = (action, data) => window.RoadNa.sending(request(action, data));
+const request = async (action, data) => {
   try {
     const response = await fetch(`/admin/sla-orders/${action}`, { method: "POST", credentials: "same-origin", body: new URLSearchParams({ __RequestVerificationToken: token, ...data }) });
     const result = await response.json();

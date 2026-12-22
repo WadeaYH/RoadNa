@@ -25,7 +25,8 @@ const KEEP = "roadna-check-toast";
 try { const kept = sessionStorage.getItem(KEEP); if (kept) { sessionStorage.removeItem(KEEP); toast(kept); } } catch { /* the toast is a nicety */ }
 
 // POST one action and return the server's JSON, or null (after showing why) when it did not work.
-const post = async (action, data) => {
+const post = (action, data) => window.RoadNa.sending(request(action, data));
+const request = async (action, data) => {
   const body = new URLSearchParams({ __RequestVerificationToken: token, ...data });
   try {
     const response = await fetch(`/admin/check-work/${action}/${current.dataset.id}`, { method: "POST", body, credentials: "same-origin" });

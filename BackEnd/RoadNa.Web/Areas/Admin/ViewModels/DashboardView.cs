@@ -116,19 +116,10 @@ public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string
 
     // ---- when people report ----
 
-    /// <summary>"8 to 10 am", "10 am to 12 pm".</summary>
-    public static string Hours(int from)
-    {
-        static string Clock(int h) => (h % 12 == 0 ? 12 : h % 12).ToString();
-        static string Half(int h) => h % 24 < 12 ? "am" : "pm";
-        var to = from + ReportTimes.SlotHours;
-        return Half(from) == Half(to) ? $"{Clock(from)} to {Clock(to)} {Half(to)}" : $"{Clock(from)} {Half(from)} to {Clock(to)} {Half(to)}";
-    }
-
     public string TimesLine => Trends.Times switch
     {
         { Enough: false } t => $"Only {Count(t.Total, "report")} in 30 days: too few to show a pattern.",
-        { Busiest: { } b } => $"Busiest on {b.Day}s from {Hours(b.FromHour)}, with {Count(b.Reports, "report")}.",
+        { Busiest: { } b } => $"Busiest on {b.Day}s from {b.Hours}, with {Count(b.Reports, "report")}.",
         _ => "No single time stands out.",
     };
 

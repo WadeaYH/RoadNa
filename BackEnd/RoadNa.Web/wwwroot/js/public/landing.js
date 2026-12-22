@@ -112,7 +112,7 @@ if (proposal) {
       const result = await window.RoadNa.post('/resident/community/vote', { proposalId: proposal.dataset.proposal, optionId: picked.value });
       button.disabled = false;
       if (!result.ok) return;
-      button.textContent = 'Change my vote';
+      button.firstChild.textContent = 'Change my vote';
       meta.textContent = `You voted: ${choice}. You can change it until ${proposal.dataset.end}.`;
       return;
     }

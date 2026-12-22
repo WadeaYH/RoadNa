@@ -1,27 +1,68 @@
 @using RoadNa.Web.Infrastructure
 @using RoadNa.Web.Services.Briefings
 @model BriefingCard
+@inject TimeProvider Clock
 @{
     var id = "ai-" + Model.Section.Key;
     var ready = Model.State == BriefingState.Ready;
-    string When(DateTime? utc) => utc is null ? "" : AmmanTime.ToLocal(utc.Value).ToString("d MMM, h:mm tt", System.Globalization.CultureInfo.InvariantCulture).Replace("AM", "am").Replace("PM", "pm");
+    var now = Clock.GetUtcNow().UtcDateTime;
+    string When(DateTime? utc) => utc is null ? "" : AmmanTime.Label(utc.Value, now).Replace(",", " at");
     var (levelIcon, levelText) = Model.Level switch
     {
         BriefingLevel.Urgent => ("i-warning", "Needs action today"),
         BriefingLevel.Watch => ("i-visibility", "Keep an eye on it"),
-        BriefingLevel.Good => ("i-check-circle", "Going well"),
+        BriefingLevel.Good => ("i-check-circle", Model.AllDone ? "Steps done" : "Going well"),
         _ => ("i-info", "Nothing urgent"),
     };
     var figures = Model.Part?.Figures;
-    var groups = new[] { ("Do today", "today", Model.Today.ToList()), ("Suggested this week", "later", Model.Later.ToList()) }.Where(g => g.Item3.Count > 0).ToList();
+    var today = Model.Today.ToList();
+    var later = Model.Later.ToList();
+    var done = today.Count(s => s.Done is not null);
+    // "Since yesterday", or "Since 19 Dec" when the site was off for some days.
+    var since = Model.ComparedWith is not { } earlier ? null : AmmanTime.Label(earlier, now).Split(',')[0] is "yesterday" ? "yesterday" : AmmanTime.ToLocal(earlier).ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture);
 }
-<section class="brief brief--@Model.Level" aria-labelledby="@id">
+@functions {
+    async Task StepsAsync(string id, string label, IEnumerable<BriefingStep> steps, int from)
+    {
+        var number = from;
+        <ol class="brief__steps" start="@from" aria-label="@label">
+          @foreach (var s in steps)
+          {
+            var why = $"{id}-why-{number}";
+            <li class="brief__item @(s.Done is null ? null : "is-done")">
+              <span class="brief__number" aria-hidden="true"><i>@number</i>@if (s.Done is not null) { @Ui.Icon("i-check", 18) }</span>
+              <div class="brief__step"><strong>@s.Title</strong>@if (s.Done is not null) { <p class="brief__done">Done. @s.Done</p> } else if (s.Benefit.Length > 0) { <p>@s.Benefit</p> }</div>
+              <div class="brief__acts">
+                <button class="brief__why" type="button" aria-expanded="false" aria-controls="@why" aria-label="Why: @s.Title" data-why>Why?</button>
+                @if (s.Done is null && s.Href is not null) { <a class="btn btn--outline brief__go" href="@s.Href">@s.PageName</a> }
+              </div>
+              <p class="brief__fact" id="@why" hidden>@s.Fact</p>
+            </li>
+            number++;
+          }
+        </ol>
+        await Task.CompletedTask;
+    }
+    async Task LaterAsync(string id, List<BriefingStep> later, int from, int shown)
+    {
+        <div class="brief__group"><h3>Suggested this week</h3></div>
+        await StepsAsync(id, "Suggested this week", later.Take(shown), from);
+        if (later.Count > shown)
+        {
+          <details class="brief__more">
+            <summary>Show @(later.Count - shown) more @Ui.Icon("i-expand-more", 18)</summary>
+            @{ await StepsAsync(id, "More for this week", later.Skip(shown), from + shown); }
+          </details>
+        }
+    }
+}
+<section class="brief brief--@Model.Level" aria-labelledby="@id" data-ai-card="@Model.Section.Key" data-written="@Model.WrittenAt?.Ticks">
   <div class="brief__story">
     <header class="brief__head">
       <span class="brief__mark">@await Html.PartialAsync("_LogoMark")</span>
       <div class="brief__names">
         <h2 class="brief__title" id="@id">@Model.Section.Title</h2>
-        <p class="brief__time">@(ready ? $"RoadNa AI, updated {When(Model.WrittenAt)}" : "RoadNa AI, every day")</p>
+        <p class="brief__time">@(ready ? $"RoadNa AI, written {When(Model.WrittenAt)}" : "RoadNa AI, every day at 6:00 am")</p>
       </div>
       @if (ready) { <span class="brief__level">@Ui.Icon(levelIcon, 16)@levelText</span> }
     </header>
@@ -40,13 +81,24 @@
     {
       <p class="brief__headline">@Model.Part!.Headline</p>
       <p class="brief__text">@Model.Part.Analysis</p>
-      @if (figures!.Metrics.Count > 0)
+      @if (Model.Numbers.Count > 0)
       {
+        @if (since is not null) { <h3 class="brief__sub">Since @since</h3> }
         <dl class="brief__metrics">
-          @foreach (var m in figures.Metrics) { <div class="brief__metric brief__metric--@m.Level"><dt>@m.Label</dt><dd>@m.Value</dd></div> }
+          @foreach (var n in Model.Numbers)
+          {
+            <div class="brief__metric brief__metric--@n.Metric.Level">
+              <dt>@n.Metric.Label</dt>
+              <dd><span>@n.Metric.Value</span>@if (n.Was is not null)
+              {
+                if (n.Up is bool up) { <small class="brief__change brief__change--@n.Tone"><span class="brief__arrow @(up ? null : "is-down")">@Ui.Icon("i-arrow-up", 14)</span>was @n.Was</small> }
+                else { <small class="brief__change">the same</small> }
+              }</dd>
+            </div>
+          }
         </dl>
       }
-      @if (figures.Bars.Count > 0)
+      @if (figures!.Bars.Count > 0)
       {
         <h3 class="brief__sub">@figures.BarsTitle</h3>
         <ul class="brief__bars">
@@ -63,32 +115,26 @@
   {
     <div class="brief__side brief__wait" aria-hidden="true"><span></span><span></span><span></span></div>
   }
-  else if (ready && groups.Count > 0)
+  else if (ready && Model.Steps.Count > 0)
   {
     <div class="brief__side">
-      @{ var number = 0; }
-      @foreach (var (title, kind, steps) in groups)
+      @if (today.Count > 0)
       {
-        <h3 class="brief__sub brief__sub--@kind">@title</h3>
-        <ol class="brief__steps brief__steps--@kind" start="@(number + 1)">
-          @foreach (var s in steps)
-          {
-            number++;
-            <li>
-              <span class="brief__number" aria-hidden="true">@number</span>
-              <div class="brief__step"><strong>@s.Title</strong><p>@s.Why</p></div>
-              @if (s.Href is not null) { <a class="btn btn--outline brief__go" href="@s.Href">@s.PageName</a> }
-            </li>
-          }
-        </ol>
+        <div class="brief__group"><h3>Do today</h3><p><strong>@done of @today.Count</strong> done</p></div>
+        <div class="progress brief__progress" aria-hidden="true"><span data-w="@(100 * done / today.Count)"></span></div>
+        await StepsAsync(id, "Do today", today, 1);
       }
+      else { await LaterAsync(id, later, 1, 3); }
     </div>
+    @if (today.Count > 0 && later.Count > 0) { <div class="brief__later">@{ await LaterAsync(id, later, today.Count + 1, 2); }</div> }
   }
 
   @if (ready)
   {
     <p class="brief__note">@(Model.ByModel
-        ? $"Advice only. You make the decision. Written by an AI model on this server from the city's own records. The next one comes {When(Model.NextAt)}."
-        : "Advice only. You make the decision. The AI model was not available, so these are the plain figures. It tries again every ten minutes.")</p>
+        ? $"AI wrote the text. The numbers and steps come from your records. You decide. The next analysis comes {When(Model.NextAt)}."
+        : "The AI model was not available, so this text is made from your records. You decide. It tries again every ten minutes.")</p>
   }
 </section>
+@* Not deferred: it runs before the card is painted, so a step that was just finished starts from its number. *@
+<script src="/js/admin/ai-briefing.js"></script>

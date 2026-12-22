@@ -40,7 +40,7 @@
 
   <div class="dash__grid">
     @* ---- Reports this week: the one teal card ---- *@
-    <section class="week" aria-labelledby="week-title">
+    <section class="week" data-draws aria-labelledby="week-title">
       <h2 class="sr-only" id="week-title">Reports this week</h2>
       <div class="week__top">
         <div class="week__figure"><p class="week__name">Received this week</p><p class="week__number"><strong>@trends.Received.ThisWeek.ToString("N0")</strong>@if (DashboardView.Versus(trends.Received) is { } versus) { <span class="week__versus">@versus</span> }</p></div>
@@ -58,9 +58,11 @@
             </defs>
             @if (!chart.Empty)
             {
-              <path d="@chart.Area" fill="url(#week-hatch)"/>
-              <path d="@chart.Received" class="week__line"/>
-              <path d="@chart.Fixed" class="week__line week__line--fixed"/>
+              <g class="week__drawing">
+                <path d="@chart.Area" fill="url(#week-hatch)"/>
+                <path d="@chart.Received" class="week__line"/>
+                <path d="@chart.Fixed" class="week__line week__line--fixed"/>
+              </g>
             }
           </svg>
           @if (chart.Empty) { <p class="week__empty">No report came in and none was fixed in the last @data.Days days.</p> }
@@ -123,30 +125,30 @@
       </ul>
       <div class="tile__empty" id="esc-empty" @(data.Escalations.Count > 0 ? "hidden" : null)>
         <p><strong>@(Model.CanDecide ? "Nothing is waiting for you" : "The city manager decides")</strong></p>
-        <p>@(Model.CanDecide ? "A supervisor can send you a job that needs a decision: move a crew, give more time or call in help." : "Send a job to the manager from Work orders when it needs a decision.")</p>
+        <p>@(Model.CanDecide ? "A supervisor can send you a job that needs a decision: move a crew, give more time or call in help." : "Send a job to the manager from Deadlines when it needs a decision.")</p>
       </div>
       <p class="decisions__status" id="esc-status" role="status" aria-live="polite"></p>
     </section>
 
     @* ---- Where the work stands ---- *@
-    <section class="tile dash__open" aria-labelledby="open-title">
+    <section class="tile dash__open" data-draws aria-labelledby="open-title">
       <header class="tile__head"><h2 id="open-title">@(data.OpenIncidents == 0 ? "No open reports" : data.OpenIncidents == 1 ? "Where the open report is" : $"Where the {data.OpenIncidents:N0} open reports are")</h2></header>
       <p class="tile__line">@DashboardView.Count(data.ReceivedLast24Hours, "new report") in the last 24 hours</p>
       <ul class="columns">
         @foreach (var (name, count, kind) in stages)
         {
-          <li><span class="columns__track">@if (count > 0) { <span class="columns__bar columns__bar--@kind" data-h="@DashboardView.Share(count, stages.Select(s => s.Item2))"><b>@count</b></span> } else { <b>0</b> }</span><span class="columns__name">@name</span></li>
+          <li><span class="columns__track">@if (count > 0) { <span class="columns__bar columns__bar--@kind" data-n="@count" data-h="@DashboardView.Share(count, stages.Select(s => s.Item2))"><b>@count</b></span> } else { <b>0</b> }</span><span class="columns__name">@name</span></li>
         }
       </ul>
     </section>
 
-    <section class="tile dash__time" aria-labelledby="time-title">
+    <section class="tile dash__time" data-draws aria-labelledby="time-title">
       <header class="tile__head"><h2 id="time-title">Fixed on time</h2></header>
       <p class="tile__line">Finished jobs, last 30 days</p>
       @if (Model.OnTime is { } gauge)
       {
         <div class="gauge">
-          <svg viewBox="10 14 220 116" role="img" aria-label="@gauge.Label of the finished jobs were on time"><path d="@gauge.Rest" class="gauge__rest"/><path d="@gauge.Filled" class="gauge__filled"/></svg>
+          <svg viewBox="10 14 220 116" role="img" aria-label="@gauge.Label of the finished jobs were on time"><mask id="gauge-fill" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="140"><path d="M24 130V124A96 96 0 0 1 216 124V130" pathLength="100" class="gauge__sweep"/></mask><path d="@gauge.Rest" class="gauge__rest"/><path d="@gauge.Filled" class="gauge__rest"/><path d="@gauge.Filled" class="gauge__filled" mask="url(#gauge-fill)"/></svg>
           <p aria-hidden="true">@gauge.Label</p>
         </div>
       }
@@ -158,7 +160,7 @@
       </dl>
     </section>
 
-    <section class="tile dash__load" aria-labelledby="load-title">
+    <section class="tile dash__load" data-draws aria-labelledby="load-title">
       <header class="tile__head"><h2 id="load-title">Load by department</h2></header>
       <p class="tile__line">Crews out on a job now</p>
       <ul class="load">
@@ -178,7 +180,7 @@
 
     @* ---- Deadlines ---- *@
     <section class="tile dash__due" aria-labelledby="att-title">
-      <header class="tile__head"><h2 id="att-title">Due next</h2><a class="link-more" href="/admin/sla-orders">All work orders @Ui.Icon("i-chevron-right", 16)</a></header>
+      <header class="tile__head"><h2 id="att-title">Due next</h2><a class="link-more" href="/admin/sla-orders">All deadlines @Ui.Icon("i-chevron-right", 16)</a></header>
       <p class="tile__line">Jobs that are late or due within @DashboardView.HoursAhead hours</p>
       @if (data.Attention.Count == 0) { <div class="tile__empty"><p>Nothing is late or about to be late.</p></div> }
       else
@@ -254,7 +256,7 @@
     </section>
 
     @* ---- What, where, when, and how people feel ---- *@
-    <section class="tile dash__what" aria-labelledby="cat-title">
+    <section class="tile dash__what" data-draws aria-labelledby="cat-title">
       <header class="tile__head"><h2 id="cat-title">What people report</h2><span class="tile__sub">Last @data.Days days</span></header>
       @if (data.Categories.Count == 0) { <div class="tile__empty"><p>No reports in this period.</p></div> }
       <ul class="bars">
@@ -262,8 +264,8 @@
       </ul>
     </section>
 
-    <section class="tile dash__where" aria-labelledby="hot-title">
-      <header class="tile__head"><h2 id="hot-title">Busiest areas</h2>@if (Model.CanDecide) { <a class="link-more" href="/admin/heatmap">Heatmap @Ui.Icon("i-chevron-right", 16)</a> } else { <span class="tile__sub">Last @data.Days days</span> }</header>
+    <section class="tile dash__where" data-draws aria-labelledby="hot-title">
+      <header class="tile__head"><h2 id="hot-title">Busiest areas</h2>@if (Model.CanDecide) { <a class="link-more" href="/admin/heatmap">Heat map @Ui.Icon("i-chevron-right", 16)</a> } else { <span class="tile__sub">Last @data.Days days</span> }</header>
       @if (data.Hotspots.Count == 0) { <div class="tile__empty"><p>No reports with an area in this period.</p></div> }
       <ul class="bars">
         @foreach (var h in data.Hotspots) { <li><span>@h.AreaName</span><strong>@h.Reports.ToString("N0")</strong><span class="progress"><span data-w="@DashboardView.Share(h.Reports, data.Hotspots.Select(x => x.Reports))"></span></span></li> }
@@ -278,18 +280,18 @@
         <p class="tile__line">@Model.TimesLine</p>
         <table class="times">
           <caption class="sr-only">Reports by day of the week and time of day, Jordan time, last 30 days</caption>
-          <thead><tr><td></td>@foreach (var s in trends.Times.Slots.Take(24 / ReportTimes.SlotHours)) { <th scope="col"><span class="sr-only">@DashboardView.Hours(s.FromHour)</span><span aria-hidden="true">@s.FromHour.ToString("00")</span></th> }</tr></thead>
+          <thead><tr><td></td>@foreach (var s in trends.Times.Slots.Take(24 / ReportTimes.SlotHours)) { <th scope="col"><span class="sr-only">@s.Hours</span><span aria-hidden="true">@s.FromHour.ToString("00")</span></th> }</tr></thead>
           <tbody>
             @foreach (var day in trends.Times.Slots.GroupBy(s => s.Day))
             {
-              <tr><th scope="row"><abbr title="@day.Key">@day.Key.ToString()[..3]</abbr></th>@foreach (var s in day) { <td class="heat-@Model.Heat(s) @(s == trends.Times.Busiest ? "is-top" : null)" title="@s.Day, @DashboardView.Hours(s.FromHour): @DashboardView.Count(s.Reports, "report")">@(s.Reports == 0 ? null : s.Reports)@if (s.Reports == 0) { <span class="sr-only">0</span> }</td> }</tr>
+              <tr><th scope="row"><abbr title="@day.Key">@day.Key.ToString()[..3]</abbr></th>@foreach (var s in day) { <td class="heat-@Model.Heat(s) @(s == trends.Times.Busiest ? "is-top" : null)" title="@s.Day, @s.Hours: @DashboardView.Count(s.Reports, "report")">@(s.Reports == 0 ? null : s.Reports)@if (s.Reports == 0) { <span class="sr-only">0</span> }</td> }</tr>
             }
           </tbody>
         </table>
       }
     </section>
 
-    <section class="tile dash__rating" aria-labelledby="rating-title">
+    <section class="tile dash__rating" data-draws aria-labelledby="rating-title">
       <header class="tile__head"><h2 id="rating-title">Resident rating</h2><span class="tile__sub">Last 30 days</span></header>
       @if (trends.Ratings.Average is not { } average)
       {

@@ -6,5 +6,7 @@ namespace RoadNa.Web.Services.Briefings.Sections;
 /// </summary>
 public interface IBriefingSource
 {
+    /// <summary>The subject, one of <see cref="BriefingSections"/>.</summary>
+    string Key { get; }
     Task<BriefingFigures> ReadAsync(int municipalityId, DateTime now);
 }

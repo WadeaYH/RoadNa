@@ -136,6 +136,7 @@
 /* ---------- Progress + timeline ---------- */
 .progress { height: 8px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
 .progress > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left center; }
+.progress > [data-w]:not([style]) { visibility: hidden; }       /* until ui.js gives it its size */
 .progress--amber > span { background: var(--amber); }
 .progress--red > span { background: var(--red); }
 .progress--green > span { background: var(--green); }

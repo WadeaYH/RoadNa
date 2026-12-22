@@ -726,7 +726,30 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Checked:** the five numbers against a direct SQL query for Greater Irbid, on the real database and on a filled test copy (same results). Dashboard in dark, light and glass at 1440, 768 and 390 and dark at 1024; tables measured at 12 widths from 390 to 1920 (nothing cut off); the AI card on its six pages; text contrast; manager, supervisor, reviewer and super admin in another city. Tests: 271 .NET passed and 4 live AI tests skipped; 165 Python passed, 1 skipped.
 - **Not checked:** Firefox (not installed), Safari, a real phone, a real screen reader.
 - **Known:** the AI text counts the last 7 x 24 hours and the card counts 7 Jordan days, so they can differ a little (40 and 38 on the test copy). The AI part below fixes it.
-- **AI part, NOT started, waits for the owner's OK:** `OperationsSource`, `DeadlinesSource` and `PlacesSource` in `Services/Briefings/Sections` read `ITrendService` instead of counting themselves; new facts for work that came back, crews today and the busiest time, only when there is enough data; no migration.
+- **AI part:** done in the next entry.
 - **Pictures:** `../RoadNa-after/phase-4` (outside the repo).
 - **Tools/patterns:** repository and service, one source for each number, view component, charts drawn on the server as SVG and CSS, container queries. Not added: Docker, RabbitMQ (could run the daily analysis per city), Nginx, CI/CD (could run the tests on every push).
-- **Next:** the AI part, then phase 5, each after the owner's OK.
+- **Next:** the AI part (next entry), then phase 5 after the owner's OK.
+
+### Session 2026-12-22 - new design, phase 4 continued (daily AI card on six pages, animations)
+- **Names:** the dashboard links say "All deadlines" and "Heat map", like the menu.
+- **One source for the numbers:** the daily analysis reads `ITrendService`, the same service as the dashboard. New facts: this week against last week and the jobs each crew finished yesterday (dashboard), work that came back (Deadlines), busiest time (Heat map). Same "too little data" limits as the dashboard. "Crews today" is not used, because the analysis is written at 6 am.
+- **Written at 6:00 am Amman time** (`BriefingWorker`). If the site was off at that time, it is written at start. No new table, no migration.
+- **Steps check themselves** (`Services/Briefings/BriefingProgress.cs`, `StepKey.cs`): when the page opens, the same C# rules run again. A step that is really done shows as done and the headline changes by rule, without calling the model. At most three steps for today; the rest are under "Suggested this week", below, in two columns on wide screens.
+- **"Since yesterday"** compares up to three figures with the last saved analysis of an earlier day, and is hidden when there is none. Two figures that read the same show "the same", never an arrow. **"Why?"** shows the saved fact, not text from the AI. The dashboard card has no bars.
+- **Prompt** (`AIService/app/services/briefing_prompt.py`): written before the shift, menu names for pages, and it may not say that crews are busy or free, because no fact says so. The same goes for the weather: a sentence about rain or storms is removed unless a fact mentions it (`WEATHER` in `briefing.py`).
+- **Animations** (play once, then rest; nothing moves with reduced motion): the road line on the AI card drives for about 5 seconds at open and again under the pointer or keyboard focus; a step finished since the last look in this browser changes its number into a tick and the bar fills (`js/admin/ai-briefing.js`); dashboard charts draw once when they come into view (`data-draws`, `js/admin/dashboard.js`), each under 1 second, with the numbers readable from the start.
+- **Sending buttons:** `RoadNa.sending(work, button)` in `js/ui.js`. The button keeps its size, shows the road, then a tick, and ignores a second press. `RoadNa.post` and plain POST forms use it by themselves. Use it for every new button that saves or sends.
+- **Checked:** 285 .NET tests passed and 4 live AI tests skipped; 166 Python passed and 1 skipped. A real analysis by the local model on a filled test copy. The six pages in dark, light and glass at 1440, glass at 1024, light at 768 and dark at 390, no contrast failure. 23 motion checks in Edge. Sending buttons: approve, assign, log in, resident vote and a crew step, each pressed twice, one request each. Which cards each role sees, and that another city shows nothing of Irbid.
+- **Not checked:** Firefox (not installed), Safari, a real phone, a real screen reader. The other sending buttons use the same code but were not pressed one by one.
+- **Known:** the figures and bars on the AI card are from the time it was written, so after some work is done they can differ from the live cards below. "Done since your last look" is remembered per browser, not per account.
+- **Animations for later phases (owner's list, do not forget):**
+  - Phase 5: the before and after photos wipe once.
+  - Phase 6: a new report's pin lands once.
+  - Phase 8: the crew's step bar fills to the new step.
+  - Phase 9: the status road fills to the new step, and the Send and Fixed icons draw themselves.
+  - Phases 5 to 10: take out the old endless effects listed in `pages/Motion.html` of the design pack: the cartoon street loop on log in and register, bobbing pins on the home cards, floating icons in "how it works", breathing dots and pulsing rings on badges and live pills, the shine on the log in button, the form shake on log in and register, and every card sliding up on log in, home and dashboard. To find them: search `infinite` in `wwwroot/css`.
+- **Still open for phase 5:** the SLA targets fields on Deadlines are squeezed at 1440 px. For phase 7: `Accounts/Index.cshtml` still says "Heatmap".
+- **Pictures and recordings:** `../RoadNa-after/phase-4-ai` (outside the repo).
+- **Tools/patterns:** one source for each number, rules instead of a second AI call, view component, IntersectionObserver, progressive enhancement. Not added: Docker, RabbitMQ (could run one analysis per city), Nginx, CI/CD (could run the tests on every push).
+- **Next:** phase 5 (review, check work, deadlines, team tasks, archive, notifications, staff profile), after the owner's OK.

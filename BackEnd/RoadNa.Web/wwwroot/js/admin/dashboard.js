@@ -1,6 +1,6 @@
 "use strict";
 
-// The server draws the dashboard. This script does three small things: the period buttons reload the page,
+// The server draws the dashboard. This script does four small things: the period buttons reload the page, a chart draws itself once,
 // a day on the chart shows its numbers, and a manager's decision is opened and sent.
 const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? "";
 
@@ -25,6 +25,10 @@ days.forEach((day, i) => {
     days[to].focus();
   });
 });
+
+// Each chart draws itself once, when its card first comes into view (dashboard.css has the movement).
+const charts = new IntersectionObserver((entries) => entries.filter((e) => e.isIntersecting).forEach((e) => { e.target.classList.add("is-seen"); charts.unobserve(e.target); }), { threshold: .2 });
+document.querySelectorAll("[data-draws]").forEach((card) => charts.observe(card));
 
 // Decisions: the manager chooses what happens and tells the supervisor
 const escList = document.querySelector("#esc-list");
@@ -51,10 +55,8 @@ escList?.addEventListener("submit", async (event) => {
   const data = new FormData(form);
   const body = new URLSearchParams({ __RequestVerificationToken: token, id: item.dataset.id, choice: data.get("choice"), message: data.get("message") });
   if (data.get("choice") === "extend" && data.get("newDueAt")) body.set("newDueAt", new Date(data.get("newDueAt")).toISOString());
-  send.disabled = true;
   try {
-    const response = await fetch("/admin/dashboard/decide", { method: "POST", body, credentials: "same-origin" });
-    const result = await response.json();
+    const result = await window.RoadNa.sending(fetch("/admin/dashboard/decide", { method: "POST", body, credentials: "same-origin" }).then((r) => r.json()), send);
     if (!result.ok) { escStatus.textContent = result.error || "That did not work."; return; }
     item.remove();
     escCount.textContent = escList.children.length;
@@ -62,7 +64,5 @@ escList?.addEventListener("submit", async (event) => {
     escStatus.textContent = "Decision sent. The supervisor has been told.";
   } catch {
     escStatus.textContent = "We could not reach the server.";
-  } finally {
-    send.disabled = false;
   }
 });

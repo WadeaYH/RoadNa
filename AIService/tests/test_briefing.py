@@ -77,7 +77,7 @@ def test_a_good_draft_is_used_as_it_is(ask):
     assert len(model.prompts) == 1
 
 
-@pytest.mark.parametrize("sentence", ["There are 9 late jobs.", "Seven jobs are late.", "Half of the jobs are late.", "RN-2026-0099 is the worst case.", "The budget is the reason."])
+@pytest.mark.parametrize("sentence", ["There are 9 late jobs.", "Seven jobs are late.", "Half of the jobs are late.", "RN-2026-0099 is the worst case.", "The budget is the reason.", "Finish them before the next rain."])
 def test_a_sentence_outside_the_facts_is_removed(ask, sentence):
     text = f"4 of 5 jobs passed their deadline. {sentence}"
     reply = ask(Scripted(draft(deadlines={"analysis": text}))).json()
@@ -98,7 +98,7 @@ def test_a_faulty_draft_is_written_again_with_the_reason(ask):
 def test_a_misleading_sentence_found_by_the_second_check_is_removed(ask):
     wrong = [{"because": "volunteers are not mentioned", "sentence": 1}]
     model = Scripted(draft(), wrong=[wrong, wrong])
-    assert ask(model).json()["sections"]["deadlines"]["headline"] == "Something here needs action today"
+    assert ask(model).json()["sections"]["deadlines"]["headline"] == "Something here needs action"
     assert model.reviews == 2
 
 

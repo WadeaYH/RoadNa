@@ -34,7 +34,19 @@ public sealed record RatingSpread(IReadOnlyDictionary<int, int> PerStar)
 }
 
 /// <summary>One box of the week: a day and two hours of it, Jordan time.</summary>
-public sealed record TimeSlot(DayOfWeek Day, int FromHour, int Reports);
+public sealed record TimeSlot(DayOfWeek Day, int FromHour, int Reports)
+{
+    /// <summary>"8 to 10 am", "10 am to 12 pm".</summary>
+    public string Hours => HoursFrom(FromHour);
+
+    public static string HoursFrom(int from)
+    {
+        static string Clock(int h) => (h % 12 == 0 ? 12 : h % 12).ToString();
+        static string Half(int h) => h % 24 < 12 ? "am" : "pm";
+        var to = from + ReportTimes.SlotHours;
+        return Half(from) == Half(to) ? $"{Clock(from)} to {Clock(to)} {Half(to)}" : $"{Clock(from)} {Half(from)} to {Clock(to)} {Half(to)}";
+    }
+}
 
 /// <summary>When reports arrive, over the last 30 days: 7 days (Sunday first) with 12 boxes of two hours.</summary>
 public sealed record ReportTimes(IReadOnlyList<TimeSlot> Slots)
@@ -68,9 +80,14 @@ public sealed record CrewToday(
 public sealed record CityTrends(
     WeekChange Received, WeekChange Fixed, WorkCameBack CameBack, RatingSpread Ratings, ReportTimes Times, IReadOnlyList<CrewToday> Crews);
 
+/// <summary>How many jobs a crew handed in on one day.</summary>
+public sealed record CrewDone(string Name, int Done);
+
 public interface ITrendService
 {
     Task<CityTrends> GetAsync();
+    /// <summary>What every crew handed in yesterday (Jordan time), the most first. The daily analysis is written before today's work starts.</summary>
+    Task<IReadOnlyList<CrewDone>> ListCrewsYesterdayAsync();
 }
 
 /// <summary>Works out the trends from rows we already have. It changes nothing.</summary>
@@ -105,6 +122,13 @@ public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : 
             Ratings: new(Enumerable.Range(1, 5).ToDictionary(s => s, s => stars.Count(x => x == s))),
             Times: TimesOf(received),
             Crews: await CrewsAsync(now));
+    }
+
+    public async Task<IReadOnlyList<CrewDone>> ListCrewsYesterdayAsync()
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var done = (await trends.ListCrewDoneAsync(AmmanTime.DayStart(now, daysBack: 1), AmmanTime.DayStart(now))).ToDictionary(d => d.TeamId, d => d.Done);
+        return (await trends.ListCrewsAsync()).Select(c => new CrewDone(c.Name, done.GetValueOrDefault(c.TeamId))).OrderByDescending(c => c.Done).ToList();
     }
 
     private static ReportTimes TimesOf(IEnumerable<DateTime> received)

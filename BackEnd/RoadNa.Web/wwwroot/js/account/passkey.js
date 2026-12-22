@@ -48,5 +48,6 @@
     if (!done.ok) throw new Error("The passkey could not be removed.");
   }
 
-  window.RoadNaPasskey = { supported, register, signIn, remove, friendly };
+  const busy = (work) => (...args) => window.RoadNa.sending(work(...args));     // the pressed button shows it (ui.js)
+  window.RoadNaPasskey = { supported, register: busy(register), signIn: busy(signIn), remove: busy(remove), friendly };
 })();

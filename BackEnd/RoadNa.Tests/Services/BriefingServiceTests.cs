@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using RoadNa.Web.Data.Entities;
@@ -5,6 +6,9 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Ai;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Briefings;
+using RoadNa.Web.Services.Figures;
+using RoadNa.Web.Services.Reports;
+using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Tests.Services;
 
@@ -83,7 +87,7 @@ public class BriefingServiceTests : ServiceTest
         var deadlines = (await Briefings.GetCardAsync(BriefingSections.Deadlines))!;
         var here = Assert.Single(dashboard.Steps);
         var there = Assert.Single(deadlines.Steps);
-        Assert.Equal((there.Title, there.Why, there.When), (here.Title, here.Why, here.When));
+        Assert.Equal((there.Title, there.Benefit, there.Fact, there.When), (here.Title, here.Benefit, here.Fact, here.When));
         Assert.Equal("today", here.When);                       // from the fact's level, not from the model
         Assert.StartsWith("Finish RN-", here.Title);            // from the rules, not from the model
         Assert.Equal("/admin/sla-orders", here.Href);
@@ -105,7 +109,8 @@ public class BriefingServiceTests : ServiceTest
 
         var step = Assert.Single((await Briefings.GetCardAsync(BriefingSections.Deadlines))!.Today);
         Assert.StartsWith("Finish RN-", step.Title);
-        Assert.StartsWith("The job that is late the longest", step.Why);
+        Assert.Equal("", step.Benefit);
+        Assert.StartsWith("The job that is late the longest", step.Fact);
     }
 
     [Fact]
@@ -128,7 +133,7 @@ public class BriefingServiceTests : ServiceTest
     }
 
     [Fact]
-    public async Task A_new_analysis_is_due_after_a_day_and_the_old_one_is_kept()
+    public async Task A_new_analysis_is_due_at_six_in_the_morning_and_the_old_one_is_kept()
     {
         var w = await WorldAsync();
         await AssignedJobAsync(w);
@@ -136,9 +141,9 @@ public class BriefingServiceTests : ServiceTest
         Assert.True(await Briefings.IsDueAsync(w.City.Id));
         await Briefings.WriteAsync(w.City.Id);
 
-        Clock.Advance(TimeSpan.FromHours(23));
+        Clock.Advance(new TimeSpan(18, 59, 0));                 // written at 11:00 am in Jordan, now 5:59 am the next day
         Assert.False(await Briefings.IsDueAsync(w.City.Id));
-        Clock.Advance(TimeSpan.FromHours(1));
+        Clock.Advance(TimeSpan.FromMinutes(1));
         Assert.True(await Briefings.IsDueAsync(w.City.Id));
 
         await Briefings.WriteAsync(w.City.Id);
@@ -155,7 +160,7 @@ public class BriefingServiceTests : ServiceTest
 
         var plain = (await Briefings.GetCardAsync(BriefingSections.Deadlines))!;
         Assert.False(plain.ByModel);
-        Assert.Equal("Something here needs action today", plain.Part!.Headline);
+        Assert.Equal("Something here needs action", plain.Part!.Headline);
         Assert.Single(plain.Today);
 
         Clock.Advance(TimeSpan.FromMinutes(10));
@@ -164,4 +169,211 @@ public class BriefingServiceTests : ServiceTest
         await Briefings.WriteAsync(w.City.Id);
         Assert.True(Assert.Single(Fresh().AiBriefings.Where(b => b.MunicipalityId == w.City.Id)).ByModel);
     }
+
+    // ---- the card follows the day ----
+
+    private async Task<BriefingCard> CardAsync(string section) => (await Briefings.GetCardAsync(section))!;
+
+    /// <summary>A report that waits for the reviewer.</summary>
+    private async Task<(int Id, string Reference)> WaitingReportAsync(World w, decimal lat, string title)
+    {
+        var r = (await Get<IReportService>().CreateAsync(w.Resident.Id, Spot(title, "It is getting worse.", lat, 35.8469m, w.Category.Id))).Value;
+        return (r.Id, r.Reference);
+    }
+
+    [Fact]
+    public async Task A_finished_step_ticks_itself_off_without_the_model()
+    {
+        var w = await WorldAsync();
+        var job = await AssignedJobAsync(w);
+        Clock.Advance(TimeSpan.FromDays(5));
+        Ai.Briefing = Reply(new AiBriefingStep("ignored", "Residents were promised a repair.", "today", ["D2"]));
+        await Briefings.WriteAsync(w.City.Id);
+        var before = await CardAsync(BriefingSections.Deadlines);
+        Assert.Null(Assert.Single(before.Steps).Done);
+        Assert.Equal("The pothole is late", before.Part!.Headline);
+
+        var asked = Ai.LastBriefing;
+        await SubmitJobAsync(w, job.OrderId);
+        var after = await CardAsync(BriefingSections.Deadlines);
+
+        Assert.Same(asked, Ai.LastBriefing);          // the model was not asked again
+        var step = Assert.Single(after.Steps);
+        Assert.Equal("The crew finished it. Now it waits for a check.", step.Done);
+        Assert.Equal(before.Steps[0].Fact, step.Fact);          // "Why?" keeps the saved record
+        Assert.Equal("The step for today is done", after.Part!.Headline);
+        Assert.True(after.AllDone);
+        Assert.Equal(BriefingLevel.Watch, after.Level);         // the job is still past its deadline
+        Assert.EndsWith("The next analysis comes tomorrow at 6:00 am.", after.Part.Analysis);
+        Assert.Equal(step.Done, Assert.Single((await CardAsync(BriefingSections.Operations)).Steps, s => s.Title == step.Title).Done);
+    }
+
+    [Fact]
+    public async Task Another_late_job_does_not_make_an_open_step_look_done()
+    {
+        var w = await WorldAsync();
+        var first = await AssignedJobAsync(w);
+        Clock.Advance(TimeSpan.FromHours(3));
+        await AssignedJobAsync(w, 32.5668m, "Broken kerb by the school");
+        Clock.Advance(TimeSpan.FromDays(5));
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);
+        Assert.Null(Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today).Done);
+
+        await SubmitJobAsync(w, first.OrderId);
+
+        // Now the second job is the one that is late the longest, but the saved step was about the first.
+        Assert.NotNull(Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today).Done);
+    }
+
+    [Fact]
+    public async Task A_job_the_crew_gave_back_is_not_done()
+    {
+        var w = await WorldAsync();
+        var job = await AssignedJobAsync(w);
+        Clock.Advance(TimeSpan.FromDays(5));
+        await Briefings.WriteAsync(w.City.Id);
+        await ChangeAsync(db =>
+        {
+            db.WorkOrders.Single(o => o.Id == job.OrderId).Status = Statuses.WorkOrderStatus.Returned;
+            db.Reports.Single(r => r.Id == job.ReportId).Stage = Statuses.ReportStage.Waiting;
+        });
+
+        Assert.Null(Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today).Done);
+    }
+
+    [Fact]
+    public async Task An_escalated_job_asks_for_the_decision_and_ends_when_the_manager_decides()
+    {
+        var w = await WorldAsync();
+        var job = await AssignedJobAsync(w);
+        Clock.Advance(TimeSpan.FromDays(5));
+        await Briefings.WriteAsync(w.City.Id);
+        Assert.True((await Get<IEscalationService>().RaiseAsync(job.OrderId, w.Supervisor.Id, "The crew has no asphalt left.")).Succeeded);
+        Assert.Equal("It is escalated to the manager.", Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today).Done);
+
+        await Briefings.WriteAsync(w.City.Id);
+        var step = Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today);
+        Assert.StartsWith("Get the manager's decision on RN-", step.Title);
+        Assert.Null(step.Done);
+
+        var raised = Fresh().Escalations.Single(e => e.WorkOrderId == job.OrderId);
+        Assert.True((await Get<IEscalationService>().DecideAsync(raised.Id, w.Manager.Id, Statuses.EscalationDecisionChoice.CallHelp, "Sending two people.")).Succeeded);
+        Assert.Equal("The manager decided.", Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today).Done);
+    }
+
+    [Fact]
+    public async Task The_headline_counts_what_is_done_and_names_the_next_step()
+    {
+        var w = await WorldAsync();
+        var job = await AssignedJobAsync(w);
+        await WaitingReportAsync(w, 32.5768m, "Traffic signal stuck on red");
+        Clock.Advance(TimeSpan.FromDays(8));
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);
+        await SubmitJobAsync(w, job.OrderId);
+
+        var card = await CardAsync(BriefingSections.Operations);
+
+        Assert.Equal((1, 2), (card.Today.Count(s => s.Done is not null), card.Today.Count()));
+        Assert.StartsWith("One step done. Next, get RN-", card.Part!.Headline);
+        Assert.EndsWith("The queue waits for the only crew.", card.Part.Analysis);
+        Assert.Equal(BriefingLevel.Urgent, card.Level);
+    }
+
+    [Fact]
+    public void Only_three_steps_are_for_today_and_none_is_lost()
+    {
+        BriefingAction Step(string id, string when) => new("deadlines", id, id, "", when);
+        var plan = BriefingProgress.Plan([Step("a", "today"), Step("b", "this_week"), Step("c", "today"), Step("d", "today"), Step("e", "today"), Step("f", "today")]);
+
+        Assert.Equal(["a", "c", "d"], plan.Where(a => a.When == "today").Select(a => a.FactId));
+        Assert.Equal(["e", "f", "b"], plan.Where(a => a.When == "this_week").Select(a => a.FactId));
+    }
+
+    [Fact]
+    public async Task Two_figures_that_read_the_same_have_no_arrow()
+    {
+        var w = await WorldAsync();
+        await AssignedJobAsync(w);
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);
+        Clock.Advance(TimeSpan.FromDays(1));
+        await Briefings.WriteAsync(w.City.Id);
+        await using var db = As();
+        var rows = await db.AiBriefings.IgnoreQueryFilters().OrderBy(b => b.GeneratedAt).ToListAsync();
+        var json = System.Text.Json.Nodes.JsonNode.Parse(rows[0].Content)!;
+        var old = json["parts"]!.AsArray().Single(p => (string?)p!["figures"]!["key"] == "deadlines")!["figures"]!["metrics"]!.AsArray();
+        var now = (await CardAsync(BriefingSections.Deadlines)).Numbers;
+        for (var i = 0; i < now.Count; i++) { old[i]!["value"] = now[i].Metric.Value; old[i]!["number"] = 0.4m; }   // the same text, another amount behind it
+        rows[0].Content = json.ToJsonString();
+        await db.SaveChangesAsync();
+
+        var card = await CardAsync(BriefingSections.Deadlines);
+        Assert.Contains(card.Numbers, n => n.Was is not null);
+        Assert.All(card.Numbers, n => Assert.Null(n.Up));
+    }
+
+    [Fact]
+    public async Task Figures_are_compared_only_with_an_ai_analysis_of_an_earlier_day()
+    {
+        var w = await WorldAsync();
+        await AssignedJobAsync(w);
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);
+        Clock.Advance(TimeSpan.FromHours(1));
+        await Briefings.WriteAsync(w.City.Id);                  // twice on one day: nothing to compare with
+        var today = await CardAsync(BriefingSections.Deadlines);
+        Assert.Null(today.ComparedWith);
+        Assert.Equal(3, today.Numbers.Count);
+        Assert.All(today.Numbers, n => Assert.Null(n.Was));
+
+        Clock.Advance(TimeSpan.FromDays(3));
+        await Briefings.WriteAsync(w.City.Id);
+        var later = await CardAsync(BriefingSections.Deadlines);
+
+        Assert.NotNull(later.ComparedWith);
+        var late = later.Numbers[0];
+        Assert.Equal(("1", "0", true, "bad"), (late.Metric.Value, late.Was, late.Up, late.Tone));
+    }
+
+    [Fact]
+    public async Task The_text_uses_the_same_week_as_the_dashboard_and_no_percentage_from_too_few()
+    {
+        var w = await WorldAsync();
+        await AssignedJobAsync(w);
+        await Briefings.WriteAsync(w.City.Id);
+
+        var facts = Ai.LastBriefing!.Sections.Single(s => s.Key == "operations").Facts;
+        var trends = await Get<ITrendService>().GetAsync();
+        var week = facts.Single(f => f.Id == "O4").Text;
+        Assert.StartsWith($"In the last 7 days, today included, {trends.Received.ThisWeek} report", week);
+        Assert.DoesNotContain("%", week);
+        Assert.DoesNotContain(facts, f => f.Id == "O5");        // no ratings
+        Assert.DoesNotContain(Ai.LastBriefing.Sections.SelectMany(s => s.Facts), f => f.Id is "D7" or "P3");
+        Assert.Empty((await CardAsync(BriefingSections.Operations)).Part!.Figures.Bars);
+    }
+
+    [Fact]
+    public async Task The_text_tells_what_each_crew_finished_yesterday()
+    {
+        var w = await WorldAsync();
+        var job = await AssignedJobAsync(w);
+        await SubmitJobAsync(w, job.OrderId);
+        await Briefings.WriteAsync(w.City.Id);
+        string Crews() => Ai.LastBriefing!.Sections.Single(s => s.Key == "operations").Facts.Single(f => f.Id == "O3").Text;
+        Assert.Contains("finished no job yesterday", Crews());  // it was today
+
+        Clock.Advance(TimeSpan.FromDays(1));
+        await Briefings.WriteAsync(w.City.Id);
+        Assert.Equal($"Yesterday the crews finished 1 job: {w.Team.Name} (1).", Crews());
+    }
+
+    [Theory]
+    [InlineData(2, 59, 1)]      // 5:59 am in Jordan
+    [InlineData(2, 57, 3)]
+    [InlineData(3, 0, 5)]       // 6:00 am: just written, the next look is after five minutes
+    [InlineData(12, 0, 5)]
+    public void The_worker_wakes_up_at_six(int hour, int minute, int waits) =>
+        Assert.Equal(TimeSpan.FromMinutes(waits), BriefingWorker.NextLook(new DateTime(2098, 3, 10, hour, minute, 0, DateTimeKind.Utc)));
 }

@@ -17,7 +17,8 @@ const showToast = (message) => {
 };
 
 // POST one action. Returns true when the server accepted it; otherwise shows the server's reason.
-const send = async (action, data = {}) => {
+const send = (action, data = {}) => window.RoadNa.sending(request(action, data));
+const request = async (action, data) => {
   const body = new URLSearchParams({ __RequestVerificationToken: token, ...data });
   try {
     const response = await fetch(`/resident/report-details/${action}/${reportId}`, { method: "POST", body, credentials: "same-origin" });
