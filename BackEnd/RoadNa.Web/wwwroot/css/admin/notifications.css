@@ -1,0 +1,25 @@
+/* Staff notifications: one list a day. The square's colour says what kind of news it is, its icon and title say it in words. */
+.notes { padding: 20px 14px 12px; }
+.notes + .notes { margin-top: 14px; }
+.notes .panel__title { padding: 0 12px 10px; }
+.notes__list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.note { display: flex; align-items: center; gap: 16px; min-height: 78px; padding: 13px 14px; border-radius: 20px; }
+.note.is-unread { background: var(--surface-2); }
+.note__icon { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 17px; background: var(--teal-tint); color: var(--teal-ink); }
+.note__icon--red { background: var(--red-tint); color: var(--red-ink); }
+.note__icon--amber { background: var(--amber-tint); color: var(--amber-ink); }
+.note__icon--violet { background: var(--violet-tint); color: var(--violet-ink); }
+.note__icon--green { background: var(--green-tint); color: var(--green-ink); }
+.note__text { flex: 1; min-width: 0; }
+.note__text strong { display: block; font-size: 16px; line-height: 22px; font-weight: 500; }
+.note.is-unread strong { font-weight: 600; }
+.note__text p { max-width: 80ch; font-size: 14px; line-height: 20px; color: var(--muted); overflow-wrap: anywhere; }
+.note__when { display: flex; align-items: center; gap: 12px; flex: none; font-size: 14px; line-height: 20px; color: var(--muted); }
+.note__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+@media (max-width: 640px) {
+  .notes { padding-inline: 8px; }
+  .note { flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; }
+  .note__icon { width: 44px; height: 44px; border-radius: 15px; }
+  .note__text { flex: 1 0 calc(100% - 58px); }
+  .note__when { margin-inline-start: 58px; }
+}

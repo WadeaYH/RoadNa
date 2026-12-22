@@ -198,11 +198,6 @@
 .feed__time { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; letter-spacing: .3px; color: var(--muted); }
 .minimap { position: relative; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface-3); }
 .minimap svg { display: block; width: 100%; height: auto; }
-.minimap__pin { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--popover); border-radius: 50%; color: #fff; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgb(8 40 42 / 25%); }
-.minimap__pin--amber { background: var(--amber); }
-.minimap__pin--teal { background: var(--teal); }
-.minimap__pin--green { background: #059669; }
-.minimap__pin--slate { background: #64748b; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
@@ -343,13 +338,6 @@
 @keyframes muni-fade { from { opacity: 0; } }
 @keyframes muni-sign { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 @keyframes muni-road { to { transform: translateX(-24px); } }
-
-/* Staff notifications page (/admin/notifications) */
-.note-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.note-list__item { display: grid; gap: 2px; padding: 12px 16px; border-top: 1px solid var(--line); }
-.note-list__item:first-child { border-top: 0; }
-.note-list__item small { color: var(--muted); }
-.note-list__item.is-unread { background: var(--teal-50, var(--surface-2)); box-shadow: inset 3px 0 0 var(--teal-deep, #00626a); }
 
 /* Glass cards are see-through, so a table cannot hide its scroll shadow behind them. */
 :root[data-theme="glass"] .table-wrap--scroll { background: none; }

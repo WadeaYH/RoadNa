@@ -8,7 +8,7 @@ const canAct = main.dataset.canAct === "true";
 const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 const $ = (id) => document.getElementById(id);
 
-const buttons = [...document.querySelectorAll(".review-item")];
+const buttons = [...document.querySelectorAll(".job")];
 const boxes = [...document.querySelectorAll("[data-check]")];
 let tab = "checking";
 let current = null;
@@ -43,7 +43,14 @@ const finish = (reply) => {
   window.location.reload();
 };
 
-const part = (id, name) => document.querySelector(`.case-data[data-for="${id}"] [data-part="${name}"]`);
+const data = (id) => document.querySelector(`.case-data[data-for="${id}"]`);
+const part = (id, name) => data(id).querySelector(`[data-part="${name}"]`);
+
+const EMPTY = {
+  checking: ["Nothing to check", "A job comes here when its crew sends the after photos."],
+  sent_back: ["No rework", "Jobs you send back wait here until the crew finishes them."],
+  approved: ["No approved jobs yet", "Jobs you approve are listed here."],
+};
 
 function renderList() {
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
@@ -51,50 +58,102 @@ function renderList() {
   buttons.forEach((b) => { b.closest("li").hidden = b.dataset.status !== tab; });
   if (!inTab.includes(current)) current = inTab[0] || null;
   buttons.forEach((b) => b.setAttribute("aria-current", String(b === current)));
-  const none = $("items-empty");
-  none.hidden = inTab.length > 0;
-  none.textContent = { checking: "No work is waiting for a check.", sent_back: "No job is out for rework.", approved: "No approved jobs yet." }[tab];
+  $("items").hidden = inTab.length === 0;
+  $("items-empty").hidden = inTab.length > 0;
+  [$("empty-title").textContent, $("empty-text").textContent] = EMPTY[tab];
 }
 
-// The slider puts the newest before photo and the newest after photo on one frame. It shows only when both exist;
-// the full photo lists (who took each one, and when) stay below it.
-const slideFrame = $("d-slide-frame");
-const slideRange = $("d-slide-range");
-slideRange.addEventListener("input", () => slideFrame.style.setProperty("--pos", `${slideRange.value}%`));
-function showSlide(id) {
-  const before = [...part(id, "before").querySelectorAll("img")].pop();
-  const after = [...part(id, "after").querySelectorAll("img")].pop();
-  $("d-slide").hidden = !(before && after);
-  if (!before || !after) return;
-  $("d-slide-before").src = before.getAttribute("src");
-  $("d-slide-before").alt = before.alt;
-  $("d-slide-after").src = after.getAttribute("src");
-  $("d-slide-after").alt = after.alt;
-  slideRange.value = "50";
-  slideFrame.style.setProperty("--pos", "50%");
+// ----- Photos: a before and an after on one frame, with a line to drag -----
+const REST = 58;
+const frame = $("d-slide-frame");
+const range = $("d-slide-range");
+const setLine = (percent) => {
+  frame.classList.remove("is-wiping");
+  frame.style.setProperty("--pos", `${percent}%`);
+  range.value = String(percent);
+  range.setAttribute("aria-valuetext", `${Math.round(percent)} percent before`);
+};
+range.addEventListener("input", () => setLine(Number(range.value)));
+frame.addEventListener("animationend", (event) => { if (event.target === frame) setLine(REST); });
+
+// The wipe plays once for each job, the first time its photos can be seen. Both photos must be loaded first.
+const wiped = new Set();
+let onScreen = false;
+const wipe = async () => {
+  const id = current?.dataset.id;
+  if (!id || !onScreen || wiped.has(id) || $("d-slide").classList.contains("is-single") || $("d-slide").hidden) return;
+  wiped.add(id);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  await Promise.allSettled([$("d-slide-before").decode(), $("d-slide-after").decode()]);
+  if (current?.dataset.id === id) frame.classList.add("is-wiping");
+};
+new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; wipe(); }, { threshold: 0.4 }).observe(frame);
+
+const tag = (el, word, at) => { el.hidden = !at; el.textContent = at ? `${word}, ${at}` : ""; };
+function showPair(pair) {
+  const p = pair.dataset;
+  const both = Boolean(p.before && p.after);
+  $("d-slide").classList.toggle("is-single", !both);
+  const set = (img, url, alt) => { img.hidden = !url; if (url) { img.src = url; img.alt = alt; } };
+  set($("d-slide-before"), p.before, "Before the repair");
+  set($("d-slide-after"), p.after, "After the repair");
+  setLine(both ? REST : p.after ? 0 : 100);
+  tag($("tag-before"), "Before", p.beforeAt);
+  tag($("tag-after"), "After", p.afterAt);
+  const same = p.beforeBy === p.afterBy || !p.beforeBy || !p.afterBy;
+  $("d-by").textContent = same ? `Taken by ${p.beforeBy || p.afterBy}.` : `Before taken by ${p.beforeBy}, after by ${p.afterBy}.`;
+  if (!both) $("d-by").textContent += p.after ? " There is no before photo." : " There is no after photo.";
 }
+
+function showPhotos(id) {
+  const pairs = [...data(id).querySelectorAll("[data-pair]")];
+  $("d-slide").hidden = pairs.length === 0;
+  $("d-nophotos").hidden = pairs.length > 0;
+  $("d-pairs").hidden = pairs.length < 2;
+  if (!pairs.length) return;
+  const newest = pairs.at(-1);
+  const thumbs = pairs.map((pair, i) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "pair" });
+    const pics = Object.assign(document.createElement("span"), { className: "pair__pics" });
+    [pair.dataset.before, pair.dataset.after].filter(Boolean).forEach((src) => pics.append(Object.assign(document.createElement("img"), { src, alt: "" })));
+    button.append(pics, Object.assign(document.createElement("span"), { className: "pair__name", textContent: `Photo ${i + 1}` }));
+    button.setAttribute("aria-pressed", String(pair === newest));
+    button.addEventListener("click", () => { thumbs.forEach((t) => t.setAttribute("aria-pressed", String(t === button))); showPair(pair); });
+    return button;
+  });
+  $("d-pairs").replaceChildren(...thumbs);
+  showPair(newest);
+}
+
+const copy = (target, source) => target.replaceChildren(...[...source.childNodes].map((n) => n.cloneNode(true)));
+const line = (text) => Object.assign(document.createElement("li"), { className: "is-none", textContent: text });
 
 function renderDetail() {
   $("detail").hidden = !current;
+  $("evidence").hidden = !current;
   if (!current) return;
   const d = current.dataset;
-  $("d-ids").textContent = `${d.code} · Report ${d.ref}`;
+  $("d-code").textContent = d.code;
+  $("d-ref").textContent = `Report ${d.ref}`;
   $("d-title").textContent = d.title;
-  $("d-meta").textContent = `${d.place} · ${d.team}, ${d.prio} priority`;
+  $("d-place").textContent = d.place;
+  $("d-team").textContent = d.team;
+  $("d-prio").textContent = `${d.prioLabel} priority`;
+  $("d-prio").className = `urgency urgency--${d.prio}`;
   $("d-status").textContent = d.statusLabel;
   $("d-status").className = `chip chip--${d.tone}`;
-  $("d-before").innerHTML = part(d.id, "before").innerHTML;
-  $("d-after").innerHTML = part(d.id, "after").innerHTML;
-  $("d-notes").innerHTML = part(d.id, "notes").innerHTML;
-  showSlide(d.id);
+  copy($("d-notes"), part(d.id, "notes"));
+  if (!$("d-notes").children.length) $("d-notes").append(line("The crew wrote no notes."));
+  copy($("d-steps"), part(d.id, "steps"));
+  showPhotos(d.id);
+  wipe();
   window.RoadNa.reportHelp($("d-help"), d.report);
   $("d-reopened").hidden = !d.reopened;
-  $("d-reopened").textContent = d.reopened ? `${d.reopened}. Check the repair again and send the team back if needed.` : "";
+  $("d-reopened").textContent = d.reopened ? `${d.reopened}. Check the repair again.` : "";
 
   const waiting = d.status === "checking";
   $("d-decide").hidden = !waiting;
-  $("sendback-form").hidden = true;
-  $("ai-box").hidden = true;
+  showBack(null);
   // Rework limit: a second send-back also escalates the job to the manager
   const reworks = Number(d.sendbacks);
   $("rework-note").hidden = !waiting || !reworks;
@@ -103,45 +162,52 @@ function renderDetail() {
   updateApprove();
 
   $("d-sentback").hidden = d.status !== "sent_back";
-  $("d-sentback").innerHTML = d.status === "sent_back" ? part(d.id, "sentback").innerHTML : "";
+  if (d.status === "sent_back") copy($("d-sentback"), part(d.id, "sentback"));
   $("d-result").hidden = d.status !== "approved";
-  $("d-result").className = "review-result";
   $("d-result").textContent = d.result || "";
 }
 
+// Which part of "Send back" is open: the reason, the suggestion, or none.
+function showBack(open) {
+  $("sendback-form").hidden = open !== "reason";
+  $("ai-box").hidden = open !== "note";
+  $("sendback-btn").setAttribute("aria-expanded", String(open !== null));
+}
+
 function updateApprove() {
-  const missing = boxes.filter((box) => !box.checked).length;
-  $("approve-btn").setAttribute("aria-disabled", String(missing > 0));
-  $("approve-why").textContent = missing ? `Approve opens when all ${boxes.length} checks are ticked (${missing} left).` : "";
+  const ready = boxes.every((box) => box.checked);
+  $("approve-btn").setAttribute("aria-disabled", String(!ready));
+  $("approve-btn").textContent = ready ? "Approve and close" : "Tick all three to approve";
 }
 
 const render = () => { renderList(); renderDetail(); };
 
 document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { tab = button.dataset.tab; current = null; render(); }));
 $("items").addEventListener("click", (event) => {
-  const item = event.target.closest(".review-item");
+  const item = event.target.closest(".job");
   if (!item) return;
   current = item;
   render();
-  $("d-title").focus?.();
+  // On a phone the photos are below the list, so go to them.
+  if ($("evidence").offsetTop > document.querySelector(".jobs").offsetTop) $("evidence").scrollIntoView({ block: "start" });
 });
 boxes.forEach((box) => box.addEventListener("change", updateApprove));
 
 // Step 12: approve -> report closed and archived.
 $("approve-btn").addEventListener("click", async () => {
   if (!canAct || !current) return;
-  if ($("approve-btn").getAttribute("aria-disabled") === "true") { toast($("approve-why").textContent); return; }
+  if ($("approve-btn").getAttribute("aria-disabled") === "true") { toast("Tick all three checks first."); return; }
   const reply = await post("approve", {});
   if (reply) finish(reply);
 });
 
 // Step 13: send back -> a suggestion the supervisor can edit -> rework.
 $("sendback-btn").addEventListener("click", () => {
-  $("sendback-form").hidden = false;
-  $("ai-box").hidden = true;
-  $("sb-reason").focus();
+  const open = $("sendback-btn").getAttribute("aria-expanded") !== "true";
+  showBack(open ? "reason" : null);
+  if (open) $("sb-reason").focus();
 });
-$("sendback-cancel").addEventListener("click", () => { $("sendback-form").hidden = true; });
+$("sendback-cancel").addEventListener("click", () => { showBack(null); $("sendback-btn").focus(); });
 $("sendback-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!canAct || !current) return;
@@ -151,14 +217,13 @@ $("sendback-form").addEventListener("submit", async (event) => {
   if (!reply) return;
   suggestion = { reason, ...reply };
   $("ai-risk").textContent = reply.risk;
-  $("ai-priority").textContent = reply.priority;
+  $("ai-priority").textContent = reply.priority.charAt(0).toUpperCase() + reply.priority.slice(1);
   $("ai-work").textContent = reply.work;
   $("ai-note").value = reply.note;
-  $("sendback-form").hidden = true;
-  $("ai-box").hidden = false;
+  showBack("note");
   $("ai-note").focus();
 });
-$("ai-cancel").addEventListener("click", () => { $("ai-box").hidden = true; $("sendback-form").hidden = false; });
+$("ai-cancel").addEventListener("click", () => { showBack("reason"); $("sb-reason").focus(); });
 $("sendback-confirm").addEventListener("click", async () => {
   if (!canAct || !current || !suggestion) return;
   const reply = await post("send-back", { reason: suggestion.reason, note: $("ai-note").value.trim() });
@@ -168,6 +233,7 @@ $("sendback-confirm").addEventListener("click", async () => {
 // View only: everyone but the crew's supervisor can look, not decide.
 if (!canAct) {
   ["approve-btn", "sendback-btn", "sendback-confirm"].forEach((id) => { $(id).disabled = true; $(id).title = "View only for your role"; });
+  boxes.forEach((box) => { box.disabled = true; });
 }
 
 render();

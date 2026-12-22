@@ -749,7 +749,26 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
   - Phase 8: the crew's step bar fills to the new step.
   - Phase 9: the status road fills to the new step, and the Send and Fixed icons draw themselves.
   - Phases 5 to 10: take out the old endless effects listed in `pages/Motion.html` of the design pack: the cartoon street loop on log in and register, bobbing pins on the home cards, floating icons in "how it works", breathing dots and pulsing rings on badges and live pills, the shine on the log in button, the form shake on log in and register, and every card sliding up on log in, home and dashboard. To find them: search `infinite` in `wwwroot/css`.
-- **Still open for phase 5:** the SLA targets fields on Deadlines are squeezed at 1440 px. For phase 7: `Accounts/Index.cshtml` still says "Heatmap".
+- **For phase 7:** `Accounts/Index.cshtml` still says "Heatmap".
 - **Pictures and recordings:** `../RoadNa-after/phase-4-ai` (outside the repo).
 - **Tools/patterns:** one source for each number, rules instead of a second AI call, view component, IntersectionObserver, progressive enhancement. Not added: Docker, RabbitMQ (could run one analysis per city), Nginx, CI/CD (could run the tests on every push).
 - **Next:** phase 5 (review, check work, deadlines, team tasks, archive, notifications, staff profile), after the owner's OK.
+
+### Session 2026-12-22 - new design, phase 5 (review, check work, deadlines, team tasks, archive, notifications, staff profile)
+- **Two fixes first:** for the manager the AI step says "Decide on RN-..." and links to "Your decisions" (`/admin/dashboard#escalated`); the supervisor keeps the old words. Report and job numbers never break over two lines: `js/ui.js` wraps them in `<rn-number>`, also in text a script writes later.
+- **Review and assign:** three columns (reports, the open report with photo and map, who can fix it). Each urgency shows the city's own promise in hours or days. Merge, turn down with a reason, change the kind of work, waiting list, emergency and volunteers all stay.
+- **Check work:** the before and after photos wipe once per job when they come into view (1.1 seconds, `@property --pos`), then the line can be dragged or moved with the arrow keys. "How this job went" lists given, sent, sent back and approved (`CheckItem.Steps`, read only).
+- **Deadlines:** time bars (full at 12 hours) instead of the table, All / Close / Late, "More time" and "Escalate" windows, and new target fields that are no longer squeezed. "More time" used the server action that already existed for City mode. The supervisor no longer sees the wrong "View only" bar here.
+- **Team tasks:** staff get their own view (`Areas/Team/Views/Tasks/_StaffTasks.cshtml`); the crew view is unchanged.
+- **Archive:** cards with the after photo (or a small map), and a window with photos, facts and history.
+- **Notifications and staff profile:** new look. `Views/Shared/_PasswordForm.cshtml` is shared with the crew profile.
+- **Helpers:** `Infrastructure/DurationText.cs` (a length of time in words), `Infrastructure/CategoryLook.cs` (icon of a kind of problem), shared pieces in `css/staff.css` (`.figs`, `.sq`, `.urgency`, `.notice`, `.look-only`). A page with its own `.look-only` note does not get the yellow bar of `access.js`.
+- **No migration and no new table.** New reads only: photos and crew in the archive, steps of a job, crews of a supervisor.
+- **Old effects and colours:** no endless effect is left on these seven pages except the road line on the AI card, which runs only under the pointer or focus. `#059669`, `#64748b` and `#1f2933` are gone from `map.css` and `app.css`.
+- **Left out, because the code has no data or no action for it:** photos of people (initials instead), a "No crew" filter and a six-month chart on Deadlines (the last 30 days stay), "What the AI sees" on Check work, "Export to Excel" on Archive, "How we tell you" on Notifications. A staff "add a report" button does not exist today, so there was nothing to keep.
+- **Checked:** every action pressed on a filled test copy (assign, merge, turn down, approve, send back, more time, escalate, targets, mark as read, save profile), except emergency, waiting list, withdraw and password change, which were not submitted. Reviewer, supervisor, manager, super admin and crew leader; dark at 1440 and 390, dark at 768, light and glass at 1440: no contrast failure, no sideways scroll, no script error. Numbers measured on 18 role and page pairs at 360 px. Tests: 298 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **Not checked:** Firefox (not installed), Safari, a real phone, a real screen reader.
+- **For phase 7:** `Accounts/Index.cshtml` still says "Heatmap".
+- **Pictures and recording:** `../RoadNa-before/phase-5` and `../RoadNa-after/phase-5` (outside the repo).
+- **Tools/patterns:** partial views, small helper classes, server-made bars, IntersectionObserver, container queries. Not added: Docker, RabbitMQ, Nginx, CI/CD (could run the tests and these page checks on every push).
+- **Next:** phase 6 (maps; a new report's pin lands once), after the owner's OK.

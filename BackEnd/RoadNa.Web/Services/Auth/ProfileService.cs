@@ -18,7 +18,7 @@ public sealed record ProfileView(string FullName, string Email, string Phone, in
 
 /// <summary>What a staff or crew member's own profile shows: who they are, where they work, and how they sign in.
 /// <see cref="JobTitle"/> is their main job (their trade), set by the super admin on the accounts screen.</summary>
-public sealed record StaffProfileView(string FullName, string Email, string Phone, string Role, string RoleLabel, string? JobTitle, string Line, int Passkeys)
+public sealed record StaffProfileView(string FullName, string Email, string Phone, string Role, string RoleLabel, string? JobTitle, string Line, int Passkeys, IReadOnlyList<string> Crews)
 {
     public string Initials => CrewText.Initials(FullName);
 }
@@ -71,9 +71,11 @@ public sealed class ProfileService(
         var city = cityId is int c ? (await municipalities.FindAsync(c))?.Name : null;
         // "Irbid, Roads Crew 4, Roads Department": the city, the crew and the department, whichever the person has.
         var line = string.Join(", ", new[] { city ?? (user.Role == Statuses.AppUserRole.Admin ? "All cities" : null), team?.Name, department?.Name }.Where(p => !string.IsNullOrEmpty(p)));
+        // The crews a supervisor looks after.
+        var crews = (await teams.ListAsync(t => t.SupervisorId == userId)).Select(t => t.Name).Order().ToList();
         var passkeys = (await userManager.GetPasskeysAsync(user)).Count;
         var role = team?.LeaderId == userId ? Statuses.AppUserRole.TeamLeader : user.Role;
-        return new StaffProfileView(user.FullName, user.Email ?? "", user.PhoneNumber ?? "", role, CrewText.Role(role), CrewText.JobTitle(staff?.JobTitle), line, passkeys);
+        return new StaffProfileView(user.FullName, user.Email ?? "", user.PhoneNumber ?? "", role, CrewText.Role(role), CrewText.JobTitle(staff?.JobTitle), line, passkeys, crews);
     }
 
     public async Task<Result> UpdateStaffDetailsAsync(int userId, string fullName, string? phone)

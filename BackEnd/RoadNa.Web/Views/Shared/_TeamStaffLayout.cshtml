@@ -30,7 +30,7 @@
 <div class="app-shell app-shell--admin">
   @await Html.PartialAsync("Sidebars/_AdminSidebar")
   <div class="app-main">
-    @if (!shell.CanAct)
+    @if (!shell.CanAct && ViewData["OwnLookNote"] is null)
     {
         <div class="viewonly-bar" role="status">@Ui.Icon("i-lock", 18)<p class="viewonly-bar__text"><strong>View only.</strong> You are looking at the crew screens as @shell.Name (@shell.RoleLabel.ToLowerInvariant()). Crew actions are turned off.</p><a href="@home">Back to your work</a></div>
     }

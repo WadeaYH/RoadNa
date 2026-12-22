@@ -4,10 +4,17 @@
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Deadlines | RoadNa JO Admin";
-    ViewData["Description"] = "Track service deadlines, work orders and escalations against SLA targets.";
+    ViewData["Description"] = "How much time is left for every open job, more time or an escalation when it needs one, and how fast each kind of problem must be fixed.";
     ViewData["BodyClass"] = "page-sla";
     ViewData["Active"] = "/admin/sla-orders";
     var total = Model.Lines.Count;
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    (string Value, string Label)[] reasons =
+    [
+        (Statuses.DeadlineExtensionReason.Materials, "Waiting for materials"), (Statuses.DeadlineExtensionReason.Weather, "Weather on site"),
+        (Statuses.DeadlineExtensionReason.Emergency, "Crew moved to an emergency"), (Statuses.DeadlineExtensionReason.Access, "Road access blocked"),
+        (Statuses.DeadlineExtensionReason.Other, "Another reason"),
+    ];
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
@@ -19,120 +26,139 @@
 }
 
 <main class="app-content app-content--wide" id="main">
-        @Html.AntiForgeryToken()
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Deadlines</h1>
-            <p>Every work order carries a deadline set by its priority. Watch what is at risk and escalate before a target is missed.</p>
-          </div>
-        </header>
-        <p class="esc-done" id="esc-done" role="status" hidden><span id="esc-done-text"></span> <a id="esc-done-link" href="/admin/dashboard">See it on the dashboard</a></p>
+  @Html.AntiForgeryToken()
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Deadlines</h1>
+      <p>Every job has a time to be fixed. This is how much is left.</p>
+    </div>
+    <ul class="figs" aria-label="Open jobs now">
+      <li class="fig">On track <strong>@Model.Count("ok")</strong></li>
+      <li class="fig">Close <strong>@Model.Count("risk")</strong></li>
+      <li class="fig">Late <strong>@Model.Count("breach")</strong></li>
+      <li class="fig">On time, last 30 days <strong>@(Model.OnTimePercent is null ? "No data yet" : $"{Model.OnTimePercent.Value.ToString("0.#", culture)}%")</strong></li>
+    </ul>
+  </header>
+  <p class="notice notice--green" id="esc-done" role="status" hidden>@Ui.Icon("i-check-circle", 18)<span id="esc-done-text"></span> <a id="esc-done-link" href="/admin/dashboard">See it on the dashboard</a></p>
 
-        @await Component.InvokeAsync("AiBriefing", new { section = "deadlines" })
+  @await Component.InvokeAsync("AiBriefing", new { section = "deadlines" })
 
-        <section class="panel sla-summary" aria-labelledby="sum-title" data-reveal>
-          <div class="sla-summary__head">
-            <div><h2 class="panel__title" id="sum-title">Service-level health</h2><p class="panel__sub">@total open work orders now</p></div>
-            <p class="sla-summary__score"><strong class="num">@(Model.OnTimePercent is null ? "-" : $"{Model.OnTimePercent:0.#}%")</strong><span>approved on time in the last 30 days</span></p>
-          </div>
-          <div class="stackbar" role="img" aria-label="@Model.Count("ok") on track, @Model.Count("risk") at risk, @Model.Count("breach") breached">
-            <span class="stackbar__seg stackbar__seg--ok" data-flex="@Model.Count("ok")"></span><span class="stackbar__seg stackbar__seg--risk" data-flex="@Model.Count("risk")"></span><span class="stackbar__seg stackbar__seg--breach" data-flex="@Model.Count("breach")"></span>
-          </div>
-          <ul class="sla-legend">
-            <li><span class="dot dot--ok"></span><strong class="num">@Model.Count("ok")</strong>On track</li>
-            <li><span class="dot dot--risk"></span><strong class="num">@Model.Count("risk")</strong>At risk (under 20% of time left)</li>
-            <li><span class="dot dot--breach"></span><strong class="num">@Model.Count("breach")</strong>Breached</li>
-          </ul>
-        </section>
-
-        @* The orders table takes the full width; the targets and the escalation path sit below it. *@
-        <div class="stack sla-cols">
-          <section class="panel" aria-labelledby="orders-title">
-            <header class="panel__head">
-              <h2 class="panel__title" id="orders-title">Work orders</h2>
-              <label class="search-field orders__search"><span class="sr-only">Search work orders</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" placeholder="Search work orders" autocomplete="off"></label>
-            </header>
-            <div class="toolbar">
-              <div class="tabs" role="group" aria-label="Filter work orders by service level">
-                <button class="tab is-active" type="button" aria-pressed="true" data-filter="all">All <span class="tab__count">@total</span></button>
-                <button class="tab" type="button" aria-pressed="false" data-filter="risk">At risk <span class="tab__count">@Model.Count("risk")</span></button>
-                <button class="tab" type="button" aria-pressed="false" data-filter="breach">Breached <span class="tab__count">@Model.Count("breach")</span></button>
-              </div>
+  <section class="panel dues" aria-labelledby="orders-title">
+    <header class="dues__head">
+      <h2 class="panel__title" id="orders-title">Time left for each job</h2>
+      <div class="segmented" role="group" aria-label="Show jobs">
+        <button type="button" aria-pressed="true" data-filter="all">All</button>
+        <button type="button" aria-pressed="false" data-filter="risk">Close</button>
+        <button type="button" aria-pressed="false" data-filter="breach">Late</button>
+      </div>
+      <label class="search-field dues__search"><span class="sr-only">Search the jobs</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" placeholder="Job, number or crew" autocomplete="off"></label>
+    </header>
+    <div id="orders-wrap" @(total == 0 ? "hidden" : null)>
+      <ul class="dues__list" id="orders" role="list">
+        @foreach (var l in Model.Lines)
+        {
+          var o = l.Order;
+          var wide = l.Bar > 70;
+          <li class="due-row due-row--@l.Level" data-sla="@l.Level" data-order="@o.WorkOrderId" data-title="@o.Title" data-code="@o.Code" data-due="@(DateTime.SpecifyKind(o.DueAt, DateTimeKind.Utc).ToString("O"))">
+            <div class="due-row__job">
+              <span class="sq">@Ui.Icon(CategoryLook.Icon(o.Category), 20)</span>
+              <div><strong>@o.Title</strong><span>@o.Code, @o.Reference</span><span class="due-row__tags"><span class="urgency urgency--@l.Priority">@l.PriorityLabel</span><span>@l.StatusLabel</span></span></div>
             </div>
-            <div class="table-wrap table-wrap--scroll" tabindex="0" role="region" aria-label="Work orders, scrolls sideways on small screens" id="orders-wrap" @(total == 0 ? "hidden" : null)>
-              <table class="table orders" id="orders">
-                <colgroup><col class="orders__c-order"><col class="orders__c-priority"><col class="orders__c-unit"><col class="orders__c-due"><col class="orders__c-left"><col class="orders__c-status"><col class="orders__c-action"></colgroup>
-                <thead><tr><th scope="col">Work order</th><th scope="col">Priority</th><th scope="col">Unit</th><th scope="col">Deadline</th><th scope="col">Time left</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
-                <tbody>
-                  @foreach (var l in Model.Lines)
-                  {
-                    <tr data-sla="@l.Level" data-order="@l.Order.WorkOrderId">
-                      <td><strong>@l.Order.Title</strong><span class="mono"><bdi>@l.Order.Code</bdi> · <bdi>@l.Order.Reference</bdi></span></td>
-                      <td data-label="Priority"><span class="priority priority--@l.Priority">@l.PriorityLabel</span></td>
-                      <td data-label="Unit"><span>@l.Order.Team</span></td>
-                      <td data-label="Deadline"><span>@l.Deadline</span></td>
-                      <td data-label="Time left"><span><span class="@l.BadgeClass">@l.TimeText</span><span class="@l.BarClass"><span data-sx="@l.Used.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"></span></span></span></td>
-                      <td data-label="Status"><span class="chip @l.StatusChip">@l.StatusLabel</span></td>
-                      <td class="cell-action">
-                        @if (Model.CanEscalate) { <button class="btn @(l.Level == "breach" ? "btn--danger" : "btn--outline") btn--sm" type="button" data-escalate>Escalate</button> }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+            <div class="due-row__time">
+              <div class="due-row__track"><span class="due-row__bar" data-flex="0 0 @l.Bar.ToString("0.#", culture)%">@if (wide) {<b>@l.LeftText</b>}</span>@if (!wide) {<b>@l.LeftText</b>}</div>
+              <span class="due-row__when">Due @(l.Deadline.StartsWith("To", StringComparison.Ordinal) || l.Deadline.StartsWith("Ye", StringComparison.Ordinal) ? char.ToLowerInvariant(l.Deadline[0]) + l.Deadline[1..] : l.Deadline)</span>
             </div>
-            @* The health card, the tabs and this table count the same list: every open work order of the city. *@
-            <p class="orders__foot" id="orders-foot" role="status" data-total="@total">Showing all @total open work order@(total == 1 ? "" : "s"). The health counts above use the same list.</p>
-            <div class="empty" id="orders-empty" @(total == 0 ? null : "hidden")>
-              <span class="empty__art">@Ui.Icon("i-done", 30)</span>
-              <h2>No work orders here</h2>
-              <p>@(total == 0 ? "No work order is open right now." : "Nothing matches this view. Switch back to all work orders to see the full list.")</p>
+            <span class="due-row__crew">@o.Team</span>
+            <div class="due-row__acts">
+              <button class="btn btn--outline btn--sm" type="button" data-more aria-label="More time for @o.Title">More time</button>
+              @if (Model.CanEscalate) { <button class="btn btn--danger btn--sm" type="button" data-escalate aria-label="Escalate @o.Title">Escalate</button> }
             </div>
-          </section>
+          </li>
+        }
+      </ul>
+      <div class="dues__axis" aria-hidden="true"><span></span><p><i>Now</i><i>3 h</i><i>6 h</i><i>9 h</i><i>12 h +</i></p></div>
+      <p class="dues__foot" id="orders-foot" role="status"></p>
+    </div>
+    <div class="empty" id="orders-empty" @(total == 0 ? null : "hidden")>
+      <span class="empty__art">@Ui.Icon("i-done", 30)</span>
+      <h3>@(total == 0 ? "No open jobs" : "Nothing matches")</h3>
+      <p>@(total == 0 ? "A job appears here when a report is given to a crew." : "Show all jobs, or try another word.")</p>
+    </div>
+  </section>
 
-          <div class="sla-below">
-            <section class="panel" aria-labelledby="targets-title">
-              <header class="panel__head">
-                <div><h2 class="panel__title" id="targets-title">SLA targets</h2><p class="panel__sub">Hours to respond and to fix, by priority</p></div>
+  <div class="sla-below">
+    <section class="panel promise" aria-labelledby="targets-title">
+      <h2 class="panel__title" id="targets-title">What we promise</h2>
+      <p class="promise__sub">The time a crew gets, by how urgent it is. New jobs use the new time.</p>
+      @if (Model.Targets.Count == 0) { <p class="promise__none">This city has no times yet. A job gets 72 hours until it has.</p> }
+      else
+      {
+        <form id="targets-form" novalidate>
+          <ul class="promise__list" role="list">
+            @foreach (var t in Model.Targets)
+            {
+              var name = CrewText.Priority(t.Priority);
+              <li class="target" data-priority="@t.Priority">
+                <span class="urgency urgency--@t.Priority">@name</span>
                 @if (Model.CanEditTargets)
                 {
-                  <button class="btn btn--outline btn--sm" type="button" id="edit-targets">@Ui.Icon("i-edit", 14)<span>Edit</span></button>
+                  foreach (var (field, word, value) in new[] { ("respond", "Answer in", t.RespondHours), ("fix", "Fix in", t.FixHours) })
+                  {
+                    var id = $"t-{t.Priority}-{field}";
+                    <div class="target__set"><label for="@id">@word<span class="sr-only"> (@name, hours)</span></label>
+                      <span class="stepper"><button type="button" data-step="-1" aria-label="@name, @word.ToLowerInvariant(): less">@Ui.Icon("i-remove", 18)</button><input id="@id" name="@field" type="number" inputmode="numeric" min="1" max="2160" value="@value" required><span aria-hidden="true">h</span><button type="button" data-step="1" aria-label="@name, @word.ToLowerInvariant(): more">@Ui.Icon("i-add", 18)</button></span></div>
+                  }
                 }
-              </header>
-              <form class="targets" id="targets-form" data-server>
-                @foreach (var t in Model.Targets)
+                else
                 {
-                  <div class="target" data-priority="@t.Priority"><span class="priority priority--@t.Priority">@(char.ToUpperInvariant(t.Priority[0]) + t.Priority[1..])</span>
-                    <label class="target__field"><span class="sr-only">@t.Priority respond target in hours</span><input class="input" type="number" min="1" name="respond" value="@t.RespondHours" readonly><span>h to respond</span></label>
-                    <label class="target__field"><span class="sr-only">@t.Priority fix target in hours</span><input class="input" type="number" min="1" name="fix" value="@t.FixHours" readonly><span>h to fix</span></label></div>
+                  <span class="target__read">Answer in @DurationText.Hours(t.RespondHours)</span><strong class="target__read">Fix in @DurationText.Hours(t.FixHours)</strong>
                 }
-                @if (Model.Targets.Count == 0) { <p class="targets__hint">This city has no SLA targets yet. A fix is expected within 72 hours until it has.</p> }
-                <p class="targets__hint">An order's deadline is set from the fix time of its priority when it is assigned.</p>
-              </form>
-            </section>
+                <p class="target__error" role="alert" hidden></p>
+              </li>
+            }
+          </ul>
+          @if (Model.CanEditTargets) { <div class="promise__save" id="targets-save" hidden><button class="btn btn--primary" type="submit">Save the new times</button><button class="btn btn--ghost" type="reset">Cancel</button></div> }
+        </form>
+      }
+    </section>
 
-            <section class="panel" aria-labelledby="esc-title">
-              <header class="panel__head"><h2 class="panel__title" id="esc-title">Escalation path</h2></header>
-              <ol class="timeline panel__body" aria-label="Escalation levels">
-                <li class="timeline__item is-done"><span class="timeline__dot">1</span><div><p class="timeline__title">Team supervisor</p><p class="timeline__meta">Sees the order turn amber when under 20% of the time is left and can move the team's work around</p></div></li>
-                <li class="timeline__item is-current"><span class="timeline__dot">2</span><div><p class="timeline__title">Manager</p><p class="timeline__meta">Gets it when a supervisor presses Escalate. Decides: move a crew, extend the deadline or call in help</p></div></li>
-              </ol>
-            </section>
-          </div>
-        </div>
-      </main>
+    <section class="panel path" aria-labelledby="esc-title">
+      <h2 class="panel__title" id="esc-title">When a job runs late</h2>
+      <ol class="path__list" role="list">
+        <li>@Ui.Icon("i-groups", 22)<div><strong>The supervisor sees it first</strong><p>A job turns amber when less than 20% of its time is left. The supervisor can give it more time or escalate it.</p></div></li>
+        <li>@Ui.Icon("i-gavel", 22)<div><strong>The manager decides</strong><p>An escalated job goes to the manager, who can move a crew, move the deadline or call in help.</p></div></li>
+      </ol>
+    </section>
+  </div>
+</main>
 
 @section AfterShell {
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+  <dialog class="preview-dialog sla-dialog" id="more-dialog" aria-labelledby="more-title">
+    <form id="more-form">
+      <h2 id="more-title">More time</h2>
+      <p id="more-about"></p>
+      <fieldset class="choices"><legend class="field__label">New deadline</legend>
+        <label><input type="radio" name="hours" value="4" checked><span>4 more hours</span><small></small></label>
+        <label><input type="radio" name="hours" value="24"><span>1 more day</span><small></small></label>
+        <label><input type="radio" name="hours" value="48"><span>2 more days</span><small></small></label>
+      </fieldset>
+      <div class="field"><label class="field__label" for="more-reason">Why?</label><select class="select" id="more-reason">@foreach (var (value, label) in reasons) { <option value="@value">@label</option> }</select></div>
+      <div class="field"><label class="field__label" for="more-note">Note (you can leave it empty)</label><textarea class="textarea" id="more-note" rows="2" maxlength="500"></textarea></div>
+      <label class="tell"><input type="checkbox" id="more-tell" checked><span>Tell the residents who follow this report</span></label>
+      <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Give more time</button></div>
+    </form>
+  </dialog>
   @if (Model.CanEscalate)
   {
-    <dialog class="preview-dialog esc-dialog" id="esc-dialog" aria-labelledby="esc-dialog-title">
-      <form method="dialog" id="esc-form">
+    <dialog class="preview-dialog sla-dialog" id="esc-dialog" aria-labelledby="esc-dialog-title">
+      <form id="esc-form">
         <h2 id="esc-dialog-title">Escalate to the manager</h2>
         <p id="esc-about"></p>
-        <label class="field__label" for="esc-reason">Why does it need the manager?</label>
-        <textarea class="textarea" id="esc-reason" rows="3" required minlength="5" maxlength="500" placeholder="For example: the crew is on another emergency and the road is flooding"></textarea>
-        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" id="esc-cancel">Cancel</button><button class="btn btn--danger" type="submit" value="send">Escalate</button></div>
+        <div class="field"><label class="field__label" for="esc-reason">Why does it need the manager?</label>
+          <textarea class="textarea" id="esc-reason" rows="3" required minlength="5" maxlength="500" aria-describedby="esc-hint"></textarea>
+          <p class="field__hint" id="esc-hint">For example: the crew is on another emergency and the road is flooding.</p></div>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--danger" type="submit">Escalate</button></div>
       </form>
     </dialog>
   }

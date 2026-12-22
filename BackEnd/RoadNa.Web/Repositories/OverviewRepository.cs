@@ -26,15 +26,19 @@ public sealed record ReportPoint(int Id, string Reference, string Title, decimal
 
 public sealed record RatingSummary(double? Average, int Count);
 
-/// <summary>A finished report for the archive (closed, rejected, merged or withdrawn).</summary>
+/// <summary>
+/// A finished report for the archive (closed, rejected, merged or withdrawn). <see cref="BeforeUrl"/> is the crew's before photo or else the resident's own,
+/// <see cref="AfterUrl"/> the newest after photo; a report without photos is shown by its place.
+/// </summary>
 public sealed record ArchiveRow(
     int ReportId, string Reference, string Title, string Category, string? Area, string Stage, string Priority,
-    string? Department, DateTime CreatedAt, DateTime? ClosedAt, int? Stars);
+    string? Department, DateTime CreatedAt, DateTime? ClosedAt, int? Stars,
+    string? Team, string? BeforeUrl, string? AfterUrl, decimal Lat, decimal Lng);
 
 /// <summary>An open work order with what the SLA screen shows.</summary>
 public sealed record OrderRow(
     int WorkOrderId, string Code, int ReportId, string Reference, string Title, string Priority, string Status,
-    string Department, string Team, string? Area, string Leader, DateTime CreatedAt, DateTime DueAt, int ReworkCount);
+    string Department, string Team, string? Area, string Leader, DateTime CreatedAt, DateTime DueAt, int ReworkCount, string Category);
 
 /// <summary>
 /// Read queries that join several tables for the staff screens (dashboard, SLA, archive). Like <see cref="IFigureRepository"/>
@@ -79,7 +83,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
     public async Task<List<OrderRow>> ListOpenOrdersAsync() =>
         (await OrderQuery().OrderBy(o => o.DueAt).ToListAsync())
         .Select(o => new OrderRow(o.WorkOrderId, o.Code, o.ReportId, o.Reference, o.Title, o.Priority, o.Status,
-            o.Department, o.Team, o.Area, o.Owner, o.CreatedAt, o.DueAt, o.ReworkCount)).ToList();
+            o.Department, o.Team, o.Area, o.Owner, o.CreatedAt, o.DueAt, o.ReworkCount, o.Category)).ToList();
 
     // One query shape for "open work orders with their report, crew, department, leader and deadline".
     private IQueryable<OrderLine> OrderQuery() =>
@@ -96,7 +100,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         {
             WorkOrderId = w.Id, Code = w.Code, ReportId = r.Id, Reference = r.Reference, Title = r.Title, Priority = r.Priority,
             Status = w.Status, Department = d.Name, Team = t.Name, Area = a.Name, Owner = l.FullName,
-            CreatedAt = w.CreatedAt, DueAt = due.DueAt, ReworkCount = due.ReworkCount,
+            CreatedAt = w.CreatedAt, DueAt = due.DueAt, ReworkCount = due.ReworkCount, Category = r.Category.Name,
         };
 
     private static AttentionRow ToAttention(OrderLine o) =>
@@ -115,6 +119,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         public string Department { get; init; } = "";
         public string Team { get; init; } = "";
         public string? Area { get; init; }
+        public string Category { get; init; } = "";
         public string Owner { get; init; } = "";
         public DateTime CreatedAt { get; init; }
         public DateTime DueAt { get; init; }
@@ -167,19 +172,29 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
                           join x in db.Ratings on r.Id equals x.ReportId into ratings
                           from x in ratings.DefaultIfEmpty()
                           orderby r.CreatedAt descending
-                          select new { r.Id, r.Reference, r.Title, Category = r.Category.Name, Area = a.Name, r.Stage, r.Priority, r.CreatedAt, ClosedAt = (DateTime?)c.ClosedAt, Stars = (int?)x.Stars })
+                          select new { r.Id, r.Reference, r.Title, Category = r.Category.Name, Area = a.Name, r.Stage, r.Priority, r.CreatedAt, ClosedAt = (DateTime?)c.ClosedAt, Stars = (int?)x.Stars, r.Lat, r.Lng })
                          .Take(take).ToListAsync();
         var ids = rows.Select(r => r.Id).ToList();
-        // The department that did the work: the one of the crew on the report's last work order.
-        var departments = await (from w in db.WorkOrders
+        // The crew that did the work (the one on the report's last work order) and its department.
+        var crews = await (from w in db.WorkOrders
                                  where ids.Contains(w.ReportId)
                                  join t in db.Teams on w.TeamId equals t.Id
                                  join d in db.Departments on t.DepartmentId equals d.Id
                                  orderby w.Id
-                                 select new { w.ReportId, d.Name }).ToListAsync();
-        var byReport = departments.GroupBy(d => d.ReportId).ToDictionary(g => g.Key, g => g.Last().Name);
+                                 select new { w.ReportId, Department = d.Name, Team = t.Name }).ToListAsync();
+        var byReport = crews.GroupBy(c => c.ReportId).ToDictionary(g => g.Key, g => g.Last());
+        var work = await (from p in db.WorkPhotos
+                          join w in db.WorkOrders on p.WorkOrderId equals w.Id
+                          where ids.Contains(w.ReportId)
+                          orderby p.TakenAt
+                          select new { w.ReportId, p.Kind, p.Url }).ToListAsync();
+        var before = work.Where(p => p.Kind == Statuses.WorkPhotoKind.Before).GroupBy(p => p.ReportId).ToDictionary(g => g.Key, g => g.First().Url);
+        var after = work.Where(p => p.Kind == Statuses.WorkPhotoKind.After).GroupBy(p => p.ReportId).ToDictionary(g => g.Key, g => g.Last().Url);
+        var fromResident = (await db.ReportPhotos.Where(p => ids.Contains(p.ReportId)).OrderBy(p => p.Id).Select(p => new { p.ReportId, p.Url }).ToListAsync())
+            .GroupBy(p => p.ReportId).ToDictionary(g => g.Key, g => g.First().Url);
         return rows.Select(r => new ArchiveRow(r.Id, r.Reference, r.Title, r.Category, r.Area, r.Stage, r.Priority,
-            byReport.GetValueOrDefault(r.Id), r.CreatedAt, r.ClosedAt, r.Stars)).ToList();
+            byReport.GetValueOrDefault(r.Id)?.Department, r.CreatedAt, r.ClosedAt, r.Stars,
+            byReport.GetValueOrDefault(r.Id)?.Team, before.GetValueOrDefault(r.Id) ?? fromResident.GetValueOrDefault(r.Id), after.GetValueOrDefault(r.Id), r.Lat, r.Lng)).ToList();
     }
 
     public async Task<List<ReportPoint>> ListReportPointsAsync(DateTime since, int take) =>

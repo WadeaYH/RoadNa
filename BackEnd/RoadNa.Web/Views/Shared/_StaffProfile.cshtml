@@ -1,8 +1,8 @@
 @*
     The body of a staff or crew member's own profile (mockups crew-Profile and staff-StaffProfile): the teal header,
     details (name and phone; the email is the login), security (password here, passkeys on /account/security) and sign out.
-    Used by /team/profile inside the crew shell and by /admin/profile inside the staff console. ViewData["ProfilePost"] is
-    where the forms post: "/team/profile" or "/admin/profile". Styles: /css/profile.css. Script: /js/account/profile.js.
+    Used by /team/profile inside the crew shell. Staff have their own page (Areas/Admin/Views/Profile) with the same forms.
+    ViewData["ProfilePost"] is where the forms post. Styles: /css/profile.css. Script: /js/account/profile.js.
 *@
 @using RoadNa.Web.Infrastructure
 @model RoadNa.Web.Services.Auth.StaffProfileView
@@ -62,25 +62,7 @@
           <span class="setting-row__text"><span class="setting-row__title">Password</span><span class="setting-row__sub">Change the password you use to sign in.</span></span>
           <button class="btn btn--outline" type="button" id="password-open" aria-expanded="false" aria-controls="password-form">@Ui.Icon("i-key", 18)Change password</button>
         </div>
-        <form class="profile-form password-form" id="password-form" data-post="@post/password" data-done="Password updated." hidden>
-          <div class="field field--wide">
-            <label class="field__label" for="current-password">Current password</label>
-            <div class="input-wrap"><input class="input input--pw" id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
-              <button class="pw-toggle" type="button" data-toggle-password="#current-password" aria-pressed="false" aria-label="Show password">@Ui.Icon("i-visibility", 18)</button></div>
-          </div>
-          <div class="field">
-            <label class="field__label" for="new-password">New password</label>
-            <div class="input-wrap"><input class="input input--pw" id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pw-hint">
-              <button class="pw-toggle" type="button" data-toggle-password="#new-password" aria-pressed="false" aria-label="Show password">@Ui.Icon("i-visibility", 18)</button></div>
-          </div>
-          <div class="field">
-            <label class="field__label" for="confirm-password">Repeat new password</label>
-            <div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required>
-              <button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password">@Ui.Icon("i-visibility", 18)</button></div>
-          </div>
-          <p class="field__hint field--wide" id="pw-hint">At least 8 characters, with upper and lower case, a number and a symbol.</p>
-          <div class="field--wide profile-actions"><button class="btn btn--primary" type="submit">Update password</button></div>
-        </form>
+        @await Html.PartialAsync("_PasswordForm", post)
         <div class="setting-row">
           <span class="setting-row__text"><span class="setting-row__title">Passkeys</span><span class="setting-row__sub">Sign in with Face ID or your fingerprint, no password needed. @keys</span></span>
           <a class="btn btn--outline" href="/account/security">@Ui.Icon("i-verified-user", 18)@(Model.Passkeys == 0 ? "Add a passkey" : "Manage passkeys")</a>

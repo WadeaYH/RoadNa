@@ -166,6 +166,8 @@ public class BoardServiceTests : ServiceTest
         Assert.Equal(1, item.SendBacks);
         Assert.Equal("Edges still broken.", item.LastSendBack!.Reason);
         Assert.Equal("Rework needed.", item.LastSendBack.Reassessment);
+        Assert.Equal(["given", "sent", "back"], item.Steps.Select(s => s.Kind));   // how the job went, oldest first
+        Assert.Equal(item.Steps.OrderBy(s => s.At), item.Steps);
     }
 
     [Fact]

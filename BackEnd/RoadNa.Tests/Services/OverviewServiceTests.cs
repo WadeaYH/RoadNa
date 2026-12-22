@@ -1,4 +1,6 @@
+using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Finance;
 
@@ -77,6 +79,26 @@ public class OverviewServiceTests : ServiceTest
         Assert.NotEmpty(history!);
         Assert.Equal(history.OrderBy(h => h.At), history);
         Assert.Null(await Get<IOverviewService>().GetHistoryAsync(int.MaxValue));
+    }
+
+    [Fact]
+    public async Task An_archived_report_shows_the_crew_and_its_before_and_after_photos()
+    {
+        var w = await SetUpWorldAsync();
+        var (reportId, orderId) = await AssignedJobAsync(w);
+        var now = Clock.GetUtcNow().UtcDateTime;
+        await ChangeAsync(db =>
+        {
+            db.WorkPhotos.Add(new WorkPhoto { WorkOrderId = orderId, TakenById = w.Member.Id, Kind = Statuses.WorkPhotoKind.Before, Url = "/uploads/before.jpg", TakenAt = now });
+            db.WorkPhotos.Add(new WorkPhoto { WorkOrderId = orderId, TakenById = w.Member.Id, Kind = Statuses.WorkPhotoKind.After, Url = "/uploads/after.jpg", TakenAt = now.AddHours(1) });
+            db.Reports.Single(r => r.Id == reportId).Stage = Statuses.ReportStage.Closed;
+        });
+
+        var row = Assert.Single(await Get<IOverviewRepository>().ListArchiveAsync(10), r => r.ReportId == reportId);
+
+        Assert.Equal(w.Team.Name, row.Team);
+        Assert.Equal(w.Department.Name, row.Department);
+        Assert.Equal(("/uploads/before.jpg", "/uploads/after.jpg"), (row.BeforeUrl, row.AfterUrl));
     }
 
     [Fact]

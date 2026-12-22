@@ -1,11 +1,15 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
 @model StaffNotificationsPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Notifications | RoadNa JO Admin";
     ViewData["Description"] = "Your messages: new reports, returned jobs, escalations and decisions.";
-    ViewData["BodyClass"] = "page-heatmap";
+    ViewData["BodyClass"] = "page-notes";
     ViewData["Active"] = "/admin/notifications";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/notifications.css">
 }
 @section Scripts {
     <script src="/js/admin/notifications.js" defer></script>
@@ -16,26 +20,23 @@
   <header class="page-head">
     <div class="page-head__text">
       <h1>Notifications</h1>
-      <p role="status" id="notes-status">@(Model.Unread == 0 ? "You are all caught up." : $"{Model.Unread} unread.")</p>
+      <p role="status" id="notes-status">@(Model.Unread == 0 ? "You have read everything." : $"{Model.Unread} not read yet.")</p>
     </div>
-    @if (Model.Unread > 0)
-    {
-      <button class="btn btn--outline btn--sm" type="button" id="mark-all">Mark all as read</button>
-    }
+    @if (Model.Unread > 0) { <button class="btn btn--outline" type="button" id="mark-all">Mark all as read</button> }
   </header>
 
   @foreach (var (heading, notes) in new[] { ("Today", Model.Today), ("Earlier", Model.Earlier) })
   {
     if (notes.Count == 0) { continue; }
-    <section class="panel" aria-label="@heading">
-      <header class="panel__head"><h2 class="panel__title">@heading</h2></header>
-      <ul class="note-list">
+    <section class="panel notes" aria-label="@heading">
+      <h2 class="panel__title">@heading</h2>
+      <ul class="notes__list" role="list">
         @foreach (var n in notes)
         {
-          <li class="note-list__item@(n.Unread ? " is-unread" : "")">
-            <strong>@n.Title</strong>
-            <span>@n.Body</span>
-            <small>@RoadNa.Web.Infrastructure.TimeAgo.Since(n.At, DateTime.UtcNow)</small>
+          <li class="note@(n.Unread ? " is-unread" : "")">
+            <span class="note__icon note__icon--@n.Tone">@Ui.Icon(n.Icon, 23)</span>
+            <div class="note__text"><strong>@n.Title</strong><p>@n.Body</p></div>
+            <span class="note__when">@TimeAgo.Since(n.At, DateTime.UtcNow)@if (n.Unread) {<span class="note__dot"><span class="sr-only">Not read</span></span>}</span>
           </li>
         }
       </ul>
@@ -43,6 +44,10 @@
   }
   @if (Model.Today.Count + Model.Earlier.Count == 0)
   {
-    <section class="panel"><p><strong>No messages yet.</strong> New reports, returned jobs and escalations will show up here.</p></section>
+    <section class="panel empty">
+      <span class="empty__art">@Ui.Icon("i-bell", 30)</span>
+      <h2>No messages yet</h2>
+      <p>New reports, returned jobs and escalations show up here.</p>
+    </section>
   }
 </main>

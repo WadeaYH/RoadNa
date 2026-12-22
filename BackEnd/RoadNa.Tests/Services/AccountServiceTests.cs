@@ -87,6 +87,8 @@ public class AccountServiceTests : ServiceTest
         Assert.Equal(0, member.Passkeys);
 
         Assert.Equal("Team leader", (await profile.GetStaffAsync(w.Leader.Id))!.RoleLabel);
+        Assert.Empty(member.Crews);
+        Assert.Equal([w.Team.Name], (await profile.GetStaffAsync(w.Supervisor.Id))!.Crews);   // the crews a supervisor looks after
         Assert.Null(await profile.GetStaffAsync(w.Resident.Id));   // residents have their own profile page
     }
 

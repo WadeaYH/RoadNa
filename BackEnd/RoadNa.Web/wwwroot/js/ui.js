@@ -475,3 +475,33 @@ window.RoadNa = (() => {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   return { post, sending, toast, esc };
 })();
+
+// A report or job number (RN-2026-0001, WO-2026-0007) never breaks over two lines, wherever it stands in a text. It is wrapped
+// for the eye only: values, links, copied text and searches keep the plain number. Text a script writes later is covered too.
+(() => {
+  const NUMBER = /\b(?:RN|WO|VW)-\d{4}-\d+/, SKIP = "script, style, textarea, option, title, svg, rn-number";
+  const wrap = (text) => {
+    const box = text.parentElement;
+    if (!box || !NUMBER.test(text.data) || box.closest(SKIP)) return;
+    const parts = text.data.split(/(\b(?:RN|WO|VW)-\d{4}-\d+)/).filter(Boolean).map((part) => {
+      if (!NUMBER.test(part)) return part;
+      return Object.assign(document.createElement("rn-number"), { textContent: part });
+    });
+    // In a flex or grid box a text is one item, so it has to stay one.
+    if (parts.length > 1 && /flex|grid/.test(getComputedStyle(box).display)) {
+      const one = document.createElement("rn-text");
+      one.append(...parts);
+      text.replaceWith(one);
+    } else text.replaceWith(...parts);
+  };
+  const look = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) { wrap(node); return; }
+    if (node.nodeType !== Node.ELEMENT_NODE || !/(RN|WO|VW)-\d/.test(node.textContent)) return;   // no \b here: a title and a number in two tags touch each other
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), found = [];
+    while (walker.nextNode()) found.push(walker.currentNode);
+    found.forEach(wrap);
+  };
+  look(document.body);
+  new MutationObserver((changes) => changes.forEach((c) => (c.type === "characterData" ? wrap(c.target) : c.addedNodes.forEach(look))))
+    .observe(document.body, { childList: true, characterData: true, subtree: true });
+})();

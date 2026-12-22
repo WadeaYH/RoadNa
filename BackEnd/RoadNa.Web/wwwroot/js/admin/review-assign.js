@@ -1,7 +1,7 @@
 "use strict";
 
-// The review screen. The server draws the queue, the AI card data, the banners and the teams board;
-// this script selects a report, shows its details, and sends the three actions (assign, reject, merge).
+// The review screen. The server draws the reports, the banners and the crews;
+// this script opens a report, puts the crews that can fix it first, and sends the three actions (assign, reject, merge).
 // After an action it reloads the page, so what you see is always what the server saved.
 const main = document.querySelector("#main");
 const canAct = main.dataset.canAct === "true";
@@ -9,15 +9,15 @@ const token = document.querySelector('input[name="__RequestVerificationToken"]')
 const el = (selector) => document.querySelector(selector);
 
 const items = [...document.querySelectorAll(".q-item")];
-const teams = [...document.querySelectorAll(".team-row[data-team-id]")].map((row) => ({
-  id: row.dataset.teamId, name: row.dataset.name, dept: row.dataset.dept,
-  busy: row.dataset.busy || "", busyLabel: row.dataset.busyLabel || "", canBePulled: row.dataset.pull === "true",
+const teams = [...document.querySelectorAll(".crew-opt")].map((row) => ({
+  row, input: row.querySelector("input"), name: row.dataset.name, dept: row.dataset.dept,
+  busy: Boolean(row.dataset.busy), canBePulled: row.dataset.pull === "true",
 }));
 const detail = {
-  photo: el("#d-photo"), photoImg: el("#d-photo-img"), id: el("#d-id"), state: el("#d-state"), title: el("#detail-title"),
+  photo: el("#d-photo"), id: el("#d-id"), state: el("#d-state"), title: el("#detail-title"),
   desc: el("#d-desc"), place: el("#d-place"), time: el("#d-time"), reporter: el("#d-reporter"),
   flagsRow: el("#d-flags-row"), flags: el("#d-flags"),
-  aiCat: el("#d-ai-cat"), aiPrio: el("#d-ai-prio"), aiSummary: el("#d-ai-summary"), aiSummaryRow: el("#d-ai-summary-row"),
+  aiCat: el("#d-ai-cat"), aiPrio: el("#d-ai-prio"), aiSummary: el("#d-ai-summary"),
   dupRow: el("#d-dup-row"), dup: el("#d-dup"),
 };
 const catSelect = el("#cat-select");
@@ -29,18 +29,18 @@ const form = el("#decision");
 const result = el("#d-result");
 const confirmBtn = el("#confirm-btn");
 const teamOptions = el("#team-options");
+const otherTeams = el("#teams-list");
 const teamNote = el("#team-note");
 const toast = el("#toast");
 const search = el("#queue-search");
 const empty = el("#queue-empty");
 const list = el("#queue-list");
-const tabs = [...document.querySelectorAll(".pill-btn")];
+const tabs = [...document.querySelectorAll("[data-tab]")];
 
-const PRIO_LABEL = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
 const EMPTY = {
-  review: ["Nothing to review", "New reports appear here as soon as residents submit them."],
-  waiting: ["No reports are waiting", "Reports that need a team and have none free will wait here."],
-  returned: ["No returned jobs", "When a team cannot finish a job, it comes back here with their reason."],
+  review: ["Nothing to review", "New reports appear here as soon as residents send them."],
+  waiting: ["No report is waiting", "A report waits here when no crew of its department is free."],
+  returned: ["No returned jobs", "When a crew cannot finish a job, it comes back here with their reason."],
 };
 let tab = "review";
 let current = null;
@@ -76,7 +76,6 @@ const request = async (action, id, data) => {
 const setPriority = (value) => prioGroup.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.prio === value)));
 const currentPriority = () => prioGroup.querySelector('[aria-pressed="true"]')?.dataset.prio;
 const currentDept = () => catSelect.selectedOptions[0]?.dataset.dept || "";
-const teamsOf = (dept) => teams.filter((t) => t.dept === dept);
 
 // ----- Lists and tabs -----
 const filterList = () => {
@@ -89,60 +88,71 @@ const filterList = () => {
   });
   list.hidden = shown === 0;
   empty.hidden = shown !== 0;
-  el("#empty-title").textContent = EMPTY[tab][0];
-  el("#empty-text").textContent = EMPTY[tab][1];
+  const [title, text] = q ? ["No report matches", "Try another word, a number or an area."] : EMPTY[tab];
+  el("#empty-title").textContent = title;
+  el("#empty-text").textContent = text;
 };
 const showTab = (name) => {
   tab = name;
-  tabs.forEach((b) => { const on = b.dataset.tab === name; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+  tabs.forEach((b) => { const on = b.dataset.tab === name; b.setAttribute("aria-pressed", String(on)); });
   filterList();
 };
 const firstVisible = () => items.find((i) => i.dataset.status === tab && !i.closest("li").hidden) || null;
 
-// ----- Team options for the selected report -----
-const renderTeamOptions = () => {
-  const list = teamsOf(currentDept());
-  teamOptions.textContent = "";
-  const free = list.filter((t) => !t.busy);
-  const pullable = list.some((t) => t.canBePulled);
-  const urgent = currentPriority() === "critical";
-  const alreadyWaiting = current && current.dataset.status !== "review";
-  list.forEach((team) => {
-    const label = document.createElement("label");
-    label.className = "team-opt";
-    const input = document.createElement("input");
-    input.type = "radio";
-    input.name = "team";
-    input.value = team.id;
-    input.disabled = Boolean(team.busy);
-    if (!team.busy && team === free[0]) input.checked = true;
-    const box = document.createElement("span");
-    const strong = document.createElement("strong");
-    strong.textContent = team.name;
-    const small = document.createElement("small");
-    small.textContent = team.busy ? `${team.busyLabel} · ${team.busy}` : "Free now";
-    box.append(strong, small);
-    label.append(input, box);
-    teamOptions.append(label);
+// ----- The crews for the open report -----
+// The crews of its department come first and the free ones can be chosen; every other crew stays below, to look at.
+const renderTeams = () => {
+  const own = current ? teams.filter((t) => t.dept === currentDept()) : [];
+  const free = own.filter((t) => !t.busy);
+  own.sort((a, b) => Number(a.busy) - Number(b.busy));
+  teams.forEach((t) => {
+    const mine = own.includes(t);
+    t.input.disabled = !mine || t.busy || !canAct;
+    t.input.checked = false;
+    if (!mine) otherTeams.append(t.row);
   });
-  confirmBtn.dataset.emergency = "false";
-  if (free.length) {
-    teamNote.hidden = true;
-    confirmBtn.disabled = false;
-    confirmBtn.textContent = "Confirm & assign team";
-  } else if (urgent && pullable) {
-    teamNote.hidden = false;
-    teamNote.textContent = "Emergency: no crew is free, so a crew that is only on the way or has just arrived is pulled. Its current job goes back to \"assigned\" and its leader is told.";
-    confirmBtn.disabled = false;
-    confirmBtn.dataset.emergency = "true";
-    confirmBtn.textContent = "Assign now (emergency)";
-  } else {
-    teamNote.hidden = false;
-    teamNote.textContent = `${list.length ? "No team of this department is free right now." : "No team is set up for this department."} ${alreadyWaiting ? "This report stays on the waiting list until one is free." : "Confirming puts the report on the Waiting for a team list."}`;
-    confirmBtn.disabled = alreadyWaiting || !list.length;
-    confirmBtn.textContent = alreadyWaiting ? "Waiting for a team" : "Confirm & add to waiting list";
+  own.forEach((t) => teamOptions.append(t.row));
+  if (free[0] && canAct) free[0].input.checked = true;
+  el("#others").hidden = teams.length > 0 && own.length === teams.length;
+  el("#others-title").textContent = current ? "Other crews" : "All crews";
+  renderSend(own, free);
+};
+const renderSend = (own, free) => {
+  const waiting = Boolean(current) && current.dataset.status !== "review";
+  const emergency = !free.length && currentPriority() === "critical" && own.some((t) => t.canBePulled);
+  let note = "", label = "Send the crew", ready = true;
+  if (emergency) {
+    note = "No crew is free. A crew that is on the way or has just arrived will be sent here, and its current job is paused.";
+    label = "Send now (emergency)";
+  } else if (!free.length) {
+    note = own.length ? "No crew of this department is free now." : "No crew is set up for this department.";
+    note += waiting ? " The report keeps waiting." : own.length ? " The report can wait in the list." : "";
+    label = waiting ? "Waiting for a crew" : "Add to the waiting list";
+    ready = !waiting && own.length > 0;
   }
-  if (!canAct) confirmBtn.disabled = true;
+  teamNote.hidden = !note;
+  teamNote.textContent = note;
+  teamNote.classList.toggle("is-urgent", emergency);
+  confirmBtn.textContent = label;
+  confirmBtn.disabled = !canAct || !ready;
+  if (free.length) nameCrew();
+};
+// The button says which crew it sends.
+const nameCrew = () => {
+  const picked = teams.find((t) => t.input.checked);
+  confirmBtn.textContent = picked ? `Send ${picked.name}` : "Send the crew";
+};
+teams.forEach((t) => t.input.addEventListener("change", nameCrew));
+
+// ----- Where it is: one small map that moves to the open report -----
+let map = null, place = null;
+const showPlace = (lat, lng) => {
+  if (!window.RoadNaMap) return;
+  map ??= window.RoadNaMap.create(el("#d-map"), { still: true, zoom: 16, center: [lat, lng] });
+  if (!map) return;
+  map.setView([lat, lng], 16, { animate: false });
+  if (place) place.setLatLng([lat, lng]);
+  else place = window.RoadNaMap.pin(map, { lat, lng, tone: "red", size: "sm", interactive: false });
 };
 
 const checkOverride = () => {
@@ -156,12 +166,12 @@ const select = (item) => {
   items.forEach((i) => { i.classList.toggle("is-selected", i === item); i.setAttribute("aria-pressed", String(i === item)); });
   const none = !item;
   el("#detail").hidden = none;
-  form.hidden = none;
-  if (none) { result.hidden = true; return; }
+  el("#decision-act").hidden = none;
+  if (none) { renderTeams(); return; }
   const d = item.dataset;
-  detail.photo.dataset.kind = d.icon;
-  detail.photoImg.hidden = !d.photo;
-  if (d.photo) detail.photoImg.src = d.photo;
+  detail.photo.hidden = !d.photo;
+  if (d.photo) detail.photo.src = d.photo;
+  showPlace(Number(d.lat), Number(d.lng));
   window.RoadNa.reportHelp(el("#d-help"), d.id);
   detail.id.textContent = d.ref;
   detail.title.textContent = d.title;
@@ -174,27 +184,28 @@ const select = (item) => {
   catSelect.value = d.cat;
   detail.aiCat.textContent = catSelect.selectedOptions[0]?.textContent || "";
   const aiPrio = d.aiPrio || d.prio;
-  detail.aiPrio.textContent = PRIO_LABEL[aiPrio] || aiPrio;
-  detail.aiPrio.className = "";
-  detail.aiSummaryRow.hidden = !d.aiSummary;
+  detail.aiPrio.textContent = aiPrio;
   detail.aiSummary.textContent = d.aiSummary || "";
   detail.dupRow.hidden = !d.dup;
   detail.dup.textContent = d.dup;
   setPriority(d.prio);
   showDepartment();
-  rejectBox.hidden = true;
+  showReject(false);
   const returned = d.status === "returned";
   result.hidden = !returned;
-  if (returned) result.textContent = `${d.returned}. Give it to another team, or reject it.`;
+  if (returned) result.textContent = `${d.returned}. Give it to another crew, or turn it down.`;
   detail.state.className = d.status === "review" ? "chip chip--submitted" : returned ? "chip chip--reopened" : "chip chip--progress";
-  detail.state.textContent = d.status === "review" ? "To review" : returned ? "Returned by a team" : "Waiting for a team";
+  detail.state.textContent = d.status === "review" ? "New" : returned ? "Returned by a crew" : "Waiting for a crew";
   checkOverride();
-  renderTeamOptions();
+  renderTeams();
 };
 
-items.forEach((item) => item.addEventListener("click", () => select(item)));
-catSelect.addEventListener("change", () => { showDepartment(); renderTeamOptions(); checkOverride(); });
-prioGroup.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { setPriority(b.dataset.prio); renderTeamOptions(); checkOverride(); }));
+const showReject = (open) => { rejectBox.hidden = !open; el("#reject-btn").setAttribute("aria-expanded", String(open)); };
+// On a phone the open report is below the list, so go to it.
+const goToDetail = () => { if (el("#detail").offsetTop > el(".queue").offsetTop) { el("#detail").scrollIntoView({ block: "start" }); detail.title.focus({ preventScroll: true }); } };
+items.forEach((item) => item.addEventListener("click", () => { select(item); goToDetail(); }));
+catSelect.addEventListener("change", () => { showDepartment(); renderTeams(); checkOverride(); });
+prioGroup.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { setPriority(b.dataset.prio); renderTeams(); checkOverride(); }));
 
 // ----- Decisions -----
 form.addEventListener("submit", (event) => {
@@ -205,7 +216,7 @@ form.addEventListener("submit", (event) => {
   if (picked) data.teamId = picked.value; // no team = the server picks one, or pulls a crew for an emergency
   send("assign", current.dataset.id, data);
 });
-el("#reject-btn").addEventListener("click", () => { rejectBox.hidden = !rejectBox.hidden; });
+el("#reject-btn").addEventListener("click", () => { showReject(rejectBox.hidden); });
 el("#reject-confirm").addEventListener("click", () => { if (canAct && current) send("reject", current.dataset.id, { reason: el("#reject-reason").value }); });
 el("#merge-btn").addEventListener("click", () => { if (canAct && current) send("merge", current.dataset.id, { intoId: current.dataset.dupId }); });
 
@@ -216,9 +227,10 @@ const open = (id, name) => {
   showTab(name || item.dataset.status);
   select(item);
   item.scrollIntoView({ block: "nearest" });
+  goToDetail();
 };
 el("#emergency-go").addEventListener("click", () => open(el("#emergency-banner").dataset.id));
-el("#free-go").addEventListener("click", () => { open(el("#free-banner").dataset.id); confirmBtn.focus(); });
+el("#free-go").addEventListener("click", () => open(el("#free-banner").dataset.id));
 
 // ----- Tabs and search -----
 tabs.forEach((button) => button.addEventListener("click", () => { showTab(button.dataset.tab); select(firstVisible()); }));
@@ -229,7 +241,7 @@ if (incoming) search.value = incoming;
 
 // ----- View only: everyone but the reviewer can look, not change -----
 if (!canAct) {
-  ["#confirm-btn", "#reject-btn", "#reject-confirm", "#merge-btn", "#free-go"].forEach((selector) => {
+  ["#confirm-btn", "#reject-btn", "#reject-confirm", "#merge-btn"].forEach((selector) => {
     const button = el(selector);
     button.disabled = true;
     button.title = "View only for your role";

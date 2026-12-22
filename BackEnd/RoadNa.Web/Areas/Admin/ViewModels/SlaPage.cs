@@ -1,12 +1,11 @@
-using System.Globalization;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
 
-/// <summary>One open work order as the SLA table shows it: its service level now, the words for it, and the badge classes.</summary>
-public sealed record SlaLine(OrderRow Order, string Level, string TimeText, string BadgeClass, string BarClass, double Used, string StatusLabel, string StatusChip)
+/// <summary>One open job as the Deadlines page shows it. <paramref name="Level"/> is ok, risk (under 20% of the time is left) or breach.</summary>
+public sealed record SlaLine(OrderRow Order, string Level, string StatusLabel)
 {
     /// <summary>The deadline in Jordan time, relative to today: "Today, 3:00 pm", "Tomorrow, 9:30 am", "12 Dec, 2:00 pm".</summary>
     public string Deadline { get; init; } = "";
@@ -15,41 +14,35 @@ public sealed record SlaLine(OrderRow Order, string Level, string TimeText, stri
     {
         var total = Math.Max(1, (o.DueAt - o.CreatedAt).TotalMinutes);
         var left = (o.DueAt - now).TotalMinutes;
-        var used = Math.Clamp(1 - left / total, 0, 1);
-        var (level, badge, bar) = left < 0 ? ("breach", "sla-badge sla-badge--breach", "progress progress--red")
-            : left < 0.2 * total ? ("risk", "sla-badge sla-badge--risk", "progress progress--amber")
-            : ("ok", "sla-badge", "progress");
-        var (label, chip) = o.Status switch
+        var level = left < 0 ? "breach" : left < 0.2 * total ? "risk" : "ok";
+        var label = o.Status switch
         {
-            Statuses.WorkOrderStatus.Assigned => ("Assigned", "chip--assigned"),
-            Statuses.WorkOrderStatus.OnWay => ("On the way", "chip--assigned"),
-            Statuses.WorkOrderStatus.Arrived => ("On site", "chip--progress"),
-            Statuses.WorkOrderStatus.InProgress => ("In progress", "chip--progress"),
-            Statuses.WorkOrderStatus.Checking => ("Being checked", "chip--validated"),
-            Statuses.WorkOrderStatus.SentBack => ("Sent back", "chip--escalated"),
-            _ => (o.Status, "chip--closed"),
+            Statuses.WorkOrderStatus.Assigned => "Assigned",
+            Statuses.WorkOrderStatus.OnWay => "On the way",
+            Statuses.WorkOrderStatus.Arrived => "On site",
+            Statuses.WorkOrderStatus.InProgress => "In progress",
+            Statuses.WorkOrderStatus.Checking => "Being checked",
+            Statuses.WorkOrderStatus.SentBack => "Sent back",
+            _ => o.Status,
         };
         var due = AmmanTime.Label(o.DueAt, now);
-        return new SlaLine(o, level, Words(left), badge, bar, used, label, chip) { Deadline = due.Length == 0 ? due : char.ToUpperInvariant(due[0]) + due[1..] };
+        return new SlaLine(o, level, label) { HoursLeft = left / 60, Deadline = due.Length == 0 ? due : char.ToUpperInvariant(due[0]) + due[1..] };
     }
 
-    // "6 h overdue", "52 min left", "6 d left"
-    private static string Words(double minutesLeft)
-    {
-        var late = minutesLeft < 0;
-        var m = Math.Abs(minutesLeft);
-        var amount = m < 60 ? $"{Math.Max(1, (int)m)} min" : m < 48 * 60 ? $"{(int)(m / 60)} h" : $"{(int)(m / 1440)} d";
-        return late ? $"{amount} overdue" : $"{amount} left";
-    }
-
+    // The time bar: full at 12 hours or more, and never too thin to see.
+    private const double FullBarHours = 12;
+    public double HoursLeft { get; init; }
+    public double Bar => Math.Clamp(Math.Abs(HoursLeft) / FullBarHours * 100, 1.5, 100);
+    /// <summary>"57 min left", "1 h 10 min late".</summary>
+    public string LeftText => $"{DurationText.Of(TimeSpan.FromHours(HoursLeft))} {(HoursLeft < 0 ? "late" : "left")}";
     public string Priority => Order.Priority;
     public string PriorityLabel => char.ToUpperInvariant(Order.Priority[0]) + Order.Priority[1..];
 }
 
-/// <summary>The SLA &amp; work orders screen.</summary>
+/// <summary>The Deadlines page.</summary>
 public sealed record SlaPage(
     IReadOnlyList<SlaLine> Lines, IReadOnlyList<SlaTarget> Targets, double? OnTimePercent,
-    bool CanEscalate, bool CanEditTargets, bool ViewOnly)
+    bool CanEscalate, bool CanEditTargets)
 {
     public int Count(string level) => Lines.Count(l => l.Level == level);
 }

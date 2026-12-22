@@ -10,12 +10,12 @@
 .rn-pin { display: grid; place-items: center; width: 36px; height: 36px; border: 3px solid var(--popover); border-radius: 50%; color: #fff; box-shadow: 0 4px 10px rgb(8 40 42 / 28%); transition: transform .2s cubic-bezier(.2, .7, .2, 1), box-shadow .2s ease; }
 .rn-marker:hover .rn-pin, .rn-marker.is-active .rn-pin { transform: scale(1.18); box-shadow: 0 0 0 5px color-mix(in srgb, var(--popover) 75%, transparent), 0 8px 16px rgb(8 40 42 / 22%); }
 .rn-dot { display: block; width: 18px; height: 18px; border: 3px solid var(--popover); border-radius: 50%; box-shadow: 0 2px 6px rgb(8 40 42 / 30%); }
-.rn-pin--slate, .rn-dot--slate { background: #64748b; }
+.rn-pin--slate, .rn-dot--slate { background: light-dark(#5c6e6c, #5c6b6b); }
 .rn-pin--teal, .rn-dot--teal { background: var(--teal); }
 .rn-pin--amber, .rn-dot--amber { background: var(--amber); }
-.rn-pin--green, .rn-dot--green { background: #059669; }
+.rn-pin--green, .rn-dot--green { background: var(--green-solid); }
 .rn-pin--red, .rn-dot--red { background: var(--red); }
-.rn-pin--ink, .rn-dot--ink { background: #1f2933; }
+.rn-pin--ink, .rn-dot--ink { background: var(--ink-fill); }
 .rn-marker.is-hidden { display: none; }
 
 .rn-heat { cursor: pointer; transition: fill-opacity .3s ease; }

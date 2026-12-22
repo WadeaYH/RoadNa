@@ -1,73 +1,99 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
 @model ArchivePage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Archive | RoadNa JO Admin";
-    ViewData["Description"] = "Every closed report, fixed or rejected, with its team, dates and outcome. Search and filter past work.";
-    ViewData["BodyClass"] = "page-heatmap";
+    ViewData["Description"] = "Every closed report with its photos, crew, dates and outcome. Search and filter past work.";
+    ViewData["BodyClass"] = "page-archive";
     ViewData["Active"] = "/admin/archive";
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
 }
 @section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/admin/archive.css">
     <link rel="stylesheet" href="/css/report-help.css">
 }
 @section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
     <script src="/js/admin/report-help.js" defer></script>
     <script src="/js/admin/archive.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
 
 <main class="app-content app-content--wide" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Archive</h1>
-            <p>Every finished report: fixed after the supervisor approved it, or rejected, merged or withdrawn. Reopened reports leave the archive until they are checked again.</p>
-          </div>
-</header>
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Archive</h1>
+      <p>Every closed report, with its photos. Open one to see its history.</p>
+    </div>
+  </header>
 
-        <div class="filters panel" role="search" aria-label="Filter the archive">
-          <label class="filters__field filters__field--grow"><span class="field__label">Search</span><input class="input" type="search" id="q" placeholder="Report number, title, place or team…" autocomplete="off"></label>
-          <label class="filters__field"><span class="field__label">Outcome</span><select class="select" id="outcome"><option value="">All</option><option value="fixed">Fixed</option><option value="rejected">Rejected</option><option value="merged">Merged</option><option value="withdrawn">Withdrawn</option></select></label>
-          <label class="filters__field"><span class="field__label">Department</span><select class="select" id="dept"><option value="">All departments</option>@foreach (var d in Model.Departments) { <option>@d</option> }</select></label>
-          <label class="filters__field"><span class="field__label">Closed</span><select class="select" id="period"><option value="">Any time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
+  <div class="arch-bar" role="search" aria-label="Filter the archive">
+    <label class="search-field arch-bar__q"><span class="sr-only">Search the archive</span>@Ui.Icon("i-find", 18)<input type="search" id="q" placeholder="Number, title, place or crew" autocomplete="off"></label>
+    <div class="segmented arch-bar__tabs" id="outcome" role="group" aria-label="How it ended">
+      <button type="button" aria-pressed="true" data-outcome="">All</button>
+      <button type="button" aria-pressed="false" data-outcome="fixed">Fixed</button>
+      <button type="button" aria-pressed="false" data-outcome="rejected">Rejected</button>
+      <button type="button" aria-pressed="false" data-outcome="merged">Merged</button>
+      <button type="button" aria-pressed="false" data-outcome="withdrawn">Withdrawn</button>
+    </div>
+    <label class="arch-bar__select"><span class="sr-only">Department</span><select class="select" id="dept"><option value="">All departments</option>@foreach (var d in Model.Departments) { <option>@d</option> }</select></label>
+    <label class="arch-bar__select"><span class="sr-only">When it was closed</span><select class="select" id="period"><option value="">Any time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
+  </div>
+
+  @* Newest closing first (the server sorts by Finished). *@
+  <ul class="arch-grid" id="cards" role="list">
+    @foreach (var l in Model.Lines)
+    {
+      var r = l.Row;
+      <li class="arch-card" data-id="@r.ReportId" data-ref="@r.Reference" data-outcome="@l.Outcome" data-dept="@r.Department" data-category="@r.Category" data-area="@r.Area" data-age="@((int)(Model.Now - l.Finished).TotalDays)"
+          data-text="@($"{r.Reference} {r.Title} {r.Area} {r.Department} {r.Team}".ToLowerInvariant())" data-finished="@l.FinishedText" data-open="@l.OpenFor" data-rating="@l.Rating" data-closer="@l.Closer"
+          data-chip="@l.Chip" data-label="@l.OutcomeLabel" data-before="@r.BeforeUrl" data-after="@r.AfterUrl">
+        <div class="arch-card__pic">
+          @if (l.Photo is null)
+          {
+            <div class="arch-card__map rn-map" data-lat="@r.Lat.ToString(culture)" data-lng="@r.Lng.ToString(culture)" data-tone="@(l.Outcome == "fixed" ? "green" : "slate")" aria-hidden="true"></div>
+          }
+          else
+          {
+            if (r.AfterUrl is not null && r.BeforeUrl is not null) { <img src="@r.BeforeUrl" alt="" loading="lazy"> }
+            <img class="@(r.AfterUrl is not null && r.BeforeUrl is not null ? "arch-card__after" : null)" src="@l.Photo" alt="" loading="lazy">
+          }
+          @if (l.OpenFor.Length > 0) { <span class="arch-card__time"><span class="sr-only">Open for </span>@l.OpenFor</span> }
         </div>
+        <div class="arch-card__text">
+          <h2><button type="button" class="arch-card__open" aria-haspopup="dialog">@r.Title</button></h2>
+          <p>@(r.Area ?? "No area"), @r.Reference</p>
+          <div class="arch-card__foot"><span>@l.Closer, <span class="arch-card__date">@l.FinishedText</span></span><span class="arch-rate arch-rate--@l.RatingTone">@l.Rating</span></div>
+        </div>
+      </li>
+    }
+  </ul>
+  <p class="arch-count" id="arch-count" role="status"></p>
+  <div class="empty panel" id="empty" hidden>
+    <span class="empty__art">@Ui.Icon("i-archive", 30)</span>
+    <h2>@(Model.Lines.Count == 0 ? "No closed reports yet" : "Nothing matches")</h2>
+    <p>@(Model.Lines.Count == 0 ? "A report comes here when its repair is approved, or when it is rejected, merged or withdrawn." : "Try another word, or show every closed report.")</p>
+    @if (Model.Lines.Count > 0) { <button class="btn btn--outline" type="button" id="clear">Clear filters</button> }
+  </div>
+</main>
 
-        <section class="panel" aria-labelledby="arch-title">
-          <header class="panel__head"><h2 class="panel__title" id="arch-title">Closed reports</h2><p class="panel__sub" id="arch-count" role="status"></p></header>
-          <div class="table-wrap table-wrap--scroll">
-            <table class="table arch-table">
-              <thead><tr><th scope="col">Report</th><th scope="col">Place</th><th scope="col">Department and team</th><th scope="col">Outcome</th><th scope="col">Closed</th><th scope="col">Resident rating</th></tr></thead>
-              <tbody id="rows">
-                @* Newest closing first (the server sorts by Finished). Each cell keeps its value in one element so the phone cards line up. *@
-                @foreach (var l in Model.Lines)
-                {
-                  var r = l.Row;
-                  <tr data-id="@r.ReportId" data-outcome="@l.Outcome" data-dept="@r.Department" data-age="@((int)(Model.Now - l.Finished).TotalDays)" data-text="@($"{r.Reference} {r.Title} {r.Area} {r.Department}".ToLowerInvariant())" aria-selected="false">
-                    <td><button class="row-btn" type="button" data-id="@r.ReportId">@r.Title</button><small class="mono"><bdi>@r.Reference</bdi></small></td>
-                    <td data-label="Place"><span>@(r.Area ?? "-")</span></td>
-                    <td data-label="Department"><span class="js-dept">@(r.Department ?? "No department")</span><small>@(r.Department is null ? "Closed at review" : r.Category)</small></td>
-                    <td data-label="Outcome"><span class="chip @l.Chip">@l.OutcomeLabel</span></td>
-                    <td data-label="Closed"><span class="js-finished">@l.FinishedText</span><small class="js-open">@l.OpenText</small></td>
-                    <td data-label="Rating"><span class="js-rating">@if (l.Outcome != "fixed") { <text>Not rated</text> } else if (r.Stars is int stars) { <bdi class="num">@stars of 5</bdi> } else { <text>Not rated yet</text> }</span></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <div class="arch-empty" id="empty" hidden>
-            <p><strong>No closed reports match.</strong> Clear the search or pick another department.</p>
-            <button class="btn btn--outline btn--sm" type="button" id="clear">Clear filters</button>
-          </div>
-        </section>
-
-        <section class="panel arch-detail" id="detail" aria-labelledby="detail-title" hidden>
-          <header class="panel__head"><div><h2 class="panel__title" id="detail-title"></h2><p class="panel__sub" id="detail-sub"></p></div><span id="detail-chip"></span></header>
-          <div class="panel__body">
-            <dl class="arch-facts" id="detail-facts"></dl>
-            <div id="d-help" hidden></div>
-            <h3 class="arch-detail__h">History</h3>
-            <ol class="arch-history" id="detail-history"></ol>
-          </div>
-        </section>
-      </main>
-@* the detail panel reads the report's history from /admin/archive/history *@
+@section AfterShell {
+  <dialog class="preview-dialog arch-dialog" id="detail" aria-labelledby="detail-title">
+    <header class="arch-dialog__head">
+      <div><h2 id="detail-title"></h2><p id="detail-sub"></p></div>
+      <button class="icon-btn" type="button" id="detail-close" aria-label="Close">@Ui.Icon("i-close", 20)</button>
+    </header>
+    <div class="arch-dialog__pics" id="detail-pics">
+      <figure><img id="detail-before" alt="Before the repair"><figcaption>Before</figcaption></figure>
+      <figure><img id="detail-after" alt="After the repair"><figcaption>After</figcaption></figure>
+    </div>
+    <dl class="arch-facts" id="detail-facts"></dl>
+    <div id="d-help" hidden></div>
+    <h3>History</h3>
+    <ol class="arch-history" id="detail-history"></ol>
+  </dialog>
+}

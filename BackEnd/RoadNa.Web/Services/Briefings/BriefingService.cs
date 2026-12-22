@@ -163,12 +163,15 @@ public sealed class BriefingService(
         return new(f, headline, string.Join(" ", top.Select(x => x.Text)));
     }
 
-    private static BriefingStep Step(BriefingAction action, string shownOn, BriefingContent content, List<BriefingFigures> current)
+    private BriefingStep Step(BriefingAction action, string shownOn, BriefingContent content, List<BriefingFigures> current)
     {
         var fact = content.Parts.SelectMany(p => p.Figures.Facts).First(f => f.Id == action.FactId);
         var home = BriefingSections.Get(action.Section);
         var elsewhere = action.Section != shownOn;
         var done = StepKey.DoneText(fact, current.FirstOrDefault(f => f.Key == action.Section)?.Steps);
+        // The person who decides is asked to decide. Everyone else reads that the decision is still missing.
+        if (user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin && StepKey.DecisionOn(fact) is { } reference)
+            return new($"Decide on {reference}", action.Why, fact.Text, action.When, done, "Your decisions", "/admin/dashboard#escalated");
         return new(action.Title, action.Why, fact.Text, action.When, done, elsewhere ? home.PageName : null, elsewhere ? home.Href : null);
     }
 }

@@ -1,19 +1,86 @@
+@using RoadNa.Web.Infrastructure
 @model RoadNa.Web.Services.Auth.StaffProfileView
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Profile | RoadNa JO Admin";
-    ViewData["Description"] = "Your staff account: name, phone, password, passkeys and sign out.";
+    ViewData["Description"] = "Your staff account: name, phone, password, passkeys, look and log out.";
     ViewData["BodyClass"] = "page-staff-profile";
     ViewData["Active"] = "/admin/profile";
-    ViewData["ProfilePost"] = "/admin/profile";
+    const string post = "/admin/profile";
+    var who = Model.Role == Statuses.AppUserRole.Supervisor ? "The crews you supervise see your name and mobile." : "Colleagues at the municipality see your name and mobile.";
 }
 @section Styles {
     <link rel="stylesheet" href="/css/profile.css">
+    <link rel="stylesheet" href="/css/admin/profile.css">
 }
 @section Scripts {
     <script src="/js/account/profile.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
 }
 
-<main class="app-content" id="main">
-  @await Html.PartialAsync("~/Views/Shared/_StaffProfile.cshtml", Model)
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head"><div class="page-head__text"><h1>My profile</h1></div></header>
+  <div class="me">
+    <section class="panel me__card" aria-labelledby="profile-name">
+      <span class="me__letters" aria-hidden="true">@Model.Initials</span>
+      <h2 id="profile-name">@Model.FullName</h2>
+      <p>@if (Model.JobTitle is not null) {<text>@Model.JobTitle<br></text>}@Model.Line</p>
+      <span class="chip chip--plain chip--assigned">@Model.RoleLabel</span>
+    </section>
+
+    <div class="me__stack">
+      <section class="panel" aria-labelledby="details-h">
+        <h2 class="panel__title" id="details-h">My details</h2>
+        <p class="me__sub">@who</p>
+        <form class="profile-form" data-post="@post/details" data-done="Details saved.">
+          <div class="field field--wide"><label class="field__label" for="full-name">Full name</label>
+            <input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" minlength="3" maxlength="120" required></div>
+          <div class="field"><label class="field__label" for="phone">Mobile</label>
+            <input class="input" id="phone" name="phone" type="tel" value="@Model.Phone" dir="ltr" autocomplete="tel" inputmode="tel" aria-describedby="phone-hint">
+            <p class="field__hint" id="phone-hint">For example 079 123 4567</p></div>
+          <div class="field"><label class="field__label" for="email">Work email</label>
+            <input class="input" id="email" type="email" value="@Model.Email" dir="ltr" readonly aria-describedby="email-hint">
+            <p class="field__hint" id="email-hint">You log in with it, so it does not change here.</p></div>
+          <p class="field__hint field--wide">Only the super admin can change your job title and role.</p>
+          <div class="field--wide profile-actions"><button class="btn btn--primary" type="submit">Save</button><button class="btn btn--ghost" type="reset">Cancel</button></div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="security-h">
+        <h2 class="panel__title" id="security-h">Logging in</h2>
+        <div class="me__row">
+          <span class="sq">@Ui.Icon("i-verified-user", 21)</span>
+          <span class="me__text"><strong>Face or fingerprint</strong><span>@(Model.Passkeys switch { 0 => "Not set up yet", 1 => "1 passkey", var n => $"{n} passkeys" })</span></span>
+          <a class="btn btn--outline" href="/account/security">@(Model.Passkeys == 0 ? "Set up" : "Manage")</a>
+        </div>
+        <div class="me__row">
+          <span class="sq">@Ui.Icon("i-key", 21)</span>
+          <span class="me__text"><strong>Password</strong><span>At least 8 characters</span></span>
+          <button class="btn btn--outline" type="button" id="password-open" aria-expanded="false" aria-controls="password-form">Change</button>
+        </div>
+        @await Html.PartialAsync("_PasswordForm", post)
+      </section>
+    </div>
+
+    <div class="me__stack">
+      <section class="panel" aria-labelledby="look-h">
+        <h2 class="panel__title" id="look-h">Look</h2>
+        <p class="me__sub">Saved in this browser.</p>
+        <fieldset class="look" aria-labelledby="look-h">
+          <label class="look__opt"><input type="radio" name="look" value="dark" data-look><span class="look__swatch look__swatch--dark" aria-hidden="true"></span><span><span class="look__name">Dark</span><span class="look__sub">Easy on the eyes all day</span></span></label>
+          <label class="look__opt"><input type="radio" name="look" value="light" data-look><span class="look__swatch look__swatch--light" aria-hidden="true"></span><span><span class="look__name">Light</span><span class="look__sub">Best in the sun</span></span></label>
+          <label class="look__opt"><input type="radio" name="look" value="glass" data-look><span class="look__swatch look__swatch--glass" aria-hidden="true"></span><span><span class="look__name">Glass</span><span class="look__sub">See-through cards over the city. Staff pages only.</span></span></label>
+        </fieldset>
+      </section>
+      @if (Model.Role == Statuses.AppUserRole.Supervisor)
+      {
+        <section class="panel" aria-labelledby="crews-h">
+          <h2 class="panel__title" id="crews-h">My crews</h2>
+          @if (Model.Crews.Count == 0) { <p class="me__sub">No crew is under you yet.</p> }
+          else { <ul class="me__crews" role="list">@foreach (var crew in Model.Crews) {<li><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(crew)</span>@crew</li>}</ul> }
+        </section>
+      }
+      <a class="btn btn--danger btn--block btn--lg" href="/account/logout">@Ui.Icon("i-logout", 18)Log out</a>
+    </div>
+  </div>
 </main>

@@ -15,6 +15,10 @@ public static class StepKey
 
     public static string Of(string kind, object id) => $"{kind}:{id}";
 
+    /// <summary>The report a fact asks a decision about, or null when it asks for something else.</summary>
+    public static string? DecisionOn(BriefingFact fact) =>
+        fact.About?.FirstOrDefault(key => key.StartsWith(Decision + ":"))?[(Decision.Length + 1)..];
+
     /// <summary>How a step ended when the rules no longer know the thing it was about.</summary>
     private static string Ended(string key) => key[..key.IndexOf(':')] switch
     {

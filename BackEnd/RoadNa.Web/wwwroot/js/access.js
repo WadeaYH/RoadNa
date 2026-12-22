@@ -35,7 +35,7 @@
     "admin/check-work": { supervisor: FULL, manager: VIEW, admin: FULL },
     "admin/ops-map": { reviewer: FULL, supervisor: FULL, manager: FULL, admin: FULL },
     "admin/dashboard": { supervisor: VIEW, manager: FULL, admin: FULL },
-    "admin/sla-orders": { supervisor: VIEW, manager: FULL, admin: FULL },
+    "admin/sla-orders": { supervisor: FULL, manager: FULL, admin: FULL },
     "admin/heatmap": { manager: FULL, admin: FULL },
     "admin/community": { manager: FULL, admin: FULL },
     "admin/accounts": { admin: FULL },
@@ -43,7 +43,7 @@
     "resident/volunteer": { resident: FULL, manager: VIEW, admin: VIEW },
     "admin/volunteers": { manager: FULL, supervisor: VIEW, reviewer: VIEW, admin: FULL },
     "admin/finance": { manager: FULL, admin: FULL },
-    "admin/archive": { supervisor: FULL, manager: FULL, reviewer: VIEW, admin: FULL },
+    "admin/archive": { supervisor: FULL, manager: FULL, reviewer: FULL, admin: FULL }, // only reading here
     "admin/municipalities": { admin: FULL },
     "admin/city": { manager: FULL, reviewer: FULL, admin: FULL },
     "admin/live-map": { manager: FULL, reviewer: FULL, admin: FULL },
@@ -140,7 +140,8 @@
       document.body.append(chip);
     }
 
-    if (mine === VIEW) {
+    if (mine === VIEW && document.querySelector(".look-only, .team-jobs")) lockActions(); // the page says itself who can act
+    else if (mine === VIEW) {
       const bar = document.createElement("p");
       bar.className = "view-only";
       bar.setAttribute("role", "status");

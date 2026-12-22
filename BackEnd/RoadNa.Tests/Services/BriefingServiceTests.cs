@@ -242,10 +242,12 @@ public class BriefingServiceTests : ServiceTest
         Assert.Null(Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today).Done);
     }
 
-    [Fact]
-    public async Task An_escalated_job_asks_for_the_decision_and_ends_when_the_manager_decides()
+    [Theory]
+    [InlineData(Statuses.AppUserRole.Manager, "Decide on RN-", "Your decisions", "/admin/dashboard#escalated")]
+    [InlineData(Statuses.AppUserRole.Supervisor, "Get the manager's decision on RN-", null, null)]
+    public async Task An_escalated_job_asks_each_role_in_its_own_words_and_ends_when_the_manager_decides(string role, string words, string? page, string? href)
     {
-        var w = await WorldAsync();
+        var w = await WorldAsync(role);
         var job = await AssignedJobAsync(w);
         Clock.Advance(TimeSpan.FromDays(5));
         await Briefings.WriteAsync(w.City.Id);
@@ -254,7 +256,8 @@ public class BriefingServiceTests : ServiceTest
 
         await Briefings.WriteAsync(w.City.Id);
         var step = Assert.Single((await CardAsync(BriefingSections.Deadlines)).Today);
-        Assert.StartsWith("Get the manager's decision on RN-", step.Title);
+        Assert.StartsWith(words, step.Title);
+        Assert.Equal((page, href), (step.PageName, step.Href));
         Assert.Null(step.Done);
 
         var raised = Fresh().Escalations.Single(e => e.WorkOrderId == job.OrderId);

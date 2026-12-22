@@ -8,11 +8,15 @@ public sealed record CheckPhoto(string Url, string By, DateTime At);
 public sealed record CheckNote(string Text, string By, DateTime At);
 public sealed record SendBackInfo(string By, DateTime At, string Reason, string? Reassessment);
 
-/// <summary>One job on the supervisor's check screen with its evidence.</summary>
+/// <summary>One moment of a job on the check screen. <see cref="Kind"/> is given, sent, back or approved.</summary>
+public sealed record CheckStep(string Kind, string Text, DateTime At);
+
+/// <summary>One job on the supervisor's check screen with its evidence. <see cref="Steps"/> is how the job went, oldest first.</summary>
 public sealed record CheckItem(
     WorkOrder Order, Report Report, string TeamName, string AreaName,
     IReadOnlyList<CheckPhoto> Before, IReadOnlyList<CheckPhoto> After, IReadOnlyList<CheckNote> Notes,
-    SendBackInfo? LastSendBack, int SendBacks, string? ReopenedNote, DateTime? SubmittedAt, DateTime? ApprovedAt);
+    SendBackInfo? LastSendBack, int SendBacks, string? ReopenedNote, DateTime? SubmittedAt, DateTime? ApprovedAt,
+    IReadOnlyList<CheckStep> Steps);
 
 public sealed record CheckBoard(IReadOnlyList<CheckItem> Items)
 {
@@ -78,7 +82,16 @@ public sealed class CheckBoardService(
                 SendBacks: sentBacks.Count,
                 ReopenedNote: submitted[order.Id].Select(e => e.Note).FirstOrDefault(n => n is not null && n.StartsWith("Reopened by the resident")), // a reopened report starts its job at "checking" with this note
                 SubmittedAt: submitted[order.Id].Select(e => (DateTime?)e.CreatedAt).Max(),
-                ApprovedAt: mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt));
+                ApprovedAt: mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
+                Steps: Steps()));
+
+            List<CheckStep> Steps() =>
+                submitted[order.Id].OrderBy(e => e.CreatedAt).Select((e, i) => new CheckStep("sent", i == 0 ? "Sent for a check" : "Fixed again and sent", e.CreatedAt))
+                    .Concat(mine.Select(c => c.Decision == Statuses.WorkCheckDecision.Approved
+                        ? new CheckStep("approved", $"Approved by {Name(c.SupervisorId)}", c.CheckedAt)
+                        : new CheckStep("back", $"Sent back: {c.Reason}", c.CheckedAt)))
+                    .Prepend(new CheckStep("given", "Given to the crew", order.CreatedAt))
+                    .OrderBy(s => s.At).ToList();
 
             List<CheckPhoto> Photos(string kind) => allPhotos.Where(p => p.WorkOrderId == order.Id && p.Kind == kind).OrderBy(p => p.TakenAt)
                 .Select(p => new CheckPhoto(p.Url, Name(p.TakenById), p.TakenAt)).ToList();

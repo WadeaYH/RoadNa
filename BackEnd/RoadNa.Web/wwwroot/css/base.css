@@ -198,6 +198,7 @@ a[href]:not([class]):hover { color: var(--teal-ink); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+rn-number { white-space: nowrap; }                    /* a report or job number, wrapped by ui.js: never over two lines */
 ::selection { background: var(--teal-soft); color: #05211f; }
 
 /* Accessibility helpers */
@@ -462,7 +463,7 @@ p, li, dd { text-wrap: pretty; }
 /* In a sidebar the pill sits in the flow, above the account card, so it never covers the name and role. */
 .role-pill.role-pill--inline { position: static; display: block; margin: 8px 6px 4px; min-height: 44px; padding-block: 13px; box-shadow: none; text-align: center; }
 .is-view-only main form :is(button, input, select, textarea, label), .is-view-only [data-action] { cursor: not-allowed; }
-.is-view-only main form :is(button, .btn), .is-view-only [data-action]:not([data-allow]) { opacity: .5; filter: saturate(.4); box-shadow: none; transform: none; }
+.is-view-only main form :is(button, .btn):not(:disabled), .is-view-only [data-action]:not([data-allow]) { opacity: .5; filter: saturate(.4); box-shadow: none; transform: none; }
 .is-view-only main form :is(input, select, textarea) { background: var(--surface-2); }
 
 /* The hidden icon sheet at the top of each page */

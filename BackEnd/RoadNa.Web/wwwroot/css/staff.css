@@ -219,3 +219,73 @@ body:is(.page-city, .page-live) > .staff-menu .theme-btn { display: none; }
 @media (max-width: 720px) { .app-shell--admin .app-content, .crew-staff { padding: 20px 16px 40px; } }
 
 @media (prefers-reduced-motion: reduce) { .staff-menu *, .menu-round { transition: none; } }
+
+/* ---------- Small pieces the staff pages share ---------- */
+/* A line under the title for people who can only look. */
+.look-only { display: flex; align-items: center; gap: 8px; color: var(--amber-ink); }
+.look-only .icon { flex: none; }
+.page-head .look-only { color: var(--amber-ink); }
+/* A figure in a pill: the word, then the number. */
+.figs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fig { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card); font-size: 14px; line-height: 20px; color: var(--muted); }
+.fig strong { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+/* The square with the icon of a problem, or a crew's letters. */
+.sq { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 600; }
+.sq--crew { background: var(--teal-tint); color: var(--teal-ink); }
+/* How urgent: a dot of its colour, always beside the word. */
+.urgency { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.urgency::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--slate); }
+.urgency--critical::before { background: var(--red); }
+.urgency--high::before { background: var(--amber); }
+.urgency--medium::before { background: var(--blue); }
+/* One line that needs attention, with its button. */
+.notice { --ink: var(--slate-ink); --edge: var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-md); background: var(--fill, var(--surface-2)); color: var(--text); font-size: 14px; line-height: 20px; }
+.notice[hidden] { display: none; }
+.notice .icon { flex: none; color: var(--ink); }
+.notice p { flex: 1 1 220px; min-width: 0; }
+.notice strong { font-weight: 600; }
+.notice--red { --ink: var(--red-ink); --edge: var(--red-line); --fill: var(--red-wash); }
+.notice--amber { --ink: var(--amber-ink); --edge: var(--amber-line); --fill: var(--amber-wash); }
+.notice--green { --ink: var(--green-ink); --edge: var(--green-line); --fill: var(--green-wash); }
+.notice .btn .icon { color: inherit; }
+/* What the AI said, with the road lane that belongs to the AI only. It rests: the moving lane is on the daily card. */
+.ai-strip { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 16px 14px; overflow: hidden; border-radius: var(--radius-md); background: var(--surface-2); }
+.ai-strip::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
+.ai-strip__mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--teal); color: var(--on-brand); }
+.ai-strip__mark svg { width: 22px; height: 26px; margin: 0; }
+.ai-strip p { min-width: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+.ai-strip strong { display: block; font-size: 15px; font-weight: 600; color: var(--text); }
+
+/* ---------- Team tasks, as staff see it (Areas/Team/Views/Tasks/_StaffTasks.cshtml) ---------- */
+.crew-staff:has(.team-jobs) { max-width: 1400px; gap: 14px; }
+.crew-staff:has(.team-jobs) .page-head { margin-bottom: 8px; }
+.team-jobs { container-type: inline-size; overflow: hidden; }
+.team-table a, .team-side a { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text); }
+.team-table a:hover, .team-side a:hover { color: var(--accent-ink); }
+.team-table td:first-child { font-variant-numeric: normal; }
+.team-table small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.team-table .team-table__why { max-width: 60ch; color: var(--red-ink); }
+.team-table__crew { display: inline-flex; align-items: center; gap: 10px; }
+.team-table .sq, .team-side .sq { width: 36px; height: 36px; border-radius: 12px; font-size: 13px; }
+.team-table__late { font-weight: 600; color: var(--red-ink); }
+.team-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.team-side { padding: 20px; }
+.team-side ul { display: grid; gap: 4px; margin: 10px -8px -8px; padding: 0; list-style: none; }
+.team-side li { display: flex; align-items: center; gap: 12px; padding: 8px; }
+.team-side li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.team-side p { font-size: 13px; line-height: 18px; color: var(--muted); }
+.team-side .team-side__none { margin-top: 10px; font-size: 14px; }
+.team-side__when { flex: none; font-size: 13px; color: var(--muted); }
+@media (max-width: 1100px) { .team-more { grid-template-columns: minmax(0, 1fr); } }
+/* Narrow: every job is a card, with the name of each column beside its value. */
+@container (max-width: 760px) {
+  .team-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .team-table, .team-table tbody, .team-table tr, .team-table td { display: block; }
+  .team-table tr { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .team-table tbody tr:last-child { border-bottom: 0; }
+  .team-table td { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; padding: 4px 0; border: 0; }
+  .team-table td::before { content: attr(data-label); font-size: 13px; color: var(--muted); }
+  .team-table td:first-child { display: block; padding-bottom: 8px; }
+  .team-table td:first-child::before { content: none; }
+  .team-table td > * { justify-self: start; }
+}

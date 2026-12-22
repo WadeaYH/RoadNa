@@ -1,4 +1,13 @@
 @model TasksPage
+@* Staff look at every crew's jobs in their own table (_StaffTasks); the crew gets its list below. *@
+@if (!Model.CanAct)
+{
+    ViewData["Title"] = "Team tasks | RoadNa JO Admin";
+    ViewData["Description"] = "Every crew's jobs: what is open, what waits for a check and what was approved recently.";
+    ViewData["OwnLookNote"] = true;
+    @await Html.PartialAsync("_StaffTasks", Model)
+    return;
+}
 @{
     ViewData["Title"] = "My tasks | RoadNa JO Field Crew";
     ViewData["Description"] = "Field crew task list: jobs to do with the sent-back job first, jobs waiting for the supervisor's check, and jobs approved recently.";

@@ -5,175 +5,163 @@
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Review and assign | RoadNa JO Admin";
-    ViewData["Description"] = "Review new resident reports, confirm type and priority, and assign a maintenance team. Reports wait in a list when no team is free.";
+    ViewData["Description"] = "Review new resident reports, confirm the kind of work and how urgent it is, and give them to a crew. Reports wait in a list when no crew is free.";
     ViewData["BodyClass"] = "page-triage";
     ViewData["Active"] = "/admin/review-assign";
     var board = Model.Board;
     var now = Model.Now;
     var emergency = board.Emergency;
     var freeMatch = board.FreeTeamWithWaitingReport();
-    string Prio(string p) => char.ToUpper(p[0]) + p[1..];
-    string Icon(string category) =>
-        category.Contains("Light") ? "light" : category.Contains("Rubbish") ? "trash" : category.Contains("Park") ? "tree"
-        : category.Contains("Sidewalk") ? "walk" : category.Contains("Water") ? "water" : "road";
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
     string FlagText(string flag) => flag switch { "traffic" => "Blocks traffic", "pedestrians" => "Risk to pedestrians", "school" => "Near a school", "night" => "Worse at night", _ => flag };
-    var departments = board.Items.Select(i => (i.DepartmentId, i.DepartmentName)).Concat(board.Teams.Select(t => (t.DepartmentId, t.DepartmentName))).Distinct().ToList();
+    string FixIn(string priority) => Model.FixHours.TryGetValue(priority, out var hours) ? $"fix in {DurationText.Hours(hours)}" : "";
 }
 @section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/admin/review-assign.css">
     <link rel="stylesheet" href="/css/report-help.css">
 }
 @section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
     <script src="/js/admin/report-help.js" defer></script>
     <script src="/js/admin/review-assign.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
 
 <main class="app-content app-content--wide" id="main" data-can-act="@(Model.CanAct ? "true" : "false")">
-        @Html.AntiForgeryToken()
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Review and assign</h1>
-            <p>Check each new report, confirm its type and priority, then give it to a maintenance team. If no team is free, it waits in the list.</p>
-            @if (!Model.CanAct)
-            {
-                <p class="decision__note"><svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>View only. The reviewer gives reports to teams; your role can look.</p>
-            }
-          </div>
-        </header>
+  @Html.AntiForgeryToken()
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Review and assign</h1>
+      <p>Read it, set how urgent it is, give it to a crew.</p>
+      @if (!Model.CanAct) { <p class="look-only">@Ui.Icon("i-visibility", 16) You can look here. Only the reviewer gives reports to crews.</p> }
+    </div>
+    <ul class="figs" aria-label="Reports now">
+      <li class="fig">To review <strong id="stat-review">@board.Count(ReviewTab.Review)</strong></li>
+      <li class="fig">Waiting for a crew <strong id="stat-waiting">@(board.Count(ReviewTab.Waiting) + board.Count(ReviewTab.Returned))</strong></li>
+      <li class="fig">Sent out today <strong id="stat-assigned">@board.AssignedToday</strong></li>
+    </ul>
+  </header>
 
-        <div class="emergency-banner" id="emergency-banner" role="alert" hidden="@(emergency is null)" data-id="@emergency?.Report.Id">
-          <svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-warning"/></svg>
-          <p id="emergency-text">@if (emergency is not null) {<text>Emergency: @emergency.Report.Title. Critical reports can take a crew that is only on the way or has just arrived, which pauses its current job.</text>}</p>
-          <button class="btn btn--danger btn--sm" type="button" id="emergency-go">Open it now</button>
+  <div class="notice notice--red" id="emergency-banner" role="alert" hidden="@(emergency is null)" data-id="@emergency?.Report.Id">
+    @Ui.Icon("i-warning", 20)
+    <p id="emergency-text">@if (emergency is not null) {<text><strong>Emergency: @emergency.Report.Title.</strong> A critical report can take a crew that is on the way or has just arrived. Its current job is paused.</text>}</p>
+    <button class="btn btn--outline btn--sm" type="button" id="emergency-go">Open it now</button>
+  </div>
+  <div class="notice notice--green" id="free-banner" role="status" hidden="@(freeMatch is null)" data-id="@freeMatch?.Report.Report.Id">
+    @Ui.Icon("i-truck", 20)
+    <p id="free-text">@if (freeMatch is not null) {<text><strong>@freeMatch.Value.Team.Name is free.</strong> A @freeMatch.Value.Team.DepartmentName report is waiting for a crew.</text>}</p>
+    <button class="btn btn--outline btn--sm" type="button" id="free-go">Open the report</button>
+  </div>
+
+  <div class="triage-box">
+    <div class="triage">
+      <section class="panel queue" aria-labelledby="queue-title">
+        <h2 class="panel__title" id="queue-title">Reports</h2>
+        <div class="segmented queue__tabs" role="group" aria-label="Show reports">
+          <button type="button" aria-pressed="true" data-tab="review">New <span id="n-review">@board.Count(ReviewTab.Review)</span></button>
+          <button type="button" aria-pressed="false" data-tab="waiting">Waiting <span id="n-waiting">@board.Count(ReviewTab.Waiting)</span></button>
+          <button type="button" aria-pressed="false" data-tab="returned">Returned <span id="n-returned">@board.Count(ReviewTab.Returned)</span></button>
+        </div>
+        <label class="search-field"><span class="sr-only">Search the reports</span>@Ui.Icon("i-find", 18)<input type="search" id="queue-search" placeholder="Title, number or area" autocomplete="off"></label>
+        <ul class="queue__list" id="queue-list" role="list">
+          @foreach (var item in board.Items)
+          {
+            var r = item.Report;
+            <li><button class="q-item" type="button" aria-pressed="false"
+                data-id="@r.Id" data-ref="@r.Reference" data-status="@item.Tab" data-title="@r.Title" data-desc="@r.Description"
+                data-place="@PlaceText.Of(r.Address, item.AreaName)" data-time="@TimeAgo.Since(r.CreatedAt, now)" data-lat="@r.Lat.ToString(culture)" data-lng="@r.Lng.ToString(culture)"
+                data-reporter="@item.ReporterName" data-cat="@r.CategoryId" data-prio="@r.Priority" data-ai-prio="@r.AiPriority" data-ai-summary="@r.AiSummary"
+                data-photo="@item.PhotoUrl" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
+                data-dup-id="@item.EarlierDuplicate?.Id" data-dup="@(item.EarlierDuplicate is null ? "" : $"{item.EarlierDuplicate.Reference} is the same kind of problem within 100 m, sent {TimeAgo.Since(item.EarlierDuplicate.CreatedAt, now)}.")"
+                data-returned="@item.ReturnedNote">
+              <span class="sq">@Ui.Icon(CategoryLook.Icon(item.CategoryName), 21)</span>
+              <span class="q-item__main">
+                <strong>@r.Title</strong>
+                <span>@(item.AreaName.Length == 0 ? "No area" : item.AreaName), @TimeAgo.Since(r.CreatedAt, now)</span>
+                <span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span>
+                @if (item.EarlierDuplicate is not null) { <span class="q-item__flag">Maybe a duplicate</span> }
+                <span class="sr-only">@r.Reference @item.CategoryName</span>
+              </span>
+            </button></li>
+          }
+        </ul>
+        <div class="empty queue__empty" id="queue-empty" hidden>
+          <h3 id="empty-title">Nothing here</h3>
+          <p id="empty-text">New reports appear here as soon as residents send them.</p>
+        </div>
+      </section>
+
+      <section class="panel detail" aria-labelledby="detail-title" id="detail">
+        <div class="detail__pics" id="d-pics">
+          <img class="detail__photo" id="d-photo" alt="Photo from the resident" hidden>
+          <div class="detail__map rn-map" id="d-map" role="img" aria-label="Where it is"></div>
+        </div>
+        <div class="detail__text">
+          <div class="detail__head"><h2 id="detail-title" tabindex="-1"></h2><span class="chip chip--submitted" id="d-state">New</span></div>
+          <p class="detail__meta"><span id="d-place"></span>, <span id="d-time"></span><br><span id="d-id"></span>, sent by <span id="d-reporter"></span></p>
+          <p class="detail__desc" id="d-desc"></p>
+          <p class="detail__flags" id="d-flags-row" hidden>@Ui.Icon("i-warning", 16)<span id="d-flags"></span></p>
         </div>
 
-        <div class="free-banner" id="free-banner" role="status" hidden="@(freeMatch is null)" data-id="@freeMatch?.Report.Report.Id">
-          <svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg>
-          <p id="free-text">@if (freeMatch is not null) {<text>@freeMatch.Value.Team.Name is free. A @freeMatch.Value.Team.DepartmentName report is waiting for a team.</text>}</p>
-          <button class="btn btn--primary btn--sm" type="button" id="free-go" data-action>Assign the first one</button>
+        <div class="ai-strip" id="d-ai">
+          <span class="ai-strip__mark">@await Html.PartialAsync("_LogoMark")</span>
+          <p><strong><span id="d-ai-cat"></span>, <span id="d-ai-prio"></span> priority</strong><span id="d-ai-summary"></span></p>
         </div>
+        <div class="notice notice--amber" id="d-dup-row" hidden>@Ui.Icon("i-copy", 18)<p id="d-dup"></p><button class="btn btn--outline btn--sm" type="button" id="merge-btn">Merge into it</button></div>
+        <p class="notice notice--amber" id="d-result" hidden></p>
+        <div id="d-help" hidden></div>
 
-        <section class="stats triage-stats" aria-label="Queue summary">
-          <article class="stat"><p class="stat__label"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-assignment-done"/></svg>To review</p><p class="stat__value num" id="stat-review">@board.Count(ReviewTab.Review)</p><p class="stat__delta stat__delta--flat">New reports from residents</p></article>
-          <article class="stat"><p class="stat__label"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-hourglass"/></svg>Waiting for a team</p><p class="stat__value num" id="stat-waiting">@(board.Count(ReviewTab.Waiting) + board.Count(ReviewTab.Returned))</p><p class="stat__delta stat__delta--flat">Reviewed, no team free yet</p></article>
-          <article class="stat"><p class="stat__label"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg>Assigned today</p><p class="stat__value num" id="stat-assigned">@board.AssignedToday</p><p class="stat__delta stat__delta--flat">Residents now see In progress</p></article>
-        </section>
-
-        <div class="triage">
-          <section class="panel queue" aria-labelledby="queue-title">
-            <header class="panel__head">
-              <h2 class="panel__title" id="queue-title">Reports</h2>
-              <label class="search-field queue__search"><span class="sr-only">Search the queue</span><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg><input type="search" id="queue-search" placeholder="Search title, ID, district…" autocomplete="off"></label>
-            </header>
-            <div class="queue__filters" role="group" aria-label="Show reports">
-              <button class="pill-btn is-active" type="button" aria-pressed="true" data-tab="review">To review <span id="n-review">@board.Count(ReviewTab.Review)</span></button>
-              <button class="pill-btn" type="button" aria-pressed="false" data-tab="waiting">Waiting for a team <span id="n-waiting">@board.Count(ReviewTab.Waiting)</span></button>
-              <button class="pill-btn" type="button" aria-pressed="false" data-tab="returned">Returned by a team <span id="n-returned">@board.Count(ReviewTab.Returned)</span></button>
-            </div>
-            <ul class="queue__list" id="queue-list" role="list">
-              @foreach (var item in board.Items)
+        <div class="detail__set">
+          <div class="field"><label class="field__label" for="cat-select">Kind of work</label>
+            <select class="select" id="cat-select">
+              @foreach (var c in board.Categories) { <option value="@c.Id" data-dept="@c.DepartmentId" data-dept-name="@c.DepartmentName">@c.Name</option> }
+            </select>
+            <p class="field__hint">Goes to: <span id="dept-name"></span></p></div>
+          <div class="field"><span class="field__label" id="prio-label">How urgent is it?</span>
+            <div class="prio" role="group" aria-labelledby="prio-label" id="prio-group">
+              @foreach (var p in Statuses.ReportPriority.All.Reverse())
               {
-                  var r = item.Report;
-                  <li><button class="q-item" type="button" aria-pressed="false"
-                      data-id="@r.Id" data-ref="@r.Reference" data-status="@item.Tab" data-title="@r.Title" data-desc="@r.Description"
-                      data-place="@PlaceText.Of(r.Address, item.AreaName)" data-time="@TimeAgo.Since(r.CreatedAt, now)"
-                      data-reporter="@item.ReporterName" data-cat="@r.CategoryId" data-prio="@r.Priority" data-ai-prio="@r.AiPriority" data-ai-summary="@r.AiSummary"
-                      data-dept="@item.DepartmentId" data-icon="@Icon(item.CategoryName)" data-photo="@item.PhotoUrl" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
-                      data-dup-id="@item.EarlierDuplicate?.Id" data-dup="@(item.EarlierDuplicate is null ? "" : $"Same kind of problem within 100 m: {item.EarlierDuplicate.Reference}, filed {TimeAgo.Since(item.EarlierDuplicate.CreatedAt, now)}")"
-                      data-returned="@item.ReturnedNote">
-                    <span class="q-item__stripe q-item__stripe--@r.Priority"></span>
-                    <span class="q-item__main"><strong>@r.Title</strong><span class="q-item__meta"><span class="mono">@r.Reference</span><span>@(item.AreaName.Length == 0 ? "No area" : item.AreaName)</span><span>@TimeAgo.Since(r.CreatedAt, now)</span></span></span>
-                    <span class="q-item__tags">
-                      @if (item.Tab == ReviewTab.Returned) { <span class="chip chip--reopened chip--plain">Returned</span> }
-                      else { <span class="ai-tag"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg>@item.CategoryName</span> }
-                      <span class="priority priority--@r.Priority">@Prio(r.Priority)</span>
-                      @if (item.EarlierDuplicate is not null) { <span class="chip chip--duplicate chip--plain"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>&nbsp;Duplicate?</span> }
-                    </span>
-                  </button></li>
+                <button type="button" aria-pressed="false" data-prio="@p"><b>@CrewText.Priority(p)</b><span>@FixIn(p)</span></button>
               }
-            </ul>
-            <div class="empty" id="queue-empty" hidden>
-              <span class="empty__art"><svg class="icon" width="30" height="30" aria-hidden="true" focusable="false"><use href="#i-done"/></svg></span>
-              <h2 id="empty-title">Nothing here</h2>
-              <p id="empty-text">New reports appear here as soon as residents submit them.</p>
-            </div>
-            <section class="teams-board" aria-labelledby="teams-title">
-              <h3 id="teams-title">Teams</h3>
-              <p class="teams-board__sub">A team is free again when its finished work has been checked.</p>
-              <ul id="teams-list">
-                @foreach (var team in board.Teams)
-                {
-                    <li class="team-row" data-team-id="@team.Id" data-dept="@team.DepartmentId" data-name="@team.Name" data-busy="@team.BusyWith" data-busy-label="@team.BusyLabel" data-pull="@(team.CanBePulled ? "true" : "false")">
-                      <span class="team-row__name"><strong>@team.Name</strong><small>@(team.IsFree ? team.DepartmentName : $"{team.BusyLabel} · {team.BusyWith}")</small></span>
-                      <span class="chip chip--bordered @(team.IsFree ? "chip--resolved" : "chip--progress")">@(team.IsFree ? "Free" : "Busy")</span>
-                    </li>
-                }
-                @if (board.Teams.Count == 0) { <li class="team-row"><span class="team-row__name"><small>No teams are set up in this city yet.</small></span></li> }
-              </ul>
-            </section>
-          </section>
-
-          <section class="panel detail" aria-labelledby="detail-title" aria-live="polite" id="detail">
-            <div class="detail__photo" id="d-photo" data-kind="road" aria-hidden="true"><img class="detail__img" id="d-photo-img" alt="" hidden><svg class="icon k-road" width="44" height="44" aria-hidden="true" focusable="false"><use href="#i-construction"/></svg><svg class="icon k-water" width="44" height="44" aria-hidden="true" focusable="false"><use href="#i-water-drop"/></svg><svg class="icon k-light" width="40" height="40" aria-hidden="true" focusable="false"><use href="#i-lightbulb"/></svg><svg class="icon k-trash" width="38" height="38" aria-hidden="true" focusable="false"><use href="#i-delete"/></svg><svg class="icon k-tree" width="44" height="44" aria-hidden="true" focusable="false"><use href="#i-park"/></svg><svg class="icon k-walk" width="44" height="44" aria-hidden="true" focusable="false"><use href="#i-walk"/></svg></div>
-            <div class="panel__body detail__body">
-              <div class="detail__head">
-                <p class="mono" id="d-id"></p>
-                <span class="chip chip--submitted" id="d-state">To review</span>
-              </div>
-              <h2 class="detail__title" id="detail-title"></h2>
-              <p class="detail__desc" id="d-desc"></p>
-              <p class="detail__meta"><span><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg><span id="d-place"></span></span><span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-schedule"/></svg><span id="d-time"></span></span><span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-account-circle"/></svg><span id="d-reporter"></span></span></p>
-              <p class="detail__meta" id="d-flags-row" hidden><span><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-warning"/></svg><span id="d-flags"></span></span></p>
-
-              <div class="ai-check" id="d-ai">
-                <p class="ai-check__title"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg> AI analysis (advice only)</p>
-                <dl>
-                  <div><dt>Category on the report</dt><dd id="d-ai-cat"></dd></div>
-                  <div><dt>Suggested priority</dt><dd id="d-ai-prio"></dd></div>
-                  <div id="d-ai-summary-row"><dt>Summary</dt><dd id="d-ai-summary"></dd></div>
-                  <div id="d-dup-row" hidden><dt>Duplicate check</dt><dd class="is-warn"><span id="d-dup"></span> <button class="btn btn--outline btn--sm" type="button" id="merge-btn" data-action>Merge into it</button></dd></div>
-                </dl>
-              </div>
-
-              <div id="d-help" hidden></div>
-              <p class="d-result" id="d-result" hidden></p>
-
-              <form class="decision" id="decision">
-                <div class="form-grid">
-                  <div class="field"><label class="field__label" for="cat-select">Category</label>
-                    <select class="select" id="cat-select">
-                      @foreach (var c in board.Categories)
-                      {
-                          <option value="@c.Id" data-dept="@c.DepartmentId" data-dept-name="@c.DepartmentName">@c.Name</option>
-                      }
-                    </select></div>
-                  <div class="field"><span class="field__label">Department</span>
-                    <p class="field__static" id="dept-name"></p></div>
-                  <div class="field is-full"><span class="field__label" id="prio-label">Priority</span>
-                    <div class="segmented seg-prio" role="group" aria-labelledby="prio-label" id="prio-group">
-                      <button type="button" aria-pressed="false" data-prio="critical">Critical</button>
-                      <button type="button" aria-pressed="false" data-prio="high">High</button>
-                      <button type="button" aria-pressed="false" data-prio="medium">Medium</button>
-                      <button type="button" aria-pressed="false" data-prio="low">Low</button>
-                    </div></div>
-                  <fieldset class="field is-full teams" id="teams"><legend class="field__label">Maintenance team</legend><div class="teams__list" id="team-options"></div><p class="teams__note" id="team-note" hidden></p></fieldset>
-                </div>
-                <p class="decision__note" id="override-note" hidden><svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>You changed the suggestion. The reviewer's choice is what the resident and the crew see.</p>
-                <div class="decision__actions">
-                  <button class="btn btn--primary" type="submit" id="confirm-btn">Confirm &amp; assign team</button>
-                  <button class="btn btn--danger" type="button" id="reject-btn"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-block"/></svg>Reject</button>
-                </div>
-                <div class="reject-box" id="reject-box" hidden>
-                  <label class="field__label" for="reject-reason">Reason (the resident sees this)</label>
-                  <select class="select" id="reject-reason"><option>Duplicate of an earlier report</option><option>Spam or advertising</option><option>Outside municipal responsibility</option><option>Not enough information to act</option></select>
-                  <button class="btn btn--danger btn--sm" type="button" id="reject-confirm">Reject report</button>
-                </div>
-                </form>
-            </div>
-          </section>
+            </div></div>
+          <p class="field__hint" id="override-note" hidden>@Ui.Icon("i-info", 15) You changed the suggestion. The resident and the crew see your choice.</p>
         </div>
-      </main>
+      </section>
+
+      <form class="panel crews-panel" id="decision" aria-labelledby="crews-title">
+        <h2 class="panel__title" id="crews-title">Who can fix it</h2>
+        <fieldset class="crew-list" id="team-options" aria-labelledby="crews-title"></fieldset>
+        <div class="crew-act" id="decision-act">
+          <p class="crew-note" id="team-note" hidden></p>
+          <button class="btn btn--primary btn--lg btn--block" type="submit" id="confirm-btn">Send the crew</button>
+          <button class="btn btn--danger btn--block" type="button" id="reject-btn" aria-expanded="false" aria-controls="reject-box">Turn down</button>
+          <div class="reject-box" id="reject-box" hidden>
+            <label class="field__label" for="reject-reason">Reason (the resident sees this)</label>
+            <select class="select" id="reject-reason"><option>Duplicate of an earlier report</option><option>Spam or advertising</option><option>Outside municipal responsibility</option><option>Not enough information to act</option></select>
+            <button class="btn btn--danger btn--sm" type="button" id="reject-confirm">Turn down this report</button>
+          </div>
+        </div>
+        <section class="crew-others" id="others" aria-labelledby="others-title">
+          <h3 id="others-title">Other crews</h3>
+          <div class="crew-list" id="teams-list">
+            @foreach (var team in board.Teams)
+            {
+              <label class="crew-opt" data-team-id="@team.Id" data-dept="@team.DepartmentId" data-name="@team.Name" data-busy="@team.BusyWith" data-pull="@(team.CanBePulled ? "true" : "false")">
+                <input type="radio" name="team" value="@team.Id" disabled>
+                <span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(team.Name)</span>
+                <span class="crew-opt__text"><strong>@team.Name</strong><small class="@(team.IsFree ? "is-free" : null)">@(team.IsFree ? "Free now" : $"{team.BusyLabel}, {team.BusyWith}")</small><small class="crew-opt__dept">@team.DepartmentName</small></span>
+              </label>
+            }
+            @if (board.Teams.Count == 0) { <p class="crew-note">No crews are set up in this city yet.</p> }
+          </div>
+        </section>
+      </form>
+    </div>
+  </div>
+</main>
 
 @section AfterShell {
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>

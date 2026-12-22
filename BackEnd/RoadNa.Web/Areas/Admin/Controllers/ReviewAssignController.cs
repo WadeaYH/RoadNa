@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Areas.Admin.Controllers;
@@ -10,15 +11,15 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 // /admin/review-assign/assign/12, /reject/12, /merge/12. Only the reviewer acts; the others (and the super admin) only look.
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
-public class ReviewAssignController(IReviewBoardService board, IReviewService review, ICurrentUser user, TimeProvider clock) : JsonReplyController
+public class ReviewAssignController(IReviewBoardService board, IReviewService review, ISlaTargetService targets, ICurrentUser user, TimeProvider clock) : JsonReplyController
 {
     private bool CanAct => user.Role == Statuses.AppUserRole.Reviewer;
     private int Me => user.UserId ?? 0;
 
     public async Task<IActionResult> Index() =>
-        View(new ReviewAssignPage(await board.GetAsync(), clock.GetUtcNow().UtcDateTime, CanAct));
+        View(new ReviewAssignPage(await board.GetAsync(), (await targets.ListAsync()).ToDictionary(t => t.Priority, t => t.FixHours), clock.GetUtcNow().UtcDateTime, CanAct));
 
-    // No team given = the service picks the free team with the fewest jobs, or pulls a crew for a critical report.
+    // No crew given = the service picks the free team with the fewest jobs, or pulls a crew for a critical report.
     [HttpPost]
     public async Task<IActionResult> Assign(int id, int? teamId, string? priority, int? categoryId)
     {
@@ -28,7 +29,7 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
 
         var (outcome, order, paused) = result.Value;
         var message = outcome == AssignOutcome.Waiting
-            ? "No team is free yet. The report is on the Waiting for a team list. The resident still sees Received."
+            ? "No crew is free yet. The report is on the Waiting list. The resident still sees Received."
             : paused is not null
                 ? $"Emergency: {order!.Code} was given to the crew, which stopped {paused.Code}. That job goes back to \"assigned\" and the crew leader is told."
                 : $"{order!.Code} was given to a crew. The resident now sees In progress.";

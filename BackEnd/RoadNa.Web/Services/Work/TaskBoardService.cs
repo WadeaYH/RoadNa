@@ -5,7 +5,7 @@ using RoadNa.Web.Repositories;
 namespace RoadNa.Web.Services.Work;
 
 /// <summary>One job on the crew's list.</summary>
-public sealed record TaskCard(WorkOrder Order, Report Report, string AreaName, string? SentBackReason, DateTime? SubmittedAt, DateTime? ApprovedAt);
+public sealed record TaskCard(WorkOrder Order, Report Report, string AreaName, string? SentBackReason, DateTime? SubmittedAt, DateTime? ApprovedAt, string TeamName);
 
 /// <summary>The crew's task list. <see cref="Todo"/> has the jobs to do, with a sent-back job first.</summary>
 public sealed record TaskList(
@@ -146,6 +146,7 @@ public sealed class TaskBoardService(
         var reportIds = orders.Select(o => o.ReportId).ToList();
         var reportMap = (await reports.ListAsync(r => reportIds.Contains(r.Id))).ToDictionary(r => r.Id);
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
+        var teamNames = (await teams.ListAsync()).ToDictionary(t => t.Id, t => t.Name);
         var allChecks = await checks.ListAsync(c => orderIds.Contains(c.WorkOrderId));
         var submitted = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId) && e.Step == Statuses.WorkOrderEventStep.Submitted)).ToLookup(e => e.WorkOrderId);
 
@@ -158,7 +159,8 @@ public sealed class TaskBoardService(
             cards.Add(new TaskCard(order, report, report.AreaId is int a ? areaNames.GetValueOrDefault(a, "") : "",
                 order.Status == Statuses.WorkOrderStatus.SentBack ? lastBack?.Reason : null,
                 submitted[order.Id].Select(e => (DateTime?)e.CreatedAt).Max(),
-                mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt));
+                mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
+                teamNames.GetValueOrDefault(order.TeamId, "A crew")));
         }
         return cards;
     }

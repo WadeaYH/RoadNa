@@ -25,8 +25,7 @@ public class SlaOrdersController(
         var figures = await dashboard.GetFiguresAsync();
         return View(new SlaPage(lines, await targets.ListAsync(), figures.OnTimePercent,
             CanEscalate: user.Role == Statuses.AppUserRole.Supervisor,
-            CanEditTargets: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin,
-            ViewOnly: false));
+            CanEditTargets: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin));
     }
 
     [HttpPost]
