@@ -23,17 +23,29 @@
 .spent__line--plan { stroke: #ffe3a8; stroke-width: 2; stroke-dasharray: 6 6; }
 .spent__hatch { stroke: #fff; stroke-opacity: .28; stroke-width: 1.4; }
 .spent__months { position: absolute; inset: 0; display: flex; }
-.spent__months button { flex: 1 1 0; display: grid; grid-template-rows: minmax(0, 1fr) 36px; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 13px; }
+.spent__months button { position: relative; flex: 1 1 0; display: grid; grid-template-rows: minmax(0, 1fr) 36px; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 13px; }
 .spent__months button:focus-visible { outline-offset: -2px; }
 .spent__col { position: relative; display: block; }
 .spent__col i { position: absolute; left: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid #0e7c86; border-radius: 50%; background: #fff; }
-.spent__tip { position: absolute; top: 24%; left: calc(50% + 16px); z-index: 2; display: grid; gap: 4px; padding: 11px 14px; border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
+.spent__tip { position: absolute; top: 24%; left: calc(50% + 16px); z-index: 2; display: none; gap: 4px; padding: 11px 14px; border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
 .is-end .spent__tip { left: auto; right: calc(50% + 16px); }
 .spent__tip > span { display: flex; justify-content: space-between; gap: 20px; }
 .spent__tip b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.spent__months button:not(:hover, :focus-visible) .spent__tip { opacity: 0; }
-.spent__months:has(button:hover) button:not(:hover) .spent__tip { opacity: 0; }
+/* Shown only when asked for: a hidden box would still make the page wider on a small phone. */
+.spent__months button:is(:hover, :focus-visible) .spent__tip { display: grid; }
+.spent__months:has(button:hover) button:not(:hover) .spent__tip { display: none; }
 .spent__label { display: flex; align-items: center; justify-content: center; }
+
+/* The first month of the year: two columns side by side */
+.spent__pair { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: space-evenly; gap: 16px; }
+.spent__plot:has(.spent__pair) { background: linear-gradient(rgb(255 255 255 / 20%) 1px, transparent 1px) 0 0 / 100% calc((100% - 48px) / 4) no-repeat, linear-gradient(rgb(255 255 255 / 45%), rgb(255 255 255 / 45%)) 0 calc(100% - 48px) / 100% 1px no-repeat; }
+.spent__chart--one .spent__axis { margin-bottom: 40px; }
+.spent__pair-col { display: grid; grid-template-rows: minmax(0, 1fr) 48px; min-width: 0; font-size: 14px; line-height: 20px; text-align: center; }
+.spent__pair-col > span:last-child { padding-top: 6px; }
+.spent__pair-col b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spent__pair-bar { position: relative; }
+.spent__pair-bar i { position: absolute; inset: 0; min-height: 3px; margin-top: -3px; border-radius: 10px 10px 0 0; background: #fff; transform-origin: 50% 100%; }
+.spent__pair-bar .is-plan { border: 2px dashed #ffe3a8; border-bottom: 0; background: none; }
 
 /* The same figures as a table */
 .numbers { margin-top: 14px; }
@@ -89,6 +101,10 @@
   .depts__sum b { min-width: 0; margin-inline-start: 8px; }
 }
 @media (max-width: 560px) {
+  /* The box sits on the free side of the chart, so it never leaves the screen. */
+  .spent__months button { position: static; }
+  .spent__tip { top: 0; left: auto; right: 0; }
+  .is-end .spent__tip { right: auto; left: 0; }
   .spent { padding: 18px 16px 10px; border-radius: var(--radius-lg); }
   .spent__range { width: 100%; }
   .spent__range button { flex: 1; min-height: 44px; padding-inline: 6px; }
@@ -107,5 +123,8 @@
 }
 @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .spent__drawing { animation: draw-right .8s cubic-bezier(.3, .6, .3, 1) backwards paused; }
-  .spent.is-seen .spent__drawing { animation-play-state: running; }
+  .spent__pair-bar i { animation: pair-up .7s cubic-bezier(.2, .7, .2, 1) backwards paused; }
+  .spent.is-seen :is(.spent__drawing, .spent__pair-bar i) { animation-play-state: running; }
 }
+@keyframes pair-up { from { transform: scaleY(0); } }
+.spent__legend:has(+ .spent__chart--one) { display: none; }   /* one month: both columns carry their own name */

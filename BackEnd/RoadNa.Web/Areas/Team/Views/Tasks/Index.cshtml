@@ -14,55 +14,47 @@
     ViewData["CrewTab"] = "tasks";
     var list = Model.List;
     var now = Model.Now;
-    var crewLine = string.Join(" · ", new[] { list.TeamName, list.DepartmentName }.Where(s => !string.IsNullOrEmpty(s)));
-    // "Next up" marks the first job that is not already being worked on.
-    var nextUp = list.Todo.FirstOrDefault(c => c.Order.Status is not (Statuses.WorkOrderStatus.SentBack or Statuses.WorkOrderStatus.InProgress));
+    var focus = list.Focus;
+    var boss = CrewText.ShortName(list.SupervisorName);
 }
 
-<header class="page-head"><div>
-  @if (crewLine.Length > 0) {<p class="page-head__eyebrow">@crewLine</p>}
-  <h1 class="page-head__title">My tasks</h1>
-  <p class="page-head__sub">Sent-back jobs come first, then the next job.</p>
-</div></header>
+<header class="crew-head"><h1>My tasks</h1><p>@list.TeamName</p></header>
 
-<div class="grid-tasks">
-  <section class="stack" aria-labelledby="todo-h">
-    <h2 class="section-title" id="todo-h">To do · @list.Todo.Count</h2>
-    @if (list.Todo.Count == 0)
+<div class="day">
+  <div class="day__next">
+    @if (focus is not null)
     {
-        <p class="empty-line">@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : "No open jobs. A new job appears here as soon as a reviewer gives it to your crew.")</p>
+        var o = focus.Order;
+        var (amount, word) = CrewText.TimeLeft(o.DueAt, now);
+        var at = CrewStep.At(o.Status);
+        <a class="on-it" href="/team/task/@o.Id">
+          <span class="on-it__top"><strong>@(o.Status is Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress ? "You are on this one" : new FocusJob(focus, now, null, true).State)</strong><strong>@amount @word</strong></span>
+          <span class="on-it__title">@focus.Report.Title</span>
+          <span>@PlaceText.Of(focus.Report.Address, focus.AreaName)</span>
+          @if (focus.SentBackReason is not null) {<span class="on-it__why">@focus.SentBackReason</span>}
+          <span class="on-it__bar" aria-hidden="true">@for (var i = 0; i < CrewStep.Names.Length; i++) {<i class="@(i <= at ? "is-on" : null)"></i>}</span>
+          <span class="sr-only">Step @(at + 1) of @CrewStep.Names.Length: @CrewStep.Names[at]</span>
+        </a>
     }
-    else
-    {
-        <div class="list">
-          @foreach (var c in list.Todo) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now, c == nextUp ? "Next up" : null))}
-        </div>
-    }
-  </section>
-
-  <div class="stack">
-    <section class="stack" aria-labelledby="wait-h">
-      <h2 class="section-title" id="wait-h">Waiting for the supervisor · @list.Checking.Count</h2>
-      @if (list.Checking.Count == 0)
+    <section aria-labelledby="todo-h">
+      <h2 class="group" id="todo-h">Next<span>@list.After.Count</span></h2>
+      @if (list.After.Count == 0)
       {
-          <p class="empty-line">Nothing is waiting for a check.</p>
+          <p class="empty-line">@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : focus is null ? "No open jobs. A new job appears here as soon as a reviewer gives it to your crew." : "Nothing after this job.")</p>
       }
-      else
-      {
-          <p class="card__sub">@(list.SupervisorName ?? "The supervisor") compares the before and after photos. Your crew can go on to the next job meanwhile.</p>
-          <div class="list">@foreach (var c in list.Checking) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</div>
-      }
+      else {<ul class="jobs">@foreach (var c in list.After) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</ul>}
     </section>
-    <section class="stack" aria-labelledby="done-h">
-      <h2 class="section-title" id="done-h">Approved recently · @list.Done.Count</h2>
-      @if (list.Done.Count == 0)
-      {
-          <p class="empty-line">No approved jobs yet.</p>
-      }
-      else
-      {
-          <div class="list">@foreach (var c in list.Done) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</div>
-      }
+  </div>
+  <div class="day__next">
+    <section aria-labelledby="wait-h">
+      <h2 class="group" id="wait-h">Waiting for @(string.IsNullOrWhiteSpace(list.SupervisorName) ? "the supervisor" : boss)<span>@list.Checking.Count</span></h2>
+      @if (list.Checking.Count == 0) {<p class="empty-line">Nothing is waiting for a check.</p>}
+      else {<ul class="jobs">@foreach (var c in list.Checking) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</ul>}
+    </section>
+    <section aria-labelledby="done-h">
+      <h2 class="group" id="done-h">Approved lately<span>@list.Done.Count</span></h2>
+      @if (list.Done.Count == 0) {<p class="empty-line">No approved jobs yet.</p>}
+      else {<ul class="jobs">@foreach (var c in list.Done) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</ul>}
     </section>
   </div>
 </div>

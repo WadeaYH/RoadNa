@@ -13,13 +13,20 @@
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const MAX = 500;
-  // Starter questions: [question, what it is about]
-  const STARTERS = [
+  // On the crew's phone the chat opens from a button in the top bar, not from the floating one: it must never lie over the work.
+  const opener = document.querySelector("[data-ai-open]");
+  const crew = role.startsWith("team_");
+  // Starter questions: [question, what it is about]. Crews do not get the volunteer policy, so they are not offered it.
+  const STARTERS = crew ? [
+    ["What do we need before we start work?", "Arriving, photos and the start"],
+    ["Who checks our work when it is finished?", "What happens after you send it"],
+    ["How fast must a critical job be fixed?", "Response times in your city"],
+  ] : [
     ["How does a report move through RoadNa?", "From the resident's photo to the closed job"],
     ["How are priorities decided?", "Critical, high, medium and low"],
     ["What is the volunteer policy?", "Who can help and how offers are handled"],
   ];
-  const FOLLOW = ["When is a job overdue?", "Who approves finished work?", "How are priorities decided?", "What is the volunteer policy?", "How does a report move through RoadNa?"];
+  const FOLLOW = crew ? ["What happens when a job is sent back?", "When is a job overdue?", "What if we cannot finish a job?", "Who checks our work when it is finished?"] : ["When is a job overdue?", "Who approves finished work?", "How are priorities decided?", "What is the volunteer policy?", "How does a report move through RoadNa?"];
 
   // ---------- The RoadNa R: launcher, header and thinking sign ----------
   const ROAD = "M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55";
@@ -66,18 +73,25 @@
       <form class="rai-form" id="ai-form">
         <label class="sr-only" for="ai-q">Ask about rules, priorities or policies</label>
         <div class="rai-box">
-          <textarea id="ai-q" rows="1" dir="auto" maxlength="${MAX}" placeholder="Ask about rules, priorities or policies" autocomplete="off"></textarea>
+          <textarea id="ai-q" rows="1" dir="auto" maxlength="${MAX}" placeholder="${crew ? "Ask in English or Arabic" : "Ask about rules, priorities or policies"}" autocomplete="off"></textarea>
           <button type="submit" class="rai-send" aria-label="Send" disabled>${ICON.send}</button>
         </div>
-        <p class="rai-note"><span>AI can make mistakes. Check important details with your supervisor.</span><span class="rai-count" aria-live="polite"></span></p>
+        <p class="rai-note"><span>${crew ? "It gives advice. You make the decision." : "AI can make mistakes. Check important details with your supervisor."}</span><span class="rai-count" aria-live="polite"></span></p>
       </form>
     </section>`;
   document.body.append(root);
-  document.documentElement.classList.add("has-ai-dock"); // app.css keeps room at the bottom of the page for the button
+  if (opener) root.classList.add("ai-chat--bar");
+  else document.documentElement.classList.add("has-ai-dock"); // app.css keeps room at the bottom of the page for the button
 
   const orb = root.querySelector(".ai-orb"), panel = root.querySelector(".ai-panel"), log = root.querySelector("#ai-log");
   const chipsBox = root.querySelector("#ai-chips"), form = root.querySelector("#ai-form"), input = root.querySelector("#ai-q");
-  const newBadge = root.querySelector(".ai-orb__new"), state = root.querySelector(".rai-state");
+  if (opener) {
+    opener.innerHTML = `<span class="rai-r">${LOGO}</span><span class="ai-orb__new" hidden>1<span class="sr-only"> new answer</span></span>`;
+    opener.setAttribute("aria-controls", "ai-panel");
+    opener.setAttribute("aria-expanded", "false");
+  }
+  const launcher = opener || orb;
+  const newBadge = launcher.querySelector(".ai-orb__new"), state = root.querySelector(".rai-state");
   const sendBtn = root.querySelector(".rai-send"), jump = root.querySelector(".rai-jump"), count = root.querySelector(".rai-count");
 
   // ---------- Scrolling: follow new text unless the person scrolled up to read ----------
@@ -100,7 +114,7 @@
       <div class="rai-welcome">
         <span class="rai-r" aria-hidden="true">${LOGO}</span>
         <h3>How can I help today?</h3>
-        <p>I answer from your city's own rules: response times, priorities, how a report moves, budgets and the volunteer policy.</p>
+        <p>I answer from your city's own rules: response times, priorities, how a report moves, ${crew ? "and who does what" : "budgets and the volunteer policy"}.</p>
         <div class="rai-starters">${STARTERS.map(([q, about]) => `<button type="button" class="rai-starter" data-q="${esc(q)}"><span class="rai-starter__text"><b>${esc(q)}</b><small>${esc(about)}</small></span>${ICON.arrow}</button>`).join("")}</div>
       </div>`;
     setChips([]);
@@ -191,7 +205,7 @@
     const offline = !navigator.onLine;
     root.classList.toggle("is-offline", offline);
     root.classList.toggle("is-busy", busy);
-    state.textContent = offline ? "No connection" : busy ? "Looking it up" : "City rules and policies";
+    state.textContent = offline ? "No connection" : busy ? "Looking it up" : opener ? `For ${opener.dataset.aiFor}` : "City rules and policies";
   };
   window.addEventListener("online", showState);
   window.addEventListener("offline", showState);
@@ -243,11 +257,14 @@
 
   // ---------- Open and close ----------
   let opened = false;
+  // The crew's chat fills the screen up to 1279 px, so the page behind it is out of reach; on wide screens it stands beside the page.
+  const behind = document.querySelector(".crew"), beside = window.matchMedia("(min-width: 1280px)");
   const open = (question) => {
     if (panel.hidden) {
       panel.hidden = false;
       root.classList.add("is-open");
-      orb.setAttribute("aria-expanded", "true");
+      launcher.setAttribute("aria-expanded", "true");
+      if (opener && !beside.matches) behind.inert = true;
       newBadge.hidden = true;
     }
     if (!opened) { opened = true; welcome(); }
@@ -258,12 +275,13 @@
     if (panel.hidden) return;
     root.classList.remove("is-open");
     root.classList.add("is-closing");
-    orb.setAttribute("aria-expanded", "false");
+    launcher.setAttribute("aria-expanded", "false");
+    if (opener) behind.inert = false;
     window.setTimeout(() => { panel.hidden = true; root.classList.remove("is-closing"); }, reduce ? 0 : 200);
-    orb.focus({ preventScroll: true });
+    launcher.focus({ preventScroll: true });
   };
 
-  orb.addEventListener("click", () => (panel.hidden ? open() : close()));
+  launcher.addEventListener("click", () => (panel.hidden ? open() : close()));
   root.querySelector('[data-act="close"]').addEventListener("click", close);
   root.querySelector('[data-act="wide"]').addEventListener("click", (e) => { e.currentTarget.setAttribute("aria-pressed", String(root.classList.toggle("is-wide"))); });
   root.querySelector('[data-act="fresh"]').addEventListener("click", () => { if (busy) return; welcome(); input.value = ""; grow(); update(); input.focus({ preventScroll: true }); });

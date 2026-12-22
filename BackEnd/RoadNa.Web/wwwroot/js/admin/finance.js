@@ -33,14 +33,17 @@ function trend(range) {
 
   $("spent-title").textContent = whole ? "Spent this year" : `Spent in the last ${points.length} months`;
   $("k-spent").textContent = n0(total);
-  $("k-spent-note").textContent = `${n0(Math.abs(diff))} JOD ${diff > 0 ? "over" : "under"} an even plan of ${n0(T.plan)} JOD a month.`;
+  $("k-spent-note").textContent = !T.plan ? "No budget is written down for this year, so there is no plan to compare with." : !total ? `Nothing is spent yet. An even plan is ${n0(T.plan)} JOD a month.` : `${n0(Math.abs(diff))} JOD ${diff > 0 ? "over" : "under"} an even plan of ${n0(T.plan)} JOD a month.`;
+  // One month is a comparison, not a line: two columns, the spending beside the even plan.
+  const one = points.length === 1, column = (label, value, cls) => `<span class="spent__pair-col"><span class="spent__pair-bar"><i class="${cls}" data-top="${y(value)}"></i></span><span>${label} <b>${n0(value)} JOD</b></span></span>`;
+  $("trend-chart").classList.toggle("spent__chart--one", one);
   $("trend-chart").innerHTML = `
     <div class="spent__axis" aria-hidden="true">${[4, 3, 2, 1, 0].map((s) => `<span>${short((top / 4) * s)}</span>`).join("")}</div>
-    <div class="spent__plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <div class="spent__plot">${one ? `<div class="spent__pair">${column(`${points[0].month}, spent`, points[0].sum, "")}${column("Even plan", points[0].plan, "is-plan")}</div>` : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <defs><pattern id="spent-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(.3 .5)"><path d="M0 0V7" class="spent__hatch"/></pattern></defs>
         <g class="spent__drawing"><path d="${path("sum")}L${x(points.length - 1)} 100L${x(0)} 100Z" fill="url(#spent-hatch)"/><path d="${path("plan")}" class="spent__line spent__line--plan"/><path d="${path("sum")}" class="spent__line"/></g></svg>
       <div class="spent__months" role="group" aria-label="Months, use the arrow keys">${points.map((p, i) => `<button type="button" class="${i >= points.length / 2 ? "is-end" : ""}" tabindex="${i === points.length - 1 ? 0 : -1}" aria-label="${p.month}: ${n0(p.spent)} JOD, ${n0(p.sum)} JOD so far, even plan ${n0(p.plan)} JOD">
-        <span class="spent__col"><i data-top="${y(p.sum)}"></i><span class="spent__tip"><b>${p.month}</b><span>This month <b>${n0(p.spent)}</b></span><span>So far <b>${n0(p.sum)}</b></span><span>Even plan <b>${n0(p.plan)}</b></span></span></span><span class="spent__label">${p.month}</span></button>`).join("")}</div></div>`;
+        <span class="spent__col"><i data-top="${y(p.sum)}"></i></span><span class="spent__tip"><b>${p.month}</b><span>This month <b>${n0(p.spent)}</b></span><span>So far <b>${n0(p.sum)}</b></span><span>Even plan <b>${n0(p.plan)}</b></span></span><span class="spent__label">${p.month}</span></button>`).join("")}</div>`}</div>`;
   size($("trend-chart"));
   $("trend-table").innerHTML = table(["Month", "Spent", "So far", "Even plan"], points.map((p) => [p.month, n0(p.spent), n0(p.sum), n0(p.plan)]));
 }

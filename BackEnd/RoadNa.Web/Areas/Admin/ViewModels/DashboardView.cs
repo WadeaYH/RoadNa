@@ -23,6 +23,8 @@ public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string
     /// <summary>Places on the deadline line, in % (dashboard.css draws its lines at the same places).</summary>
     public const string LatePlace = "13";
     private const double NowPlace = 34;
+    /// <summary>A job due in a few minutes still stands clearly after the "Now" line, never on it. The exact time is written beside it.</summary>
+    private const double FirstPlace = 41;
 
     private static readonly CultureInfo En = CultureInfo.InvariantCulture;
 
@@ -98,7 +100,8 @@ public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string
     };
 
     /// <summary>Where a deadline stands on the line, in %: late jobs before "now", then the hours ahead.</summary>
-    public string DuePlace(DateTime due) => IsLate(due) ? LatePlace : DashboardChart.N(NowPlace + (100 - NowPlace) * Math.Clamp((due - Now).TotalHours / HoursAhead, 0, 1));
+    public string DuePlace(DateTime due) => IsLate(due) ? LatePlace :
+        DashboardChart.N(Math.Clamp(NowPlace + (100 - NowPlace) * (due - Now).TotalHours / HoursAhead, FirstPlace, 100));
 
     /// <summary>Labels above the line: now, then every two hours.</summary>
     public IEnumerable<(string Place, string Label)> DueHours =>

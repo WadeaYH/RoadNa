@@ -1,145 +1,58 @@
 @model TodayPage
 @{
     ViewData["Title"] = "Today | RoadNa JO Field Crew";
-    ViewData["Description"] = "The field crew's day: the job sent back for rework first, the next job, the jobs being worked on and today's route.";
+    ViewData["Description"] = "The field crew's day: the one job to do now with its next step, then the jobs after it.";
     ViewData["CrewTab"] = "today";
     var list = Model.List;
-    var now = Model.Now;
-    var next = Model.Next;
-    var firstBack = Model.SentBack.FirstOrDefault();
-    var crewLine = string.Join(" · ", new[] { list.TeamName, list.DepartmentName }.Where(s => !string.IsNullOrEmpty(s)));
-    var todo = list.Todo.Count;
-    var jobs = $"{todo} open {(todo == 1 ? "job" : "jobs")}";
-    var sub = !Model.CanAct ? (todo == 0 ? "No open jobs for the crews right now." : $"{jobs} across the crews.")
-        : todo == 0 ? "Nothing to do on your list right now." : $"{todo} {(todo == 1 ? "job" : "jobs")} on your list.{(firstBack is null ? "" : " Fix the sent-back job first.")}";
-    string Due(DateTime at) => AmmanTime.Label(at, now);
-    int Count(params string[] s) => list.Count(s);
+    var after = list.After;
+    var checking = list.Checking.Count;
+    var boss = CrewText.ShortName(list.SupervisorName);
 }
 @section Scripts {
   <script src="/js/crew/crew.js" defer></script>
+  <script src="/js/crew/photos.js" defer></script>
 }
 
-<header class="page-head"><div>
-  @if (crewLine.Length > 0) {<p class="page-head__eyebrow">@crewLine</p>}
-  <h1 class="page-head__title">Today</h1>
-  @if (!Model.IsEmpty) {<p class="page-head__sub">@sub</p>}
-</div></header>
+<header class="crew-head"><h1>@(Model.IsEmpty ? "Today" : Model.Headline)</h1></header>
 
 @if (Model.IsEmpty)
 {
-    <section class="empty-state" aria-labelledby="empty-h">
-      <span class="empty-state__icon">@Ui.Icon("i-calendar", 28)</span>
-      <h2 class="empty-state__title" id="empty-h">No jobs yet</h2>
-      <p class="empty-state__text">@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : $"When a reviewer gives a job to {list.TeamName}, it appears here with its place and due time.")</p>
-      <a class="btn btn--secondary" href="/team/today">@Ui.Icon("i-refresh", 20)Refresh</a>
+    <section class="none" aria-labelledby="empty-h">
+      <span class="none__icon">@Ui.Icon("i-calendar", 28)</span>
+      <h2 id="empty-h">No jobs yet</h2>
+      <p>@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : $"When a reviewer gives a job to {list.TeamName}, it appears here with its place and time.")</p>
+      <a class="btn btn--secondary" href="/team/today">@Ui.Icon("i-refresh", 20)Look again</a>
     </section>
     return;
 }
 
-@if (firstBack is not null)
-{
-    var more = Model.SentBack.Count - 1;
-    <section class="alert alert--sent-back" aria-labelledby="back-h">
-      @Ui.Icon("i-alert", 22)
-      <div class="alert__body">
-        <p class="alert__label" id="back-h">@(Model.CanAct ? "Sent back, fix this first" : "Sent back to the crew")@(more > 0 ? $" ({more} more sent back)" : "")</p>
-        @if (firstBack.SentBackReason is not null) {<p class="alert__quote">&ldquo;@firstBack.SentBackReason&rdquo;</p>}
-        <p class="alert__meta">@(list.SupervisorName is null ? "" : list.SupervisorName + ", ")@firstBack.Report.Title, <bdi class="ltr" dir="ltr">@firstBack.Order.Code</bdi>. Due @Due(firstBack.Order.DueAt).</p>
-        <div class="actions"><a class="btn btn--danger" href="/team/task/@firstBack.Order.Id">Open job</a></div>
-      </div>
-    </section>
-}
-
-<ul class="stat-tiles" aria-label="Your jobs by status">
-  <li><a class="stat-tile stat-tile--teal" href="/team/tasks"><span class="stat-tile__num">@Count(Statuses.WorkOrderStatus.Assigned)</span><span class="stat-tile__label">New</span></a></li>
-  <li><a class="stat-tile stat-tile--amber" href="/team/tasks"><span class="stat-tile__num">@Count(Statuses.WorkOrderStatus.OnWay, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress)</span><span class="stat-tile__label">In progress</span></a></li>
-  <li><a class="stat-tile @(Model.SentBack.Count > 0 ? "stat-tile--red" : null)" href="/team/tasks"><span class="stat-tile__num">@Model.SentBack.Count</span><span class="stat-tile__label">Sent back</span></a></li>
-  <li><a class="stat-tile" href="/team/tasks#wait-h"><span class="stat-tile__num">@list.Checking.Count</span><span class="stat-tile__label">Waiting for check</span></a></li>
-  <li><a class="stat-tile stat-tile--green" href="/team/tasks#done-h"><span class="stat-tile__num">@list.Done.Count</span><span class="stat-tile__label">Approved recently</span></a></li>
-</ul>
-
-<div class="grid-today">
-  <div class="stack">
-    @if (next is not null)
+<div class="day@(Model.Focus is null || (after.Count == 0 && checking == 0) ? " day--one" : "")">
+  @if (Model.Focus is { } focus)
+  {
+      @await Html.PartialAsync("_FocusJob", (focus, Model.LeaderFirstName))
+  }
+  else
+  {
+      <section class="none" aria-labelledby="rest-h">
+        <span class="none__icon">@Ui.Icon("i-check", 28)</span>
+        <h2 id="rest-h">Your list is empty</h2>
+        <p>A new job appears here as soon as a reviewer gives it to your crew.</p>
+      </section>
+  }
+  <div class="day__next">
+    @if (after.Count > 0)
     {
-        var o = next.Order;
-        var r = next.Report;
-        <article class="task-card task-card--next task-card--large" aria-labelledby="next-h">
-          <div class="task-card__tags"><span class="task-card__flag">Next job</span><span class="prio prio--@r.Priority">@CrewText.Priority(r.Priority)</span><span class="chip chip--@CrewText.Chip(o.Status)">@CrewText.Status(o.Status)</span></div>
-          <h2 class="task-card__title" id="next-h"><a href="/team/task/@o.Id">@r.Title</a></h2>
-          <p class="meta"><span class="meta__item">@Ui.Icon("i-place", 18)@PlaceText.Of(r.Address, next.AreaName)</span><span class="meta__item due@(o.DueAt < now ? " due--late" : "")">@Ui.Icon("i-schedule", 18)Due @Due(o.DueAt)</span></p>
-          <div class="task-card__act">
-            @if (!Model.CanAct)
-            {
-                <button class="btn btn--main" type="button" aria-disabled="true" aria-describedby="next-why">@Ui.Icon("i-lock", 20)@(o.Status switch { Statuses.WorkOrderStatus.Assigned => "On my way", Statuses.WorkOrderStatus.OnWay => "I've arrived", _ => "Start work" })</button>
-                <p class="btn-reason" id="next-why">@Ui.Icon("i-lock", 16)<span>View only. Crew actions are turned off.</span></p>
-            }
-            else if (!Model.IsLeader && o.Status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay)
-            {
-                <div class="member-note">@Ui.Icon("i-info", 20)<p>@(o.Status == Statuses.WorkOrderStatus.Assigned ? $"{Model.LeaderFirstName} taps On my way when the crew leaves." : $"{Model.LeaderFirstName} taps I've arrived when the crew reaches the place.")</p></div>
-                <a class="btn btn--secondary mt-10" href="/team/task/@o.Id">Open job</a>
-            }
-            else if (o.Status == Statuses.WorkOrderStatus.Assigned)
-            {
-                <button class="btn btn--main" type="button" data-do="on-my-way" data-order="@o.Id">@Ui.Icon("i-truck", 22)On my way</button>
-                <p class="action-card__hint mt-10">Tap when the crew leaves for the site.</p>
-            }
-            else if (o.Status == Statuses.WorkOrderStatus.OnWay)
-            {
-                <button class="btn btn--main" type="button" data-do="arrived" data-order="@o.Id">@Ui.Icon("i-location-on", 22)I've arrived</button>
-                <p class="action-card__hint mt-10">Tap when you reach the place. Then take the before photo.</p>
-            }
-            else
-            {
-                <a class="btn btn--main" href="/team/task/@o.Id">@Ui.Icon("i-photo-camera", 22)Take the before photo</a>
-                <p class="action-card__hint mt-10">@(Model.IsLeader ? "You are on site. Start the work after the before photo." : $"You are on site. {Model.LeaderFirstName} starts the work after the before photo.")</p>
-            }
-          </div>
-          <div class="task-card__foot">
-            <span class="meta"><span class="meta__item"><bdi class="ltr" dir="ltr">@o.Code</bdi></span><span class="meta__item"><bdi class="ltr" dir="ltr">@r.Reference</bdi></span></span>
-            <span class="actions"><a class="btn btn--secondary" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener" aria-label="Directions to @r.Title">@Ui.Icon("i-navigation", 20)Directions</a></span>
-          </div>
-        </article>
-    }
-
-    @if (Model.Route.Count > 0)
-    {
-        <section class="card route" aria-labelledby="route-h">
-          <div class="card__head"><h2 class="card__title" id="route-h">Today’s route</h2><a class="btn btn--quiet" href="/team/tasks">Open My tasks</a></div>
-          <ol class="route__list">
-            @for (var i = 0; i < Model.Route.Count; i++)
-            {
-                var stop = Model.Route[i];
-                var s = stop.Order.Status;
-                var kind = s == Statuses.WorkOrderStatus.SentBack ? " route-stop--sent-back" : stop == next ? " route-stop--next" : s == Statuses.WorkOrderStatus.InProgress ? " route-stop--in-progress" : "";
-                var word = s == Statuses.WorkOrderStatus.SentBack ? "Sent back" : stop == next ? "Next" : CrewText.Status(s);
-                <li><a class="route-stop@(kind)" href="/team/task/@stop.Order.Id"><span class="route-stop__dot" aria-hidden="true">@(i + 1)</span><span class="route-stop__text"><span class="route-stop__title"><span class="sr-only">Stop @(i + 1): </span>@CrewText.ShortPlace(stop.Report.Address, stop.AreaName)</span><span class="route-stop__sub">@word, due @Due(stop.Order.DueAt)</span></span></a></li>
-            }
-          </ol>
+        <section aria-labelledby="after-h">
+          <h2 class="group" id="after-h">After this<span>@after.Count</span></h2>
+          <ul class="jobs">
+            @foreach (var c in after.Take(TodayPage.NextJobs)) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, Model.Now))}
+          </ul>
+          @if (after.Count > TodayPage.NextJobs) {<a class="btn btn--quiet" href="/team/tasks">See all @list.Todo.Count jobs</a>}
         </section>
     }
-  </div>
-
-  <div class="stack">
-    @if (Model.Working.Count > 0)
+    @if (checking > 0)
     {
-        <h2 class="section-title">In progress</h2>
-        @foreach (var c in Model.Working) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}
-    }
-    @if (Model.Crew is { } crew)
-    {
-        <section class="card" aria-labelledby="crew-h">
-          <div class="card__head"><h2 class="card__title" id="crew-h">Your crew</h2><a class="btn btn--quiet" href="/team/crew">See the crew</a></div>
-          @if (crew.VehicleKind is not null) {<div class="kv"><span class="kv__k">Vehicle</span><span class="kv__v">@crew.VehicleKind, <bdi class="ltr" dir="ltr">@crew.VehiclePlate</bdi></span></div>}
-          @if (crew.Supervisor is { } boss)
-          {
-              <div class="person">
-                <span class="avatar" aria-hidden="true">@boss.Initials</span>
-                <span class="person__text"><span class="person__name">@boss.Name</span><span class="person__role">Supervisor, checks your finished work</span></span>
-                @if (!string.IsNullOrEmpty(boss.Phone)) {<a class="icon-btn" href="tel:@boss.Phone" aria-label="Call @boss.Name">@Ui.Icon("i-phone", 20)</a>}
-              </div>
-          }
-        </section>
+        <a class="note-link" href="/team/tasks#wait-h">@Ui.Icon("i-hourglass", 22)<span>@checking @(checking == 1 ? "job waits" : "jobs wait") for @(Model.CanAct ? boss : "a check")</span>@Ui.Icon("i-chevron-right", 20)</a>
     }
   </div>
 </div>

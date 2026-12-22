@@ -1,6 +1,6 @@
 "use strict";
 
-// Crew screens (Today, Task). Every crew action is one small POST to /team/task/<action>/<job>. On success the page
+// Crew screens (Today, a job). Every crew action is one small POST to /team/task/<action>/<job>. On success the page
 // reloads, so what the crew sees is always what the server saved, and the server's message shows after the reload.
 // When the phone has no signal, a card says what did not go through, with Try again. ui.js (RoadNa.toast) loads first.
 window.Crew = (() => {
@@ -17,42 +17,36 @@ window.Crew = (() => {
       region.setAttribute("role", "alert");
       document.body.append(region);
     }
-    region.replaceChildren();
     const card = document.createElement("div");
     card.className = "toast-card";
-    card.innerHTML = '<svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg><p class="toast-card__text"><strong></strong><span></span></p>';
+    card.innerHTML = '<svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg><p class="toast-card__text"><strong></strong><span></span></p><button type="button" class="btn btn--secondary"></button>';
     card.querySelector("strong").textContent = title;
     card.querySelector("span").textContent = text;
-    const button = (label, onClick, cls) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = cls;
-      b.textContent = label;
-      b.addEventListener("click", () => { region.replaceChildren(); onClick?.(); });
-      card.append(b);
-    };
-    if (retry) button("Try again", retry, "btn btn--secondary");
-    else button("OK", null, "btn btn--quiet");
-    region.append(card);
+    const button = card.querySelector("button");
+    button.textContent = retry ? "Try again" : "OK";
+    button.addEventListener("click", () => { region.replaceChildren(); retry?.(); });
+    region.replaceChildren(card);
   };
 
-  // POST one action for a job. data may be an object or FormData (photos). Answers true when it went through.
+  // Shows the new state of the job, and the server's message once the page is back.
+  const finish = (message) => {
+    try { sessionStorage.setItem(KEEP, message || "Done."); } catch { /* the message is a nicety */ }
+    window.location.reload();
+  };
+
+  // POST one action for a job. Answers true when it went through.
   const send = (action, orderId, data = {}, what = "That didn't go through.") => window.RoadNa.sending(request(action, orderId, data, what));
   const request = async (action, orderId, data, what) => {
-    const body = data instanceof FormData ? new FormData() : new URLSearchParams();
-    for (const [key, value] of data instanceof FormData ? data.entries() : Object.entries(data)) body.append(key, value);
-    body.append("__RequestVerificationToken", csrf());
     let reply;
     try {
-      const response = await fetch(`/team/task/${action}/${orderId}`, { method: "POST", body, credentials: "same-origin" });
+      const response = await fetch(`/team/task/${action}/${orderId}`, { method: "POST", credentials: "same-origin", body: new URLSearchParams({ ...data, __RequestVerificationToken: csrf() }) });
       reply = await response.json();
     } catch {
       fail(what, "Check your signal and try again.", () => send(action, orderId, data, what));
       return false;
     }
     if (!reply.ok) { fail(what, reply.error || "Please try again."); return false; }
-    try { sessionStorage.setItem(KEEP, reply.message || "Done."); } catch { /* the message is a nicety */ }
-    window.location.reload();
+    finish(reply.message);
     return true;
   };
 
@@ -61,20 +55,17 @@ window.Crew = (() => {
     try { const kept = sessionStorage.getItem(KEEP); if (kept) { sessionStorage.removeItem(KEEP); say(kept); } } catch { /* ignore */ }
   });
 
-  // One-tap steps anywhere on a crew screen: <button data-do="on-my-way" data-order="12">.
-  // A button marked aria-disabled says why instead (its reason is the element named by aria-describedby).
+  // One-tap steps anywhere on a crew screen: <button data-do="on-my-way" data-order="12">, and a member's
+  // <button data-tell="Omar" data-order="12">, which leaves a note the leader and the supervisor read.
   document.addEventListener("click", (event) => {
-    const button = event.target.closest?.("button[data-do]");
-    if (!button) return;
-    if (button.getAttribute("aria-disabled") === "true") {
-      const why = document.getElementById(button.getAttribute("aria-describedby") || "");
-      say(why?.textContent.trim() || "Not yet.");
-      return;
-    }
-    if (button.dataset.busy) return;
+    const button = event.target.closest?.("button[data-do], button[data-tell]");
+    if (!button || button.dataset.busy) return;
+    if (window.Crew.photoWaiting?.()) { say("Wait until the photo is sent."); return; }
     button.dataset.busy = "1";
-    send(button.dataset.do, button.dataset.order).then((ok) => { if (!ok) delete button.dataset.busy; });
+    const { do: step, order, tell } = button.dataset;
+    const sent = tell ? send("note", order, { body: `Ready to send, ${tell}: the before and after photos are in.` }, "The message didn't go through.") : send(step, order);
+    sent.then((ok) => { if (!ok) delete button.dataset.busy; });
   });
 
-  return { send, fail, say };
+  return { send, fail, say, finish, csrf };
 })();

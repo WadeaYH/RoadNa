@@ -54,7 +54,7 @@
         {
           <section class="here" id="m-@city.Id" data-card aria-labelledby="m-@(city.Id)-name" hidden="@(city.Id != Model.Chosen?.Id)">
             <div class="here__top">
-              <div><p>@(city.Live ? "Live" : "Getting ready"), on RoadNa since @MunicipalitiesPage.Month(city.Joined)</p><h2 id="m-@(city.Id)-name">@city.ShortName</h2><p>In charge: @city.Manager</p></div>
+              <div><p>@(city.Live ? "Live" : "Getting ready"), on RoadNa since @MunicipalitiesPage.Month(city.Joined)</p><h2 id="m-@(city.Id)-name">@city.ShortName</h2>@if (city.NameAr is not null) {<p class="here__ar" lang="ar" dir="rtl">@city.NameAr</p>}<p>In charge: @city.Manager</p></div>
               @if (city.Live) {
                 <div class="here__open">@if (city.Id == Model.WorkingIn) {<p>You work here now</p>}<button class="btn here__btn" type="button" data-open="@city.Id">Open this city</button></div>
               }
@@ -80,7 +80,7 @@
           @foreach (var city in Model.ByOnTime)
           {
             <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")">
-              <span class="race__name">@city.ShortName</span>
+              <span class="race__name">@city.ShortName@if (city.NameAr is not null) {<small lang="ar" dir="rtl">@city.NameAr</small>}</span>
               @if (city.OnTimePercent is int p)
               {
                 <span class="progress@(p < 80 ? " progress--red" : "")" aria-hidden="true"><span data-w="@p"></span></span>
@@ -100,7 +100,7 @@
           <ul class="ready" role="list">
             @foreach (var city in Model.GettingReady)
             {
-              <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")"><strong>@city.ShortName</strong><span>@(city.StaffAccounts == 0 ? "No staff yet" : $"{city.StaffAccounts} staff")</span></button></li>
+              <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")"><strong>@city.ShortName</strong>@if (city.NameAr is not null) {<small lang="ar" dir="rtl">@city.NameAr</small>}<span>@(city.StaffAccounts == 0 ? "No staff yet" : $"{city.StaffAccounts} staff")</span></button></li>
             }
           </ul>
         </section>

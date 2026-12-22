@@ -12,48 +12,36 @@
     ViewData["CrewTab"] = "tasks";
 
     // Where the job is: five steps, with the same step in words (never colour alone).
-    var stepAt = status switch
-    {
-        Statuses.WorkOrderStatus.Assigned => 0,
-        Statuses.WorkOrderStatus.OnWay => 1,
-        Statuses.WorkOrderStatus.Arrived => 2,
-        Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack => 3,
-        Statuses.WorkOrderStatus.Checking => 4,
-        Statuses.WorkOrderStatus.Approved => 5,
-        _ => 0,
-    };
-    var steps = new[] { "Received", "On the way", "On site", "Working", "Checked" };
+    var at = CrewStep.At(status);
     var reworked = d.LastSendBack is not null;
     var approved = status == Statuses.WorkOrderStatus.Approved;
-    var rework = status == Statuses.WorkOrderStatus.SentBack || (reworked && stepAt == 3);
-    string StepName(int i) => i == 3 && rework ? "Rework" : steps[i];
+    var rework = status == Statuses.WorkOrderStatus.SentBack || (reworked && at == 3);
+    string StepName(int i) => i == 3 && rework ? "Redo" : CrewStep.Names[i];
 
     // What the crew may do now.
     var open = status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
     var onSite = status is Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
+    var hasNewAfter = d.After.Any(p => p.IsNew);
     var canAddBefore = Model.CanAct && onSite;
     var canAddAfter = Model.CanAct && status is Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
-    var hasNewAfter = d.After.Any(p => p.IsNew);
-    var afterWord = reworked ? "New after photo" : "After photo";
-    var checks = new (bool Ok, string Text)[]
-    {
-        (d.Before.Count > 0, "Before photo"),
-        (status == Statuses.WorkOrderStatus.InProgress, "Work started"),
-        (hasNewAfter, afterWord),
-    };
-    var doneCount = checks.Count(c => c.Ok);
-    var allChecked = doneCount == checks.Length;
-    var submitWhy = allChecked ? "" : !hasNewAfter
-        ? (reworked ? "Add a new after photo first. The old one stays in the history." : $"Add an after photo first. {doneCount} of {checks.Length} items done.")
-        : $"Finish the list first. {doneCount} of {checks.Length} items done.";
     var leader = d.LeaderFirstName;
+    var boss = CrewText.ShortName(d.SupervisorName);
+    var step = Model.CanAct ? CrewStep.For(status, Model.IsLeader, d.Before.Count > 0, hasNewAfter, reworked, leader, boss) : null;
     var dueText = approved ? $"Approved {TimeAgo.Since(d.ApprovedAt ?? o.CreatedAt, now)}"
         : status == Statuses.WorkOrderStatus.Checking ? $"Sent {TimeAgo.Since(d.SubmittedAt ?? o.CreatedAt, now)}"
         : $"Due {AmmanTime.Label(o.DueAt, now)}";
     var late = open && o.DueAt < now;
-    string When(DateTime at) => TaskCardModel.Cap(AmmanTime.Label(at, now));
+    string When(DateTime time) => TaskCardModel.Cap(AmmanTime.Label(time, now));
     var lat = r.Lat.ToString(CultureInfo.InvariantCulture);
     var lng = r.Lng.ToString(CultureInfo.InvariantCulture);
+    if (Model.CanAct) { ViewData["CrewBar"] = new CrewBar(o.Code, dueText.Replace("today, ", "") + (late ? ", late" : ""), "/team/tasks", "Back to My tasks", d.SupervisorPhone, d.SupervisorName); }
+
+    // One column of photos: the newest one large, the older ones small under it, then the camera when a photo may be added.
+    var photoSides = new (string Kind, string Title, IReadOnlyList<RoadNa.Web.Services.Work.TaskPhoto> Photos, bool CanAdd, bool Needed)[]
+    {
+        (Statuses.WorkPhotoKind.Before, "Before", d.Before, canAddBefore, d.Before.Count == 0),
+        (Statuses.WorkPhotoKind.After, "After", d.After, canAddAfter, status == Statuses.WorkOrderStatus.InProgress && !hasNewAfter),
+    };
 }
 @section Styles {
   <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
@@ -64,236 +52,159 @@
   <script src="/lib/leaflet/leaflet.js" defer></script>
   <script src="/js/map.js" defer></script>
   <script src="/js/crew/crew.js" defer></script>
+  <script src="/js/crew/photos.js" defer></script>
   <script src="/js/team/task.js" defer></script>
 }
 
-<a class="btn btn--quiet back-link" href="/team/tasks"><svg class="icon icon--flip" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-arrow-back"/></svg>My tasks</a>
-
-<header class="task-head">
-  <p class="task-head__codes"><bdi class="ltr" dir="ltr">@o.Code</bdi> · <bdi class="ltr" dir="ltr">@r.Reference</bdi></p>
-  <h1 class="task-head__title">@r.Title</h1>
-  <div class="row"><span class="prio prio--@r.Priority">@CrewText.Priority(r.Priority)</span><span class="chip chip--@CrewText.Chip(status)">@CrewText.Status(status)</span></div>
-  <p class="meta"><span class="meta__item">@Ui.Icon("i-place", 18)@place</span><span class="meta__item due@(late ? " due--late" : "")">@Ui.Icon("i-schedule", 18)@dueText</span></p>
+@if (!Model.CanAct)
+{
+    <a class="btn btn--quiet back-link" href="/team/tasks">@Ui.Icon("i-arrow-back", 20)Team tasks</a>
+}
+<header class="job-head">
+  <h1>@r.Title</h1>
+  <p class="job-head__tags"><span class="prio prio--@r.Priority">@CrewText.Priority(r.Priority)</span><span class="chip chip--@CrewText.Chip(status)">@CrewText.Status(status)</span>@if (!Model.CanAct) {<span class="job-head__code"><bdi class="ltr nowrap" dir="ltr">@o.Code</bdi>, <span class="@(late ? "job-head__late" : null)">@dueText@(late ? ", late" : "")</span></span>} else {<bdi class="ltr nowrap job-head__code" dir="ltr">@r.Reference</bdi>}</p>
 </header>
 
-<div class="steps">
+<div class="steps" id="steps" data-order="@o.Id" data-at="@at">
   <ol class="steps__bar" aria-labelledby="steps-text">
-    @for (var i = 0; i < steps.Length; i++)
+    @for (var i = 0; i < CrewStep.Names.Length; i++)
     {
-        var done = i < stepAt || approved;
-        var current = i == stepAt && !approved;
-        <li class="step @(done ? "step--done" : current ? "step--current" : "step--todo")@(current && rework ? " step--rework" : "")" aria-current="@(current ? "step" : null)"><span class="step__line"></span><span class="step__label">@StepName(i)</span></li>
+        var current = i == at;
+        <li class="step @(i < at ? "step--done" : current ? "step--current" : "step--todo")@(current && rework ? " step--rework" : "")" aria-current="@(current ? "step" : null)"><span class="step__line"><i></i></span><span class="step__label">@StepName(i)</span></li>
     }
   </ol>
-  <p class="steps__text" id="steps-text">@if (approved) {<text>All @steps.Length steps done · <strong>Checked</strong></text>} else {<text>Step @(stepAt + 1) of @steps.Length · <strong>@StepName(stepAt)</strong></text>}</p>
+  <p class="sr-only" id="steps-text">@(approved ? "All five steps are done" : $"Step {at + 1} of {CrewStep.Names.Length}: {StepName(at)}")</p>
 </div>
 
-<div class="task-layout" id="task" data-order="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place" data-can-act="@(Model.CanAct ? "true" : "false")">
+<div class="task-layout@(onSite || !open ? " task-layout--site" : "")" id="task" data-order="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place">
   <div class="task-layout__work">
-    @if (reworked && !approved && status != Statuses.WorkOrderStatus.Checking)
+    @if (reworked && open)
     {
         var back = d.LastSendBack!;
-        <section class="alert alert--sent-back o-reason" aria-labelledby="reason-h">
-          @Ui.Icon("i-alert", 22)
-          <div class="alert__body">
-            <p class="alert__label" id="reason-h">Sent back by @back.By, @AmmanTime.Label(back.At, now)</p>
-            <p class="alert__quote">&ldquo;@back.Reason&rdquo;</p>
-            @if (!string.IsNullOrWhiteSpace(back.Reassessment))
-            {
-                <div class="reassess"><p class="reassess__label">Reassessment, a suggestion</p><p>@back.Reassessment</p><p class="card__sub">The supervisor’s reason comes first.</p></div>
-            }
+        <section class="back o-reason" aria-labelledby="reason-h">
+          <h2 id="reason-h">@Ui.Icon("i-alert", 20)Sent back by @CrewText.ShortName(back.By)</h2>
+          <p class="back__quote">&ldquo;@back.Reason&rdquo;</p>
+          <p class="back__when">@When(back.At)</p>
+          @if (!string.IsNullOrWhiteSpace(back.Reassessment)) {<div class="back__idea"><strong>A suggestion from the AI</strong><p>@back.Reassessment</p><p>The supervisor's reason comes first.</p></div>}
+        </section>
+    }
+
+    @if (!open)
+    {
+        <section class="card o-reason state state--@(approved ? "done" : "wait")" aria-labelledby="state-h">
+          <span class="state__icon">@Ui.Icon(approved ? "i-check" : status == Statuses.WorkOrderStatus.Checking ? "i-hourglass" : "i-refresh", 26)</span>
+          <div>
+            <h2 id="state-h">@(approved ? "This job is finished" : status == Statuses.WorkOrderStatus.Checking ? $"{boss} is checking it" : "Returned to the reviewer")</h2>
+            <p>@(approved ? "The supervisor approved it, and the resident sees it as fixed." : status == Statuses.WorkOrderStatus.Checking ? "Nothing to do here now. If something is missing, it comes back to your list with the reason." : $"{d.ReturnedReason} It leaves the list until it is given to a crew again.")</p>
           </div>
         </section>
     }
 
-    <section class="card action-card o-action@(approved ? " action-card--done" : open ? "" : " action-card--wait")" aria-labelledby="act-h">
-      <h2 class="card__title" id="act-h">@(open ? "Next step" : approved ? "Done" : "Where it is")</h2>
-      @if (!Model.CanAct)
-      {
-          if (open)
-          {
-              <button class="btn btn--main" type="button" aria-disabled="true" aria-describedby="act-why">@Ui.Icon("i-lock", 20)@(status switch { Statuses.WorkOrderStatus.Assigned => "On my way", Statuses.WorkOrderStatus.OnWay => "I've arrived", Statuses.WorkOrderStatus.Arrived => "Start work", Statuses.WorkOrderStatus.SentBack => "Start rework", _ => "Submit for the supervisor’s check" })</button>
-              <p class="btn-reason" id="act-why">@Ui.Icon("i-lock", 16)<span>View only. Crew actions are turned off.</span></p>
-          }
-          else
-          {
-              <p class="action-card__hint">View only. @(approved ? "The supervisor approved this job." : status == Statuses.WorkOrderStatus.Checking ? $"It is waiting for {d.SupervisorName ?? "the supervisor"}'s check." : "It was returned to the reviewer.")</p>
-          }
-      }
-      else if (!Model.IsLeader && status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.SentBack)
-      {
-          @* The leader moves the job from step to step; a member adds photos and notes. *@
-          <div class="member-note">@Ui.Icon("i-info", 20)<p>@(status switch
-          {
-              Statuses.WorkOrderStatus.Assigned => $"{leader} taps On my way when the crew leaves.",
-              Statuses.WorkOrderStatus.OnWay => $"{leader} taps I've arrived when the crew reaches the place.",
-              Statuses.WorkOrderStatus.Arrived => d.Before.Count == 0 ? $"Take the before photo. Then {leader} starts the work." : $"The before photo is in. {leader} starts the work.",
-              _ => $"Read the supervisor’s reason. {leader} starts the rework.",
-          })</p></div>
-          if (status == Statuses.WorkOrderStatus.Arrived && d.Before.Count == 0)
-          {
-              <label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Take the before photo<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="before"></label>
-          }
-      }
-      else if (status == Statuses.WorkOrderStatus.Assigned)
-      {
-          <button class="btn btn--main" type="button" data-do="on-my-way" data-order="@o.Id">@Ui.Icon("i-truck", 22)On my way</button>
-          <p class="action-card__hint">Tap when the crew leaves for the site.</p>
-      }
-      else if (status == Statuses.WorkOrderStatus.OnWay)
-      {
-          <button class="btn btn--main" type="button" data-do="arrived" data-order="@o.Id">@Ui.Icon("i-location-on", 22)I've arrived</button>
-          <p class="action-card__hint">Tap when you reach the place. Then take the before photo.</p>
-      }
-      else if (status == Statuses.WorkOrderStatus.Arrived)
-      {
-          if (d.Before.Count == 0)
-          {
-              <label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Take the before photo<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="before"></label>
-              <div><button class="btn btn--secondary" type="button" data-do="start" data-order="@o.Id" aria-disabled="true" aria-describedby="start-why">@Ui.Icon("i-construction", 20)Start work</button>
-              <p class="btn-reason" id="start-why">@Ui.Icon("i-info", 16)<span>Take the before photo first, so the supervisor can compare.</span></p></div>
-          }
-          else
-          {
-              <button class="btn btn--main" type="button" data-do="start" data-order="@o.Id">@Ui.Icon("i-construction", 22)Start work</button>
-              <p class="action-card__hint">The before photo is in. Start when the crew begins the repair.</p>
-          }
-      }
-      else if (status == Statuses.WorkOrderStatus.SentBack)
-      {
-          <button class="btn btn--main" type="button" data-do="start" data-order="@o.Id">@Ui.Icon("i-construction", 22)Start rework</button>
-          <p class="action-card__hint">Read the supervisor’s reason, then fix what is left and take a new after photo.</p>
-      }
-      else if (status == Statuses.WorkOrderStatus.InProgress && Model.IsLeader)
-      {
-          if (allChecked)
-          {
-              <button class="btn btn--main" type="button" data-do="submit" data-order="@o.Id">@Ui.Icon("i-send", 22)Submit for the supervisor’s check</button>
-              <p class="action-card__hint">@(d.SupervisorName ?? "The supervisor") compares the before and after photos.</p>
-          }
-          else
-          {
-              if (!hasNewAfter) {<label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Add @(reworked ? "a new after photo" : "after photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="after"></label>}
-              <div><button class="btn btn--secondary" type="button" data-do="submit" data-order="@o.Id" aria-disabled="true" aria-describedby="submit-why">@Ui.Icon("i-send", 20)Submit for the supervisor’s check</button>
-              <p class="btn-reason" id="submit-why">@Ui.Icon("i-info", 16)<span>@submitWhy</span></p></div>
-          }
-      }
-      else if (status == Statuses.WorkOrderStatus.InProgress)
-      {
-          <div class="member-note">@Ui.Icon("i-info", 20)<p>Only the team leader submits work for the check. You add photos and notes, then tell @leader the job is ready.</p></div>
-          if (allChecked)
-          {
-              <button class="btn btn--main" type="button" id="ready-btn" data-leader="@leader">@Ui.Icon("i-send", 22)Tell @leader it’s ready</button>
-              <p class="action-card__hint">@leader sees it as a team note, next to your photos.</p>
-          }
-          else if (!hasNewAfter)
-          {
-              <label class="btn btn--main">@Ui.Icon("i-photo-camera", 22)Add @(reworked ? "a new after photo" : "after photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="after"></label>
-              <p class="action-card__hint">When the after photo is in, tell @leader it’s ready.</p>
-          }
-      }
-      else if (status == Statuses.WorkOrderStatus.Checking)
-      {
-          <p>Sent to @(d.SupervisorName ?? "the supervisor") for checking. You will see the result here.</p>
-      }
-      else if (status == Statuses.WorkOrderStatus.Returned)
-      {
-          <p>Returned to the reviewer: @d.ReturnedReason. It leaves your list until it is given to a crew again.</p>
-      }
-      else
-      {
-          <p>Approved by the supervisor. The report is closed and the resident sees &ldquo;Fixed&rdquo;.</p>
-      }
-      @if (Model.CanAct && Model.IsLeader && open)
-      {
-          <button class="btn btn--quiet" type="button" id="cant-btn">Can’t finish this job?</button>
-      }
-    </section>
-
-    <section class="card o-photos" aria-labelledby="ph-h">
-      <div class="card__head"><div><h2 class="card__title" id="ph-h">Photos</h2><p class="card__sub">A before photo on arrival, an after photo from the same spot.</p></div></div>
-      <div class="photos">
-        <div class="photos__group">
-          <h3 class="section-title">Before</h3>
-          @foreach (var p in d.Before) {<div class="photo"><img src="@p.Url" alt="Before photo by @p.By" width="400" height="300" loading="lazy"></div><p class="photo__by">@p.By, @AmmanTime.Label(p.At, now)</p>}
-          @if (canAddBefore) {<label class="photo-add@(d.Before.Count > 0 ? " photo-add--small" : "")">@Ui.Icon("i-photo-camera", 24)@(d.Before.Count > 0 ? "Add another before photo" : "Take the before photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="before"></label>}
-          else if (d.Before.Count == 0) {<p class="photo-hint">@(open ? "Available when you arrive on site." : "No before photo.")</p>}
-        </div>
-        <div class="photos__group">
-          <h3 class="section-title">After</h3>
-          @foreach (var p in d.After) {<div class="photo"><img src="@p.Url" alt="After photo by @p.By" width="400" height="300" loading="lazy"></div><p class="photo__by">@p.By, @AmmanTime.Label(p.At, now)@if (!p.IsNew) {<span class="photo__old">Before the send-back</span>}</p>}
-          @if (canAddAfter) {<label class="photo-add@(d.After.Count > 0 ? " photo-add--small" : "")">@Ui.Icon("i-photo-camera", 24)@(reworked && !hasNewAfter ? "Add a new after photo" : d.After.Count > 0 ? "Add another after photo" : "Add after photo")<input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="after"></label>}
-          else if (d.After.Count == 0) {<p class="photo-hint">@(open ? "Available once work has started." : "No after photo.")</p>}
-        </div>
-      </div>
-      @if (!open && (d.Before.Count > 0 || d.After.Count > 0)) {<p class="photo-hint mt-10">Photos are locked once the work is sent for checking.</p>}
-    </section>
-
-    <section class="card o-notes" aria-labelledby="nt-h">
-      <div class="card__head"><div><h2 class="card__title" id="nt-h">Team notes</h2><p class="card__sub">Only your crew and the supervisor see these.</p></div></div>
-      <div class="stack">
-        @if (d.Notes.Count > 0) {<div class="notes-list">@foreach (var n in d.Notes) {<div class="note"><p>@n.Text</p><p class="note__by">@n.By, @AmmanTime.Label(n.At, now)</p></div>}</div>}
-        else if (!(Model.CanAct && onSite)) {<p class="card__sub">No notes yet.</p>}
-        @if (Model.CanAct && onSite)
-        {
-            <div class="quick-chips" role="group" aria-label="Quick notes. Tap one to add it to your note.">
-              <button class="quick-chip" type="button" data-quick="Cones placed.">Cones placed</button>
-              <button class="quick-chip" type="button" data-quick="Area made safe.">Area made safe</button>
-              <button class="quick-chip" type="button" data-quick="Extra material needed.">Extra material needed</button>
-              <button class="quick-chip" type="button" data-quick="Need a second team.">Need a second team</button>
-              <button class="quick-chip" type="button" data-quick="Road reopened.">Road reopened</button>
-              <button class="quick-chip" type="button" data-quick="Work finished and site cleaned.">Work finished</button>
-            </div>
-            <form class="note-form" id="note-form">
-              <label class="sr-only" for="note-text">What did you find or do on site?</label>
-              <input class="input" id="note-text" name="note" maxlength="500" placeholder="What did you find or do on site?" enterkeyhint="send" autocapitalize="sentences" autocomplete="off">
-              <button class="btn btn--secondary" type="submit">@Ui.Icon("i-edit", 20)Add note</button>
-            </form>
-        }
-      </div>
-    </section>
-
-    @if (Model.CanAct && open)
+    @if (onSite || d.Before.Count > 0 || d.After.Count > 0)
     {
-        <section class="card o-finish" aria-labelledby="fi-h">
-          <div class="card__head"><h2 class="card__title" id="fi-h">Finish the job</h2><span class="card__sub">@doneCount of @checks.Length done</span></div>
-          <ul class="checklist">
-            @foreach (var c in checks) {<li class="checklist__item checklist__item--@(c.Ok ? "done" : "todo")">@Ui.Icon(c.Ok ? "i-check-circle-fill" : "i-clock", 20)@c.Text<span class="sr-only">@(c.Ok ? ", done" : ", still to do")</span></li>}
-          </ul>
+        <section class="o-photos" aria-label="Photos">
+          <div class="shots">
+            @foreach (var side in photoSides)
+            {
+                var newest = side.Photos.LastOrDefault();
+                // A send-back asks for a new after photo: the old one steps aside and the camera takes the large place.
+                var camera = side.CanAdd && side.Needed;
+                <div class="shots__side">
+                  @if (camera)
+                  {
+                      <label class="shot shot--take"><span class="shot__camera">@Ui.Icon("i-photo-camera", 28)</span><span>@(side.Kind == Statuses.WorkPhotoKind.Before ? "Take the before photo" : reworked ? "Take a new after photo" : "Take the after photo")</span><input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="@side.Kind" data-order="@o.Id"></label>
+                  }
+                  else if (newest is not null)
+                  {
+                      <a class="shot" href="@newest.Url" target="_blank" rel="noopener" aria-label="Open the @side.Title.ToLowerInvariant() photo by @newest.By"><img src="@newest.Url" alt="@side.Title photo by @newest.By" width="400" height="400" loading="lazy"><span class="shot__tag">@Ui.Icon("i-check", 16)@side.Title</span></a>
+                      <p class="shots__by">@CrewText.ShortName(newest.By), @AmmanTime.Label(newest.At, now)@if (!newest.IsNew && open) {<span>, before it was sent back</span>}</p>
+                  }
+                  else
+                  {
+                      <div class="shot shot--none">@Ui.Icon("i-lock", 22)<span>@side.Title photo</span><small>@(open ? "After you start work" : "No photo")</small></div>
+                  }
+                  @{ var older = camera ? side.Photos : side.Photos.SkipLast(1).ToList(); }
+                  @if (older.Count > 0) {<div class="shots__old">@foreach (var p in older) {<a href="@p.Url" target="_blank" rel="noopener" aria-label="Open an older @side.Title.ToLowerInvariant() photo by @p.By"><img src="@p.Url" alt="" width="56" height="56" loading="lazy"></a>}@if (camera) {<small>Before it was sent back</small>}</div>}
+                  @if (side.CanAdd && !side.Needed) {<label class="shots__more">@Ui.Icon("i-photo-camera", 20)Add another<span class="sr-only"> @side.Title.ToLowerInvariant() photo</span><input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="@side.Kind" data-order="@o.Id"></label>}
+                </div>
+            }
+          </div>
+          @if (!open) {<p class="hint">Photos cannot be changed after the work is sent.</p>}
         </section>
+    }
+
+    @if (onSite || d.Notes.Count > 0)
+    {
+        <section class="card o-notes" aria-labelledby="nt-h">
+          <h2 class="card__title" id="nt-h">@(Model.CanAct && onSite ? "What did you do?" : "Notes")</h2>
+          @if (Model.CanAct && onSite)
+          {
+              <form class="note-form" id="note-form">
+                <div class="quick-chips" role="group" aria-label="Ready notes. Press the ones that fit.">
+                  @foreach (var quick in new[] { "Cones placed", "Area made safe", "Extra material needed", "Need a second team", "Road reopened", "Work finished and site cleaned" }) {<button class="quick-chip" type="button" aria-pressed="false" data-quick="@quick.">@quick</button>}
+                </div>
+                <label class="field__label" for="note-text">Or write it yourself</label>
+                <input class="input" id="note-text" name="note" maxlength="500" enterkeyhint="send" autocapitalize="sentences" autocomplete="off" aria-describedby="note-who">
+                <button class="btn btn--secondary" type="submit">@Ui.Icon("i-plus", 20)Add the note</button>
+                <p class="hint" id="note-who">Only your crew and the supervisor see the notes.</p>
+              </form>
+          }
+          @if (d.Notes.Count > 0) {<ul class="notes-list">@foreach (var n in d.Notes.Reverse()) {<li class="note"><p>@n.Text</p><p class="note__by">@CrewText.ShortName(n.By), @AmmanTime.Label(n.At, now)</p></li>}</ul>}
+          else if (!(Model.CanAct && onSite)) {<p class="hint">No notes yet.</p>}
+        </section>
+    }
+
+    @if (open && d.SupervisorName is not null)
+    {
+        <section class="card checker o-checker" aria-label="Who checks this job">
+          <span class="face" aria-hidden="true">@CrewText.Initials(d.SupervisorName)</span>
+          <p><strong>@boss checks this job</strong>The after photo must be from the same spot as the before photo.</p>
+        </section>
+    }
+    @if (Model.CanAct && Model.IsLeader && open)
+    {
+        <button class="btn btn--quiet cant o-cant" type="button" id="cant-btn">Can’t finish this job?</button>
     }
   </div>
 
   <div class="task-layout__side">
     <section class="card o-place" aria-labelledby="pl-h">
-      <div class="card__head"><h2 class="card__title" id="pl-h">Place</h2></div>
+      <h2 class="card__title" id="pl-h">Place</h2>
+      <p class="place-line" id="t-place">@place</p>
       <div class="map-still"><div class="rn-map" id="t-map" role="img" aria-label="Map of the job location"></div></div>
-      <p class="meta mt-10"><span class="meta__item">@Ui.Icon("i-location-on", 18)<span id="t-place">@place</span></span></p>
-      <div class="actions mt-10">
-        <a class="btn btn--primary" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener">@Ui.Icon("i-navigation", 20)Get directions</a>
+      <div class="actions">
+        <a class="btn btn--secondary" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener">@Ui.Icon("i-navigation", 20)Directions</a>
         <button class="btn btn--secondary" id="copy-place" type="button">@Ui.Icon("i-copy", 20)Copy address</button>
       </div>
     </section>
 
     <section class="card o-report" aria-labelledby="rp-h">
-      <div class="card__head"><div><h2 class="card__title" id="rp-h">Resident’s report</h2><p class="card__sub">Received @AmmanTime.Label(r.CreatedAt, now)</p></div></div>
-      <div class="stack">
-        @if (d.ReportPhotos.Count > 0) {<div class="photo"><img src="@d.ReportPhotos[0]" alt="Photo sent by the resident" width="400" height="300" loading="lazy"></div>}
-        <p class="report-quote">&ldquo;@r.Description&rdquo;</p>
-        <p class="report-private">@Ui.Icon("i-lock", 16)Reported by a resident. Their contact details stay private.</p>
-      </div>
+      <h2 class="card__title" id="rp-h">What the resident sent</h2>
+      @if (d.ReportPhotos.Count > 0) {<div class="photo"><img src="@d.ReportPhotos[0]" alt="Photo sent by the resident" width="400" height="300" loading="lazy"></div>}
+      <p>&ldquo;@r.Description&rdquo;</p>
+      <p class="hint">Received @AmmanTime.Label(r.CreatedAt, now). The resident's contact details stay private.</p>
     </section>
 
     @await Component.InvokeAsync("ReportHelp", new { reportId = r.Id })
 
-    <section class="card o-activity" aria-labelledby="ac-h">
-      <div class="card__head"><h2 class="card__title" id="ac-h">Activity</h2></div>
-      <ul>
-        @foreach (var h in d.History.AsEnumerable().Reverse()) {<li class="activity__item"><span class="activity__time">@When(h.At)</span><span><strong>@h.By</strong> · @h.Text</span></li>}
-      </ul>
-    </section>
+    <details class="card o-activity past">
+      <summary>What happened so far<span>@d.History.Count</span>@Ui.Icon("i-expand-more", 14)</summary>
+      <ol>
+        @foreach (var h in d.History.AsEnumerable().Reverse()) {<li><strong>@h.Text</strong><span>@h.By, @AmmanTime.Label(h.At, now)</span></li>}
+      </ol>
+    </details>
   </div>
 </div>
+
+@if (step is not null)
+{
+    @* The one main button, always in reach of the thumb. When a photo is missing, the camera is the amber tile and this says what is missing. *@
+    <div class="step-dock" id="step-dock">
+      @if (step.Kind == CrewStepKind.Wait) {<p class="step-dock__wait">@Ui.Icon("i-hourglass", 22)@step.Hint</p>}
+      else if (step.Kind == CrewStepKind.Photo) {<button class="go go--locked" type="button" aria-disabled="true" data-show-camera="@step.PhotoKind">@Ui.Icon("i-lock", 20)<span>@step.Locked</span></button>}
+      else {<p class="step-dock__hint">@step.Hint</p>@await Html.PartialAsync("_CrewStep", (step, o.Id, leader))}
+    </div>
+}
 
 @section AfterShell {
   @if (Model.CanAct && Model.IsLeader && open)

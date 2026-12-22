@@ -11,26 +11,38 @@ public sealed record TasksPage(TaskList List, DateTime Now, bool IsLeader, bool 
 public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct);
 
 /// <summary>
-/// Today: what to do first. A sent-back job comes first (the alert), then the next job to move on (the large card),
-/// then the jobs already being worked on, and the whole day as a route in the order of the list.
+/// Today: the one job to do now as the biggest thing on the page (<see cref="TaskList.Focus"/>), then the next jobs in order.
 /// </summary>
 /// <see cref="IsLeader"/>: only the team leader moves a job to its next step; a member sees who does.
 public sealed record TodayPage(TaskList List, CrewView? Crew, DateTime Now, bool CanAct, bool IsLeader = false)
 {
-    private static readonly string[] MoveOn = [Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.OnWay, Statuses.WorkOrderStatus.Assigned];
-    public const int RouteStops = 6;
+    public const int NextJobs = 5;
 
-    public IReadOnlyList<TaskCard> SentBack => List.Todo.Where(c => c.Order.Status == Statuses.WorkOrderStatus.SentBack).ToList();
-    /// <summary>The job to move on now: one already on the way or on site before a new one.</summary>
-    public TaskCard? Next => List.Todo.Where(c => MoveOn.Contains(c.Order.Status)).OrderBy(c => Array.IndexOf(MoveOn, c.Order.Status)).FirstOrDefault();
-    public IReadOnlyList<TaskCard> Working => List.Todo.Where(c => c.Order.Status == Statuses.WorkOrderStatus.InProgress).ToList();
-    public IReadOnlyList<TaskCard> Route => List.Todo.Take(RouteStops).ToList();
+    public FocusJob? Focus => List.Focus is { } c ? new(c, Now, CanAct ? StepOf(c) : null, CanAct) : null;
+    private CrewStep? StepOf(TaskCard c) => CrewStep.For(c.Order.Status, IsLeader, c.HasBefore, c.HasNewAfter, c.Reworked, LeaderFirstName, CrewText.ShortName(List.SupervisorName));
+
+    /// <summary>"2 jobs done, 2 to go".</summary>
+    public string Headline
+    {
+        get
+        {
+            var (done, todo) = (List.DoneToday, List.Todo.Count);
+            var words = $"{done} {(done == 1 ? "job" : "jobs")} done";
+            return (done, todo) switch
+            {
+                (0, 0) => "Nothing to do now",
+                (0, _) => $"{todo} {(todo == 1 ? "job" : "jobs")} to do",
+                (_, 0) => $"{words}, none left",
+                _ => $"{words}, {todo} to go",
+            };
+        }
+    }
     public string LeaderFirstName => Crew?.Leader?.FirstName ?? "Your leader";
     public bool IsEmpty => List.Todo.Count == 0 && List.Checking.Count == 0 && List.Done.Count == 0;
 }
 
 /// <summary>The crew page: the signed-in member's crew, or for a supervisor or manager the crews they can look at.</summary>
-public sealed record CrewPage(IReadOnlyList<CrewView> Crews, bool CanAct);
+public sealed record CrewPage(IReadOnlyList<CrewView> Crews, bool CanAct, int Me = 0);
 
 /// <summary>The crew member's own account page.</summary>
 public sealed record CrewProfilePage(StaffProfileView Profile);

@@ -85,6 +85,8 @@ public sealed class WorkOrderService(
         var (order, _, report) = job.Value;
         // After a send-back the crew starts again from where it is, without travelling.
         if (order.Status is not (Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.SentBack)) return Result.Fail("Confirm that you arrived first.");
+        // The page locks the button too; this is the rule itself. A job that was sent back already has its before photo.
+        if ((await photos.ListAsync(p => p.WorkOrderId == orderId && p.Kind == Statuses.WorkPhotoKind.Before)).Count == 0) return Result.Fail("Take the before photo first.");
         if (await CrewIsBusyAsync(order)) return Result.Fail("Finish the job you are on first.");
 
         order.Status = Statuses.WorkOrderStatus.InProgress;

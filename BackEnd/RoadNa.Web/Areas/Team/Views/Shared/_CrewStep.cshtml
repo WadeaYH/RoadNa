@@ -1,0 +1,16 @@
+@* The main button of a job (CrewStep). The model is the step, the job's id and the leader's first name. *@
+@using RoadNa.Web.Areas.Team.ViewModels
+@model (CrewStep Step, int OrderId, string Leader)
+@{ var s = Model.Step; }
+@switch (s.Kind)
+{
+  case CrewStepKind.Post:
+    <button class="go" type="button" data-do="@s.Do" data-order="@Model.OrderId">@Ui.Icon(s.Icon, 22)<span>@s.Label</span></button>
+    break;
+  case CrewStepKind.Photo:
+    <label class="go">@Ui.Icon(s.Icon, 22)<span>@s.Label</span><input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" data-photo="@s.PhotoKind" data-order="@Model.OrderId"></label>
+    break;
+  case CrewStepKind.Tell:
+    <button class="go" type="button" data-tell="@Model.Leader" data-order="@Model.OrderId">@Ui.Icon(s.Icon, 22)<span>@s.Label</span></button>
+    break;
+}

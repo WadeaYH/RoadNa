@@ -830,3 +830,25 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **No migration, no new table, no new package.** Pictures: `../RoadNa-before/phase-7` and `../RoadNa-after/phase-7`.
 - **Tools/patterns:** repository and service, one rule in one place, reflection for the role table, partial views, IntersectionObserver. Not added: Docker, RabbitMQ, Nginx, CI/CD.
 - **Next:** phase 8 (crew phones, with the AI chat in the top bar and the step bar that fills), after the owner's OK.
+
+### Session 2026-12-23 - five small fixes, and new design phase 8 (the crew's phone)
+- **Five fixes:** the Arabic city name stands under the English one on Cities (list and card); "Add a report" is gone from Community votes; the budget chart is readable with 1, 2 and 12 months and with no spending; Budget has no sideways scroll at 320 and 360; Accounts says, only when email is off, that the message and its link are in the site's log. The link itself is never on the page.
+- **Rule closed on the server:** "Start work" needs a before photo. Before this session only the page locked the button, and a direct request could still start the job. `WorkOrderService.StartWorkAsync` refuses it now. A job that was sent back keeps its first before photo, so it can start again.
+- **One next step:** `Areas/Team/ViewModels/CrewStep.cs` decides the one main button from the job's status, the person (leader or member) and the photos. Today, My tasks and the job page all use it (`_FocusJob`, `_CrewStep`).
+- **Today:** the next job is the biggest thing, with one main button. Order: the job the crew is on, then an emergency, then a job that was sent back, then the list.
+- **Job page:** the main button stays at the bottom, above the tabs. The step bar fills once to the new step, then rests. With reduced motion it does not move.
+- **Photos (`js/crew/photos.js`):** the upload shows its percent. When it fails, the photo is kept with "Try again" and "Remove", and it goes by itself when the internet is back. The photo is kept while the page is open; closing the page loses it, and the page warns first.
+- **AI chat:** opened from the top bar, full screen up to 1279 px, beside the page on wide screens. Crew questions of its own. It never covers the main button while it is closed.
+- **Look button (owner's request, same day):** it goes light, dark, glass, then light. The icon is the look that comes next. Glass exists only on staff and crew pages; residents and public pages have light and dark.
+- **Dashboard, "Due next" (owner's request, same day):** the dot of a job due in a few minutes stood on the "Now" line. It now starts clearly after it. The exact time is written beside it.
+- **Shared fix:** `body` had a minimum width of 320 px, which gave a sideways scroll at 320 px next to a scroll bar. It is 300 px now, for every page.
+- **Left out, because there is no data or action:** hours worked, breaks, vehicle checks and problems, messages from the supervisor, photos of people, a picture of the van, and the driving screen (04-02 and 04-04 are for later).
+- **Pressed to the end on a test copy, as leader, member and supervisor:** on the way (twice quickly), arrived, before photo with a failed upload and Try again, start, note, after photo, send, sent back, fix again, approved, "can't finish", offline and online again. A member and a supervisor are refused on the server. Also: saving a wrong and a right phone number on My page.
+- **AI chat checked with the local model:** one question in English and one in Arabic, both answered from the city's documents.
+- **Checked:** 320, 360, 390, 768 and 1440 in dark and light, glass on the phone, and the view-only pages of supervisor, manager and super admin. No sideways scroll, no endless effect, no contrast failure, no crew control under 48 px. Empty states: no job, no crew, no vehicle, a van.
+- **Not checked:** a real phone in the sun, a real camera, a real slow mobile network (it was simulated), Firefox, Safari, a real screen reader, changing the password or adding a passkey from My page.
+- **Tests:** 372 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package.** Pictures: `../RoadNa-before/phase-8` and `../RoadNa-after/phase-8`.
+- **Tools/patterns:** one rule in one place, partial views, XMLHttpRequest for upload progress, sessionStorage for the step bar. Not added: Docker, RabbitMQ, Nginx, CI/CD.
+- **For phase 9:** the resident's "takes longer" message has a tick icon; a clock fits better.
+- **Next:** phase 9 (residents: the status road fills, the Send and Fixed icons draw themselves), after the owner's OK.

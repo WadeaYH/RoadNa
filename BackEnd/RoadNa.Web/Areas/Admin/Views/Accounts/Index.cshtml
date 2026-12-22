@@ -76,7 +76,7 @@
           <div class="field"><label class="field__label" for="add-job">Job title (you can leave it empty)</label><input class="input" id="add-job" name="job" maxlength="80" autocomplete="off" aria-describedby="add-job-hint"><p class="field__hint" id="add-job-hint">For example: Asphalt layer</p></div>
           <p class="form-error" id="add-error" role="alert" hidden></p>
           <button class="btn btn--primary" type="submit">Add this person</button>
-          <p class="field__hint" id="add-note">@(Model.EmailOn ? "They get an email with a link and choose their own password." : "They choose their own password. Email is off now, so tell them to press \"Forgot password\" on the sign-in page.")</p>
+          <p class="field__hint" id="add-note">@(Model.EmailOn ? "They get an email with a link and choose their own password." : "They choose their own password. Email is off now. Tell them to press \"Forgot password\" on the sign-in page. The message with its link is not sent: it is written in the site's log.")</p>
         </form>
       </section>
     </div>

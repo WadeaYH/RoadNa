@@ -113,7 +113,7 @@
                 @if (go && !Model.ViewOnly)
                 {
                   var title = Uri.EscapeDataString(p.Question.TrimEnd('?'));
-                  <div class="past__next"><p>Turn the decision into work:</p><a class="btn btn--outline btn--sm" href="/admin/review-assign?add=@title">Add a report</a><a class="btn btn--outline btn--sm" href="/admin/volunteers?title=@title">Post a volunteer ad</a></div>
+                  <div class="past__next"><p>Ask volunteers to help with it:</p><a class="btn btn--outline btn--sm" href="/admin/volunteers?title=@title">Post a volunteer ad</a></div>
                 }
               </div>
             </details></li>

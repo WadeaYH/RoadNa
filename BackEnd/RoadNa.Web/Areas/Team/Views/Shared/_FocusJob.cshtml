@@ -1,0 +1,32 @@
+@* The job to do now: the biggest thing on Today, with one main button. Photo and place first, so the crew knows where to go. *@
+@using RoadNa.Web.Areas.Team.ViewModels
+@model (FocusJob Job, string Leader)
+@{
+    var job = Model.Job;
+    var c = job.Card;
+    var o = c.Order;
+    var (amount, word) = CrewText.TimeLeft(o.DueAt, job.Now);
+    var travel = o.Status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay;
+}
+<article class="focus" aria-labelledby="focus-h">
+  <div class="focus__photo@(c.Photo is null ? " focus__photo--none" : "")">
+    @if (c.Photo is not null) {<img src="@c.Photo" alt="The resident's photo of the problem" width="720" height="412" fetchpriority="high">}
+    else {@Ui.Icon(CategoryLook.Pin(c.Category), 64)}
+    <p class="focus__state@(job.Urgent ? " focus__state--urgent" : "")">@job.State</p>
+  </div>
+  <div class="focus__body">
+    <h2 class="focus__title" id="focus-h"><a href="/team/task/@o.Id">@c.Report.Title</a></h2>
+    <p class="focus__place">@PlaceText.Of(c.Report.Address, c.AreaName)@(job.CanAct ? "" : $", {c.TeamName}")</p>
+    @if (c.SentBackReason is not null) {<p class="focus__why"><strong>Why it came back:</strong> @c.SentBackReason</p>}
+    <div class="focus__row">
+      @if (job.Step is { Kind: not CrewStepKind.Wait } step) {@await Html.PartialAsync("_CrewStep", (step, o.Id, Model.Leader))}
+      else {<a class="go" href="/team/task/@o.Id">@Ui.Icon("i-visibility", 22)<span>Open the job</span></a>}
+      <p class="focus__time"><strong>@amount</strong>@word</p>
+    </div>
+    <p class="focus__hint">@(job.CanAct ? job.Step?.Hint : "View only. Crew actions are turned off.")</p>
+    <div class="focus__more">
+      @if (travel) {<a href="@CrewText.Directions(c.Report.Lat, c.Report.Lng)" target="_blank" rel="noopener">@Ui.Icon("i-navigation", 20)Directions</a>}
+      @if (job.Step is { Kind: not CrewStepKind.Wait }) {<a href="/team/task/@o.Id">@Ui.Icon("i-chevron-right", 20)Job details</a>}
+    </div>
+  </div>
+</article>

@@ -13,5 +13,5 @@ namespace RoadNa.Web.Areas.Team.Controllers;
 public class CrewController(ICrewService crews, ICurrentUser user) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(new CrewPage(await crews.GetCrewsAsync(user.UserId ?? 0, user.Role, user.MunicipalityId), CrewService.IsCrew(user.Role)));
+        View(new CrewPage(await crews.GetCrewsAsync(user.UserId ?? 0, user.Role, user.MunicipalityId), CrewService.IsCrew(user.Role), user.UserId ?? 0));
 }

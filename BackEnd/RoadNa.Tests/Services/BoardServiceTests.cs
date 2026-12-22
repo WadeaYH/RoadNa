@@ -126,8 +126,8 @@ public class BoardServiceTests : ServiceTest
         var work = Get<IWorkOrderService>();
         Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
-        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.AddNoteAsync(orderId, w.Member.Id, "Cones placed.")).Succeeded);
         Clock.Advance(TimeSpan.FromHours(1));
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.After, "/uploads/after.jpg")).Succeeded);
@@ -212,6 +212,7 @@ public class BoardServiceTests : ServiceTest
     {
         var w = await SetUpWorldAsync();
         var orderId = await SubmittedJobAsync(w);
+        Assert.Equal(1, (await Get<ITaskBoardService>().GetTasksAsync(w.Leader.Id, allCrews: false)).DoneToday);   // handed in today, like "Crews today"
         Assert.True((await Get<IWorkCheckService>().SendBackAsync(orderId, w.Supervisor.Id, "Edges still broken.")).Succeeded);
         var tasks = Get<ITaskBoardService>();
 
@@ -220,6 +221,8 @@ public class BoardServiceTests : ServiceTest
         Assert.Equal(w.Team.Name, list.TeamName);
         var card = Assert.Single(list.Todo);
         Assert.Equal("Edges still broken.", card.SentBackReason);
+        Assert.Equal((true, false, true), (card.HasBefore, card.HasNewAfter, card.Reworked));   // the old after photo does not count
+        Assert.Equal(0, list.DoneToday);                                                       // it came back, so it is not done
         Assert.Empty(list.Checking);
         Assert.Equal(1, list.Count(Statuses.WorkOrderStatus.SentBack));
         Assert.Empty((await tasks.GetTasksAsync(w.Resident.Id, allCrews: false)).Todo);    // not in a crew: nothing
@@ -244,6 +247,10 @@ public class BoardServiceTests : ServiceTest
         detail = (await tasks.GetTaskAsync(orderId, w.Member.Id, allCrews: false))!;
         Assert.Equal(["/uploads/after.jpg", "/uploads/after2.jpg"], detail.After.Select(p => p.Url));
         Assert.Equal([false, true], detail.After.Select(p => p.IsNew));
+        var card = Assert.Single((await tasks.GetTasksAsync(w.Member.Id, allCrews: false)).Todo);
+        Assert.True(card.HasNewAfter);
+        Assert.Equal(Clock.GetUtcNow().UtcDateTime, card.StepAt);           // "Working since"
+        Assert.Equal(w.Supervisor.PhoneNumber, detail.SupervisorPhone);
         Assert.Equal("Edges still broken.", detail.LastSendBack!.Reason);
         Assert.Contains(detail.History, h => h.Text.StartsWith("Sent back for rework"));
         Assert.NotNull(await tasks.GetTaskAsync(orderId, w.Manager.Id, allCrews: true));

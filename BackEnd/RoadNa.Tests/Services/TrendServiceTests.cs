@@ -144,8 +144,8 @@ public class TrendServiceTests : ServiceTest
         await Get<IWorkOrderService>().OnMyWayAsync(first, w.Leader.Id);
         Assert.Equal(Statuses.WorkOrderStatus.OnWay, (await Crew()).Status);
         await Get<IWorkOrderService>().ArrivedAsync(first, w.Leader.Id);
-        await Get<IWorkOrderService>().StartWorkAsync(first, w.Leader.Id);
         await Get<IWorkOrderService>().AddPhotoAsync(first, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/b.jpg");
+        await Get<IWorkOrderService>().StartWorkAsync(first, w.Leader.Id);
         await Get<IWorkOrderService>().AddPhotoAsync(first, w.Member.Id, Statuses.WorkPhotoKind.After, "/uploads/a.jpg");
         Assert.True((await Get<IWorkOrderService>().SubmitAsync(first, w.Leader.Id)).Succeeded);
 

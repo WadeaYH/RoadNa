@@ -4,14 +4,27 @@ using RoadNa.Web.Repositories;
 
 namespace RoadNa.Web.Services.Work;
 
-/// <summary>One job on the crew's list.</summary>
-public sealed record TaskCard(WorkOrder Order, Report Report, string AreaName, string? SentBackReason, DateTime? SubmittedAt, DateTime? ApprovedAt, string TeamName);
+/// <summary>One job on the crew's list. <see cref="Photo"/> is the resident's first photo, <see cref="StepAt"/> when the job got to the step it is on.</summary>
+public sealed record TaskCard(
+    WorkOrder Order, Report Report, string AreaName, string? SentBackReason, DateTime? SubmittedAt, DateTime? ApprovedAt, string TeamName,
+    string? Photo = null, DateTime? StepAt = null, bool HasBefore = false, bool HasNewAfter = false, bool Reworked = false, string Category = "");
 
 /// <summary>The crew's task list. <see cref="Todo"/> has the jobs to do, with a sent-back job first.</summary>
 public sealed record TaskList(
     string PersonName, string TeamName, string DepartmentName, string CityName, string? Vehicle, string? SupervisorName,
-    IReadOnlyList<TaskCard> Todo, IReadOnlyList<TaskCard> Checking, IReadOnlyList<TaskCard> Done)
+    IReadOnlyList<TaskCard> Todo, IReadOnlyList<TaskCard> Checking, IReadOnlyList<TaskCard> Done, int DoneToday = 0)
 {
+    private static readonly string[] Active = [Statuses.WorkOrderStatus.InProgress, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.OnWay];
+    private static bool Critical(TaskCard c) => c.Report.Priority == Statuses.ReportPriority.Critical;
+
+    /// <summary>The one job to do now: the job the crew is on, then an emergency, then a job that was sent back, then the first of the list.</summary>
+    public TaskCard? Focus =>
+        Todo.Where(c => Active.Contains(c.Order.Status)).OrderBy(c => Array.IndexOf(Active, c.Order.Status)).FirstOrDefault()
+        ?? Todo.FirstOrDefault(Critical)
+        ?? Todo.FirstOrDefault();
+    /// <summary>The jobs after <see cref="Focus"/>, in the order to do them: an emergency first, then the list's own order.</summary>
+    public IReadOnlyList<TaskCard> After => Todo.Where(c => c != Focus).OrderBy(c => Critical(c) ? 0 : 1).ToList();
+
     public int Count(params string[] statuses) => Todo.Concat(Checking).Concat(Done).Count(c => statuses.Contains(c.Order.Status));
 }
 
@@ -24,7 +37,7 @@ public sealed record TaskDetail(
     WorkOrder Order, Report Report, string TeamName, string? SupervisorName, string AreaName, string? ReturnedReason,
     IReadOnlyList<string> ReportPhotos, IReadOnlyList<TaskPhoto> Before, IReadOnlyList<TaskPhoto> After,
     IReadOnlyList<TaskNote> Notes, IReadOnlyList<TaskHistoryLine> History, SendBackInfo? LastSendBack,
-    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null)
+    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null, string? SupervisorPhone = null)
 {
     /// <summary>The leader's first name, for "Tell Omar it's ready" on a member's screen.</summary>
     public string LeaderFirstName => LeaderName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? "the team leader";
@@ -47,12 +60,15 @@ public sealed class TaskBoardService(
     IRepository<Municipality> municipalities,
     IRepository<Vehicle> vehicles,
     IRepository<Area> areas,
+    IRepository<Category> categories,
     IRepository<AppUser> users,
     IRepository<ReportPhoto> reportPhotos,
     IRepository<WorkPhoto> photos,
     IRepository<WorkNote> notes,
     IRepository<WorkCheck> checks,
-    IRepository<WorkOrderEvent> workEvents) : ITaskBoardService
+    IRepository<WorkOrderEvent> workEvents,
+    ITrendRepository trends,
+    TimeProvider clock) : ITaskBoardService
 {
     private const int RecentApproved = 5;
 
@@ -83,10 +99,12 @@ public sealed class TaskBoardService(
         var city = department is null ? null : await municipalities.FindAsync(department.MunicipalityId);
         var vehicle = team?.VehicleId is int vehicleId ? await vehicles.FindAsync(vehicleId) : null;
         var supervisor = team is null ? null : await users.FindAsync(team.SupervisorId);
+        // The same count as "Crews today" on the dashboard: jobs handed in since midnight in Jordan.
+        var today = (await trends.ListCrewDoneAsync(AmmanTime.DayStart(clock.GetUtcNow().UtcDateTime))).Where(d => allCrews || d.TeamId == team?.Id).Sum(d => d.Done);
         return new TaskList(
             person?.FullName ?? "", allCrews ? "All crews" : team?.Name ?? "No crew yet", department?.Name ?? "", city?.Name ?? "",
             vehicle is null ? null : $"{vehicle.Kind} · {vehicle.Plate}", supervisor?.FullName,
-            todo, cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Checking).ToList(), cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Approved).ToList());
+            todo, cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Checking).ToList(), cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Approved).ToList(), today);
     }
 
     public async Task<TaskDetail?> GetTaskAsync(int orderId, int userId, bool allCrews)
@@ -111,7 +129,8 @@ public sealed class TaskBoardService(
 
         var peopleIds = crewPhotos.Select(p => p.TakenById).Concat(crewNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId))
             .Concat(events.Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Append(team.SupervisorId).Append(team.LeaderId).Distinct().ToList();
-        var people = (await users.ListAsync(u => peopleIds.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
+        var accounts = await users.ListAsync(u => peopleIds.Contains(u.Id));
+        var people = accounts.ToDictionary(u => u.Id, u => u.FullName);
         string Name(int? id) => id is int key ? people.GetValueOrDefault(key, "A team member") : "System";
 
         var lastBack = allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.SentBack);
@@ -135,7 +154,8 @@ public sealed class TaskBoardService(
             LastSendBack: lastBack is null ? null : new SendBackInfo(Name(lastBack.SupervisorId), lastBack.CheckedAt, lastBack.Reason ?? "", lastBack.AiReassessment),
             SubmittedAt: events.LastOrDefault(e => e.Step == Statuses.WorkOrderEventStep.Submitted)?.CreatedAt,
             ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
-            LeaderName: people.GetValueOrDefault(team.LeaderId));
+            LeaderName: people.GetValueOrDefault(team.LeaderId),
+            SupervisorPhone: accounts.FirstOrDefault(u => u.Id == team.SupervisorId)?.PhoneNumber);
     }
 
     // Cards for a set of jobs, with their reports, areas and the newest send-back reason.
@@ -146,9 +166,12 @@ public sealed class TaskBoardService(
         var reportIds = orders.Select(o => o.ReportId).ToList();
         var reportMap = (await reports.ListAsync(r => reportIds.Contains(r.Id))).ToDictionary(r => r.Id);
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
+        var kinds = (await categories.ListAsync()).ToDictionary(k => k.Id, k => k.Name);
         var teamNames = (await teams.ListAsync()).ToDictionary(t => t.Id, t => t.Name);
         var allChecks = await checks.ListAsync(c => orderIds.Contains(c.WorkOrderId));
-        var submitted = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId) && e.Step == Statuses.WorkOrderEventStep.Submitted)).ToLookup(e => e.WorkOrderId);
+        var events = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId))).ToLookup(e => e.WorkOrderId);
+        var taken = (await photos.ListAsync(p => orderIds.Contains(p.WorkOrderId))).ToLookup(p => p.WorkOrderId);
+        var sent = (await reportPhotos.ListAsync(p => reportIds.Contains(p.ReportId))).OrderBy(p => p.Id).ToLookup(p => p.ReportId);
 
         var cards = new List<TaskCard>();
         foreach (var order in orders)
@@ -158,9 +181,15 @@ public sealed class TaskBoardService(
             var lastBack = mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.SentBack);
             cards.Add(new TaskCard(order, report, report.AreaId is int a ? areaNames.GetValueOrDefault(a, "") : "",
                 order.Status == Statuses.WorkOrderStatus.SentBack ? lastBack?.Reason : null,
-                submitted[order.Id].Select(e => (DateTime?)e.CreatedAt).Max(),
+                events[order.Id].Where(e => e.Step == Statuses.WorkOrderEventStep.Submitted).Select(e => (DateTime?)e.CreatedAt).Max(),
                 mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
-                teamNames.GetValueOrDefault(order.TeamId, "A crew")));
+                teamNames.GetValueOrDefault(order.TeamId, "A crew"),
+                Photo: sent[order.ReportId].FirstOrDefault()?.Url,
+                StepAt: events[order.Id].Where(e => e.Step == order.Status).Select(e => (DateTime?)e.CreatedAt).Max(),
+                HasBefore: taken[order.Id].Any(p => p.Kind == Statuses.WorkPhotoKind.Before),
+                HasNewAfter: taken[order.Id].Any(p => p.Kind == Statuses.WorkPhotoKind.After && (mine.Count == 0 || p.TakenAt > mine[^1].CheckedAt)),
+                Reworked: lastBack is not null,
+                Category: kinds.GetValueOrDefault(report.CategoryId, "")));
         }
         return cards;
     }

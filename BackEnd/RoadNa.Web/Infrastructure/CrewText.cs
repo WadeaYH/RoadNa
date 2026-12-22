@@ -61,6 +61,37 @@ public static class CrewText
     public static string FirstName(string name) =>
         name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? name;
 
+    /// <summary>The way a crew says a supervisor's name: the title and the first name ("Eng. Rana").</summary>
+    public static string ShortName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "The supervisor";
+        var title = name.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+        return title.EndsWith('.') ? $"{title} {FirstName(name)}" : FirstName(name);
+    }
+
+    /// <summary>The time left to a deadline, in two parts so it can stand beside a button: ("1 h 42", "left"), ("3 days", "left"), ("20 min", "late").</summary>
+    public static (string Amount, string Word) TimeLeft(DateTime dueUtc, DateTime nowUtc)
+    {
+        var left = dueUtc - nowUtc;
+        var word = left < TimeSpan.Zero ? "late" : "left";
+        left = left.Duration();
+        var amount = left.TotalHours >= 24 ? $"{(int)left.TotalDays} {((int)left.TotalDays == 1 ? "day" : "days")}"
+            : left.TotalMinutes >= 60 ? (left.Minutes == 0 ? $"{left.Hours} h" : $"{left.Hours} h {left.Minutes}")
+            : $"{Math.Max(1, (int)left.TotalMinutes)} min";
+        return (amount, word);
+    }
+
+    /// <summary>A crew's vehicle in words, and its picture when there is one for this kind.</summary>
+    public static (string Name, string? Picture) Vehicle(string kind) => kind switch
+    {
+        Statuses.VehicleKind.Patch => ("Asphalt patch truck", "patch"),
+        Statuses.VehicleKind.Bucket => ("Bucket truck", "bucket"),
+        Statuses.VehicleKind.Compactor => ("Waste truck", "compactor"),
+        Statuses.VehicleKind.Jetter => ("Drain cleaning truck", "jetter"),
+        Statuses.VehicleKind.Van => ("Van", null),
+        _ => (kind, null),
+    };
+
     /// <summary>Turn-by-turn directions in the phone's maps app.</summary>
     public static string Directions(decimal lat, decimal lng) =>
         $"https://www.google.com/maps/dir/?api=1&destination={lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{lng.ToString(System.Globalization.CultureInfo.InvariantCulture)}&travelmode=driving";

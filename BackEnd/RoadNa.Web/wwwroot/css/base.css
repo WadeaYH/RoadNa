@@ -177,7 +177,7 @@
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 300px;   /* a 320 px window with a scroll bar still has no sideways scroll */
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--bg);
@@ -499,8 +499,9 @@ p, li, dd { text-wrap: pretty; }
 .theme-btn:hover { border-color: var(--accent); }
 .theme-btn:active { transform: scale(.95); }
 .theme-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.theme-btn__sun, :root:is([data-theme="dark"], [data-theme="glass"]) .theme-btn__moon { display: none; }
-:root:is([data-theme="dark"], [data-theme="glass"]) .theme-btn__sun { display: block; }
+/* The icon is the look a press brings: moon, drop (glass) or sun */
+.theme-btn > svg { display: none; }
+:root[data-theme-next="dark"] .theme-btn__moon, :root[data-theme-next="glass"] .theme-btn__glass, :root[data-theme-next="light"] .theme-btn__sun { display: block; }
 .theme-btn--on-teal { background: transparent; border-color: rgb(255 255 255 / 35%); color: #fff; }
 .theme-btn--on-teal:hover { border-color: #fff; }
 .theme-btn--float { position: fixed; z-index: var(--z-toast); inset-block-start: max(12px, env(safe-area-inset-top)); inset-inline-end: max(12px, env(safe-area-inset-right)); }

@@ -1,86 +1,63 @@
 @model CrewPage
 @{
-    ViewData["Title"] = "Crew | RoadNa JO Field Crew";
+    ViewData["Title"] = "My crew | RoadNa JO Field Crew";
     ViewData["Description"] = "The field crew: the leader and members with their main job, the vehicle, and the supervisor who checks the work.";
     ViewData["CrewTab"] = "crew";
 }
 
 @if (Model.Crews.Count == 0)
 {
-    <header class="page-head"><div><h1 class="page-head__title">Crew</h1></div></header>
-    <section class="empty-state" aria-labelledby="empty-h">
-      <span class="empty-state__icon">@Ui.Icon("i-groups", 28)</span>
-      <h2 class="empty-state__title" id="empty-h">@(Model.CanAct ? "You’re not in a crew yet" : "No crews to show")</h2>
-      <p class="empty-state__text">@(Model.CanAct ? "Your supervisor adds you to a crew. Until then you won’t get jobs. If this looks wrong, contact your department." : "Crews you supervise appear here once the super admin sets them up.")</p>
-      <a class="btn btn--secondary" href="/team/crew">@Ui.Icon("i-refresh", 20)Refresh</a>
+    <header class="crew-head"><h1>@(Model.CanAct ? "My crew" : "Crews")</h1></header>
+    <section class="none" aria-labelledby="empty-h">
+      <span class="none__icon">@Ui.Icon("i-groups", 28)</span>
+      <h2 id="empty-h">@(Model.CanAct ? "You’re not in a crew yet" : "No crews to show")</h2>
+      <p>@(Model.CanAct ? "Your supervisor adds you to a crew. Until then you won’t get jobs. If this looks wrong, contact your department." : "Crews you supervise appear here once the super admin sets them up.")</p>
+      <a class="btn btn--secondary" href="/team/crew">@Ui.Icon("i-refresh", 20)Look again</a>
     </section>
     return;
 }
 
 @if (!Model.CanAct)
 {
-    <header class="page-head"><div><h1 class="page-head__title">Crews</h1><p class="page-head__sub">@Model.Crews.Count @(Model.Crews.Count == 1 ? "crew" : "crews") you can look at.</p></div></header>
+    <header class="crew-head"><h1>Crews</h1><p>@Model.Crews.Count to look at</p></header>
 }
 
 @foreach (var crew in Model.Crews)
 {
     var h = $"crew-{crew.TeamId}";
-    <section class="crew-block stack" aria-labelledby="@h">
-      <header class="page-head"><div>
-        <p class="page-head__eyebrow">@string.Join(" · ", new[] { crew.DepartmentName, crew.CityName }.Where(s => s.Length > 0))</p>
-        @if (Model.CanAct) {<h1 class="page-head__title" id="@h">@crew.TeamName</h1>} else {<h2 class="page-head__title" id="@h">@crew.TeamName</h2>}
-        <p class="page-head__sub">@(crew.Leader is null ? "No leader yet" : $"Leader {crew.Leader.Name}") · @crew.People.Count @(crew.People.Count == 1 ? "person" : "people")</p>
-      </div></header>
-
-      <div class="grid-crew">
-        <section class="card" aria-labelledby="@h-ppl">
-          <div class="card__head"><h2 class="card__title" id="@h-ppl">Leader and members</h2><span class="card__sub">Main job</span></div>
-          <ul class="people">
-            @foreach (var p in crew.People)
-            {
-                <li class="person">
-                  <span class="avatar avatar--lg@(p.IsLeader ? " avatar--leader" : "")" aria-hidden="true">@p.Initials</span>
-                  <span class="person__text">
-                    <span class="row"><span class="person__name">@p.Name</span>@if (p.IsLeader) {<span class="leader-tag">Leader</span>}</span>
-                    <span class="person__role">@p.RoleLabel</span>
-                    <span class="person__job">@(p.JobTitle ?? "Main job not set yet")</span>
-                  </span>
-                  @if (!string.IsNullOrEmpty(p.Phone)) {<a class="icon-btn" href="tel:@p.Phone" aria-label="Call @p.Name">@Ui.Icon("i-phone", 20)</a>}
-                </li>
-            }
-          </ul>
-          @if (Model.CanAct) {<p class="card__sub mt-12">Your jobs are on <a href="/team/today">Today</a> and <a href="/team/tasks">My tasks</a>. They belong to the whole crew.</p>}
-        </section>
-
-        <div class="stack">
-          <section class="card" aria-labelledby="@h-veh">
-            <div class="card__head"><h2 class="card__title" id="@h-veh">Vehicle</h2></div>
-            @if (crew.VehicleKind is null)
-            {
-                <p class="card__sub">No vehicle given to this crew.</p>
-            }
-            else
-            {
-                <p class="row">@Ui.Icon("i-truck", 22)<strong>@crew.VehicleKind</strong></p>
-                <p class="meta mt-10">Plate <bdi class="ltr" dir="ltr">@crew.VehiclePlate</bdi></p>
-            }
-          </section>
-
+    <section class="crew-block" aria-labelledby="@h">
+      <header class="crew-head">
+        @if (Model.CanAct) {<h1 id="@h">@crew.TeamName</h1>} else {<h2 id="@h">@crew.TeamName</h2>}
+        <p>@string.Join(", ", new[] { crew.DepartmentName, crew.CityName }.Where(x => x.Length > 0))</p>
+      </header>
+      <div class="day">
+        <ul class="card people" aria-label="People in @crew.TeamName">
+          @foreach (var p in crew.People)
+          {
+              var me = p.Id == Model.Me;
+              <li class="person">
+                <span class="face face--lg@(p.IsLeader ? " face--leader" : "")" aria-hidden="true">@p.Initials</span>
+                <span class="person__text"><strong>@p.Name</strong><span>@(p.IsLeader ? "Leader" : "Member")@(p.JobTitle is null ? "" : $", {char.ToLowerInvariant(p.JobTitle[0])}{p.JobTitle[1..]}")</span></span>
+                @if (me) {<span class="person__you">You</span>}
+                else if (!string.IsNullOrEmpty(p.Phone)) {<a class="round" href="tel:@p.Phone" aria-label="Call @p.Name" title="Call @p.Name">@Ui.Icon("i-phone", 22)</a>}
+                else {<span class="person__you">No phone yet</span>}
+              </li>
+          }
+        </ul>
+        <div class="day__next">
+          @if (crew.VehicleKind is { } kind)
+          {
+              var (name, picture) = CrewText.Vehicle(kind);
+              <section class="truck@(picture is null ? " truck--plain" : "")" aria-label="Vehicle"><div><strong>@name</strong><span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span></div>@if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">}</section>
+          }
+          else {<p class="empty-line">No vehicle is given to this crew yet.</p>}
           @if (crew.Supervisor is { } boss)
           {
-              <section class="card" aria-labelledby="@h-sup">
-                <div class="card__head"><h2 class="card__title" id="@h-sup">Supervisor</h2></div>
-                <div class="person">
-                  <span class="avatar avatar--lg" aria-hidden="true">@boss.Initials</span>
-                  <span class="person__text"><span class="person__name">@boss.Name</span><span class="person__role">@(Model.CanAct ? "Checks your finished work" : "Checks this crew's finished work")</span></span>
-                </div>
-                @if (!string.IsNullOrEmpty(boss.Phone) || !string.IsNullOrEmpty(boss.Email))
-                {
-                    <div class="actions actions--stack mt-12">
-                      @if (!string.IsNullOrEmpty(boss.Phone)) {<a class="btn btn--primary" href="tel:@boss.Phone">@Ui.Icon("i-phone", 20)Call</a>}
-                      @if (!string.IsNullOrEmpty(boss.Email)) {<a class="btn btn--secondary" href="mailto:@boss.Email">@Ui.Icon("i-mail", 20)Email</a>}
-                    </div>
-                }
+              <section class="card person" aria-label="Supervisor">
+                <span class="face face--lg" aria-hidden="true">@boss.Initials</span>
+                <span class="person__text"><strong>@boss.Name</strong><span>@(Model.CanAct ? "Checks your work" : "Checks this crew's work")</span></span>
+                @if (!string.IsNullOrEmpty(boss.Email)) {<a class="round" href="mailto:@boss.Email" aria-label="Email @boss.Name" title="Email @boss.Name">@Ui.Icon("i-mail", 22)</a>}
+                @if (!string.IsNullOrEmpty(boss.Phone)) {<a class="round" href="tel:@boss.Phone" aria-label="Call @boss.Name" title="Call @boss.Name">@Ui.Icon("i-phone", 22)</a>}
               </section>
           }
         </div>

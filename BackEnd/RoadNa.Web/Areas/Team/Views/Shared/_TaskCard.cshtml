@@ -1,20 +1,28 @@
-@* One job on a crew list (crew-MyTasks mockup). The title link covers the whole card; Directions in the foot stays its own target. *@
+@* One job in a list. The whole row opens the job; Directions stays its own target. *@
 @using RoadNa.Web.Areas.Team.ViewModels
 @model TaskCardModel
 @{
     var c = Model.Card;
     var o = c.Order;
     var r = c.Report;
-    var sentBack = o.Status == Statuses.WorkOrderStatus.SentBack;
-    var tone = sentBack ? " task-card--sent-back" : Model.Flag is not null ? " task-card--next" : "";
+    var (tone, icon) = o.Status switch
+    {
+        Statuses.WorkOrderStatus.SentBack => ("red", "i-refresh"),
+        Statuses.WorkOrderStatus.Checking => ("violet", "i-hourglass"),
+        Statuses.WorkOrderStatus.Approved => ("green", "i-check"),
+        _ => r.Priority == Statuses.ReportPriority.Critical ? ("red", "i-alert") : ("blue", CategoryLook.Pin(c.Category)),
+    };
+    var loud = o.Status == Statuses.WorkOrderStatus.SentBack ? "Sent back"
+        : o.Status == Statuses.WorkOrderStatus.Assigned && r.Priority == Statuses.ReportPriority.Critical ? "Emergency"
+        : o.Status == Statuses.WorkOrderStatus.Assigned && r.Priority == Statuses.ReportPriority.High ? "High" : null;
 }
-<article class="task-card@(tone)">
-  <div class="task-card__tags">@if (Model.Flag is not null) {<span class="task-card__flag">@Model.Flag</span>}<span class="prio prio--@r.Priority">@CrewText.Priority(r.Priority)</span><span class="chip chip--@CrewText.Chip(o.Status)">@CrewText.Status(o.Status)</span></div>
-  <h3 class="task-card__title"><a href="/team/task/@o.Id">@r.Title</a></h3>
-  @if (sentBack && c.SentBackReason is not null) {<p class="task-card__reason">@Ui.Icon("i-alert", 18)<span>@c.SentBackReason</span></p>}
-  <p class="meta"><span class="meta__item">@Ui.Icon("i-place", 18)@PlaceText.Of(r.Address, c.AreaName)</span><span class="meta__item due@(Model.Late ? " due--late" : "")">@Ui.Icon("i-schedule", 18)@Model.When</span></p>
-  <div class="task-card__foot">
-    <span class="meta"><span class="meta__item"><bdi class="ltr" dir="ltr">@o.Code</bdi></span><span class="meta__item"><bdi class="ltr" dir="ltr">@r.Reference</bdi></span></span>
-    @if (Model.Directions) {<span class="actions"><a class="btn btn--secondary" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener" aria-label="Directions to @r.Title">@Ui.Icon("i-navigation", 20)Directions</a></span>}
+<li class="job">
+  <span class="job__icon job__icon--@tone" aria-hidden="true">@Ui.Icon(icon, 24)</span>
+  <div class="job__text">
+    <h3 class="job__title"><a href="/team/task/@o.Id">@r.Title</a></h3>
+    <p class="job__place">@if (loud is not null) {<strong class="job__loud job__loud--@(loud == "High" ? "high" : "red")">@loud</strong>}@PlaceText.Of(r.Address, c.AreaName)</p>
+    @if (c.SentBackReason is not null) {<p class="job__why">@c.SentBackReason</p>}
+    <p class="job__when@(Model.Late ? " job__when--late" : "")">@Model.When@(Model.Late ? ", late" : "")</p>
   </div>
-</article>
+  @if (Model.Directions) {<a class="round job__go" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener" aria-label="Directions to @r.Title" title="Directions">@Ui.Icon("i-navigation", 22)</a>}
+</li>

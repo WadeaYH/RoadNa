@@ -24,6 +24,10 @@ public class WorkFlowTests : ServiceTest
         var work = Get<IWorkOrderService>();
         Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
+        var early = await work.StartWorkAsync(orderId, w.Leader.Id);
+        Assert.False(early.Succeeded);                                      // no work before the before photo, on the server too
+        Assert.Equal("Take the before photo first.", early.Error);
+        Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
         Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
     }
 
@@ -124,11 +128,6 @@ public class WorkFlowTests : ServiceTest
         await GoOnSiteAsync(w, orderId);
 
         Assert.False((await work.SubmitAsync(orderId, w.Member.Id)).Succeeded);       // a member is not the leader
-        var noPhotos = await work.SubmitAsync(orderId, w.Leader.Id);
-        Assert.False(noPhotos.Succeeded);
-        Assert.Contains("before", noPhotos.Error);
-
-        await PhotosAsync(w, orderId, after: false);
         var noAfter = await work.SubmitAsync(orderId, w.Leader.Id);
         Assert.False(noAfter.Succeeded);
         Assert.Contains("after", noAfter.Error);

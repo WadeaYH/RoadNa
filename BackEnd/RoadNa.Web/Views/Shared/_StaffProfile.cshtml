@@ -21,8 +21,8 @@
     <span class="profile-head__avatar" aria-hidden="true">@Model.Initials</span>
     <div class="profile-head__text">
       <h1 class="profile-head__name" id="profile-name">@Model.FullName</h1>
-      <span class="profile-head__role">@Model.RoleLabel</span>
-      @if (Model.Line.Length > 0 || Model.JobTitle is not null) {<p class="profile-head__line">@string.Join(" · ", new[] { Model.JobTitle, Model.Line }.Where(s => !string.IsNullOrEmpty(s)))</p>}
+      <p class="profile-head__line">@Model.RoleLabel@(string.IsNullOrEmpty(Model.JobTitle) ? "" : $", {char.ToLowerInvariant(Model.JobTitle[0])}{Model.JobTitle[1..]}")</p>
+      @if (Model.Line.Length > 0) {<p class="profile-head__line">@Model.Line</p>}
     </div>
   </section>
 

@@ -1,6 +1,7 @@
 /* RoadNa JO: the look (dark, light or glass). Loaded in <head> without defer, so the right look is on <html> before the first paint.
    No saved choice: dark for staff and crews, light for everyone else. A saved choice always wins.
-   The [data-theme-toggle] button switches dark and light; the [data-look] radio buttons on the staff profile also offer glass.
+   The [data-theme-toggle] button goes light, dark, glass and light again, and its icon is the look that comes next.
+   The [data-look] radio buttons on the profile pick one directly.
    Glass only exists on staff screens (meta roadna-glass); a public page shows dark instead.
    Changing the look floods the screen with bubbles of the new one. */
 (() => {
@@ -17,9 +18,15 @@
     return look === "glass" && !glassPage ? "dark" : look;
   }
 
+  const next = (theme) => (theme === "light" ? "dark" : theme === "dark" && glassPage ? "glass" : "light");
+  function paint(theme) { root.dataset.theme = theme; root.dataset.themeNext = next(theme); }   // the css picks the button's icon from themeNext
+
   function apply(theme) {
-    root.dataset.theme = theme;
-    document.querySelectorAll("[data-theme-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(theme !== "light")));
+    paint(theme);
+    document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
+      b.title = `Switch to the ${next(theme)} look`;
+      b.setAttribute("aria-label", `${b.title}. Now: ${theme}`);
+    });
     document.querySelectorAll("[data-look]").forEach((r) => { r.checked = r.value === theme; });
     const bar = meta("theme-color");   // the phone's status bar follows the page, except on pages with their own colour
     if (bar && Object.values(PAGE).includes(bar.content)) bar.content = PAGE[theme];
@@ -82,11 +89,11 @@
     else floodBubbles(theme, button);
   }
 
-  root.dataset.theme = resolve(read());
+  paint(resolve(read()));
   document.addEventListener("DOMContentLoaded", () => apply(current()));
   document.addEventListener("click", (e) => {
     const button = e.target.closest("[data-theme-toggle]");
-    if (button && !busy) change(current() === "light" ? "dark" : "light", button);
+    if (button && !busy) change(next(current()), button);
   });
   document.addEventListener("change", (e) => {
     if (!e.target.matches("[data-look]")) return;

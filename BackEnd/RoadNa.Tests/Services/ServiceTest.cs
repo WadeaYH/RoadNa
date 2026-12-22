@@ -107,8 +107,8 @@ public abstract class ServiceTest : RepositoryTest
         var work = Get<IWorkOrderService>();
         Assert.True((await work.OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.ArrivedAsync(orderId, w.Leader.Id)).Succeeded);
-        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
+        Assert.True((await work.StartWorkAsync(orderId, w.Leader.Id)).Succeeded);
         Clock.Advance(TimeSpan.FromHours(hoursOnSite));
         Assert.True((await work.AddPhotoAsync(orderId, w.Member.Id, Statuses.WorkPhotoKind.After, "/uploads/after.jpg")).Succeeded);
         Assert.True((await work.SubmitAsync(orderId, w.Leader.Id)).Succeeded);

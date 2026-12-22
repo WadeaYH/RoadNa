@@ -178,6 +178,7 @@ public class ReviewServiceTests : ServiceTest
         var work = Get<IWorkOrderService>();
         Assert.True((await work.OnMyWayAsync(firstOrder, w.Leader.Id)).Succeeded);
         Assert.True((await work.ArrivedAsync(firstOrder, w.Leader.Id)).Succeeded);
+        Assert.True((await work.AddPhotoAsync(firstOrder, w.Member.Id, Statuses.WorkPhotoKind.Before, "/uploads/before.jpg")).Succeeded);
         Assert.True((await work.StartWorkAsync(firstOrder, w.Leader.Id)).Succeeded);
         var urgentId = await NewReportAsync(w);
         await ChangeAsync(db => db.Reports.Single(r => r.Id == urgentId).Priority = Statuses.ReportPriority.Critical);
