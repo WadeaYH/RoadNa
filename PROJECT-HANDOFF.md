@@ -715,3 +715,18 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Pictures:** `../RoadNa-after/phase-3` (outside the repo).
 - **Tools/patterns:** partial views, one list of links per role, design tokens, progressive enhancement. Not added: Docker, RabbitMQ, Nginx, CI/CD (could run the picture and behaviour checks on every push).
 - **Next:** phase 4 (dashboard, AI card and the five numbers), after the owner's OK.
+
+### Session 2026-12-22 - new design, phase 4 (dashboard, AI card, five numbers)
+- **Dashboard** (`Areas/Admin/Views/Dashboard/Index.cshtml`, `css/admin/dashboard.css`, `js/admin/dashboard.js`, `ViewModels/DashboardView.cs`): order is AI card, reports this week (the only teal card) beside your decisions, where the open reports are, fixed on time, load by department, due next, crews today, work that came back, what people report, busiest areas, when people report, resident rating. It opens on 7 days (was 14); 14 and 30 days stay. The supervisor sees the numbers but no decision form.
+- **Five numbers:** `Repositories/TrendRepository.cs` + `Services/Figures/TrendService.cs` (`ITrendService.GetAsync()`). Read only, no migration, every query starts from or joins a table with the city filter. A week is 7 Jordan days including today, compared with last week up to the same day and hour.
+- **Too little data:** a percentage needs 10 reports last week, work that came back needs 5 checks, a rating needs 5 votes, the busiest time needs 20 reports. Below that the card says so in words.
+- **AI card** (`Views/Shared/Components/AiBriefing`, `css/admin/ai-briefing.css`): one card for the six pages, four states: being written, nothing to analyse, written by the model, plain figures without the model.
+- **Also fixed:** chart days are counted in Jordan time (a report sent after midnight used to land on the day before); the account button at the bottom of the menu shows its arrow; the greeting comes from one place, `AmmanTime.Greeting`.
+- **Helpers:** `data-h`, `data-left` and `data-top` in `js/ui.js` set a height or a place in percent, so views need no inline style.
+- **Checked:** the five numbers against a direct SQL query for Greater Irbid, on the real database and on a filled test copy (same results). Dashboard in dark, light and glass at 1440, 768 and 390 and dark at 1024; tables measured at 12 widths from 390 to 1920 (nothing cut off); the AI card on its six pages; text contrast; manager, supervisor, reviewer and super admin in another city. Tests: 271 .NET passed and 4 live AI tests skipped; 165 Python passed, 1 skipped.
+- **Not checked:** Firefox (not installed), Safari, a real phone, a real screen reader.
+- **Known:** the AI text counts the last 7 x 24 hours and the card counts 7 Jordan days, so they can differ a little (40 and 38 on the test copy). The AI part below fixes it.
+- **AI part, NOT started, waits for the owner's OK:** `OperationsSource`, `DeadlinesSource` and `PlacesSource` in `Services/Briefings/Sections` read `ITrendService` instead of counting themselves; new facts for work that came back, crews today and the busiest time, only when there is enough data; no migration.
+- **Pictures:** `../RoadNa-after/phase-4` (outside the repo).
+- **Tools/patterns:** repository and service, one source for each number, view component, charts drawn on the server as SVG and CSS, container queries. Not added: Docker, RabbitMQ (could run the daily analysis per city), Nginx, CI/CD (could run the tests on every push).
+- **Next:** the AI part, then phase 5, each after the owner's OK.

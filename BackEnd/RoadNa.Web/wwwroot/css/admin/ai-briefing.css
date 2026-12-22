@@ -1,60 +1,66 @@
-/* The daily AI analysis card (ViewComponents/AiBriefingViewComponent). Same card on every admin page. */
-.brief { container-type: inline-size; margin-bottom: 24px; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
-/* RoadNa's road dashes: whole dashes only */
-.brief::before { content: ""; display: block; height: 4px; background: linear-gradient(90deg, var(--lane) 0 16px, transparent 16px) 0 0 / 28px 4px round, var(--teal-deep); }
+/* The daily AI analysis card (ViewComponents/AiBriefingViewComponent). Same card on every admin page.
+   The road lane on its top edge belongs to the AI only: no other card has it. */
+.brief {
+  position: relative; container-type: inline-size; margin-bottom: 14px; padding: 24px; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.brief::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
 
-.brief__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 16px 20px; }
-.brief__mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--teal-deep); color: var(--on-brand); }
-.brief__names { flex: 1 1 200px; min-width: 0; }
-.brief__title { font: 700 16px/24px var(--font-head); letter-spacing: -.01em; }
+.brief__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.brief__mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--teal); color: var(--on-brand); }
+.brief__mark svg { width: 22px; height: 26px; }
+.brief__names { flex: 1 1 190px; min-width: 0; }
+.brief__title { font: 600 15px/20px var(--font-head); }
 .brief__time { font-size: 13px; line-height: 18px; color: var(--muted); }
-.brief__level { --ink: var(--slate-ink); --wash: var(--slate-wash); display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--wash); color: var(--ink); font-size: 13px; line-height: 18px; font-weight: 600; }
-.brief--urgent .brief__level { --ink: var(--red-ink); --wash: var(--red-wash); }
-.brief--watch .brief__level { --ink: var(--amber-ink); --wash: var(--amber-wash); }
-.brief--good .brief__level { --ink: var(--green-ink); --wash: var(--green-wash); }
+.brief__level { --ink: var(--slate-ink); --tint: var(--slate-wash); display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--tint); color: var(--ink); font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+.brief--urgent .brief__level { --ink: var(--red-ink); --tint: var(--red-tint); }
+.brief--watch .brief__level { --ink: var(--amber-ink); --tint: var(--amber-tint); }
+.brief--good .brief__level { --ink: var(--green-ink); --tint: var(--green-tint); }
 
-.brief__body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); border-top: 1px solid var(--line); }
-.brief__story { min-width: 0; padding: 20px; }
-.brief__steps { min-width: 0; padding: 20px; background: var(--surface-2); }
-/* No steps, or more than two: one column with the bars beside the text, and the steps under it as a grid */
-.brief__body--wide { grid-template-columns: minmax(0, 1fr); }
-.brief__body--wide .brief__story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 40px; }
-.brief__body--wide .brief__figures .brief__sub { margin-top: 4px; }
-.brief__body--wide .brief__list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
-.brief__headline { font: 700 22px/28px var(--font-head); letter-spacing: -.02em; text-wrap: balance; color: var(--ink-strong); }
-.brief__text { max-width: 65ch; margin-top: 8px; font-size: 15px; line-height: 24px; text-wrap: pretty; }
-
-.brief__metrics { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 20px 0 0; }
-.brief__metric { display: flex; flex-direction: column-reverse; }
+.brief__headline { margin-top: 16px; max-width: 26em; font: 600 25px/31px var(--font-head); letter-spacing: -.02em; text-wrap: balance; }
+.brief__text { max-width: 64ch; margin-top: 10px; font-size: 15px; line-height: 23px; text-wrap: pretty; }
+.brief__metrics { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 22px 0 0; }
 .brief__metric dt { font-size: 13px; line-height: 18px; color: var(--muted); }
-.brief__metric dd { margin: 0; font: 700 22px/28px var(--font-head); font-variant-numeric: tabular-nums; color: var(--text); }
+.brief__metric dd { margin: 0; font: 600 21px/28px var(--font-head); font-variant-numeric: tabular-nums; }
 .brief__metric--urgent dd { color: var(--red-ink); }
 .brief__metric--watch dd { color: var(--amber-ink); }
 
-.brief__sub { display: flex; align-items: center; gap: 6px; font: 600 13px/18px var(--font-body); color: var(--muted); }
-.brief__story .brief__sub { margin-top: 24px; }
+.brief__side { min-width: 0; margin-top: 24px; }
+.brief__sub { font: 400 13px/18px var(--font-body); color: var(--muted); }
+.brief__sub--today { font-weight: 500; color: var(--red-ink); }
+.brief__sub:not(:first-child) { margin-top: 20px; }
+.brief__steps { display: grid; gap: 8px; margin-top: 8px; }
+.brief__steps li { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--radius-md); background: var(--surface-2); overflow-wrap: anywhere; }
+.brief__number { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--surface-3); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.brief__steps--today .brief__number { background: var(--red-tint); color: var(--red-ink); }
+.brief__step { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; }
+.brief__step strong { font-weight: 500; }
+.brief__step p { font-size: 13px; line-height: 18px; color: var(--muted); }
+.brief__go { flex: none; padding-inline: 14px; font-size: 14px; white-space: nowrap; }
+
 .brief__bars { display: grid; gap: 10px; margin-top: 10px; }
-.brief__bars li { display: grid; grid-template-columns: minmax(88px, 30%) minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
+.brief__bars li { display: grid; grid-template-columns: minmax(88px, 34%) minmax(0, 1fr) minmax(40px, auto); align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
 .brief__bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brief__bar-value { font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
-.brief__bar > span { background: var(--accent); }
-.brief__bar--urgent > span { background: var(--red-ink); }
+.brief__bar { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 4px, var(--stripe-2) 4px 7px); }
+.brief__bar--urgent > span { background: var(--red); }
 .brief__bar--watch > span { background: var(--amber); }
 
-.brief__sub--today { color: var(--red-ink); }
-.brief__list { display: grid; gap: 14px; margin: 10px 0 24px; }
-.brief__list:last-child { margin-bottom: 0; }
-.brief__list li { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
-.brief__list strong { font-weight: 600; }
-.brief__list p { margin-top: 2px; font-size: 13px; line-height: 19px; color: var(--muted); }
-.brief__list .link-more { margin-top: 4px; }
-.brief__list--today li { padding: 12px 14px; border: 1px solid var(--red-line); border-radius: var(--radius-sm); background: var(--red-wash); }
+.brief__note { margin-top: 18px; font-size: 13px; line-height: 18px; color: var(--muted); text-wrap: pretty; }
 
-.brief__empty { padding: 4px 20px 20px 72px; font-size: 14px; line-height: 22px; color: var(--muted); }
-.brief__empty strong { color: var(--text); }
-.brief__note { padding: 10px 20px; border-top: 1px solid var(--line); font-size: 13px; line-height: 18px; color: var(--muted); }
+/* The first analysis is on its way: the places of the steps, standing still */
+.brief__wait { display: grid; gap: 8px; }
+.brief__wait span { height: 56px; border-radius: var(--radius-md); background: var(--surface-2); }
 
-@container (max-width: 720px) {
-  .brief__body, .brief__body--wide .brief__story { grid-template-columns: minmax(0, 1fr); }
-  .brief__empty { padding-inline-start: 20px; }
+/* Wide: the story on the left, the steps on the right */
+@media (min-width: 1100px) {
+  .brief:has(.brief__side) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 36px; align-items: start; }
+  .brief__side { margin-top: 0; }
+  .brief__note { grid-column: 1 / -1; }
 }
+@container (max-width: 480px) {
+  .brief__steps li { flex-wrap: wrap; }
+  .brief__go { width: 100%; }
+  .brief__headline { font-size: 22px; line-height: 28px; }
+}
+@media (max-width: 720px) { .brief { padding: 22px 16px 18px; } }

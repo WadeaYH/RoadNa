@@ -32,7 +32,7 @@ public sealed record CityPage(
     public string ClassicHome => CanAssign ? "/admin/review-assign" : "/admin/dashboard";
 
     /// <summary>"Good morning" until noon, Jordan time, then afternoon and evening.</summary>
-    public string Greeting => AmmanTime.ToLocal(Now).Hour switch { < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
+    public string Greeting => AmmanTime.Greeting(Now);
 
     private CityFigures F => Dashboard.Figures;
 

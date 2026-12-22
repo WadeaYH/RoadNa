@@ -12,7 +12,7 @@ public sealed record AttentionRow(
     int WorkOrderId, string Code, int ReportId, string Reference, string Title, string Priority,
     string Department, string? Area, string Owner, string Status, DateTime DueAt);
 
-/// <summary>Reports received and reports closed on one day.</summary>
+/// <summary>Reports received and reports closed on one day (a day in Jordan).</summary>
 public sealed record DayCount(DateTime Day, int Received, int Closed);
 
 /// <summary>How many crews a department has and how many of them are busy.</summary>
@@ -126,12 +126,13 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         var received = await db.Reports.Where(r => r.CreatedAt >= since).Select(r => r.CreatedAt).ToListAsync();
         var closed = await (from r in db.Reports join c in db.ReportClosed on r.Id equals c.ReportId
                             where r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= since select c.ClosedAt).ToListAsync();
-        var start = since.Date;
-        var days = (int)(until.Date.AddDays(1) - start).TotalDays;
+        // A day is a day in Jordan: a report sent at 1 am belongs to that night's date, not to the day before.
+        var start = AmmanTime.ToLocal(since).Date;
+        var days = (int)(AmmanTime.ToLocal(until).Date.AddDays(1) - start).TotalDays;
         return Enumerable.Range(0, Math.Max(days, 1)).Select(i =>
         {
             var day = start.AddDays(i);
-            return new DayCount(day, received.Count(x => x.Date == day), closed.Count(x => x.Date == day));
+            return new DayCount(day, received.Count(x => AmmanTime.ToLocal(x).Date == day), closed.Count(x => AmmanTime.ToLocal(x).Date == day));
         }).ToList();
     }
 

@@ -25,6 +25,20 @@ public class OverviewServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task A_day_on_the_chart_is_a_day_in_Jordan()
+    {
+        var w = await SetUpWorldAsync();
+        // 8 March, 22:30 UTC is 9 March, 1:30 am in Jordan.
+        await AddReportAsync(w.City, w.Resident, w.Category, createdAt: new DateTime(2098, 3, 8, 22, 30, 0, DateTimeKind.Utc));
+
+        var days = (await Get<IOverviewService>().GetDashboardAsync(w.Manager.Id, days: 7)).PerDay;
+
+        Assert.Equal(new DateTime(2098, 3, 10), days[^1].Day);
+        Assert.Equal(1, days.Single(d => d.Day == new DateTime(2098, 3, 9)).Received);
+        Assert.Equal(0, days.Single(d => d.Day == new DateTime(2098, 3, 8)).Received);
+    }
+
+    [Fact]
     public async Task The_operations_map_has_open_reports_and_not_old_closed_ones()
     {
         var w = await SetUpWorldAsync();

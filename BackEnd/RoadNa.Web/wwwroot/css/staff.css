@@ -98,7 +98,10 @@
 .acct-btn--console:hover, .acct-btn--console[aria-expanded="true"] { background: var(--surface-2); }
 .acct-btn--console .avatar { order: -1; width: 42px; height: 42px; border-radius: 13px; }
 .acct-btn--console[aria-expanded="true"] .avatar { box-shadow: none; }
-.acct-btn__chev { display: none; }
+/* The arrow points up, where the menu opens, and turns over while the menu is open */
+.acct-btn__chev { flex: none; margin-inline: auto 8px; color: var(--muted); transform: rotate(-90deg); transition: transform .2s var(--ease-out); }
+.acct-btn--console:hover .acct-btn__chev { color: var(--text); }
+.acct-btn--console[aria-expanded="true"] .acct-btn__chev { transform: rotate(90deg); }
 /* The same account menu as the rest of the site, drawn as a plain card that opens upward */
 .acct--console .acct-menu {
   --ink: var(--text); --ink-soft: var(--muted); --rule: var(--line); --hover: var(--surface-2); --here: var(--surface-2); --badge: var(--teal); --badge-ink: var(--on-brand);
@@ -141,7 +144,7 @@
 /* ---------- The strip of icons ---------- */
 .menu-strip .staff-menu { gap: 8px; width: 72px; padding: 13px; border-radius: 26px; }
 .menu-strip .staff-menu__top { flex-direction: column; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
-.menu-strip .staff-menu__logo, .menu-strip .staff-menu :is(.work-card, .muni__text, .muni__chev, .role-chip, .menu-search input, .menu-group__name, .menu-group__chev) { display: none; }
+.menu-strip .staff-menu__logo, .menu-strip .staff-menu :is(.work-card, .acct-btn__chev, .muni__text, .muni__chev, .role-chip, .menu-search input, .menu-group__name, .menu-group__chev) { display: none; }
 .menu-strip .staff-menu__tile { display: grid; }
 .menu-strip .menu-search { place-content: center; width: 44px; height: 44px; border-radius: 15px; background: var(--surface-2); cursor: pointer; }
 .menu-strip .menu-search .menu-icon { position: static; }

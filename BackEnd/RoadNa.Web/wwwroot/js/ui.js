@@ -382,6 +382,10 @@ document.querySelectorAll(".progress > span[data-w], .result__bar > i[data-w]").
 // Other server-drawn sizes: <span data-sx=".4"> scales a bar, <span data-flex="74"> sets a flex share (no inline styles in the page).
 document.querySelectorAll("[data-sx]").forEach((el) => { el.style.transform = `scaleX(${el.dataset.sx})`; });
 document.querySelectorAll("[data-flex]").forEach((el) => { el.style.flex = el.dataset.flex; });
+// <span data-h="62"> is 62% high, data-left and data-top put a mark at a place (in %) of its chart.
+document.querySelectorAll("[data-h]").forEach((el) => { el.style.height = `${el.dataset.h}%`; });
+document.querySelectorAll("[data-left]").forEach((el) => { el.style.left = `${el.dataset.left}%`; });
+document.querySelectorAll("[data-top]").forEach((el) => { el.style.top = `${el.dataset.top}%`; });
 
 // Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST (or a FormData with files) with the anti-forgery
 // token and answers { ok, error, ...extra }. RoadNa.toast(text) shows a short message at the bottom.

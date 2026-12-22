@@ -56,6 +56,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ISlaTargetService, SlaTargetService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IOverviewService, OverviewService>();
+        services.AddScoped<ITrendService, TrendService>();
         services.AddScoped<ILiveMapService, LiveMapService>();
         services.AddScoped<IStaffBadgeService, StaffBadgeService>();
         services.AddScoped<IPlatformService, PlatformService>();

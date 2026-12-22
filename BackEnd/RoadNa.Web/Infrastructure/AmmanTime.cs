@@ -12,6 +12,12 @@ public static class AmmanTime
 
     public static DateTime ToLocal(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(Offset);
 
+    /// <summary>Midnight in Jordan of today (or some days back), as UTC: where a local day starts in the database.</summary>
+    public static DateTime DayStart(DateTime nowUtc, int daysBack = 0) => ToUtc(ToLocal(nowUtc).Date.AddDays(-daysBack));
+
+    /// <summary>"Good morning" until noon, Jordan time, then afternoon and evening.</summary>
+    public static string Greeting(DateTime nowUtc) => ToLocal(nowUtc).Hour switch { < 12 => "Good morning", < 18 => "Good afternoon", _ => "Good evening" };
+
     /// <summary>"today, 3:00 pm", "tomorrow, 9:30 am", "yesterday, 4:10 pm" or "12 Dec, 2:00 pm".</summary>
     public static string Label(DateTime utc, DateTime nowUtc)
     {

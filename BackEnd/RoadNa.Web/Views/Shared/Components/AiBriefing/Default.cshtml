@@ -3,7 +3,8 @@
 @model BriefingCard
 @{
     var id = "ai-" + Model.Section.Key;
-    string When(DateTime? utc) => utc is null ? "" : AmmanTime.ToLocal(utc.Value).ToString("d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    var ready = Model.State == BriefingState.Ready;
+    string When(DateTime? utc) => utc is null ? "" : AmmanTime.ToLocal(utc.Value).ToString("d MMM, h:mm tt", System.Globalization.CultureInfo.InvariantCulture).Replace("AM", "am").Replace("PM", "pm");
     var (levelIcon, levelText) = Model.Level switch
     {
         BriefingLevel.Urgent => ("i-warning", "Needs action today"),
@@ -11,69 +12,83 @@
         BriefingLevel.Good => ("i-check-circle", "Going well"),
         _ => ("i-info", "Nothing urgent"),
     };
+    var figures = Model.Part?.Figures;
+    var groups = new[] { ("Do today", "today", Model.Today.ToList()), ("Suggested this week", "later", Model.Later.ToList()) }.Where(g => g.Item3.Count > 0).ToList();
 }
-<section class="brief brief--@Model.Level" aria-labelledby="@id" data-reveal>
-  <header class="brief__head">
-    <span class="brief__mark">@Ui.Icon("i-sparkle", 20)</span>
-    <div class="brief__names">
-      <h2 class="brief__title" id="@id">@Model.Section.Title</h2>
-      @if (Model.State == BriefingState.Ready) { <p class="brief__time">Written @When(Model.WrittenAt). Next analysis @When(Model.NextAt).</p> }
-      else { <p class="brief__time">Daily AI analysis</p> }
-    </div>
-    @if (Model.State == BriefingState.Ready) { <span class="brief__level">@Ui.Icon(levelIcon, 16)@levelText</span> }
-  </header>
+<section class="brief brief--@Model.Level" aria-labelledby="@id">
+  <div class="brief__story">
+    <header class="brief__head">
+      <span class="brief__mark">@await Html.PartialAsync("_LogoMark")</span>
+      <div class="brief__names">
+        <h2 class="brief__title" id="@id">@Model.Section.Title</h2>
+        <p class="brief__time">@(ready ? $"RoadNa AI, updated {When(Model.WrittenAt)}" : "RoadNa AI, every day")</p>
+      </div>
+      @if (ready) { <span class="brief__level">@Ui.Icon(levelIcon, 16)@levelText</span> }
+    </header>
 
-  @if (Model.State == BriefingState.Preparing)
-  {
-    <div class="brief__empty">
-      <p><strong>The first analysis is being written.</strong> It takes about a minute. Open this page again to read it.</p>
-    </div>
-  }
-  else if (Model.State == BriefingState.NoData)
-  {
-    <div class="brief__empty"><p><strong>Nothing to analyse yet.</strong> @Model.Section.Empty</p></div>
-  }
-  else
-  {
-    var figures = Model.Part!.Figures;
-    <div class="brief__body @(Model.Steps.Count is 0 or > 2 ? "brief__body--wide" : null)">
-      <div class="brief__story">
-        <div>
-        <p class="brief__headline">@Model.Part.Headline</p>
-        <p class="brief__text">@Model.Part.Analysis</p>
+    @if (Model.State == BriefingState.Preparing)
+    {
+      <p class="brief__headline">The first analysis is being written</p>
+      <p class="brief__text">It takes about a minute. Open this page again to read it.</p>
+    }
+    else if (Model.State == BriefingState.NoData)
+    {
+      <p class="brief__headline">Nothing to analyse yet</p>
+      <p class="brief__text">@Model.Section.Empty</p>
+    }
+    else
+    {
+      <p class="brief__headline">@Model.Part!.Headline</p>
+      <p class="brief__text">@Model.Part.Analysis</p>
+      @if (figures!.Metrics.Count > 0)
+      {
         <dl class="brief__metrics">
           @foreach (var m in figures.Metrics) { <div class="brief__metric brief__metric--@m.Level"><dt>@m.Label</dt><dd>@m.Value</dd></div> }
         </dl>
-        </div>
-        @if (figures.Bars.Count > 0)
-        {
-          <div class="brief__figures">
-          <h3 class="brief__sub">@figures.BarsTitle</h3>
-          <ul class="brief__bars">
-            @foreach (var b in figures.Bars)
-            {
-              <li><span class="brief__bar-name" title="@b.Label">@b.Label</span><span class="progress brief__bar brief__bar--@b.Level"><span data-w="@b.Percent"></span></span><span class="brief__bar-value">@b.Shown</span></li>
-            }
-          </ul>
-          </div>
-        }
-      </div>
-      @if (Model.Steps.Count > 0)
+      }
+      @if (figures.Bars.Count > 0)
       {
-      <div class="brief__steps">
-        @if (Model.Today.Any())
-        {
-          <h3 class="brief__sub brief__sub--today">@Ui.Icon("i-warning", 16)Do today</h3>
-          <ul class="brief__list brief__list--today">@foreach (var s in Model.Today) { <li><strong>@s.Title</strong><p>@s.Why</p>@if (s.Href is not null) { <a class="link-more" href="@s.Href">@s.PageName @Ui.Icon("i-chevron-right", 16)</a> }</li> }</ul>
-        }
-        @if (Model.Later.Any())
-        {
-          <h3 class="brief__sub">@Ui.Icon("i-lightbulb", 16)Suggested this week</h3>
-          <ul class="brief__list">@foreach (var s in Model.Later) { <li><strong>@s.Title</strong><p>@s.Why</p>@if (s.Href is not null) { <a class="link-more" href="@s.Href">@s.PageName @Ui.Icon("i-chevron-right", 16)</a> }</li> }</ul>
-        }
-      </div>
+        <h3 class="brief__sub">@figures.BarsTitle</h3>
+        <ul class="brief__bars">
+          @foreach (var b in figures.Bars)
+          {
+            <li><span class="brief__bar-name" title="@b.Label">@b.Label</span><span class="progress brief__bar brief__bar--@b.Level"><span data-w="@b.Percent"></span></span><span class="brief__bar-value">@b.Shown</span></li>
+          }
+        </ul>
+      }
+    }
+  </div>
+
+  @if (Model.State == BriefingState.Preparing)
+  {
+    <div class="brief__side brief__wait" aria-hidden="true"><span></span><span></span><span></span></div>
+  }
+  else if (ready && groups.Count > 0)
+  {
+    <div class="brief__side">
+      @{ var number = 0; }
+      @foreach (var (title, kind, steps) in groups)
+      {
+        <h3 class="brief__sub brief__sub--@kind">@title</h3>
+        <ol class="brief__steps brief__steps--@kind" start="@(number + 1)">
+          @foreach (var s in steps)
+          {
+            number++;
+            <li>
+              <span class="brief__number" aria-hidden="true">@number</span>
+              <div class="brief__step"><strong>@s.Title</strong><p>@s.Why</p></div>
+              @if (s.Href is not null) { <a class="btn btn--outline brief__go" href="@s.Href">@s.PageName</a> }
+            </li>
+          }
+        </ol>
       }
     </div>
-    <p class="brief__note">@(Model.ByModel ? "Written by an AI model on this server, from the city's own records at that time. It advises, people decide." : "The AI model was not available, so these are the plain figures. It tries again every ten minutes.")</p>
+  }
+
+  @if (ready)
+  {
+    <p class="brief__note">@(Model.ByModel
+        ? $"Advice only. You make the decision. Written by an AI model on this server from the city's own records. The next one comes {When(Model.NextAt)}."
+        : "Advice only. You make the decision. The AI model was not available, so these are the plain figures. It tries again every ten minutes.")</p>
   }
 </section>

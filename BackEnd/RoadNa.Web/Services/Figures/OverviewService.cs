@@ -1,4 +1,5 @@
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Fleet;
 
@@ -48,7 +49,7 @@ public sealed class OverviewService(
     {
         if (!AllowedDays.Contains(days)) days = 14;
         var now = clock.GetUtcNow().UtcDateTime;
-        var since = now.Date.AddDays(1 - days);
+        var since = AmmanTime.DayStart(now, daysBack: days - 1);
 
         return new DashboardPage(
             Figures: await dashboard.GetFiguresAsync(),
