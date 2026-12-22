@@ -3,6 +3,7 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Finance;
+using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Tests.Services;
 
@@ -113,6 +114,24 @@ public class OverviewServiceTests : ServiceTest
         Assert.Equal(5, card.StaffAccounts);   // reviewer, leader, member, supervisor, manager (the resident is not staff)
         Assert.Equal(1, card.Crews);
         Assert.Equal(1, card.ReportsThisMonth);
+    }
+
+    [Fact]
+    public async Task Each_city_card_counts_only_its_own_open_reports_and_jobs_on_time()
+    {
+        var w = await SetUpWorldAsync();
+        await AddReportAsync(w.City, w.Resident, w.Category, createdAt: Clock.GetUtcNow().UtcDateTime);
+        var before = await Get<IPlatformService>().ListMunicipalitiesAsync();
+        var (_, orderId) = await AssignedJobAsync(w);
+        await SubmitJobAsync(w, orderId);
+        Assert.True((await Get<IWorkCheckService>().ApproveAsync(orderId, w.Supervisor.Id)).Succeeded);
+
+        var after = await Get<IPlatformService>().ListMunicipalitiesAsync();
+
+        var (was, now) = (before.Single(c => c.Id == w.City.Id), after.Single(c => c.Id == w.City.Id));
+        Assert.Equal((1, 0, null), (was.Open, was.Approved, was.OnTimePercent));   // no finished job yet: no percent, never 0%
+        Assert.Equal((1, 1, 100), (now.Open, now.Approved, now.OnTimePercent));
+        Assert.Equal(before.Where(c => c.Id != w.City.Id).Select(c => (c.Id, c.Open, c.Approved)), after.Where(c => c.Id != w.City.Id).Select(c => (c.Id, c.Open, c.Approved)));
     }
 
     [Fact]

@@ -3,9 +3,13 @@
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Accounts and teams | RoadNa JO Admin";
-    ViewData["Description"] = "Super admin: staff accounts, maintenance teams and departments of every city.";
-    ViewData["BodyClass"] = "page-heatmap";
+    ViewData["Description"] = "Super admin: staff accounts, crews and departments of every city.";
+    ViewData["BodyClass"] = "page-accounts";
     ViewData["Active"] = "/admin/accounts";
+    var board = Model.Board;
+    var off = board.Staff.Count(p => !p.Active);
+    // The filter pills: one role, or the two crew roles together.
+    (string Text, string Roles)[] filters = [("Everyone", ""), ("Crews", "team_member team_leader"), ("Reviewers", "reviewer"), ("Supervisors", "supervisor"), ("Managers", "manager")];
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/accounts.css">
@@ -16,99 +20,110 @@
 }
 
 <main class="app-content app-content--wide" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Accounts and teams</h1>
-            <p>Who works in every city on RoadNa and what each person can do. Add a staff account or turn one off. A person's role is set when the account is made.</p>
-          </div>
-        </header>
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Accounts and teams</h1>
+      <p>Who works in every city on RoadNa, and what each role can open. A person's role is set when the account is made.</p>
+      <ul class="figs" aria-label="All cities together">
+        <li class="fig">Staff <strong>@board.Staff.Count</strong></li>
+        <li class="fig">Crews <strong>@board.Teams.Count</strong></li>
+        <li class="fig">Departments <strong>@board.Departments.Count</strong></li>
+        <li class="fig">Turned off <strong>@off</strong></li>
+      </ul>
+    </div>
+  </header>
 
-        <nav class="acc-views" aria-label="View the work of other roles">
-          <span class="acc-views__label">View the work (read only)</span>
-          <a href="/admin/dashboard">Dashboard</a>
-          <a href="/admin/ops-map">Operations map</a>
-          <a href="/admin/review-assign">Review &amp; assign</a>
-          <a href="/admin/check-work">Check work</a>
-          <a href="/team/tasks">Team tasks</a>
-          <a href="/admin/sla-orders">SLA &amp; orders</a>
-          <a href="/admin/heatmap">Heatmap</a>
-          <a href="/admin/community">Community votes</a>
-          <a href="/admin/volunteers">Volunteer work</a>
-          <a href="/admin/archive">Archive</a>
-        </nav>
+  <div class="segmented acc-tabs" role="tablist" aria-label="Accounts and teams">
+    <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="true">People</button>
+    <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" tabindex="-1">Crews</button>
+    <button type="button" role="tab" id="tab-depts" aria-controls="panel-depts" aria-selected="false" tabindex="-1">Departments</button>
+  </div>
 
-        <div class="segmented acc-tabs" role="tablist" aria-label="Accounts sections">
-          <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="true">Staff <span class="num">@Model.Board.Staff.Count</span></button>
-          <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" tabindex="-1">Teams <span class="num">@Model.Board.Teams.Count</span></button>
-          <button type="button" role="tab" id="tab-depts" aria-controls="panel-depts" aria-selected="false" tabindex="-1">Departments <span class="num">@Model.Board.Departments.Count</span></button>
-        </div>
+  <div class="cols" id="panel-staff" role="tabpanel" aria-labelledby="tab-staff"><div class="cols__grid">
+    <section class="tile span-8" aria-labelledby="people-title">
+      <div class="tile__head acc-head"><h2 id="people-title">People</h2>
+        <label class="search-field"><span class="sr-only">Search people</span>@Ui.Icon("i-find", 18)<input type="search" id="staff-search" placeholder="Name, city or crew" autocomplete="off"></label></div>
+      <div class="acc-filter" role="group" aria-label="Show">
+        @foreach (var (text, roles) in filters) { <button type="button" data-roles="@roles" aria-pressed="@(roles == "" ? "true" : "false")">@text</button> }
+      </div>
+      <ul class="people" id="staff-rows" role="list">
+        @foreach (var p in board.Staff)
+        {
+          <li data-role="@p.Role" data-search="@($"{p.Name} {p.Email} {p.City} {p.Team} {p.Department} {p.JobTitle}".ToLowerInvariant())">
+            <button type="button" class="person" aria-expanded="false" data-id="@p.Id" data-name="@p.Name" data-email="@p.Email" data-role-name="@AccountsPage.RoleLabel(p.Role)" data-city="@p.City" data-dept="@p.Department" data-team="@p.Team" data-job="@p.JobTitle" data-active="@(p.Active ? "true" : "false")" data-fixed="@(p.Role == "admin" ? "true" : "false")">
+              <span class="named"><span class="sq" aria-hidden="true">@CrewText.Initials(p.Name)</span><span class="person__name"><strong>@p.Name</strong><small>@(p.JobTitle ?? p.Email)</small></span></span>
+              <span class="person__role">@AccountsPage.RoleLabel(p.Role)</span>
+              <span class="person__place">@p.City.Replace(" Municipality", "")<small>@(p.Team != "" ? p.Team : p.Department)</small></span>
+              @if (!p.Active) {<span class="chip chip--closed">Turned off</span>}
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="tile__empty" id="staff-empty" hidden><strong>Nobody matches</strong>Try another name or city, or show everyone.</p>
+      <button class="btn btn--ghost acc-more" type="button" id="staff-more" hidden></button>
+    </section>
 
-        <section class="panel" id="panel-staff" role="tabpanel" aria-labelledby="tab-staff">
-          <header class="panel__head">
-            <div><h2 class="panel__title">Staff accounts</h2><p class="panel__sub">Each person has one role. The role decides which screens they see.</p></div>
-            <label class="acc-search"><span class="sr-only">Search staff</span><input class="input" type="search" id="staff-search" placeholder="Search by name, city or team…" autocomplete="off"></label>
-          </header>
-          <div class="table-wrap">
-            <table class="table acc-table">
-              <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">City</th><th scope="col">Department</th><th scope="col">Team</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-              <tbody id="staff-rows">
-                @foreach (var p in Model.Board.Staff)
-                {
-                  <tr data-id="@p.Id" data-search="@($"{p.Name} {p.Email} {p.City} {p.Team} {p.Department}".ToLowerInvariant())" class="@(p.Active ? "" : "acc-row--off")">
-                    <td><strong>@p.Name</strong><small>@p.Email</small>@if (p.JobTitle is not null) {<small class="acc-job">@p.JobTitle</small>}</td>
-                    <td>@AccountsPage.RoleLabel(p.Role)</td>
-                    <td>@p.City</td>
-                    <td>@p.Department</td>
-                    <td>@if (p.Team != "") {@p.Team} else {<span class="t-muted">None</span>}</td>
-                    <td><span class="chip @(p.Active ? "chip--resolved" : "chip--closed")">@(p.Active ? "Active" : "Turned off")</span></td>
-                    <td>@if (p.Role != "admin") {<button class="btn btn--ghost btn--sm" type="button" data-toggle data-active="@(p.Active ? "true" : "false")">@(p.Active ? "Turn off" : "Turn on")</button>}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <p class="acc-empty" id="staff-empty" hidden>No staff match that search.</p>
-          <form class="acc-add" id="add-form" novalidate>
-            <h3 class="acc-add__title">Add a staff account</h3>
-            <div class="acc-add__grid">
-              <div class="field"><label class="field__label" for="add-name">Full name</label><input class="input" id="add-name" name="name" required autocomplete="off"></div>
-              <div class="field"><label class="field__label" for="add-email">Work email</label><input class="input" id="add-email" name="email" type="email" required autocomplete="off" spellcheck="false"></div>
-              <div class="field"><label class="field__label" for="add-role">Role</label>
-                <select class="select" id="add-role" name="role" required>@foreach (var r in AccountsPage.StaffRoles) {<option value="@r">@AccountsPage.RoleLabel(r)</option>}</select></div>
-              <div class="field"><label class="field__label" for="add-city">City</label>
-                <select class="select" id="add-city" name="city" required>@foreach (var c in Model.Board.Cities) {<option value="@c.Id">@c.Name</option>}</select></div>
-              <div class="field"><label class="field__label" for="add-dept">Department</label>
-                <select class="select" id="add-dept" name="dept"><option value="">None</option>@foreach (var d in Model.Board.DepartmentOptions) {<option value="@d.Id" data-city="@d.CityId">@d.Name</option>}</select></div>
-              <div class="field"><label class="field__label" for="add-job">Main job <span class="t-muted">(optional)</span></label><input class="input" id="add-job" name="job" maxlength="80" autocomplete="off" placeholder="For example: Asphalt layer" aria-describedby="add-job-hint"><p class="field__hint" id="add-job-hint">The person's trade. Their tasks come from the jobs their crew gets.</p></div>
-            </div>
-            <p class="field__error" id="add-error" role="alert" hidden></p>
-            <div class="acc-add__actions"><button class="btn btn--primary" type="submit">Add account</button><p class="acc-add__note">The person gets an email to set their password.</p></div>
-          </form>
-        </section>
+    <div class="cols__stack span-4" id="staff-side">
+      <section class="tile card-person" id="person-card" aria-live="polite" aria-labelledby="person-name"><div class="tile__head"><h2 id="person-name">Choose a person</h2></div><p class="tile__line">Their city, crew and email show here, and you can turn the account off or on.</p></section>
+      <section class="tile" aria-labelledby="add-title">
+        <div class="tile__head"><h2 id="add-title">Add a person</h2></div>
+        <form class="acc-add" id="add-form" data-server novalidate>
+          <div class="field"><label class="field__label" for="add-name">Full name</label><input class="input" id="add-name" name="name" required maxlength="120" autocomplete="off"></div>
+          <div class="field"><label class="field__label" for="add-email">Work email</label><input class="input" id="add-email" name="email" type="email" required maxlength="160" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label class="field__label" for="add-role">Role</label><select class="select" id="add-role" name="role" required>@foreach (var r in AccountsPage.StaffRoles) {<option value="@r">@AccountsPage.RoleLabel(r)</option>}</select></div>
+          <div class="field"><label class="field__label" for="add-city">City</label><select class="select" id="add-city" name="city" required>@foreach (var c in board.Cities) {<option value="@c.Id">@c.Name.Replace(" Municipality", "")</option>}</select></div>
+          <div class="field"><label class="field__label" for="add-dept">Department</label><select class="select" id="add-dept" name="dept"><option value="">None</option>@foreach (var d in board.DepartmentOptions) {<option value="@d.Id" data-city="@d.CityId">@d.Name</option>}</select></div>
+          <div class="field"><label class="field__label" for="add-job">Job title (you can leave it empty)</label><input class="input" id="add-job" name="job" maxlength="80" autocomplete="off" aria-describedby="add-job-hint"><p class="field__hint" id="add-job-hint">For example: Asphalt layer</p></div>
+          <p class="form-error" id="add-error" role="alert" hidden></p>
+          <button class="btn btn--primary" type="submit">Add this person</button>
+          <p class="field__hint" id="add-note">@(Model.EmailOn ? "They get an email with a link and choose their own password." : "They choose their own password. Email is off now, so tell them to press \"Forgot password\" on the sign-in page.")</p>
+        </form>
+      </section>
+    </div>
 
-        <section class="panel" id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
-          <header class="panel__head"><div><h2 class="panel__title">Maintenance teams</h2><p class="panel__sub">A team has one leader who submits finished work, and a supervisor who checks it. Managers change teams in their own city.</p></div></header>
-          <ul class="acc-teams">
-            @foreach (var t in Model.Board.Teams)
-            {
-              <li class="acc-team"><h3>@t.Name</h3><dl><dt>Department</dt><dd>@t.Department</dd><dt>Leader</dt><dd>@t.Leader</dd><dt>Supervisor</dt><dd>@t.Supervisor</dd><dt>Members</dt><dd>@t.Members</dd></dl></li>
-            }
-            @if (Model.Board.Teams.Count == 0) {<li class="acc-empty">No teams yet.</li>}
-          </ul>
-        </section>
+    <section class="tile" aria-labelledby="access-title">
+      <div class="tile__head"><h2 id="access-title">What each role can open</h2></div>
+      <p class="tile__line">Press a screen to open it. A crew sees only its own jobs.</p>
+      <table class="access">
+        <thead><tr><th scope="col">Screen</th>@foreach (var r in AccountsPage.AccessRoles) {<th scope="col">@AccountsPage.RoleLabel(r)</th>}</tr></thead>
+        <tbody>
+          @foreach (var screen in AccountsPage.Screens)
+          {
+            <tr><th scope="row"><a href="@screen.Href">@screen.Name</a></th>
+              @foreach (var r in AccountsPage.AccessRoles)
+              {
+                var yes = screen.Roles.Contains(r);
+                <td data-label="@AccountsPage.RoleLabel(r)" class="@(yes ? "is-yes" : "is-no")">@if (yes) {<span>@Ui.Icon("i-check", 16)</span>}<span class="sr-only">@(yes ? "Yes" : "No")</span></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  </div></div>
 
-        <section class="panel" id="panel-depts" role="tabpanel" aria-labelledby="tab-depts" hidden>
-          <header class="panel__head"><div><h2 class="panel__title">Departments</h2><p class="panel__sub">Reviewers send each report to the department that fixes that kind of problem.</p></div></header>
-          <div class="table-wrap">
-            <table class="table acc-table">
-              <thead><tr><th scope="col">Department</th><th scope="col">City</th><th scope="col">Handles</th><th scope="col">Teams</th></tr></thead>
-              <tbody>
-                @foreach (var d in Model.Board.Departments)
-                {
-                  <tr><td><strong>@d.Name</strong></td><td>@d.City</td><td>@d.Handles</td><td>@d.Teams</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </main>
+  <section class="tile" id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
+    <p class="tile__line">A crew has one leader who sends finished work, and a supervisor who checks it. Managers change the crews of their own city.</p>
+    @if (board.Teams.Count == 0) { <p class="tile__empty"><strong>No crews yet</strong>A city's manager makes them.</p> }
+    <ul class="crews" role="list">
+      @foreach (var t in board.Teams)
+      {
+        <li><h3>@t.Name</h3><p>@t.Department</p><dl><div><dt>Leader</dt><dd>@t.Leader</dd></div><div><dt>Supervisor</dt><dd>@t.Supervisor</dd></div><div><dt>Members</dt><dd>@t.Members</dd></div></dl></li>
+      }
+    </ul>
+  </section>
+
+  <section class="tile" id="panel-depts" role="tabpanel" aria-labelledby="tab-depts" hidden>
+    <p class="tile__line">Each kind of problem goes to the department that fixes it.</p>
+    @if (board.Departments.Count == 0) { <p class="tile__empty"><strong>No departments yet</strong>They are set up with a new city.</p> }
+    else
+    {
+      <table class="team-table acc-depts">
+        <thead><tr><th scope="col">Department</th><th scope="col">City</th><th scope="col">Fixes</th><th scope="col">Crews</th></tr></thead>
+        <tbody>
+          @foreach (var d in board.Departments) { <tr><th scope="row">@d.Name</th><td data-label="City">@d.City.Replace(" Municipality", "")</td><td data-label="Fixes">@(d.Handles == "" ? "Nothing yet" : d.Handles)</td><td data-label="Crews">@d.Teams</td></tr> }
+        </tbody>
+      </table>
+    }
+  </section>
+</main>

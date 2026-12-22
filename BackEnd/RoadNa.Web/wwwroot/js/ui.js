@@ -387,6 +387,12 @@ document.querySelectorAll("[data-h]").forEach((el) => { el.style.height = `${el.
 document.querySelectorAll("[data-left]").forEach((el) => { el.style.left = `${el.dataset.left}%`; });
 document.querySelectorAll("[data-top]").forEach((el) => { el.style.top = `${el.dataset.top}%`; });
 
+// Each chart draws itself once, when its card first comes into view: [data-draws] gets .is-seen (staff.css and the page's own CSS have the movement).
+if ("IntersectionObserver" in window) {
+  const charts = new IntersectionObserver((entries) => entries.filter((e) => e.isIntersecting).forEach((e) => { e.target.classList.add("is-seen"); charts.unobserve(e.target); }), { threshold: .15 });
+  document.querySelectorAll("[data-draws]").forEach((card) => charts.observe(card));
+}
+
 // Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST (or a FormData with files) with the anti-forgery
 // token and answers { ok, error, ...extra }. RoadNa.toast(text) shows a short message at the bottom.
 // RoadNa.sending(work) shows a promise inside the button that was pressed: a road while it runs, a tick when it worked.
@@ -473,7 +479,41 @@ window.RoadNa = (() => {
     }
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  return { post, sending, toast, esc };
+
+  // Asks before something that cannot simply be undone. The dialog says what will happen, stays open while it is sent, and shows what went wrong.
+  // RoadNa.ask({ title, text, points: [...], yes, danger, work: () => RoadNa.post(...) }) answers the result, or null when the person goes back.
+  let asking = null;
+  const ask = ({ title, text = "", points = [], yes, danger = false, work }) => new Promise((resolve) => {
+    asking?.remove();
+    const box = asking = document.createElement("dialog");
+    box.className = "preview-dialog ask";
+    box.setAttribute("aria-labelledby", "ask-title");
+    box.innerHTML = `<form data-server><h2 id="ask-title">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}${points.length ? `<ul>${points.map((p) => `<li><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span>${esc(p)}</span></li>`).join("")}</ul>` : ""}
+      <p class="form-error" role="alert" hidden></p>
+      <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" autofocus>Go back</button><button class="btn ${danger ? "btn--danger" : "btn--primary"}" type="submit">${esc(yes)}</button></div></form>`;
+    let answer = null;
+    box.querySelector("[type=button]").addEventListener("click", () => box.close());
+    box.addEventListener("cancel", (event) => { if (box.querySelector("[aria-busy]")) event.preventDefault(); });
+    box.querySelector("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const error = box.querySelector(".form-error");
+      error.hidden = true;
+      const result = await work();
+      if (result?.ok) { answer = result; box.close(); return; }
+      error.textContent = result?.error || "That did not work. Please try again.";
+      error.hidden = false;
+    });
+    box.addEventListener("close", () => resolve(answer));
+    document.body.append(box);
+    box.showModal();
+  });
+
+  // The page draws itself again with the new state, then says what was done.
+  const NEWS = "roadna:done";
+  const reload = (text = "") => { try { sessionStorage.setItem(NEWS, text); } catch { /* the page still reloads */ } location.reload(); };
+  try { const text = sessionStorage.getItem(NEWS); sessionStorage.removeItem(NEWS); if (text) setTimeout(() => toast(text)); } catch { /* no storage, no message */ }
+
+  return { post, sending, toast, esc, ask, reload };
 })();
 
 // A report or job number (RN-2026-0001, WO-2026-0007) never breaks over two lines, wherever it stands in a text. It is wrapped

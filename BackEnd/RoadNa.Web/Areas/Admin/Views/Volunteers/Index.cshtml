@@ -17,79 +17,104 @@
 }
 
 <main class="app-content app-content--wide" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Volunteer work</h1>
-            <p>Post volunteer ads that residents of every city can see, answer free offers of help from your own residents, and keep the volunteer policy up to date.</p>
-          </div>
-          @if (Model.CanChange) {<div class="page-head__actions"><button class="btn btn--primary" type="button" id="post-open">Post a volunteer ad</button></div>}
-        </header>
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Volunteer work</h1>
+      <p>Ask residents of every city for help, and answer the people who offer it.</p>
+      <ul class="figs" aria-label="Volunteer work now">
+        <li class="fig">Open ads <strong id="s-ads">0</strong></li>
+        <li class="fig">New offers <strong id="s-off">0</strong></li>
+        <li class="fig">Volunteers ready <strong id="s-vol">0</strong></li>
+        <li class="fig">Free hours this year <strong id="s-hours">0</strong></li>
+      </ul>
+      @if (!Model.CanChange) { <p class="look-only">@Ui.Icon("i-visibility", 18)You can look here. Only the city manager posts ads and answers people.</p> }
+    </div>
+    @if (Model.CanChange) { <div class="page-head__actions"><button class="btn btn--primary" type="button" id="post-open">@Ui.Icon("i-plus", 18)Post a volunteer ad</button></div> }
+  </header>
 
-        @await Component.InvokeAsync("AiBriefing", new { section = "volunteers" })
+  @await Component.InvokeAsync("AiBriefing", new { section = "volunteers" })
 
-        <section class="vk-stats" aria-label="Volunteer figures">
-          <article class="vk-stat"><p class="vk-stat__label">Available volunteers</p><p class="vk-stat__value" id="s-vol">0</p><p class="vk-stat__note" id="s-vol-note"></p></article>
-          <article class="vk-stat"><p class="vk-stat__label">New offers of help</p><p class="vk-stat__value" id="s-off">0</p><p class="vk-stat__note">From residents of <span id="self-name">@Model.Board.CityName</span></p></article>
-          <article class="vk-stat"><p class="vk-stat__label">Open ads</p><p class="vk-stat__value" id="s-ads">0</p><p class="vk-stat__note">Shown to residents of every city</p></article>
-          <article class="vk-stat"><p class="vk-stat__label">Help given this year</p><p class="vk-stat__value" id="s-hours">0</p><p class="vk-stat__note" id="s-hours-note"></p></article>
-        </section>
+  <div class="segmented vk-tabs" role="tablist" aria-label="Volunteer work">
+    <button type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Ads</button>
+    <button type="button" role="tab" id="tab-offers" aria-controls="panel-offers" aria-selected="false" tabindex="-1">Offers <span class="vk-tab__n" id="n-offers" hidden></span></button>
+    <button type="button" role="tab" id="tab-volunteers" aria-controls="panel-volunteers" aria-selected="false" tabindex="-1">Volunteers</button>
+    <button type="button" role="tab" id="tab-policy" aria-controls="panel-policy" aria-selected="false" tabindex="-1">Policy</button>
+  </div>
 
-        <div class="vk-tabs" role="tablist" aria-label="Volunteer work">
-          <button class="vk-tab" type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Ads and applicants</button>
-          <button class="vk-tab" type="button" role="tab" id="tab-offers" aria-controls="panel-offers" aria-selected="false" tabindex="-1">Offers <span class="vk-tab__n" id="n-offers">0</span></button>
-          <button class="vk-tab" type="button" role="tab" id="tab-volunteers" aria-controls="panel-volunteers" aria-selected="false" tabindex="-1">Volunteers</button>
-          <button class="vk-tab" type="button" role="tab" id="tab-policy" aria-controls="panel-policy" aria-selected="false" tabindex="-1">Policy</button>
-        </div>
+  <section id="panel-ads" role="tabpanel" aria-labelledby="tab-ads" class="cols"><div class="cols__grid" id="ads"></div></section>
 
-        <section class="vk-panel" id="panel-ads" role="tabpanel" aria-labelledby="tab-ads">
-          <form class="panel vk-post" id="post-form" hidden novalidate>
-            <header class="panel__head"><div><h2 class="panel__title">New volunteer ad</h2><p class="panel__sub">Residents of every city on RoadNa will see it and can apply. You accept or decline each one.</p></div></header>
-            <div class="panel__body vk-post__grid">
-              <div class="field vk-post__wide"><label for="p-title">What needs doing</label><input class="input" id="p-title" type="text" placeholder="For example: Plant 30 trees along the school road"></div>
-              <div class="field"><label for="p-kind">Kind of help</label><select class="input" id="p-kind"><option value="work">Work support</option><option value="resources">Resources support</option></select></div>
-              <div class="field"><label for="p-spots">Places</label><input class="input" id="p-spots" type="number" min="1" value="10"></div>
-              <div class="field"><label for="p-start">Starts</label><input class="input" id="p-start" type="datetime-local"></div>
-              <div class="field"><label for="p-end">Ends (optional)</label><input class="input" id="p-end" type="datetime-local"></div>
-              <div class="field"><label for="p-place">Where</label><input class="input" id="p-place" type="text" placeholder="Street or park"></div>
-              <div class="field vk-post__wide"><label for="p-report">For which report? (optional)</label><select class="input" id="p-report"></select><p class="vk-hint">The people you accept then show on that report. Leave it empty for general help, such as a park clean-up.</p></div>
-              <div class="field vk-post__wide"><label for="p-bring">What to bring, or what is needed</label><input class="input" id="p-bring" type="text" placeholder="Gloves and water. Tools are provided."></div>
-              <div class="vk-post__actions vk-post__wide"><button class="btn btn--outline" type="button" id="post-cancel">Cancel</button><button class="btn btn--primary" type="submit">Publish to every city</button></div>
-            </div>
-          </form>
-          <ul class="vk-ads" id="ads"></ul>
-        </section>
+  <section id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" class="cols" hidden>
+    <p class="vk-intro">Residents of @Model.Board.CityName offer free work, or something they can lend. Use an offer for a report or an ad, then write down what you received.</p>
+    <div class="cols__stack" id="offers"></div>
+  </section>
 
-        <section class="vk-panel" id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" hidden>
-          <p class="vk-panel__intro">Residents offer free help on their own: work (time and skills) or resources (something they lend). Accept it for a report or for one of your ads, or decline with a short reason. When the help has arrived, record what was given.</p>
-          <ul class="vk-offers" id="offers"></ul>
-        </section>
+  <section id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" class="cols" hidden>
+    <p class="vk-intro">People who signed your policy, and people from other cities who chose yours. After an invitation they apply, and you accept them.</p>
+    <div class="tile">
+      <div class="vk-find">
+        <div class="field"><label class="field__label" for="v-kind">Can help with</label><select class="select" id="v-kind"><option value="">Work or things to lend</option><option value="work">Work</option><option value="lend">Things to lend</option></select></div>
+        <div class="field"><label class="field__label" for="v-day">Free on</label><select class="select" id="v-day"><option value="">Any day</option></select></div>
+        @if (Model.CanChange) { <div class="field"><label class="field__label" for="v-ad">Invite to</label><select class="select" id="v-ad"></select></div> }
+      </div>
+      <ul class="vk-rows" id="vols" role="list"></ul>
+    </div>
+  </section>
 
-        <section class="vk-panel" id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" hidden>
-          <p class="vk-panel__intro">People you can ask for help: your own residents who signed the policy, and residents of other cities who chose yours. Invite someone to an open ad; they apply, and you accept them.</p>
-          <div class="vk-find">
-            <label class="vk-link"><span>Can help with</span><select class="input" id="v-kind"><option value="">Work or resources</option><option value="work">Work</option><option value="lend">Resources</option></select></label>
-            <label class="vk-link"><span>Free on</span><select class="input" id="v-day"><option value="">Any day</option></select></label>
-            @if (Model.CanChange) {<label class="vk-link vk-find__ad"><span>Invite to</span><select class="input" id="v-ad"></select></label>}
-          </div>
-          <ul class="vk-people" id="vols"></ul>
-        </section>
-
-        <section class="vk-panel" id="panel-policy" role="tabpanel" aria-labelledby="tab-policy" hidden>
-          <article class="panel vk-policy">
-            <header class="panel__head"><div><h2 class="panel__title">Volunteer policy <span class="chip chip--assigned" id="pol-ver"></span></h2><p class="panel__sub" id="pol-updated"></p></div>
-              @if (Model.CanChange) {<button class="btn btn--outline" type="button" id="pol-new">Publish a new version</button>}</header>
-            <div class="panel__body">
-              <div class="vk-polbox" id="pol-box" hidden>
-                <label for="pol-body">The policy text</label>
-                <textarea class="input" id="pol-body" rows="8" placeholder="One paragraph per rule. Put the rule's name on its own first line."></textarea>
-                <label for="pol-what">What changed in the new version</label>
-                <textarea class="input" id="pol-what" rows="2" placeholder="For example: adds rules for working at night"></textarea>
-                <p>Publishing asks every volunteer to read and sign the new version before they volunteer again.</p>
-                <div class="vk-polbox__actions"><button class="btn btn--outline" type="button" id="pol-cancel">Cancel</button><button class="btn btn--primary" type="button" id="pol-publish">Publish and ask to sign again</button></div>
-              </div>
-              <ol class="vk-pol-list" id="pol-list"></ol>
-            </div>
-          </article>
-        </section>
-      </main>
+  <section id="panel-policy" role="tabpanel" aria-labelledby="tab-policy" class="cols" hidden>
+    <article class="tile vk-policy">
+      <div class="tile__head"><h2>Volunteer policy <span id="pol-ver"></span></h2>
+        @if (Model.CanChange) { <button class="btn btn--outline btn--sm" type="button" id="pol-new">Publish a new version</button> }</div>
+      <p class="tile__line" id="pol-updated"></p>
+      <ol class="vk-pol-list" id="pol-list"></ol>
+    </article>
+  </section>
+</main>
 <script type="application/json" id="vol-data">@Ui.Json(Model.Data)</script>
+
+@section AfterShell {
+  @if (Model.CanChange)
+  {
+    <dialog class="preview-dialog sheet" id="post-dialog" aria-labelledby="post-title">
+      <form id="post-form" novalidate>
+        <h2 id="post-title">Post a volunteer ad</h2>
+        <p>Residents of every city see it and can apply. You say yes or no to each one.</p>
+        <div class="field"><label class="field__label" for="p-title">What needs doing?</label><input class="input" id="p-title" type="text" maxlength="200" autocomplete="off" aria-describedby="p-title-hint" required>
+          <p class="field__hint" id="p-title-hint">For example: Plant 30 trees along the school road</p></div>
+        <div class="sheet__two">
+          <div class="field"><label class="field__label" for="p-kind">Kind of help</label><select class="select" id="p-kind"><option value="work">Work</option><option value="resources">Things to lend</option></select></div>
+          <div class="field"><label class="field__label" for="p-spots">People needed</label><input class="input" id="p-spots" type="number" inputmode="numeric" min="1" value="10" required></div>
+          <div class="field"><label class="field__label" for="p-start">Starts</label><input class="input" id="p-start" type="datetime-local" required></div>
+          <div class="field"><label class="field__label" for="p-end">Ends (you can leave it empty)</label><input class="input" id="p-end" type="datetime-local"></div>
+        </div>
+        <div class="field"><label class="field__label" for="p-place">Where?</label><input class="input" id="p-place" type="text" maxlength="200" autocomplete="off" required></div>
+        <div class="field"><label class="field__label" for="p-bring">What should people bring?</label><input class="input" id="p-bring" type="text" aria-describedby="p-bring-hint">
+          <p class="field__hint" id="p-bring-hint">For example: gloves and water. Tools are provided.</p></div>
+        <div class="field"><label class="field__label" for="p-report">For a report (you can leave it empty)</label><select class="select" id="p-report" aria-describedby="p-report-hint"></select>
+          <p class="field__hint" id="p-report-hint">The people you accept then also show on that report.</p></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Post the ad</button></div>
+      </form>
+    </dialog>
+    <dialog class="preview-dialog sheet" id="pol-dialog" aria-labelledby="pol-title">
+      <form id="pol-form" novalidate>
+        <h2 id="pol-title">Publish a new version</h2>
+        <div class="field"><label class="field__label" for="pol-body">The policy text</label><textarea class="textarea" id="pol-body" rows="10" aria-describedby="pol-body-hint" required></textarea>
+          <p class="field__hint" id="pol-body-hint">One paragraph per rule, with an empty line between them. Put the rule's name on its own first line.</p></div>
+        <div class="field"><label class="field__label" for="pol-what">What changed?</label><textarea class="textarea" id="pol-what" rows="2" aria-describedby="pol-what-hint" required></textarea>
+          <p class="field__hint" id="pol-what-hint">For example: adds rules for working at night</p></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Publish this version</button></div>
+      </form>
+    </dialog>
+    <dialog class="preview-dialog sheet" id="no-dialog" aria-labelledby="no-title">
+      <form id="no-form" novalidate>
+        <h2 id="no-title">Say no to this offer</h2>
+        <p id="no-about"></p>
+        <div class="field"><label class="field__label" for="no-reason">Tell them why</label><input class="input" id="no-reason" type="text" maxlength="300" autocomplete="off" aria-describedby="no-hint" required>
+          <p class="field__hint" id="no-hint">They read exactly what you write here.</p></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Send the answer</button></div>
+      </form>
+    </dialog>
+  }
+}

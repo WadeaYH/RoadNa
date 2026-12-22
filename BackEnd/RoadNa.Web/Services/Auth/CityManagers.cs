@@ -14,6 +14,9 @@ public static class CityManagers
         person is not null && (person.Role == Statuses.AppUserRole.Admin
                                || (person.Role == Statuses.AppUserRole.Manager && person.MunicipalityId == cityId));
 
+    /// <summary>A supervisor's question goes to the city's own manager. Nobody else answers it, the super admin included.</summary>
+    public static bool DecidesEscalations(string? role) => role == Statuses.AppUserRole.Manager;
+
     /// <summary>The city this person is doing manager work in, or null when they may not do manager work at all.</summary>
     public static int? CityOf(AppUser? person, int? workingCity) => person?.Role switch
     {

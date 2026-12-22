@@ -7,7 +7,7 @@ using RoadNa.Web.Infrastructure;
 namespace RoadNa.Web.Repositories;
 
 /// <summary>Help a city got in a year from one ad: how many people were accepted and how many hours they gave.</summary>
-public sealed record AdHelp(string Title, string Kind, int People, decimal Hours);
+public sealed record AdHelp(string Title, string Kind, int People, decimal Hours, int Month = 0);
 
 /// <summary>One person who applied to an ad, with the city they live in (people of any city can apply).</summary>
 public sealed record ApplicantRow(int Id, int AdId, string Name, int? MunicipalityId, string? Note, string Status, decimal? HoursGiven, string? ItemsGiven);
@@ -79,11 +79,11 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
     {
         var rows = await Db.VolunteerApplications
             .Where(a => a.Status == Statuses.VolunteerApplicationStatus.Accepted && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt.Year == year)
-            .Select(a => new { a.AdId, a.Ad.Title, a.Ad.Kind, Hours = a.HoursGiven ?? 0m }).ToListAsync();
+            .Select(a => new { a.AdId, a.Ad.Title, a.Ad.Kind, a.Ad.StartsAt.Month, Hours = a.HoursGiven ?? 0m }).ToListAsync();
         var received = await Db.VolunteerOffers
             .Where(o => o.ReceivedAt != null && o.MunicipalityId == municipalityId && o.ReceivedAt.Value.Year == year)
-            .Select(o => new AdHelp(o.What, o.Kind, 1, o.HoursGiven ?? 0m)).ToListAsync();
-        return rows.GroupBy(r => r.AdId).Select(g => new AdHelp(g.First().Title, g.First().Kind, g.Count(), g.Sum(x => x.Hours))).Concat(received).OrderByDescending(h => h.Hours).ToList();
+            .Select(o => new AdHelp(o.What, o.Kind, 1, o.HoursGiven ?? 0m, o.ReceivedAt!.Value.Month)).ToListAsync();
+        return rows.GroupBy(r => r.AdId).Select(g => new AdHelp(g.First().Title, g.First().Kind, g.Count(), g.Sum(x => x.Hours), g.First().Month)).Concat(received).OrderByDescending(h => h.Hours).ToList();
     }
 
     public async Task<List<ReportHelperRow>> ListReportHelpersAsync(int reportId)

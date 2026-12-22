@@ -1,35 +1,75 @@
-/* Accounts and teams (super admin). Builds on shared/app.css panels, tables and form controls. */
-.acc-views { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 20px; font-size: 14px; }
-.acc-views__label { width: 100%; font-size: 13px; color: var(--muted); }
-.acc-views a { font-weight: 600; }
-.acc-tabs { margin-bottom: 16px; }
-.acc-tabs .num { margin-inline-start: 4px; color: inherit; }
-.acc-search { width: min(100%, 280px); }
-.acc-table td { vertical-align: middle; }
-.acc-table td strong { display: block; }
-.acc-table td small { display: block; color: var(--muted); font-size: 13px; }
-.acc-table td .acc-job { color: var(--ink); }
-.acc-table .select { height: 36px; min-width: 150px; }
-.acc-empty { padding: 20px; color: var(--muted); }
-.acc-add { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-top: 1px solid var(--line); }
-.acc-add__title { font: 700 15px/22px var(--font-head); }
-.acc-add__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.acc-add__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.acc-add__note { font-size: 13px; color: var(--muted); }
-.field__error { color: var(--red-ink); font-size: 13px; }
-.acc-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 20px; }
-.acc-team { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
-.acc-team h3 { font: 700 15px/22px var(--font-head); }
-.acc-team dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
-.acc-team dt { color: var(--muted); }
-.acc-row--off td:not(:last-child) { opacity: .55; }
-@media (max-width: 900px) { .acc-add__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .acc-add__grid { grid-template-columns: 1fr; } .acc-search { width: 100%; } }
+/* Accounts and teams (super admin). Shared: base.css, app.css, staff.css (.tile, .cols, .named, .sq, .team-table). */
+.acc-tabs { margin: 4px 0 14px; }
 
-/* Teams: members can move between teams */
-.acc-team__members { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-.acc-team__members li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
-.acc-team__members .select { width: auto; max-width: 150px; height: 32px; font-size: 13px; }
-.acc-team--new { border-color: var(--teal-line); background: var(--teal-wash); }
-.acc-add__grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 560px) { .acc-add__grid--two { grid-template-columns: 1fr; } }
+/* ---------- People ---------- */
+.acc-head { flex-wrap: wrap; }
+.acc-head .search-field { flex: 0 1 260px; }
+.acc-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.acc-filter button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); font-size: 14px; cursor: pointer; }
+.acc-filter button:hover { background: var(--surface-3); }
+.acc-filter [aria-pressed="true"] { background: var(--nav-active); color: var(--nav-active-text); font-weight: 600; }
+.acc-filter button:focus-visible, .person:focus-visible, .access a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.people { display: grid; gap: 2px; margin: 12px -10px 0; }
+.people li[hidden] { display: none; }
+.person { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1fr) 104px; align-items: center; gap: 4px 16px; width: 100%; min-height: 62px; padding: 7px 10px; border: 0; border-radius: 16px; background: none; color: inherit; font-size: 14px; line-height: 20px; text-align: start; cursor: pointer; }
+.person:hover { background: var(--surface-2); }
+.person[aria-expanded="true"] { background: var(--surface-3); }
+.person[aria-expanded="true"] .sq { background: var(--surface); }
+.person__name { min-width: 0; }
+.person__name strong { font-size: 15px; }
+.person small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
+.person .chip { justify-self: end; }
+.acc-more { align-self: center; margin-top: 8px; }
+
+/* ---------- One person ---------- */
+.card-person .tile__head { align-items: center; }
+.card-person__facts { display: grid; gap: 12px; margin: 14px 0 18px; }
+.card-person__facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; font-size: 14px; line-height: 20px; }
+.card-person__facts dt { color: var(--muted); }
+.card-person__facts dd { font-weight: 500; overflow-wrap: anywhere; }
+.people .card-person { margin: 4px 0 10px; background: var(--surface-2); box-shadow: none; }
+.acc-add { display: grid; gap: 14px; margin-top: 14px; }
+
+/* ---------- What each role can open ---------- */
+.access { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 14px; line-height: 20px; table-layout: fixed; }
+.access th, .access td { padding: 4px 8px; text-align: center; }
+.access th:first-child { width: 26%; padding-inline-start: 0; text-align: start; }
+.access thead th { padding-block: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.access tbody tr { border-top: 1px solid var(--line); }
+.access tbody th { font-weight: 400; }
+.access a { display: inline-flex; align-items: center; min-height: 40px; border-radius: 8px; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.access a:hover { text-decoration-color: currentColor; }
+.is-yes > span:first-child { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--teal-tint); color: var(--accent-ink); }
+
+/* ---------- Crews and departments ---------- */
+.crews { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; margin-top: 14px; }
+.crews li { padding: 16px; border-radius: 16px; background: var(--surface-2); font-size: 14px; line-height: 20px; }
+.crews h3 { font: 600 16px/22px var(--font-body); }
+.crews p { color: var(--muted); }
+.crews dl { display: grid; gap: 6px; margin-top: 12px; }
+.crews dl div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
+.crews dt { color: var(--muted); }
+.acc-depts { margin-top: 12px; }
+
+@media (max-width: 640px) {
+  .acc-head .search-field { flex-basis: 100%; }
+  .acc-filter button { min-height: 44px; padding-inline: 14px; }
+  .person { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .person .named { grid-column: 1 / -1; }
+  .person__role, .person__place { font-size: 13px; line-height: 18px; color: var(--muted); }
+  .person__role { padding-inline-start: 58px; }
+  .person__role::after { content: ","; }
+  .person__place { margin-inline-start: -12px; }
+  .person__place small { display: none; }
+
+  /* The table turns into one card for each screen, with the roles that open it written out */
+  .access, .access tbody, .access tr, .access th { display: block; width: auto; }
+  .access thead { display: none; }
+  .access tbody { display: grid; gap: 8px; }
+  .access tbody tr { padding: 8px 14px 14px; border: 0; border-radius: 16px; background: var(--surface-2); }
+  .access th:first-child { width: auto; font-weight: 500; }
+  .access .is-yes { display: inline-flex; padding: 3px 10px; margin: 0 4px 4px 0; border-radius: var(--radius-pill); background: var(--surface-3); font-size: 13px; }
+  .access .is-yes > span { display: none; }
+  .access .is-yes::before { content: attr(data-label); }
+  .access .is-no { display: none; }
+}

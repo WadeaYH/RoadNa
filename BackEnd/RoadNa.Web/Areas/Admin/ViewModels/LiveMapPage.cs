@@ -1,4 +1,5 @@
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Figures;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
@@ -13,7 +14,7 @@ public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName
     public string ClassicHome => CanAssign ? "/admin/review-assign" : "/admin/dashboard";
 
     /// <summary>Only the city's manager decides escalations; the super admin looks.</summary>
-    public bool CanDecide => Role == Statuses.AppUserRole.Manager;
+    public bool CanDecide => CityManagers.DecidesEscalations(Role);
 
     public string RoleLabel => Role switch
     {

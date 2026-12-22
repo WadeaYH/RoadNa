@@ -8,24 +8,8 @@
 .dash__due { grid-column: 1 / -1; }
 .dash__what, .dash__when { grid-column: span 7; }
 
-/* ---------- A card ---------- */
-.tile { display: flex; flex-direction: column; min-width: 0; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
-.tile__head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.tile__head h2 { font: 600 17px/24px var(--font-head); letter-spacing: -.01em; text-wrap: balance; }
-.tile__sub, .tile__line, .tile__foot { font-size: 13px; line-height: 18px; color: var(--muted); }
-.tile__sub { flex: none; }
-.tile__line { margin-top: 2px; }
-.tile__foot { margin-top: auto; padding-top: 12px; }
-.tile__head .link-more { flex: none; }
-.tile__empty { display: grid; gap: 4px; align-content: center; flex: 1; min-height: 96px; padding: 16px; margin-top: 14px; border-radius: var(--radius-md); background: var(--surface-2); font-size: 14px; line-height: 20px; color: var(--muted); }
-.tile__empty strong { font-weight: 500; color: var(--text); }
-.tile__empty[hidden] { display: none; }
-.nowrap { white-space: nowrap; }
 .facts .is-late dd, .crews .is-late { color: var(--red-ink); }
-.figure { margin-top: 6px; color: var(--muted); }
-.figure strong { margin-inline-end: 4px; font: 600 34px/42px var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--text); }
-/* The empty part of every bar is striped */
-.tile .progress, .columns__track { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 8px); }
+.columns__track { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 8px); }
 
 /* ---------- Reports this week: the one teal card ---------- */
 .week { display: flex; flex-direction: column; min-width: 0; padding: 22px 24px 12px; border-radius: 26px; background: var(--hero); color: var(--on-brand); }
@@ -154,12 +138,7 @@
 .back em { font-style: normal; color: var(--amber-ink); }
 .back--again em { color: var(--red-ink); }
 
-/* ---------- Bars ---------- */
-.bars { display: grid; gap: 14px; margin-top: 16px; }
-.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; line-height: 20px; }
-.bars li:empty, .bars:empty { display: none; }
-.bars strong { font-weight: 600; font-variant-numeric: tabular-nums; }
-.bars .progress { grid-column: 1 / -1; height: 14px; border-radius: 6px; }
+/* ---------- Stars ---------- */
 .stars { display: grid; gap: 10px; margin-top: 14px; }
 .stars li { display: grid; grid-template-columns: 12px minmax(0, 1fr) minmax(24px, auto); align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
 .stars strong { font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }
@@ -216,7 +195,7 @@
   .dash .segmented button { flex: 1; }
 }
 
-/* ---------- The charts draw once, when their card first comes into view (dashboard.js adds .is-seen) ----------
+/* ---------- The charts draw once, when their card first comes into view (ui.js adds .is-seen; bars and the two shared movements are in staff.css) ----------
    Only the marks move. The numbers are there from the start. Paper and reduced motion get the finished charts. */
 @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .week__drawing { animation: draw-right .9s cubic-bezier(.45, .1, .25, 1) backwards paused; }
@@ -226,11 +205,9 @@
   .columns li:nth-child(2) b { animation-delay: .07s; }
   .columns li:nth-child(3) b { animation-delay: .14s; }
   .columns li:nth-child(4) b { animation-delay: .21s; }
-  [data-draws] .progress > span, .load__crews .is-out::before { animation: grow-right .7s cubic-bezier(.2, .7, .2, 1) backwards paused; }
+  .load__crews .is-out::before { animation: grow-right .7s cubic-bezier(.2, .7, .2, 1) backwards paused; }
   .gauge .gauge__sweep { animation: sweep .9s cubic-bezier(.45, .1, .25, 1) backwards paused; }
-  .is-seen :is(.week__drawing, .columns__bar b, .progress > span, .gauge__sweep), .is-seen .load__crews .is-out::before { animation-play-state: running; }
+  .is-seen :is(.week__drawing, .columns__bar b, .gauge__sweep), .is-seen .load__crews .is-out::before { animation-play-state: running; }
 }
-@keyframes draw-right { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
 @keyframes grow-up { from { clip-path: inset(100% 0 0 round var(--radius-md)); } to { clip-path: inset(0 round var(--radius-md)); } }
-@keyframes grow-right { from { transform: scaleX(0); } }
 @keyframes sweep { from { stroke-dashoffset: 100; } }

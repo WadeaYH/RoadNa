@@ -1,45 +1,64 @@
-/* Municipalities: platform totals, a map of Jordan, and one card per municipality */
-.plat-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
-.plat-total { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
-.plat-total__num { font: 700 28px/1.1 var(--font-head); letter-spacing: -.02em; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
-.plat-total__label { font-size: 13px; color: var(--muted); }
+/* Cities (super admin). Shared: base.css, app.css, staff.css (.tile, .cols). */
 
-.plat-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
-.plat-map { position: sticky; top: 20px; }
-.plat-map__map { height: 460px; border-radius: 0 0 var(--radius-md) var(--radius-md); }
+/* ---------- Jordan as one road ---------- */
+.jordan { display: flex; flex-direction: column; }
+.jordan__map { position: relative; flex: 1; min-height: 660px; }
+.jordan__map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.jordan__road, .jordan__lane { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.jordan__road { stroke: light-dark(#c3cfcf, #2b3535); stroke-width: 20; }
+.jordan__lane { stroke: var(--lane); stroke-width: 2.2; stroke-dasharray: 11 11; stroke-linecap: butt; }
+.jordan__map li { position: absolute; translate: -50% -50%; }
+.city-pin { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--popover); color: var(--text); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s ease; }
+.city-pin strong { font-weight: 600; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.city-pin:hover { border-color: var(--accent); }
+.city-pin--setup { border-style: dashed; color: var(--muted); font-weight: 400; }
+.city-pin[aria-pressed="true"] { border-style: solid; border-color: var(--nav-active); background: var(--nav-active); color: var(--nav-active-text); font-weight: 600; }
+.city-pin[aria-pressed="true"] strong { color: inherit; }
+.city-pin:focus-visible, .race button:focus-visible, .ready button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.jordan__note { margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--muted); }
 
-.mcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.mcard { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); box-shadow: 0 10px 24px -20px rgb(0 40 44 / 40%); transition: transform .3s var(--ease-spring), box-shadow .3s var(--ease-out), border-color .3s var(--ease-out); }
-.mcard:hover { transform: translateY(-3px); box-shadow: 0 18px 32px -22px rgb(0 40 44 / 45%); }
-.mcard.is-here { border-color: var(--lane); box-shadow: inset 0 3px 0 var(--lane), 0 10px 24px -20px rgb(0 40 44 / 40%); }
-.mcard.is-setup { background: var(--surface-2); }
-.mcard__top { display: flex; align-items: flex-start; gap: 12px; }
-.mcard .muni__code { width: 40px; height: 40px; font-size: 14px; background: var(--teal-deep); color: var(--on-brand); }
-.mcard.is-here .muni__code { background: var(--lane); color: #3d2300; }
-.mcard.is-setup .muni__code { background: var(--popover); color: var(--text); }
-.mcard__name { flex: 1; min-width: 0; }
-.mcard__name h3 { font: 700 16px/1.25 var(--font-head); text-wrap: balance; }
-.mcard__name p { margin-top: 2px; font-size: 13px; color: var(--muted); text-align: start; }
-.mcard__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-.mcard__facts dt { font-size: 13px; color: var(--muted); }
-.mcard__facts dd { margin-top: 2px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.mcard__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; }
-.mcard__here { font-size: 13px; font-weight: 600; color: var(--amber-ink); }
-.mcard__note { font-size: 13px; line-height: 1.45; color: var(--muted); }
+/* ---------- The chosen city: the one teal card ---------- */
+.here { padding: 24px; border-radius: 26px; background: var(--hero); color: var(--on-brand); }
+.here[hidden] { display: none; }
+.here__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 24px; }
+.here__top p { font-size: 14px; line-height: 20px; }
+.here h2 { font: 600 40px/48px var(--font-head); letter-spacing: -.03em; }
+.here__open { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.here__btn { background: #fff; color: #0a5960; }
+.here__btn:hover { background: #e3f3f3; }
+.here__btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; box-shadow: none; }
+.here__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 18px 12px; margin-top: 26px; }
+.here__figures div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.here__figures dt { font-size: 14px; line-height: 20px; }
+.here__figures dd { font: 600 30px/38px var(--font-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.here__figures small { font: 500 15px/20px var(--font-body); letter-spacing: 0; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .mcard { animation: mcard-in .55s var(--ease-spring) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
-  .mcard.is-flash { animation: mcard-flash 1s var(--ease-out); }
-}
-@keyframes mcard-in { from { opacity: 0; transform: translateY(14px); } }
-@keyframes mcard-flash { 0%, 40% { box-shadow: 0 0 0 4px rgb(242 163 58 / 55%); } }
+/* ---------- On time ---------- */
+.race { display: grid; gap: 2px; margin: 12px -12px 0; }
+.race button { display: grid; grid-template-columns: 88px minmax(0, 1fr) 46px 78px 72px; align-items: center; gap: 4px 14px; width: 100%; min-height: 46px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 14px; text-align: start; cursor: pointer; }
+.race button:hover { background: var(--surface-2); }
+.race [aria-pressed="true"] { background: var(--surface-3); }
+.race strong { font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
+.race__of, .race__open { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.race__open { text-align: end; }
+.race__none { grid-column: 2 / span 3; font-size: 13px; color: var(--muted); }
 
-@media (max-width: 1180px) {
-  .plat-layout { grid-template-columns: 1fr; }
-  .plat-map { position: static; }
-  .plat-map__map { height: 320px; }
-}
-@media (max-width: 720px) {
-  .plat-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mcards { grid-template-columns: 1fr; }
+/* ---------- Getting ready ---------- */
+.ready { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.ready button { display: grid; gap: 2px; width: 100%; min-height: 60px; padding: 11px 14px; border: 0; border-radius: 14px; background: var(--surface-2); color: inherit; font-size: 14px; line-height: 20px; text-align: start; cursor: pointer; }
+.ready button:hover, .ready [aria-pressed="true"] { background: var(--surface-3); }
+.ready strong { font-weight: 500; }
+.ready span { font-size: 13px; line-height: 18px; color: var(--muted); }
+
+@media (max-width: 560px) {
+  .here { padding: 20px 16px; border-radius: var(--radius-lg); }
+  .here__open, .here__btn { width: 100%; }
+  .here__figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jordan__map { min-height: 600px; }
+  .city-pin { padding-inline: 13px; }
+  .race button { grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 10px; }
+  .race .progress { grid-column: 1 / -1; grid-row: 2; }
+  .race__of { grid-column: 1; grid-row: 3; }
+  .race__open { grid-column: 3; }
+  .race__none { grid-column: 1; grid-row: 2; }
 }

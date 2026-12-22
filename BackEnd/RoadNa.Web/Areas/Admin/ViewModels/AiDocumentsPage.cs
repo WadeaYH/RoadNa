@@ -25,6 +25,12 @@ public sealed record AiDocumentsPage(AiDocumentBoard Board)
         _ => $"{bytes / 1024.0 / 1024.0:0.#} MB",
     };
 
-    /// <summary>Time in Jordan, the way the other screens show it.</summary>
-    public static string When(DateTime utc) => AmmanTime.ToLocal(utc).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>What kind of file it is, in words staff know: "PDF", "Word", "Excel".</summary>
+    public static string KindText(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".pdf" => "PDF", ".docx" => "Word", ".xlsx" => "Excel", ".pptx" => "PowerPoint", ".html" or ".htm" => "Web page", ".csv" => "Table (CSV)", ".json" => "JSON", _ => "Text file",
+    };
+
+    /// <summary>The day in Jordan, the way the other screens show it.</summary>
+    public static string Day(DateTime utc) => AmmanTime.ToLocal(utc).ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 }

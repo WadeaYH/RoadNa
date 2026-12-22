@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Infrastructure.Options;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 
@@ -11,11 +13,11 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [AllowRoles()]
 [AllCities]   // the super admin manages every city's accounts here, not only the working city's
-public class AccountsController(IStaffAccountService accounts, ICurrentUser user) : Controller
+public class AccountsController(IStaffAccountService accounts, ICurrentUser user, IOptions<SmtpOptions> smtp) : Controller
 {
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() => View(new AccountsPage(await accounts.GetBoardAsync()));
+    public async Task<IActionResult> Index() => View(new AccountsPage(await accounts.GetBoardAsync(), smtp.Value.Enabled));
 
     [HttpPost, AllowSuperAdminAction]
     public async Task<IActionResult> Add(string name, string email, string role, int municipalityId, int? departmentId, string? jobTitle)

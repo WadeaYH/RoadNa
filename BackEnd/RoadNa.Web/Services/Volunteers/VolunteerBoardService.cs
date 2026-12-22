@@ -26,7 +26,11 @@ public sealed record PolicyCard(int Version, string Body, string? Changes, DateT
 
 /// <summary>What the manager's volunteer screen shows. <see cref="Policy"/> is null for the super admin (every city has its own).</summary>
 public sealed record ManagerBoard(string CityName, List<ManagerAd> Ads, List<OfferCard> Offers, List<VolunteerCard> Volunteers, PolicyCard? Policy,
-    int HelpPeople, decimal HelpHours, int HelpJobs, List<ReportChoice> OpenReports);
+    int HelpPeople, decimal HelpHours, int HelpJobs, List<ReportChoice> OpenReports)
+{
+    /// <summary>Hours given in each month of this year, January first.</summary>
+    public IReadOnlyList<decimal> HoursByMonth { get; init; } = new decimal[12];
+}
 
 public sealed record MyApplication(int Id, int AdId, string Title, string Kind, string City, string Place, DateTime StartsAt, string Status, string? Given)
 {
@@ -105,7 +109,7 @@ public sealed class VolunteerBoardService(
 
         var help = municipalityId is int c3 ? await ads.ListHelpAsync(c3, now.Year) : [];
         return new ManagerBoard(cityName, managerAds, offerCards, volunteers, policy, help.Sum(h => h.People), help.Sum(h => h.Hours), help.Count,
-            reports.Where(r => r.Open).ToList());
+            reports.Where(r => r.Open).ToList()) { HoursByMonth = Enumerable.Range(1, 12).Select(m => help.Where(h => h.Month == m).Sum(h => h.Hours)).ToList() };
     }
 
     public async Task<ResidentBoard?> GetResidentBoardAsync(int userId)

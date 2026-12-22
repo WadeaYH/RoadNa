@@ -1,6 +1,6 @@
 "use strict";
 
-// The server draws the dashboard. This script does four small things: the period buttons reload the page, a chart draws itself once,
+// The server draws the dashboard. This script does three small things: the period buttons reload the page,
 // a day on the chart shows its numbers, and a manager's decision is opened and sent.
 const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? "";
 
@@ -25,10 +25,6 @@ days.forEach((day, i) => {
     days[to].focus();
   });
 });
-
-// Each chart draws itself once, when its card first comes into view (dashboard.css has the movement).
-const charts = new IntersectionObserver((entries) => entries.filter((e) => e.isIntersecting).forEach((e) => { e.target.classList.add("is-seen"); charts.unobserve(e.target); }), { threshold: .2 });
-document.querySelectorAll("[data-draws]").forEach((card) => charts.observe(card));
 
 // Decisions: the manager chooses what happens and tells the supervisor
 const escList = document.querySelector("#esc-list");

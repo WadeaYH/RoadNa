@@ -156,7 +156,7 @@
   --violet-wash: rgb(165 149 255 / 13%); --violet-tint: rgb(165 149 255 / 22%); --violet-line: rgb(165 149 255 / 42%);
   --blue-wash: rgb(98 173 245 / 12%); --blue-tint: rgb(98 173 245 / 20%); --blue-line: rgb(98 173 245 / 40%);
   --orange-wash: rgb(255 148 87 / 12%); --orange-line: rgb(255 148 87 / 40%);
-  --slate-wash: rgb(255 255 255 / 10%); --slate-line: rgb(255 255 255 / 24%);
+  --slate-wash: rgb(255 255 255 / 10%); --slate-line: rgb(255 255 255 / 24%); --slate-ink: #d6dede;
   background: var(--page);
 }
 :root[data-theme="glass"]::before {

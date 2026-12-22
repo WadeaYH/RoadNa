@@ -1,202 +1,116 @@
 "use strict";
 
-// Finance (manager): where the money went, what repairs cost, and where to act.
-// Charts are plain SVG and HTML drawn from the figures the server writes into #finance-data (see data/finance-live.js).
+// Budget and costs: draws the year's figures that the server writes into #finance-data (see data/finance-live.js).
+// Every number is on the page as text from the start; only the lines and bars draw themselves once (ui.js adds .is-seen).
 const D = window.RoadNaFinance;
 const V = window.RoadNaVolunteer;
+const { esc } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(Math.round(n)));
-// Bar lengths and stagger travel as data attributes and become CSS variables here (no inline style attributes)
-const applyVars = (root) => root.querySelectorAll("[data-w], [data-x], [data-i]").forEach((el) => {
-  if (el.dataset.w) el.style.setProperty("--w", `${el.dataset.w}%`);
-  if (el.dataset.x) el.style.setProperty("--x", `${el.dataset.x}%`);
-  if (el.dataset.i) el.style.setProperty("--i", el.dataset.i);
-});
-const T = D.totals();
-const VT = V.totals();
-const RISKS = D.risks();
-
-// ---------- Tooltip shared by every chart ----------
-const tip = $("fin-tip");
-const showTip = (html, x, y) => {
-  tip.innerHTML = html;
-  tip.hidden = false;
-  const r = tip.getBoundingClientRect();
-  tip.style.left = `${Math.min(window.innerWidth - r.width - 12, Math.max(12, x - r.width / 2))}px`;
-  tip.style.top = `${Math.max(12, y - r.height - 14)}px`;
+const T = D.totals(), RISKS = D.risks(), HELP = V.totals();
+const n0 = (n) => Math.round(n).toLocaleString("en");
+const share = (n, whole) => (whole > 0 ? Math.max(0, Math.min(100, (n / whole) * 100)) : 0);
+const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString("en")} ${Number(n) === 1 ? one : many}`;
+/** Gives the bars and marks inside a box their size and place (no inline styles in the markup). */
+const size = (box) => {
+  box.querySelectorAll("[data-w]").forEach((el) => { el.style.width = `${el.dataset.w}%`; });
+  box.querySelectorAll("[data-left]").forEach((el) => { el.style.left = `${el.dataset.left}%`; });
+  box.querySelectorAll("[data-top]").forEach((el) => { el.style.top = `${el.dataset.top}%`; });
 };
-const hideTip = () => { tip.hidden = true; };
+const table = (heads, rows) => `<table class="table"><thead><tr>${heads.map((h, i) => `<th scope="col"${i ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td class="num">${c}</td>` : `<th scope="row">${c}</th>`)).join("")}</tr>`).join("")}</tbody></table>`;
 
-// ---------- Numbers count up once when they come into view ----------
-const countUp = (el, to, fmt) => {
-  if (reduce) { el.textContent = fmt(to); return; }
-  const start = performance.now(), dur = 900;
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / dur);
-    el.textContent = fmt(to * (1 - Math.pow(1 - t, 3)));
-    if (t < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-};
+// ---------- Spent so far, month after month, against an even plan ----------
+/** The first round number above the highest point, so the four steps of the scale are easy to read. */
+const roundUp = (n) => { const unit = 10 ** Math.floor(Math.log10(Math.max(n, 4) / 4)); return [1, 2, 2.5, 5, 10].map((s) => s * unit * 4).find((v) => v >= n); };
+const short = (n) => (n >= 1000 ? `${(n / 1000).toLocaleString("en", { maximumFractionDigits: 1 })}k` : n0(n));
 
-// ---------- Key figures (the first one follows the period filter) ----------
-let range = 10;
-const kpis = () => {
-  const months = D.MONTHLY.slice(-range);
-  const spent = D.sum(months);
-  countUp($("k-spent"), spent, D.money);
-  $("k-spent-note").textContent = range === 10 ? `${T.used}% of ${D.money(T.budget)}` : `In the last ${range} months`;
-};
-countUp($("k-left"), T.left, D.money);
-$("k-left-note").textContent = `Forecast at today's pace: ${D.money(T.budget - T.forecast)} left in December`;
-countUp($("k-avg"), T.avg, D.money);
-$("k-avg-note").textContent = `${T.fixed.toLocaleString("en")} reports fixed this year`;
-countUp($("k-res"), VT.value, D.money);
-$("k-res-note").textContent = `${VT.hours} hours over ${V.DONE.length} jobs, unpaid`;
-kpis();
-
-// ---------- Spending by month: line against an even plan, with a crosshair tooltip ----------
-const trend = () => {
-  const box = $("trend-chart");
+function trend(range) {
   const months = D.MONTHS.slice(-range), values = D.MONTHLY.slice(-range);
-  const W = 640, H = 240, L = 46, R = 12, TP = 14, B = 28;
-  const max = Math.ceil(Math.max(...values, T.plan) / 20000) * 20000;
-  const x = (i) => L + (values.length === 1 ? 0 : (i * (W - L - R)) / (values.length - 1));
-  const y = (v) => TP + (1 - v / max) * (H - TP - B);
-  const pts = values.map((v, i) => [x(i), y(v)]);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("");
-  const area = `${line}L${x(values.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`;
-  const grid = [0, max / 2, max].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="fin-grid-line"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="fin-axis">${k(v)}</text>`).join("");
-  const labels = months.map((m, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="fin-axis">${m}</text>`).join("");
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly spending, ${months[0]} to ${months.at(-1)}. Highest ${D.money(Math.max(...values))}.">
-    <defs><linearGradient id="fin-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00909e" stop-opacity=".22"/><stop offset="1" stop-color="#00909e" stop-opacity="0"/></linearGradient></defs>
-    ${grid}${labels}
-    <line x1="${L}" x2="${W - R}" y1="${y(T.plan)}" y2="${y(T.plan)}" class="fin-plan"/>
-    <path d="${area}" fill="url(#fin-area)" class="fin-area"/>
-    <path d="${line}" class="fin-line" pathLength="1"/>
-    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" class="fin-dot" data-i="${i}"/>`).join("")}
-    <line class="fin-cross" y1="${TP}" y2="${H - B}" x1="0" x2="0"/>
-    <rect class="fin-hit" x="${L}" y="${TP}" width="${W - L - R}" height="${H - TP - B}"/>
-  </svg>`;
-  const svg = box.querySelector("svg"), cross = svg.querySelector(".fin-cross");
-  const pick = (clientX) => {
-    const r = svg.getBoundingClientRect();
-    const sx = ((clientX - r.left) / r.width) * W;
-    let best = 0;
-    pts.forEach((p, i) => { if (Math.abs(p[0] - sx) < Math.abs(pts[best][0] - sx)) best = i; });
-    return best;
-  };
-  const hover = (i) => {
-    const r = svg.getBoundingClientRect();
-    cross.setAttribute("x1", pts[i][0]); cross.setAttribute("x2", pts[i][0]); cross.classList.add("is-on");
-    svg.querySelectorAll(".fin-dot").forEach((d) => d.classList.toggle("is-on", Number(d.dataset.i) === i));
-    const diff = values[i] - T.plan;
-    showTip(`<strong>${months[i]} 2026</strong><span>${D.money(values[i])} spent</span><span>${diff >= 0 ? `${D.money(diff)} over` : `${D.money(-diff)} under`} the even plan</span>`,
-      r.left + (pts[i][0] / W) * r.width, r.top + (pts[i][1] / H) * r.height);
-  };
-  const hit = svg.querySelector(".fin-hit");
-  hit.addEventListener("pointermove", (e) => hover(pick(e.clientX)));
-  hit.addEventListener("pointerleave", () => { cross.classList.remove("is-on"); svg.querySelectorAll(".fin-dot").forEach((d) => d.classList.remove("is-on")); hideTip(); });
-  $("trend-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Month</th><th scope="col" class="num">Spent</th><th scope="col" class="num">Against plan</th></tr></thead><tbody>${
-    values.map((v, i) => `<tr><td>${months[i]}</td><td class="num">${D.money(v)}</td><td class="num">${v >= T.plan ? "+" : "-"}${D.money(Math.abs(v - T.plan))}</td></tr>`).join("")}</tbody></table>`;
-  $("trend-sub").textContent = `Spent from the yearly budget, ${months[0]} to ${months.at(-1)}, against an even monthly plan of ${D.money(T.plan)}.`;
-};
-trend();
+  let total = 0;
+  const points = values.map((v, i) => ({ month: months[i], spent: v, sum: (total += v), plan: T.plan * (i + 1) }));
+  const top = roundUp(Math.max(total, T.plan * points.length)), x = (i) => ((i + .5) / points.length) * 100, y = (v) => (1 - v / top) * 100;
+  const path = (key) => points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(p[key]).toFixed(2)}`).join("");
+  const diff = total - T.plan * points.length, whole = points.length === D.MONTHS.length;
 
-// ---------- Period filter ----------
+  $("spent-title").textContent = whole ? "Spent this year" : `Spent in the last ${points.length} months`;
+  $("k-spent").textContent = n0(total);
+  $("k-spent-note").textContent = `${n0(Math.abs(diff))} JOD ${diff > 0 ? "over" : "under"} an even plan of ${n0(T.plan)} JOD a month.`;
+  $("trend-chart").innerHTML = `
+    <div class="spent__axis" aria-hidden="true">${[4, 3, 2, 1, 0].map((s) => `<span>${short((top / 4) * s)}</span>`).join("")}</div>
+    <div class="spent__plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><pattern id="spent-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(.3 .5)"><path d="M0 0V7" class="spent__hatch"/></pattern></defs>
+        <g class="spent__drawing"><path d="${path("sum")}L${x(points.length - 1)} 100L${x(0)} 100Z" fill="url(#spent-hatch)"/><path d="${path("plan")}" class="spent__line spent__line--plan"/><path d="${path("sum")}" class="spent__line"/></g></svg>
+      <div class="spent__months" role="group" aria-label="Months, use the arrow keys">${points.map((p, i) => `<button type="button" class="${i >= points.length / 2 ? "is-end" : ""}" tabindex="${i === points.length - 1 ? 0 : -1}" aria-label="${p.month}: ${n0(p.spent)} JOD, ${n0(p.sum)} JOD so far, even plan ${n0(p.plan)} JOD">
+        <span class="spent__col"><i data-top="${y(p.sum)}"></i><span class="spent__tip"><b>${p.month}</b><span>This month <b>${n0(p.spent)}</b></span><span>So far <b>${n0(p.sum)}</b></span><span>Even plan <b>${n0(p.plan)}</b></span></span></span><span class="spent__label">${p.month}</span></button>`).join("")}</div></div>`;
+  size($("trend-chart"));
+  $("trend-table").innerHTML = table(["Month", "Spent", "So far", "Even plan"], points.map((p) => [p.month, n0(p.spent), n0(p.sum), n0(p.plan)]));
+}
+$("trend-chart").addEventListener("keydown", (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], days = [...e.currentTarget.querySelectorAll("button")], at = days.indexOf(document.activeElement);
+  if (!step || at < 0) return;
+  e.preventDefault();
+  const next = days[Math.max(0, Math.min(days.length - 1, at + step))];
+  days.forEach((d) => { d.tabIndex = d === next ? 0 : -1; });
+  next.focus();
+});
 document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("click", () => {
-  range = Number(b.dataset.range);
-  document.querySelectorAll("[data-range]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  kpis(); trend();
+  document.querySelectorAll("[data-range]").forEach((other) => other.setAttribute("aria-pressed", String(other === b)));
+  trend(Number(b.dataset.range));
 }));
+trend(12);
 
-// ---------- Budget by department: bullet bars with a forecast tick ----------
+// ---------- What is left, and where the year ends at today's speed ----------
+const end = T.budget - T.forecast;
+$("k-left").textContent = n0(T.left);
+$("k-left-note").textContent = D.MONTHS_LEFT ? `At the speed of the last 3 months, the year ends ${n0(Math.abs(end))} JOD ${end < 0 ? "over" : "under"} the budget.` : `${T.used}% of the budget is spent.`;
+
+// ---------- What one repair costs, by department (the most expensive in amber) ----------
 (() => {
-  const max = Math.max(...RISKS.map((d) => Math.max(d.budget, d.forecast)));
-  const rows = D.DEPARTMENTS.map((d) => RISKS.find((r) => r.key === d.key));
-  $("dept-chart").innerHTML = rows.map((d, i) => {
-    const over = d.over > 0;
-    return `<div class="fin-bullet${over ? " is-over" : ""}" data-key="${d.key}" tabindex="0" aria-label="${esc(d.short)}: ${D.money(d.spent)} of ${D.money(d.budget)} spent, ${d.used}%. Forecast ${D.money(d.forecast)}${over ? `, ${D.money(d.over)} over budget` : ""}.">
-      <span class="fin-bullet__name">${esc(d.short)}</span>
-      <span class="fin-bullet__track">
-        <span class="fin-bullet__budget" data-w="${(d.budget / max) * 100}"></span>
-        <span class="fin-bullet__spent" data-w="${(d.spent / max) * 100}" data-i="${i}"></span>
-        <span class="fin-bullet__tick" data-x="${(d.forecast / max) * 100}"></span>
-      </span>
-      <span class="fin-bullet__val">${d.used}%${over ? ` <em><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-warning"/></svg>over</em>` : ""}</span>
-    </div>`;
+  const rows = RISKS.filter((d) => d.fixed > 0).sort((a, b) => b.avg - a.avg);
+  $("k-avg-note").textContent = T.fixed ? `${n0(T.avg)} JOD on average, over ${plural(T.fixed, "fixed report")}.` : "No report was fixed yet this year.";
+  $("cost-chart").innerHTML = rows.map((d, i) => `<li><span>${esc(d.short)}</span><strong>${n0(d.avg)} JOD</strong><span class="progress${i === 0 && rows.length > 1 ? " progress--amber" : ""}" aria-hidden="true"><span data-w="${share(d.avg, rows[0].avg)}"></span></span></li>`).join("");
+  size($("cost-chart"));
+})();
+
+// ---------- Each department against its budget ----------
+(() => {
+  const even = (D.MONTHS.length / 12) * 100;
+  $("dept-chart").innerHTML = D.DEPARTMENTS.map((d) => RISKS.find((r) => r.key === d.key)).map((d) => {
+    const gone = d.spent > d.budget, risk = d.over > 0;
+    const say = gone ? `${n0(d.spent - d.budget)} JOD over its budget` : !D.MONTHS_LEFT ? `${n0(d.budget - d.spent)} JOD left` : risk ? `Heading for ${n0(d.over)} JOD over` : `Heading for ${n0(-d.over)} JOD under`;
+    return `<li><strong>${esc(d.short)}</strong><span class="depts__say${gone ? " is-over" : risk ? " is-risk" : ""}">${say}</span>
+      <span class="depts__track" aria-hidden="true"><span class="progress${gone ? " progress--red" : risk ? " progress--amber" : ""}"><span data-w="${share(d.spent, d.budget)}"></span></span><i data-left="${even}"></i></span>
+      <span class="depts__sum">${n0(d.spent)} of ${n0(d.budget)} JOD <b>${d.used}%</b></span></li>`;
   }).join("");
-  $("dept-chart").querySelectorAll(".fin-bullet").forEach((row) => {
-    const d = RISKS.find((r) => r.key === row.dataset.key);
-    const show = () => { const r = row.getBoundingClientRect(); showTip(`<strong>${esc(d.name)}</strong><span>${D.money(d.spent)} of ${D.money(d.budget)} (${d.used}%)</span><span>December forecast ${D.money(d.forecast)}</span>${d.over > 0 ? `<span class="fin-tip__warn">${D.money(d.over)} over budget</span>` : `<span>${D.money(-d.over)} to spare</span>`}`, r.left + r.width * .55, r.top + 6); };
-    row.addEventListener("pointerenter", show); row.addEventListener("focus", show);
-    row.addEventListener("pointerleave", hideTip); row.addEventListener("blur", hideTip);
-  });
-  $("dept-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Department</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Spent</th><th scope="col" class="num">Forecast</th></tr></thead><tbody>${
-    rows.map((d) => `<tr><td>${esc(d.short)}</td><td class="num">${D.money(d.budget)}</td><td class="num">${D.money(d.spent)}</td><td class="num">${D.money(d.forecast)}</td></tr>`).join("")}</tbody></table>`;
+  size($("dept-chart"));
+  $("dept-table").innerHTML = table(["Department", "Budget", "Spent", "Expected by December"], RISKS.map((d) => [esc(d.short), n0(d.budget), n0(d.spent), n0(d.forecast)]));
 })();
 
-// ---------- Average cost per fixed report: one series, sorted ----------
+// ---------- Free help from volunteers ----------
 (() => {
-  const rows = [...RISKS].sort((a, b) => b.avg - a.avg);
-  const max = rows[0].avg;
-  $("cost-chart").innerHTML = rows.map((d, i) => `<div class="fin-bar" tabindex="0" data-key="${d.key}" aria-label="${esc(d.short)}: ${D.money(d.avg)} per report, ${d.fixed} reports">
-    <span class="fin-bar__name">${esc(d.short)}</span>
-    <span class="fin-bar__track"><span class="fin-bar__fill" data-w="${(d.avg / max) * 100}" data-i="${i}"></span></span>
-    <span class="fin-bar__val">${D.money(d.avg)}</span></div>`).join("");
-  $("cost-chart").querySelectorAll(".fin-bar").forEach((row) => {
-    const d = RISKS.find((r) => r.key === row.dataset.key);
-    const show = () => { const r = row.getBoundingClientRect(); showTip(`<strong>${esc(d.name)}</strong><span>${D.money(d.avg)} per fixed report</span><span>${d.fixed} reports, ${D.money(d.spent)} in all</span>`, r.left + r.width * .5, r.top + 4); };
-    row.addEventListener("pointerenter", show); row.addEventListener("focus", show);
-    row.addEventListener("pointerleave", hideTip); row.addEventListener("blur", hideTip);
-  });
-  $("cost-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Type</th><th scope="col" class="num">Reports</th><th scope="col" class="num">Per report</th></tr></thead><tbody>${
-    rows.map((d) => `<tr><td>${esc(d.short)}</td><td class="num">${d.fixed}</td><td class="num">${D.money(d.avg)}</td></tr>`).join("")}</tbody></table>`;
-})();
-
-// ---------- Volunteer help: what free work and lent resources were worth ----------
-(() => {
-  const list = [...V.DONE].sort((a, b) => b.value - a.value);
-  if (list.length === 0) { $("camp-chart").innerHTML = `<p class="panel__sub">No volunteer help recorded yet.</p>`; return; }
-  const max = list[0].value;
-  $("camp-chart").innerHTML = list.map((d, i) => `<div class="fin-stack" tabindex="0" aria-label="${esc(d.title)}: ${V.HELP[d.kind].label.toLowerCase()}, worth about ${D.money(d.value)}.">
-      <span class="fin-stack__name">${esc(d.title)}<small>${esc(V.HELP[d.kind].label)}${d.hours ? `, ${d.hours} hours` : ""}</small></span>
-      <span class="fin-stack__track"><span class="fin-stack__seg ${d.kind === "work" ? "fin-stack__seg--res" : "fin-stack__seg--muni"}" data-w="${(d.value / max) * 100}" data-i="${i}"></span></span>
-      <span class="fin-stack__val">${D.money(d.value)}</span>
-    </div>`).join("");
-  $("camp-chart").querySelectorAll(".fin-stack").forEach((row, i) => {
-    const d = list[i];
-    const show = () => { const r = row.getBoundingClientRect(); showTip(`<strong>${esc(d.title)}</strong><span>${d.people} volunteer${d.people > 1 ? "s" : ""}${d.hours ? `, ${d.hours} hours` : ""}</span><span>Worth about ${D.money(d.value)}, given free</span>`, r.left + r.width * .5, r.top + 4); };
-    row.addEventListener("pointerenter", show); row.addEventListener("focus", show);
-    row.addEventListener("pointerleave", hideTip); row.addEventListener("blur", hideTip);
-  });
-  $("camp-table").innerHTML = `<table class="fin-mini"><thead><tr><th scope="col">Help</th><th scope="col">Kind</th><th scope="col" class="num">Hours</th><th scope="col" class="num">Worth</th></tr></thead><tbody>${
-    list.map((d) => `<tr><td>${esc(d.title)}</td><td>${esc(V.HELP[d.kind].short)}</td><td class="num">${d.hours || "-"}</td><td class="num">${D.money(d.value)}</td></tr>`).join("")}</tbody></table>`;
+  const list = [...V.DONE].sort((a, b) => b.hours - a.hours), most = list[0]?.hours || 0, first = list.slice(0, 6);
+  $("k-help").textContent = Number(HELP.hours).toLocaleString("en");
+  $("k-help-unit").textContent = HELP.hours === 1 ? "hour" : "hours";
+  $("k-help-note").textContent = !list.length ? "No volunteer help was written down yet this year."
+    : `${plural(HELP.people, "person", "people")} over ${plural(list.length, "job")}, unpaid.${HELP.value > 0 ? ` A crew would have cost about ${n0(HELP.value)} JOD.` : ""}${list.length > first.length ? ` The ${first.length} biggest are here.` : ""}`;
+  $("help-chart").innerHTML = first.map((d) => `<li><span>${esc(d.title)}<small>${V.HELP[d.kind].short}, ${plural(d.people, "person", "people")}${d.value > 0 ? `, worth about ${n0(d.value)} JOD` : ""}</small></span><strong>${d.hours ? plural(d.hours, "hour") : "Items"}</strong>${d.hours ? `<span class="progress" aria-hidden="true"><span data-w="${share(d.hours, most)}"></span></span>` : ""}</li>`).join("");
+  size($("help-chart"));
 })();
 
 // ---------- What each repair cost ----------
 (() => {
-  const rows = [...D.REPAIRS].sort((a, b) => b.cost - a.cost);
-  const max = rows[0]?.cost || 1;
-  const render = (q = "") => {
-    const t = q.trim().toLowerCase();
-    const list = rows.filter((r) => !t || `${r.report} ${r.title} ${D.dept(r.dept).short} ${r.area}`.toLowerCase().includes(t));
-    $("ledger-rows").innerHTML = list.map((r) => `<tr>
-      <td><strong>${esc(r.title)}</strong><span class="mono">${r.report}</span></td>
-      <td>${esc(D.dept(r.dept).short)}</td><td>${esc(r.area)}</td>
-      <td><span class="fin-paid">Budget</span></td>
-      <td class="num">${r.days}</td>
-      <td class="num fin-cost"><span class="fin-cost__bar" data-w="${(r.cost / max) * 100}"></span>${D.money(r.cost)}</td></tr>`).join("");
-    applyVars($("ledger-rows"));
-    $("ledger-empty").hidden = list.length > 0;
+  const SHOW = 8, rows = [...D.REPAIRS].sort((a, b) => b.cost - a.cost), more = $("ledger-more"), empty = $("ledger-empty");
+  let all = false;
+  const render = () => {
+    const q = $("ledger-q").value.trim().toLowerCase();
+    const found = rows.filter((r) => !q || `${r.report} ${r.title} ${D.dept(r.dept)?.short ?? ""} ${r.area}`.toLowerCase().includes(q));
+    $("ledger-rows").innerHTML = (all ? found : found.slice(0, SHOW)).map((r) => `<tr><th scope="row"><span>${esc(r.title)}</span><small class="nowrap">${esc(r.report)}</small></th><td data-label="Department">${esc(D.dept(r.dept)?.short ?? "Other")}</td><td data-label="Area">${esc(r.area)}</td><td class="num" data-label="Days">${r.days}</td><td class="num" data-label="Cost"><strong>${n0(r.cost)} JOD</strong></td></tr>`).join("");
+    more.hidden = found.length <= SHOW;
+    more.textContent = all ? "Show fewer" : `Show all ${found.length}`;
+    empty.hidden = found.length > 0;
+    empty.innerHTML = rows.length ? "<strong>No repair matches</strong>Try a report number, a department or an area." : "<strong>No costs yet</strong>They show here when a supervisor writes down what a repair cost.";
+    empty.closest(".tile").querySelector("table").hidden = !found.length;
   };
+  $("ledger-q").addEventListener("input", render);
+  more.addEventListener("click", () => { all = !all; render(); });
   render();
-  $("ledger-q").addEventListener("input", (e) => render(e.target.value));
 })();
-
-// ---------- Bars grow when their panel comes into view ----------
-const io = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("is-in"); io.unobserve(en.target); } }), { threshold: .25 });
-document.querySelectorAll(".fin-panel").forEach((p) => io.observe(p));
-applyVars(document);

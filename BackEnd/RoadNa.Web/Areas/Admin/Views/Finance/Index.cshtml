@@ -9,6 +9,8 @@
     ViewData["Active"] = "/admin/finance";
     var overview = Model.Overview;
     var hasBudget = overview.Departments.Count > 0;
+    var budget = overview.Departments.Sum(d => d.Budget);
+    var spent = overview.Departments.Sum(d => d.Spent);
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
@@ -28,114 +30,120 @@
 }
 
 <main class="app-content app-content--wide" id="main">
-        <header class="page-head fin-head">
-          <div class="page-head__text">
-            <h1>Budget and costs</h1>
-            <p>Where the money went in @overview.Year, what each repair cost, and where to act. Figures come from the costs the supervisors recorded.</p>
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Budget and costs</h1>
+      <p>Where the money went in @overview.Year. The figures come from the costs the supervisors wrote down. JOD means Jordanian dinar.</p>
+      @if (hasBudget)
+      {
+        <ul class="figs" aria-label="This year's money">
+          <li class="fig">Budget <strong>@budget.ToString("N0") JOD</strong></li>
+          <li class="fig">Spent <strong>@spent.ToString("N0") JOD</strong></li>
+          <li class="fig">@(spent > budget ? "Over" : "Left") <strong>@Math.Abs(budget - spent).ToString("N0") JOD</strong></li>
+        </ul>
+      }
+    </div>
+    @if (Model.CanChange)
+    {
+      <div class="page-head__actions">
+        <button class="btn btn--outline" type="button" data-opens="move-dialog">Move money</button>
+        <button class="btn @(hasBudget ? "btn--outline" : "btn--primary")" type="button" data-opens="budget-dialog">Set a budget</button>
+      </div>
+    }
+  </header>
+
+  @await Component.InvokeAsync("AiBriefing", new { section = "money" })
+
+  @if (!hasBudget)
+  {
+    <section class="tile" aria-labelledby="empty-title">
+      <div class="tile__head"><h2 id="empty-title">No budget for @overview.Year yet</h2></div>
+      <p class="tile__empty"><strong>Start with a yearly budget for each department</strong>The charts fill as the supervisors write down what repairs cost.</p>
+    </section>
+  }
+  else
+  {
+    <div class="cols"><div class="cols__grid">
+      <section class="spent span-8" aria-labelledby="spent-title" data-draws>
+        <div class="spent__top">
+          <div><h2 id="spent-title">Spent this year</h2><p class="spent__number"><strong id="k-spent"></strong> JOD</p></div>
+          <div class="spent__range" role="group" aria-label="Which months">
+            <button type="button" data-range="12" aria-pressed="true">This year</button>
+            <button type="button" data-range="6" aria-pressed="false">6 months</button>
+            <button type="button" data-range="3" aria-pressed="false">3 months</button>
           </div>
-          <div class="page-head__actions">
-            <div class="segmented" role="group" aria-label="Period for spending">
-              <button type="button" data-range="12" aria-pressed="true">This year</button>
-              <button type="button" data-range="6" aria-pressed="false">6 months</button>
-              <button type="button" data-range="3" aria-pressed="false">3 months</button>
-            </div>
-          </div>
-        </header>
-
-        @await Component.InvokeAsync("AiBriefing", new { section = "money" })
-
-        <section class="fin-kpis" aria-label="Key figures">
-          <article class="fin-kpi"><p class="fin-kpi__label">Spent from the budget</p><p class="fin-kpi__value" id="k-spent">-</p><p class="fin-kpi__note" id="k-spent-note"></p></article>
-          <article class="fin-kpi"><p class="fin-kpi__label">Budget left for the rest of the year</p><p class="fin-kpi__value" id="k-left">-</p><p class="fin-kpi__note" id="k-left-note"></p></article>
-          <article class="fin-kpi"><p class="fin-kpi__label">Average cost per fixed report</p><p class="fin-kpi__value" id="k-avg">-</p><p class="fin-kpi__note" id="k-avg-note"></p></article>
-          <article class="fin-kpi"><p class="fin-kpi__label">Volunteer help, valued</p><p class="fin-kpi__value" id="k-res">-</p><p class="fin-kpi__note" id="k-res-note"></p></article>
-        </section>
-
-        
-        @if (!hasBudget)
-        {
-          <section class="panel fin-panel" aria-labelledby="empty-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="empty-title">No budget for @overview.Year yet</h2><p class="panel__sub">Set a yearly budget for each department and the charts will fill as the supervisors record costs.</p></div></header>
-          </section>
-        }
-        @if (Model.CanChange)
-        {
-          <section class="panel fin-panel" aria-labelledby="money-title">
-            @Html.AntiForgeryToken()
-            <header class="panel__head"><div><h2 class="panel__title" id="money-title">Set a budget or move money</h2><p class="panel__sub">Only the city manager can change these. Moving money needs a budget on both sides and enough left in the source.</p></div></header>
-            <div class="panel__body fin-forms">
-              <form data-money-form="set-budget" data-server class="fin-form">
-                <label>Department <select class="select" name="departmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></label>
-                <input type="hidden" name="year" value="@overview.Year">
-                <label>Yearly budget (JOD) <input class="input" type="number" name="amount" min="0" step="0.01" required></label>
-                <button class="btn btn--primary btn--sm" type="submit">Save budget</button>
-                <p class="fin-form__status" data-status role="status"></p>
-              </form>
-              <form data-money-form="transfer" data-server class="fin-form">
-                <label>From <select class="select" name="fromDepartmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></label>
-                <label>To <select class="select" name="toDepartmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></label>
-                <input type="hidden" name="year" value="@overview.Year">
-                <label>Amount (JOD) <input class="input" type="number" name="amount" min="1" step="0.01" required></label>
-                <label>Reason <input class="input" type="text" name="reason" minlength="5" maxlength="300" required></label>
-                <button class="btn btn--primary btn--sm" type="submit">Move money</button>
-                <p class="fin-form__status" data-status role="status"></p>
-              </form>
-            </div>
-          </section>
-        }
-
-        @if (hasBudget)
-        {
-        <div class="fin-grid">
-          <section class="panel fin-panel fin-panel--trend" aria-labelledby="trend-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="trend-title">Spending by month</h2><p class="panel__sub" id="trend-sub">Spent from the yearly budget, against an even monthly plan.</p></div></header>
-            <div class="panel__body">
-              <ul class="fin-legend"><li><i class="fin-key fin-key--budget"></i>Spent</li><li><i class="fin-key fin-key--plan"></i>Even plan (1/12 of the budget)</li></ul>
-              <div class="fin-chart" id="trend-chart"></div>
-              <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="trend-table"></div></details>
-            </div>
-          </section>
-
-          <section class="panel fin-panel fin-panel--camps" aria-labelledby="camp-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="camp-title">Volunteer help this year</h2><p class="panel__sub">Free work and lent resources, valued at the crew rate  or the hire price. Nothing here is paid.</p></div></header>
-            <div class="panel__body">
-              <ul class="fin-legend"><li><i class="fin-key fin-key--muni"></i>Municipality share</li><li><i class="fin-key fin-key--res"></i>Residents</li><li><i class="fin-key fin-key--target"></i>Target</li></ul>
-              <div class="fin-stacks" id="camp-chart"></div>
-              <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="camp-table"></div></details>
-            </div>
-          </section>
-
-          <section class="panel fin-panel" aria-labelledby="dept-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="dept-title">Budget by department</h2><p class="panel__sub">Spent so far against each yearly budget. The tick shows the forecast for December at today's pace.</p></div></header>
-            <div class="panel__body">
-              <div class="fin-bullets" id="dept-chart"></div>
-              <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="dept-table"></div></details>
-            </div>
-          </section>
-
-          <section class="panel fin-panel" aria-labelledby="cost-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="cost-title">Average cost per fixed report</h2><p class="panel__sub">Spending divided by reports fixed, by type of work.</p></div></header>
-            <div class="panel__body">
-              <div class="fin-bars" id="cost-chart"></div>
-              <details class="fin-table"><summary>Show the numbers</summary><div class="table-wrap" id="cost-table"></div></details>
-            </div>
-          </section>
-
-          <section class="panel fin-panel fin-panel--ledger" aria-labelledby="ledger-title">
-            <header class="panel__head fin-ledger-head">
-              <div><h2 class="panel__title" id="ledger-title">What each repair cost</h2><p class="panel__sub">Repairs with a recorded cost, most expensive first.</p></div>
-              <label class="fin-search"><span class="sr-only">Search repairs</span><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg><input type="search" id="ledger-q" placeholder="Search report, type or area" autocomplete="off"></label>
-            </header>
-            <div class="table-wrap">
-              <table class="fin-ledger">
-                <thead><tr><th scope="col">Report</th><th scope="col">Type</th><th scope="col">Area</th><th scope="col">Paid by</th><th scope="col" class="num">Days</th><th scope="col" class="num">Cost</th></tr></thead>
-                <tbody id="ledger-rows"></tbody>
-              </table>
-            </div>
-            <p class="fin-empty" id="ledger-empty" hidden>No repair matches that search.</p>
-          </section>
         </div>
-        }
-        <div class="fin-tip" id="fin-tip" role="status" hidden></div>
-        @if (hasBudget) { <script type="application/json" id="finance-data">@Ui.Json(new { overview.Year, MonthsSoFar = overview.MonthsSoFar, overview.Monthly, overview.Departments, overview.Repairs, overview.Help, overview.NewOffers, Model.CanChange })</script> }
-      </main>
+        <p class="spent__note" id="k-spent-note"></p>
+        <ul class="spent__legend" aria-hidden="true"><li>Spent so far</li><li class="is-plan">Even plan</li></ul>
+        <figure class="spent__chart" id="trend-chart" aria-label="Money spent so far, month by month, against an even plan"></figure>
+        <details class="numbers"><summary>Show the numbers@(Ui.Icon("i-expand-more", 12))</summary><div class="table-wrap" id="trend-table"></div></details>
+      </section>
+
+      <div class="cols__stack span-4">
+        <section class="tile" aria-labelledby="left-title"><div class="tile__head"><h2 id="left-title">Left for the rest of the year</h2></div>
+          <p class="figure"><strong id="k-left"></strong>JOD</p><p class="tile__line" id="k-left-note"></p></section>
+        <section class="tile" aria-labelledby="cost-title" data-draws><div class="tile__head"><h2 id="cost-title">What one repair costs</h2></div>
+          <p class="tile__line" id="k-avg-note"></p>
+          <ul class="bars" id="cost-chart" role="list"></ul></section>
+      </div>
+
+      <section class="tile" aria-labelledby="dept-title" data-draws>
+        <div class="tile__head"><h2 id="dept-title">Each department against its budget</h2></div>
+        <p class="tile__line">The mark shows where even spending would be at the end of this month.</p>
+        <ul class="depts" id="dept-chart" role="list"></ul>
+        <details class="numbers"><summary>Show the numbers@(Ui.Icon("i-expand-more", 12))</summary><div class="table-wrap" id="dept-table"></div></details>
+      </section>
+
+      <section class="tile span-7" aria-labelledby="ledger-title">
+        <div class="tile__head ledger__head"><div><h2 id="ledger-title">What each repair cost</h2><p class="tile__line">The most expensive first.</p></div>
+          <label class="search-field"><span class="sr-only">Search report, department or area</span>@Ui.Icon("i-find", 18)<input type="search" id="ledger-q" placeholder="Report, department or area" autocomplete="off"></label></div>
+        <table class="ledger">
+          <thead><tr><th scope="col">Repair</th><th scope="col">Department</th><th scope="col">Area</th><th scope="col" class="num">Days</th><th scope="col" class="num">Cost</th></tr></thead>
+          <tbody id="ledger-rows"></tbody>
+        </table>
+        <p class="tile__empty" id="ledger-empty" hidden></p>
+        <button class="btn btn--ghost ledger__more" type="button" id="ledger-more" hidden></button>
+      </section>
+
+      <section class="tile span-5 help" aria-labelledby="help-title" data-draws>
+        <div class="tile__head"><h2 id="help-title">Free help from volunteers</h2></div>
+        <p class="figure"><strong id="k-help"></strong><span id="k-help-unit"></span></p>
+        <p class="tile__line" id="k-help-note"></p>
+        <ul class="bars" id="help-chart" role="list"></ul>
+      </section>
+    </div></div>
+    <script type="application/json" id="finance-data">@Ui.Json(new { overview.Year, MonthsSoFar = overview.MonthsSoFar, overview.Monthly, overview.Departments, overview.Repairs, overview.Help, overview.NewOffers, Model.CanChange })</script>
+  }
+</main>
+
+@section AfterShell {
+  @if (Model.CanChange)
+  {
+    <dialog class="preview-dialog sheet" id="budget-dialog" aria-labelledby="budget-title">
+      <form data-money-form="set-budget" data-server novalidate>
+        <h2 id="budget-title">Set a budget</h2>
+        <p>The budget of one department for the whole of @overview.Year. It replaces the amount set before.</p>
+        <input type="hidden" name="year" value="@overview.Year">
+        <div class="field"><label class="field__label" for="b-dept">Department</label><select class="select" id="b-dept" name="departmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></div>
+        <div class="field"><label class="field__label" for="b-amount">Yearly budget in JOD</label><input class="input" id="b-amount" type="number" inputmode="decimal" name="amount" min="0" step="0.01" required></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Save the budget</button></div>
+      </form>
+    </dialog>
+    <dialog class="preview-dialog sheet" id="move-dialog" aria-labelledby="move-title">
+      <form data-money-form="transfer" data-server novalidate>
+        <h2 id="move-title">Move money</h2>
+        <p>Both departments need a budget, and the first one needs enough left.</p>
+        <input type="hidden" name="year" value="@overview.Year">
+        <div class="sheet__two">
+          <div class="field"><label class="field__label" for="m-from">From</label><select class="select" id="m-from" name="fromDepartmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></div>
+          <div class="field"><label class="field__label" for="m-to">To</label><select class="select" id="m-to" name="toDepartmentId" required>@foreach (var (d, i) in overview.AllDepartments.Select((d, i) => (d, i))) { <option value="@d.Id" selected="@(i == 1)">@d.Name</option> }</select></div>
+        </div>
+        <div class="field"><label class="field__label" for="m-amount">Amount in JOD</label><input class="input" id="m-amount" type="number" inputmode="decimal" name="amount" min="1" step="0.01" required></div>
+        <div class="field"><label class="field__label" for="m-reason">Why?</label><input class="input" id="m-reason" type="text" name="reason" minlength="5" maxlength="300" autocomplete="off" required></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Move the money</button></div>
+      </form>
+    </dialog>
+  }
+}

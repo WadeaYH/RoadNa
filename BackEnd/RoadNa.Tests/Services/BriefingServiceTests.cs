@@ -245,6 +245,7 @@ public class BriefingServiceTests : ServiceTest
     [Theory]
     [InlineData(Statuses.AppUserRole.Manager, "Decide on RN-", "Your decisions", "/admin/dashboard#escalated")]
     [InlineData(Statuses.AppUserRole.Supervisor, "Get the manager's decision on RN-", null, null)]
+    [InlineData(Statuses.AppUserRole.Admin, "Get the manager's decision on RN-", null, null)]
     public async Task An_escalated_job_asks_each_role_in_its_own_words_and_ends_when_the_manager_decides(string role, string words, string? page, string? href)
     {
         var w = await WorldAsync(role);

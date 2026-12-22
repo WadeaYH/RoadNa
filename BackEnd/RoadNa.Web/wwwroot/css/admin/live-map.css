@@ -4,7 +4,7 @@
 .live {
   --gutter: 16px; --gap: 12px; --sheet-pad: 20px; --ctl: 40px; --top-h: 56px;
   --r-panel: 20px; --r-card: 14px;
-  --panel: color-mix(in srgb, var(--popover) 94%, transparent); --well: rgb(255 255 255 / 6%);
+  --panel: var(--popover); --well: rgb(255 255 255 / 6%);
   --chips-top: calc(var(--gutter) + var(--top-h) + 10px); --hud-top: calc(var(--chips-top) + 44px + var(--gap));
   position: fixed; inset: 0; overflow: hidden; color: var(--text); font-size: 14px; line-height: 20px;
 }
@@ -123,6 +123,7 @@
 .live .rep-pin:focus-visible, .live .van-tag:focus-visible { box-shadow: none; }
 .rep-pin.is-selected { z-index: 3; }
 .van-tag { z-index: 2; }
+.van-tag.is-over { z-index: 4; }
 .van-tag .mcrew { border-color: var(--go); border-width: 3px; height: 34px; }
 .van-tag .icon { padding: 0; }
 .no-reports .rep-pin, .no-crews .van-tag, .is-far :is(.rep-pin, .van-tag) { display: none; }

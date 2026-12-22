@@ -739,13 +739,23 @@ function start() {
       m.el.setAttribute('aria-label', `${m.c.name}. ${statusText(m.c)}`);
     }
   }
-  // Crews that stand close together: their labels stack, so every name can be read.
+  // A crew's label keeps clear of the other labels and of the report pins, so both can be read: over its job's pin,
+  // not under it. Where the pins are too close together for a free place, the label is drawn over them.
   function stackLabels() {
-    const placed = [];
+    const placed = [], pins = state.layers.reports ? reportMarkers.map((m) => map.project(m.marker.getLngLat())) : [];
     for (const m of crewMarkers) {
       const at = map.project(m.marker.getLngLat()), half = (m.el.offsetWidth || 90) / 2;
-      let up = 34;
-      while (placed.some((p) => Math.abs(p.x - at.x) < p.half + half + 4 && Math.abs(p.y - (at.y - up)) < 38)) up += 6;
+      const nearby = pins.filter((p) => Math.abs(p.x - at.x) < half + 26 && Math.abs(p.y - at.y) < 230);
+      const place = (blocks) => {
+        for (let up = 34; up <= 190; up += 4) {
+          const y = at.y - up;
+          // A pin's head and its mark stand 62 px above the street; the label is 34 px high.
+          if (!blocks.some((p) => y + 21 > p.y - 64 && y - 21 < p.y) && !placed.some((p) => Math.abs(p.x - at.x) < p.half + half + 4 && Math.abs(p.y - y) < 38)) return up;
+        }
+        return 0;
+      };
+      const up = place(nearby) || place(nearby.filter((p) => Math.hypot(p.x - at.x, p.y - at.y) < 30)) || 34;
+      m.el.classList.toggle('is-over', !nearby.every((p) => at.y - up + 21 <= p.y - 64 || at.y - up - 21 >= p.y));
       if (up !== m.up) { m.up = up; m.marker.setOffset([0, -up]); }
       placed.push({ x: at.x, y: at.y - up, half });
     }

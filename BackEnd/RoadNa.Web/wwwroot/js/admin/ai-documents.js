@@ -1,17 +1,17 @@
 "use strict";
 
-// AI documents (super admin). The list is drawn by the server. This script only posts the small actions
+// AI documents (super admin). The cards are drawn by the server. This script only posts the small actions
 // (add a file, add text, edit, replace the file, block, delete, sync now) and reloads to show the new state.
-const { post, toast } = window.RoadNa;
+const { post, toast, ask, reload } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
-const reloadSoon = () => setTimeout(() => location.reload(), 900);
 
 const showError = (form, text) => {
-  const line = form.querySelector("[data-error]");
-  line.textContent = text || "That did not work.";
+  const line = form.querySelector(".form-error");
+  line.textContent = text || "That did not work. Please try again.";
   line.hidden = false;
+  line.scrollIntoView({ block: "nearest" });
 };
-const clearError = (form) => { form.querySelector("[data-error]").hidden = true; };
+const clearError = (form) => { form.querySelector(".form-error").hidden = true; };
 
 // "All staff roles" and "All cities" tick or untick every box under them, and follow them back.
 const GROUPS = [["[data-all-roles]", "roles"], ["[data-all-cities]", "cities"]];
@@ -33,7 +33,7 @@ const setCities = (form, values) => setBoxes(form, "[data-all-cities]", "cities"
 const cityList = (d) => (d.cities ? d.cities.split(",") : []);
 ["add-file-form", "add-text-form", "edit-form"].forEach((id) => wireBoxes($(id)));
 
-// Add by file or by text: two tabs.
+// ---------- Add: a file or text, two tabs in one dialog ----------
 const tabs = [$("tab-file"), $("tab-text")];
 const selectTab = (tab) => tabs.forEach((t) => {
   const on = t === tab;
@@ -51,78 +51,78 @@ tabs.forEach((t) => {
     selectTab(other);
   });
 });
-
-// The same send for both add forms.
+$("add-open").addEventListener("click", () => $("add-dialog").showModal());
+document.querySelectorAll("dialog [data-close]").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
 for (const form of [$("add-file-form"), $("add-text-form")]) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearError(form);
-    const button = form.querySelector("button[type=submit]");
-    button.disabled = true;
     const result = await post(form.getAttribute("action"), new FormData(form));
-    button.disabled = false;
-    if (!result.ok) { showError(form, result.error); return; }
-    toast(result.message);
-    reloadSoon();
+    if (result.ok) reload(result.message); else showError(form, result.error);
   });
 }
 
-// Rows: edit, block or unblock, delete.
-const rowOf = (el) => el.closest("tr");
+// ---------- One document: edit, block or let the AI read it, delete ----------
 const edit = $("edit-dialog"), editForm = $("edit-form");
-const del = $("delete-dialog");
-let deleting = null;
+const blockPoints = ["The AI stops reading it at once.", "The document stays here, and you can turn it on again."];
 
-$("doc-rows")?.addEventListener("click", async (e) => {
-  const row = rowOf(e.target);
-  if (!row) return;
-  const d = row.dataset;
-
-  if (e.target.closest("[data-edit]")) {
-    clearError(editForm);
-    editForm.elements.id.value = d.id;
-    editForm.elements.title.value = d.title;
-    editForm.elements.status.value = d.status;
-    setRoles(editForm, d.roles.split(","));
-    setCities(editForm, cityList(d));
-    const typed = d.typed === "true";
-    $("edit-text-field").hidden = !typed;
-    $("edit-file-field").hidden = typed;
-    $("edit-doc-file").value = "";
-    if (typed) {
-      editForm.elements.text.value = "";
-      const text = await (await fetch(`/admin/ai-documents/text/${d.id}`, { credentials: "same-origin" })).json().catch(() => null);
-      if (!text?.ok) { toast(text?.error || "We could not load the text."); return; }
-      editForm.elements.text.value = text.text;
-    }
-    edit.showModal();
+async function openEdit(d) {
+  clearError(editForm);
+  editForm.elements.id.value = d.id;
+  editForm.elements.title.value = d.title;
+  editForm.elements.status.value = d.status;
+  setRoles(editForm, d.roles.split(","));
+  setCities(editForm, cityList(d));
+  const typed = d.typed === "true";
+  $("edit-text-field").hidden = !typed;
+  $("edit-file-field").hidden = typed;
+  $("edit-doc-file").value = "";
+  if (typed) {
+    editForm.elements.text.value = "";
+    const text = await fetch(`/admin/ai-documents/text/${d.id}`, { credentials: "same-origin" }).then((r) => r.json()).catch(() => null);
+    if (!text?.ok) { toast(text?.error || "The text could not be loaded. Please try again."); return; }
+    editForm.elements.text.value = text.text;
   }
+  edit.showModal();
+}
+
+$("doc-rows").addEventListener("click", async (e) => {
+  const d = e.target.closest(".doc")?.dataset;
+  if (!d) return;
+  if (e.target.closest("[data-edit]")) openEdit(d);
 
   if (e.target.closest("[data-toggle-status]")) {
-    const result = await post("/admin/ai-documents/update", {
-      id: d.id, title: d.title, allCities: cityList(d).length === 0, cities: cityList(d), roles: d.roles.split(","), status: d.status === "active" ? "blocked" : "active",
+    const block = d.status === "active";
+    const send = () => post("/admin/ai-documents/update", {
+      id: d.id, title: d.title, allCities: cityList(d).length === 0, cities: cityList(d), roles: d.roles.split(","), status: block ? "blocked" : "active",
     });
-    if (result.ok) { toast(result.message); reloadSoon(); }
+    const result = block ? await ask({ title: "Block this document?", text: d.title, points: blockPoints, yes: "Block it", danger: true, work: send }) : await send();
+    if (result?.ok) reload(result.message); else if (result) toast(result.error || "That did not work. Please try again.");
   }
 
   if (e.target.closest("[data-delete]")) {
-    deleting = d.id;
-    $("delete-about").textContent = `"${d.title}" will be removed from the list.`;
-    del.showModal();
+    const result = await ask({
+      title: "Delete this document?", text: d.title, yes: "Delete it", danger: true,
+      points: ["The AI stops using it at once.", "It leaves this list, and you cannot bring it back from here.", ...(d.typed === "true" ? [] : ["The original file moves to a \"removed\" folder on the server."])],
+      work: () => post("/admin/ai-documents/delete", { id: d.id }),
+    });
+    if (result) reload(result.message);
   }
 });
 
-$("edit-cancel").addEventListener("click", () => edit.close());
 editForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   clearError(editForm);
-  const data = new FormData(editForm);
+  const data = new FormData(editForm), was = document.querySelector(`.doc[data-id="${data.get("id")}"]`).dataset;
   if ($("edit-text-field").hidden) data.delete("text");   // an uploaded file's text only changes with a new file
-  const result = await post("/admin/ai-documents/update", data);
-  if (!result.ok) { showError(editForm, result.error); return; }
-  edit.close();
-  toast(result.message);
-  reloadSoon();
+  const send = () => post("/admin/ai-documents/update", data);
+  if (was.status === "active" && data.get("status") === "blocked") {
+    const result = await ask({ title: "Block this document?", text: was.title, points: blockPoints, yes: "Save and block it", danger: true, work: send });
+    if (result) reload(result.message);
+    return;
+  }
+  const result = await send();
+  if (result.ok) reload(result.message); else showError(editForm, result.error);
 });
 
 $("edit-replace").addEventListener("click", async () => {
@@ -133,24 +133,20 @@ $("edit-replace").addEventListener("click", async () => {
   data.set("id", editForm.elements.id.value);
   data.set("file", file);
   const result = await post("/admin/ai-documents/replace-file", data);
-  if (!result.ok) { showError(editForm, result.error); return; }
-  edit.close();
-  toast(result.message);
-  reloadSoon();
-});
-
-$("delete-cancel").addEventListener("click", () => del.close());
-$("delete-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const result = await post("/admin/ai-documents/delete", { id: deleting });
-  del.close();
-  if (result.ok) { toast(result.message); reloadSoon(); }
+  if (result.ok) reload(result.message); else showError(editForm, result.error);
 });
 
 $("sync-now").addEventListener("click", async () => {
-  const button = $("sync-now");
-  button.disabled = true;
   const result = await post("/admin/ai-documents/sync-now");
-  button.disabled = false;
-  if (result.ok) { toast(result.message); reloadSoon(); }
+  if (result.ok) reload(result.message); else toast(result.error || "That did not work. Please try again.");
+});
+
+// ---------- Try a question: the staff chat answers it ----------
+document.querySelectorAll("[data-ask]").forEach((button) => button.addEventListener("click", () => window.RoadNaAI?.ask(button.dataset.ask)));
+$("try-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const question = $("try-q").value.trim();
+  if (!question) { $("try-q").focus(); return; }
+  $("try-q").value = "";
+  window.RoadNaAI?.ask(question);
 });

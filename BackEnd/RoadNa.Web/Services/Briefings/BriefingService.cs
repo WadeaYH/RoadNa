@@ -170,7 +170,7 @@ public sealed class BriefingService(
         var elsewhere = action.Section != shownOn;
         var done = StepKey.DoneText(fact, current.FirstOrDefault(f => f.Key == action.Section)?.Steps);
         // The person who decides is asked to decide. Everyone else reads that the decision is still missing.
-        if (user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin && StepKey.DecisionOn(fact) is { } reference)
+        if (CityManagers.DecidesEscalations(user.Role) && StepKey.DecisionOn(fact) is { } reference)
             return new($"Decide on {reference}", action.Why, fact.Text, action.When, done, "Your decisions", "/admin/dashboard#escalated");
         return new(action.Title, action.Why, fact.Text, action.When, done, elsewhere ? home.PageName : null, elsewhere ? home.Href : null);
     }

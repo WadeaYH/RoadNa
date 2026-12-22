@@ -19,7 +19,7 @@ public class DashboardController(
         (await cities.GetAsync()).Current?.ShortName ?? "Your city",
         User.FindFirst(AppClaims.FullName)?.Value ?? "",
         clock.GetUtcNow().UtcDateTime,
-        CanDecide: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin));
+        user.Role ?? ""));
 
     [HttpPost]
     public async Task<IActionResult> Decide(int id, string choice, string message, DateTime? newDueAt)

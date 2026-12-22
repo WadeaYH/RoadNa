@@ -14,6 +14,8 @@ public sealed record AreaCount(int? AreaId, string? AreaName, decimal? Lat, deci
 /// <summary>What one repair (work order) cost in total, with the names the Finance page shows.</summary>
 public sealed record RepairCostItem(int WorkOrderId, string Reference, string Title, int DepartmentId, string? Area, decimal Cost, DateTime? ClosedAt, int Days);
 public sealed record CategoryCount(int CategoryId, string Name, int Reports);
+/// <summary>One city's open reports, and its jobs approved since a date: how many, and how many before their deadline.</summary>
+public sealed record CityWork(int MunicipalityId, int Open, int Approved, int OnTime);
 
 /// <summary>
 /// The worked-out figures. They read the SQL views, always joined to a table that has the city filter
@@ -28,6 +30,8 @@ public interface IFigureRepository
     Task<List<TeamStatusItem>> ListTeamStatusAsync();
     /// <summary>Jobs approved since a date: how many, and how many were approved before their deadline.</summary>
     Task<(int Total, int OnTime)> CountApprovedOnTimeAsync(DateTime since);
+    /// <summary>The same two rules counted per city. Only a page that may see every city gets more than one row.</summary>
+    Task<List<CityWork>> ListCityWorkAsync(DateTime since);
     /// <summary>Average hours from "received" to "closed" for reports closed since a date, or null if none.</summary>
     Task<double?> AverageFixHoursAsync(DateTime since);
     /// <summary>Reports closed since a date.</summary>
@@ -85,6 +89,21 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
                                     && c.Decision == Statuses.WorkCheckDecision.Approved && c.CheckedAt >= since
                               select new { c.CheckedAt, due.DueAt }).ToListAsync();
         return (approved.Count, approved.Count(a => a.CheckedAt <= a.DueAt));
+    }
+
+    public async Task<List<CityWork>> ListCityWorkAsync(DateTime since)
+    {
+        var open = await db.Reports.Where(r => Statuses.OpenReportStages.Contains(r.Stage))
+            .GroupBy(r => r.MunicipalityId).Select(g => new { City = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.City, g => g.Count);
+        var approved = (await (from w in db.WorkOrders
+                               join r in db.Reports on w.ReportId equals r.Id
+                               join due in db.WorkOrderDue on w.Id equals due.WorkOrderId
+                               join c in db.WorkChecks on w.Id equals c.WorkOrderId
+                               where w.Status == Statuses.WorkOrderStatus.Approved
+                                     && c.Decision == Statuses.WorkCheckDecision.Approved && c.CheckedAt >= since
+                               select new { r.MunicipalityId, c.CheckedAt, due.DueAt }).ToListAsync()).ToLookup(a => a.MunicipalityId);
+        return open.Keys.Union(approved.Select(g => g.Key)).Order()
+            .Select(city => new CityWork(city, open.GetValueOrDefault(city), approved[city].Count(), approved[city].Count(a => a.CheckedAt <= a.DueAt))).ToList();
     }
 
     public async Task<double?> AverageFixHoursAsync(DateTime since)

@@ -1,18 +1,20 @@
 "use strict";
 
-// Finance: the manager sets a budget or moves money. The server checks everything (own city, enough left) and answers JSON.
+// Budget and costs: the manager sets a budget or moves money, each in its own dialog.
+// The server checks everything (own city, a budget on both sides, enough left) and answers JSON.
+document.querySelectorAll("[data-opens]").forEach((button) => button.addEventListener("click", () => {
+  const box = document.getElementById(button.dataset.opens);
+  box.querySelector(".form-error").hidden = true;
+  box.showModal();
+}));
 document.querySelectorAll("[data-money-form]").forEach((form) => {
+  form.querySelector("[data-close]").addEventListener("click", () => form.closest("dialog").close());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const status = form.querySelector("[data-status]");
-    const body = new URLSearchParams(new FormData(form));
-    body.set("__RequestVerificationToken", document.querySelector('input[name="__RequestVerificationToken"]').value);
-    try {
-      const result = await window.RoadNa.sending(fetch(`/admin/finance/${form.dataset.moneyForm}`, { method: "POST", body, credentials: "same-origin" }).then((r) => r.json()));
-      if (!result.ok) { status.textContent = result.error || "That did not work."; return; }
-      window.location.reload();
-    } catch {
-      status.textContent = "We could not reach the server.";
-    }
+    const error = form.querySelector(".form-error");
+    error.hidden = true;
+    const result = await window.RoadNa.post(`/admin/finance/${form.dataset.moneyForm}`, Object.fromEntries(new FormData(form)));
+    if (!result.ok) { error.textContent = result.error || "That did not work. Please try again."; error.hidden = false; return; }
+    window.RoadNa.reload(form.dataset.moneyForm === "transfer" ? "The money is moved." : "The budget is saved.");
   });
 });

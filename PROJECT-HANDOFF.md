@@ -809,3 +809,24 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Pictures:** `../RoadNa-before/phase-6` and `../RoadNa-after/phase-6`.
 - **Tools/patterns:** one shared pin module, one rule in one place, partial views, Three.js, MapLibre, Leaflet. Not added: Docker, RabbitMQ, Nginx, CI/CD.
 - **Next:** phase 7 (votes, volunteers, budget, cities, accounts, AI documents), after the owner's OK.
+
+### Session 2026-12-23 - three small fixes, and new design phase 7 (votes, volunteers, budget, cities, accounts, AI documents)
+- **Live map:** the crew's name moves away from the report pin, so both can be read. The side panels are solid.
+- **Super admin:** only the manager decides an escalation. The AI card says "Get the manager's decision on RN-...", and the dashboard says "The city manager decides" with no Decide button. One rule: `CityManagers.DecidesEscalations`.
+- **Shared styles:** the cards, bars and column layout of the dashboard moved from `dashboard.css` to `staff.css`, and the "draw once" observer from `dashboard.js` to `ui.js`. All six pages use them.
+- **Community votes:** the vote that waits for a decision comes first, open votes stand beside it with the time that is left, and decided votes fold. The question form is a window. Posting a decision asks first and says how many residents get the message.
+- **Volunteer work:** the four tabs stay. People who wait for an answer come first. New: hours by month (counted from the same records). Finished ads show four, then "Show all". Closing an ad and publishing a policy ask first.
+- **Budget and costs:** spending so far against an even plan, each department against its budget, the cost of one repair, volunteer hours, and the list of repairs with search. Each chart has a "Show the numbers" table.
+- **Cities:** a road drawing of Jordan with the open reports of each live city, the chosen city with "Open this city", and jobs on time for each city. New read-only query: `FigureRepository.ListCityWorkAsync`. The OpenStreetMap map on this page is gone. City names in Arabic are no longer shown here.
+- **Accounts:** people with search and role filter, a card for the chosen person, and "What each role can open". That table is read from the `[AllowRoles]` rule of each screen, so it cannot be wrong. It replaces the row of links; every link is still there. "Heatmap" is now "Heat map". Turning an account off asks first.
+- **Passwords:** no password is ever shown. The person chooses their own. Email is off on this computer, so the page says to use "Forgot password" when email is off.
+- **AI documents:** one card for each document with a switch, "Try a question" (opens the AI chat), and the state of the AI service. Adding a document is a window. Blocking and deleting ask first. Deleting keeps the original file in the "removed" folder.
+- **Old effects and colors:** no endless effect on these pages except the road line on the AI card, which runs only under the pointer or focus. The old fixed colors are gone from their files. Grey tags on glass are a little lighter, because they were just under the contrast limit.
+- **Left out, because there is no data or action:** approving payments, vehicle costs, city setup progress, questions per AI document, questions with no answer, Excel export, adding a city, changing a person's role, last seen.
+- **Pressed to the end on a test copy, and twice quickly:** ask a question, decide; post and close an ad, accept, decline, write hours, accept and refuse an offer, receive it, invite, publish a policy; move money, set a budget; open a city; add a person, turn off, turn on (a crew leader is refused); add a PDF, CSV, Markdown and typed text, edit, replace, download, block, unblock, delete, sync. A real picture is refused with a clear reason. Each double press saved once.
+- **Checked:** manager and super admin in dark, light and glass at 1440, and at 768 and 390; supervisor and reviewer on Volunteer work (look only). They are sent away from Community votes and Budget. No contrast failure after the fix, no sideways scroll, no script error.
+- **Not checked:** an answer from the AI chat about a new document, because Ollama was off (upload and sync did work, and the AI card showed its plain version). Also Firefox, Safari, a real phone, a real screen reader.
+- **Tests:** 344 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package.** Pictures: `../RoadNa-before/phase-7` and `../RoadNa-after/phase-7`.
+- **Tools/patterns:** repository and service, one rule in one place, reflection for the role table, partial views, IntersectionObserver. Not added: Docker, RabbitMQ, Nginx, CI/CD.
+- **Next:** phase 8 (crew phones, with the AI chat in the top bar and the step bar that fills), after the owner's OK.

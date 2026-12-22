@@ -1,13 +1,21 @@
 using System.Globalization;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Figures;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
 
 /// <summary>What the dashboard view needs: the figures, the trends, the drawn charts and the words that go with them.</summary>
-public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string CityName, string ViewerName, DateTime Now, bool CanDecide)
+public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string CityName, string ViewerName, DateTime Now, string Role)
 {
+    /// <summary>Only the city's manager. The super admin and the supervisor read that the manager decides.</summary>
+    public bool CanDecide => CityManagers.DecidesEscalations(Role);
+    public bool IsSuperAdmin => Role == Statuses.AppUserRole.Admin;
+    public string WhoDecidesNote => CanDecide ? "A supervisor can send you a job that needs a decision: move a crew, give more time or call in help."
+        : IsSuperAdmin ? "Supervisors send a job to their city's manager when it needs a decision. You can look, but only the manager answers."
+        : "Send a job to the manager from Deadlines when it needs a decision.";
+
     /// <summary>The crew table shows this many crews; the map has them all.</summary>
     public const int CrewRows = 8;
     /// <summary>"Due next" looks this many hours ahead (the same as <see cref="DashboardPage.Attention"/>).</summary>

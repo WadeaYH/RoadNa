@@ -1,40 +1,54 @@
-/* AI documents (super admin). Builds on app.css panels, tables and form controls. */
-.aid-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; padding: 16px 20px; margin-bottom: 16px; }
-.aid-status__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.aid-status__line { font-size: 14px; color: var(--muted); }
-.aid-status__line--ok { color: var(--green-ink); }
-.aid-status__line--wait { color: var(--amber-ink); }
-.aid-status__line--off { color: var(--red-ink); }
+/* AI documents (super admin). Shared: base.css, app.css, staff.css (.tile, .cols, .sq, .sheet, .ask). */
 
-.panel + .panel { margin-top: 16px; }
-.aid-tabs { align-self: center; }
-.aid-form { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
-.aid-form[hidden] { display: none; }
-.aid-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.aid-grid__wide { grid-column: span 3; }
-.aid-grid__full { grid-column: 1 / -1; }
-.aid-grid__two { grid-column: span 2; }
-.aid-roles { display: flex; flex-wrap: wrap; gap: 4px 20px; min-width: 0; padding: 0; border: 0; }
-.aid-roles legend { width: 100%; margin-bottom: 4px; }
-.aid-check { padding: 4px 0; font-size: 14px; color: var(--text); }
-.aid-check--all { width: 100%; font-weight: 600; }
-/* Cities: many boxes, so they sit in an even grid under "All cities" */
-.aid-cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 20px; width: 100%; }
-.aid-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+/* ---------- One card for each document ---------- */
+.docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.docs:empty { display: none; }
+.doc { display: flex; flex-direction: column; gap: 14px; }
+.doc__head { display: flex; gap: 14px; min-width: 0; }
+.doc__head .sq { background: var(--teal-tint); color: var(--accent-ink); }
+.doc--blocked .doc__head .sq { background: var(--surface-3); color: var(--muted); }
+.doc__head > div { min-width: 0; }
+.doc h2 { font: 600 17px/23px var(--font-body); overflow-wrap: anywhere; }
+.doc__head p, .doc__when { font-size: 13px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
+.doc dl { display: grid; gap: 10px; font-size: 14px; line-height: 20px; }
+.doc dt { font-size: 13px; line-height: 18px; color: var(--muted); }
+.doc__when { margin-top: auto; }
+.doc__state { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.doc__switch { flex: none; display: grid; place-items: center; width: 52px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+.doc__switch i { position: relative; width: 44px; height: 26px; border-radius: var(--radius-pill); background: var(--slate); }
+.doc__switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+.doc__switch[aria-checked="true"] i { background: var(--accent); }
+.doc__switch[aria-checked="true"] i::after { translate: 18px 0; background: var(--on-accent); }
+.doc__switch:focus-visible, .try__ideas button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.doc__actions { display: flex; flex-wrap: wrap; gap: 4px; margin: -6px -10px -6px; }
+.doc__delete { color: var(--red-ink); }
 
-.aid-empty { padding: 20px; color: var(--muted); }
-.aid-table td { vertical-align: middle; }
-.aid-table td strong { display: block; }
-.aid-table td small { display: block; color: var(--muted); font-size: 13px; }
-.aid-table .aid-wait { color: var(--amber-ink); font-weight: 600; }
-.aid-row--blocked td:not(:last-child) { opacity: .7; }
-.aid-actions-cell { display: flex; flex-wrap: wrap; gap: 6px; min-width: 220px; }
+/* ---------- Try a question: the road line of the AI on top ---------- */
+.try { position: relative; overflow: hidden; }
+.try::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: repeating-linear-gradient(90deg, var(--lane) 0 28px, transparent 28px 52px); }
+.try__head { display: flex; align-items: center; gap: 12px; }
+.try__logo { flex: none; width: 38px; height: 38px; }
+.try__logo svg { display: block; width: 100%; height: 100%; }
+.try__ideas { display: grid; gap: 6px; margin-top: 14px; }
+.try__ideas button { width: 100%; min-height: 46px; padding: 10px 14px; border: 0; border-radius: 14px; background: var(--surface-2); color: inherit; font-size: 14px; line-height: 20px; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.try__ideas button:hover { background: var(--surface-3); }
+.try form { margin-top: 18px; }
+.try__ask { display: flex; gap: 8px; margin-top: 6px; }
+.try__ask .input { flex: 1; min-width: 0; }
+.try__ask .btn { flex: none; width: 48px; padding: 0; }
+.sync { align-self: flex-start; margin-top: 14px; }
 
-.aid-dialog { width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
-.aid-dialog form { display: flex; flex-direction: column; gap: 14px; text-align: start; }
-.aid-dialog p { margin: 0; }
-.aid-dialog .preview-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
-.field__error { color: var(--red-ink); font-size: 13px; }
+/* ---------- The forms ---------- */
+.sheet > .segmented { margin: 14px 0 16px; }
+.sheet form[hidden] { display: none; }
+.ticks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; min-width: 0; padding: 0; border: 0; }
+.ticks legend { margin-bottom: 2px; }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; line-height: 18px; cursor: pointer; }
+.tick--all { grid-column: 1 / -1; font-weight: 600; }
+.tick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.sheet .field .btn--sm { justify-self: start; margin-top: 4px; }
 
-@media (max-width: 900px) { .aid-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aid-grid__wide { grid-column: 1 / -1; } .aid-grid__two { grid-column: auto; } }
-@media (max-width: 560px) { .aid-grid { grid-template-columns: 1fr; } .aid-actions-cell { min-width: 0; } .aid-tabs { width: 100%; } .aid-tabs button { flex: 1; } }
+@media (max-width: 560px) {
+  .tick { min-height: 44px; }
+  .doc__actions .btn { min-height: 44px; }
+}

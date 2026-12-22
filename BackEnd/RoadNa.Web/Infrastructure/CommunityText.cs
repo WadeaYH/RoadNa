@@ -15,14 +15,25 @@ public static class CommunityText
 
     public static int Percent(int? votes, int? total) => total is > 0 && votes is int v ? (int)Math.Round(v * 100.0 / total.Value) : 0;
 
-    /// <summary>"Closes Oct 31 · 16 days left" or "Closed Oct 12 · 2,310 votes".</summary>
-    public static string When(ProposalCard card, DateTime nowUtc)
+    /// <summary>"Closes 31 October, 16 days left" or "Closed 12 October, 2,310 votes".</summary>
+    public static string When(ProposalCard card, DateTime nowUtc) => card.State == ProposalState.Open
+        ? $"Closes {ClosesDay(card)}, {TimeLeft(card, nowUtc)}"
+        : $"Closed {ClosesDay(card)}, {Votes(card)}";
+
+    public static string Votes(ProposalCard card) => card.TotalVotes is 1 ? "1 vote" : $"{card.TotalVotes ?? 0:N0} votes";
+
+    /// <summary>"16 days left", or "last day" when it closes within a day.</summary>
+    public static string TimeLeft(ProposalCard card, DateTime nowUtc) =>
+        (card.ClosesAt - nowUtc).TotalDays <= 1 ? "last day" : $"{(int)Math.Ceiling((card.ClosesAt - nowUtc).TotalDays)} days left";
+
+    /// <summary>How much of the voting time has passed, 0 to 100.</summary>
+    public static int TimePassed(ProposalCard card, DateTime nowUtc)
     {
-        var day = AmmanTime.ToLocal(card.ClosesAt).ToString("MMM d", CultureInfo.InvariantCulture);
-        if (card.State != ProposalState.Open) return $"Closed {day} · {card.TotalVotes:N0} votes";
-        var left = (int)Math.Ceiling((card.ClosesAt - nowUtc).TotalDays);
-        return $"Closes {day} · {left} day{(left == 1 ? "" : "s")} left";
+        var whole = (card.ClosesAt - card.OpenedAt).TotalMinutes;
+        return whole <= 0 ? 100 : (int)Math.Round(Math.Clamp((nowUtc - card.OpenedAt).TotalMinutes / whole, 0, 1) * 100);
     }
 
-    public static string ClosesDay(ProposalCard card) => AmmanTime.ToLocal(card.ClosesAt).ToString("MMM d", CultureInfo.InvariantCulture);
+    public static string ClosesDay(ProposalCard card) => Day(card.ClosesAt);
+
+    public static string Day(DateTime utc) => AmmanTime.ToLocal(utc).ToString("d MMMM", CultureInfo.InvariantCulture);
 }

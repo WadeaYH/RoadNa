@@ -149,6 +149,8 @@ public class VolunteerProfileServiceTests : ServiceTest
         Assert.Equal(4m, (await Get<IFinanceService>().GetVolunteerHelpAsync(w.City.Id, 2098)).Hours);
         var board = await Get<IVolunteerBoardService>().GetManagerBoardAsync(w.City.Id);
         Assert.Equal(4m, board.HelpHours);
+        Assert.Equal(4m, board.HoursByMonth[AmmanTime.ToLocal(Clock.GetUtcNow().UtcDateTime).Month - 1]);   // the bar of this month
+        Assert.Equal(4m, board.HoursByMonth.Sum());
         Assert.Contains(board.OpenReports, r => r.Id == reportId);
         Assert.StartsWith("RN-", Assert.Single(board.Offers).LinkedTo);
         Assert.Single(Fresh().Notifications.Where(n => n.Body.StartsWith("Your help was received")));

@@ -125,7 +125,7 @@
       </ul>
       <div class="tile__empty" id="esc-empty" @(data.Escalations.Count > 0 ? "hidden" : null)>
         <p><strong>@(Model.CanDecide ? "Nothing is waiting for you" : "The city manager decides")</strong></p>
-        <p>@(Model.CanDecide ? "A supervisor can send you a job that needs a decision: move a crew, give more time or call in help." : "Send a job to the manager from Deadlines when it needs a decision.")</p>
+        <p>@Model.WhoDecidesNote</p>
       </div>
       <p class="decisions__status" id="esc-status" role="status" aria-live="polite"></p>
     </section>
@@ -265,7 +265,7 @@
     </section>
 
     <section class="tile dash__where" data-draws aria-labelledby="hot-title">
-      <header class="tile__head"><h2 id="hot-title">Busiest areas</h2>@if (Model.CanDecide) { <a class="link-more" href="/admin/heatmap">Heat map @Ui.Icon("i-chevron-right", 16)</a> } else { <span class="tile__sub">Last @data.Days days</span> }</header>
+      <header class="tile__head"><h2 id="hot-title">Busiest areas</h2>@if (Model.CanDecide || Model.IsSuperAdmin) { <a class="link-more" href="/admin/heatmap">Heat map @Ui.Icon("i-chevron-right", 16)</a> } else { <span class="tile__sub">Last @data.Days days</span> }</header>
       @if (data.Hotspots.Count == 0) { <div class="tile__empty"><p>No reports with an area in this period.</p></div> }
       <ul class="bars">
         @foreach (var h in data.Hotspots) { <li><span>@h.AreaName</span><strong>@h.Reports.ToString("N0")</strong><span class="progress"><span data-w="@DashboardView.Share(h.Reports, data.Hotspots.Select(x => x.Reports))"></span></span></li> }

@@ -3,59 +3,108 @@
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Cities | RoadNa JO Admin";
-    ViewData["Description"] = "Super admin: every municipality on the RoadNa platform, with its figures.";
+    ViewData["Description"] = "Super admin: every city on RoadNa, with its figures.";
     ViewData["BodyClass"] = "page-municipalities";
     ViewData["Active"] = "/admin/municipalities";
 }
 @section Styles {
-    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
-    <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/admin/municipalities.css">
 }
 @section Scripts {
-    <script src="/lib/leaflet/leaflet.js" defer></script>
-    <script src="/js/map.js" defer></script>
     <script src="/js/admin/municipalities.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
 
 <main class="app-content app-content--wide" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Cities</h1>
-            <p>Every municipality that runs on RoadNa. The other screens show all of them together; each city's own manager runs it.</p>
-          </div>
-        </header>
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Cities</h1>
+      <p>Every city on RoadNa. Each city's own manager runs it. Choose one to see how it is doing, or to work in it.</p>
+      <ul class="figs" aria-label="All cities together">
+        <li class="fig">Live cities <strong>@Model.Live.Count</strong></li>
+        <li class="fig">Getting ready <strong>@Model.GettingReady.Count</strong></li>
+        <li class="fig">Open reports <strong>@Model.Open.ToString("N0")</strong></li>
+        <li class="fig">Staff <strong>@Model.Staff.ToString("N0")</strong></li>
+      </ul>
+    </div>
+  </header>
 
-        <section class="plat-totals" aria-label="Platform totals">
-          <p class="plat-total"><span class="plat-total__num num">@Model.Live</span><span class="plat-total__label">Live municipalities</span></p>
-          <p class="plat-total"><span class="plat-total__num num">@Model.Setup</span><span class="plat-total__label">Setting up</span></p>
-          <p class="plat-total"><span class="plat-total__num num">@Model.Reports.ToString("N0")</span><span class="plat-total__label">Reports this month</span></p>
-          <p class="plat-total"><span class="plat-total__num num">@Model.Staff.ToString("N0")</span><span class="plat-total__label">Staff accounts</span></p>
-        </section>
+  <div class="cols" id="cities"><div class="cols__grid">
+    <section class="tile span-5 jordan" aria-labelledby="jordan-title">
+      <div class="tile__head"><h2 id="jordan-title">Jordan</h2></div>
+      <div class="jordan__map">
+        <svg viewBox="0 0 460 800" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs><path id="jordan-roads" vector-effect="non-scaling-stroke" d="M190 74L226 188L232 318L160 396L150 490L132 572L220 652L108 742M190 74L366 136L356 250L232 318M190 74L92 156L226 188M232 318L92 288"/></defs>
+          <use href="#jordan-roads" class="jordan__road"/>
+          <use href="#jordan-roads" class="jordan__lane"/>
+        </svg>
+        <ul role="list">
+          @foreach (var (city, left, top) in Model.OnTheRoad)
+          {
+            <li data-left="@left" data-top="@top"><button type="button" class="city-pin @(city.Live ? "" : "city-pin--setup")" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")">@city.ShortName@if (city.Live) {<strong aria-hidden="true">@city.Open</strong><span class="sr-only">, @city.Open open reports</span>} else {<span class="sr-only">, getting ready</span>}</button></li>
+          }
+        </ul>
+      </div>
+      <p class="jordan__note">The number is the open reports. The order along the road is right, the distances are not.</p>
+    </section>
 
-        <div class="plat-layout">
-          <section class="panel plat-map" aria-labelledby="map-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="map-title">Across Jordan</h2><p class="panel__sub">Pick a pin to find its card.</p></div></header>
-            <div class="rn-map plat-map__map" id="plat-map" role="region" aria-label="Map of the municipalities on RoadNa"></div>
-          </section>
-          <section class="plat-list" aria-labelledby="list-title">
-            <h2 class="sr-only" id="list-title">Registered municipalities</h2>
-            <ul class="mcards" id="mcards">
-              @foreach (var m in Model.Cities)
-              {
-                <li class="mcard@(m.Live ? "" : " is-setup")" id="m-@m.Id">
-                  <div class="mcard__top"><span class="muni__code">@m.Code</span><div class="mcard__name"><h3>@m.Name</h3>@if (m.NameAr != null) {<p lang="ar" dir="rtl">@m.NameAr</p>}</div>@if (m.Live) {<span class="chip chip--resolved">Live</span>} else {<span class="chip chip--progress">Setting up</span>}</div>
-                  <dl class="mcard__facts">
-                    <div><dt>Manager</dt><dd>@m.Manager</dd></div>
-                    <div><dt>Joined</dt><dd>@m.Joined.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
-                    <div><dt>Staff accounts</dt><dd>@m.StaffAccounts.ToString("N0")</dd></div>
-                    @if (m.Live) {<div><dt>Crews</dt><dd>@m.Crews</dd></div><div><dt>Reports this month</dt><dd>@m.ReportsThisMonth.ToString("N0")</dd></div>}
-                  </dl>
-                </li>
+    <div class="cols__stack span-7">
+      <div aria-live="polite">
+        @foreach (var city in Model.Cities)
+        {
+          <section class="here" id="m-@city.Id" data-card aria-labelledby="m-@(city.Id)-name" hidden="@(city.Id != Model.Chosen?.Id)">
+            <div class="here__top">
+              <div><p>@(city.Live ? "Live" : "Getting ready"), on RoadNa since @MunicipalitiesPage.Month(city.Joined)</p><h2 id="m-@(city.Id)-name">@city.ShortName</h2><p>In charge: @city.Manager</p></div>
+              @if (city.Live) {
+                <div class="here__open">@if (city.Id == Model.WorkingIn) {<p>You work here now</p>}<button class="btn here__btn" type="button" data-open="@city.Id">Open this city</button></div>
               }
-            </ul>
+            </div>
+            <dl class="here__figures">
+              @if (city.Live)
+              {
+                <div><dt>Open now</dt><dd>@city.Open.ToString("N0")</dd></div>
+                <div><dt>Crews</dt><dd>@city.Crews</dd></div>
+                <div><dt>On time</dt><dd>@if (city.OnTimePercent is int p) {<text>@p%</text>} else {<small>No finished jobs yet</small>}</dd></div>
+                <div><dt>New this month</dt><dd>@city.ReportsThisMonth.ToString("N0")</dd></div>
+              }
+              <div><dt>Staff</dt><dd>@city.StaffAccounts.ToString("N0")</dd></div>
+            </dl>
           </section>
-        </div>
-        <script type="application/json" id="pins-data">@Ui.Json(Model.Pins)</script>
-      </main>
+        }
+      </div>
+
+      <section class="tile" aria-labelledby="time-title" data-draws>
+        <div class="tile__head"><h2 id="time-title">On time, city by city</h2></div>
+        <p class="tile__line">Jobs approved before their deadline, last 30 days.</p>
+        <ul class="race" role="list">
+          @foreach (var city in Model.ByOnTime)
+          {
+            <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")">
+              <span class="race__name">@city.ShortName</span>
+              @if (city.OnTimePercent is int p)
+              {
+                <span class="progress@(p < 80 ? " progress--red" : "")" aria-hidden="true"><span data-w="@p"></span></span>
+                <strong>@p%</strong><span class="race__of">of @city.Approved @(city.Approved == 1 ? "job" : "jobs")</span>
+              }
+              else { <span class="race__none">No finished jobs yet</span> }
+              <span class="race__open">@city.Open open</span>
+            </button></li>
+          }
+        </ul>
+      </section>
+
+      @if (Model.GettingReady.Count > 0)
+      {
+        <section class="tile" aria-labelledby="ready-title">
+          <div class="tile__head"><h2 id="ready-title">Getting ready</h2></div>
+          <ul class="ready" role="list">
+            @foreach (var city in Model.GettingReady)
+            {
+              <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")"><strong>@city.ShortName</strong><span>@(city.StaffAccounts == 0 ? "No staff yet" : $"{city.StaffAccounts} staff")</span></button></li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  </div></div>
+</main>
