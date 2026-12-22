@@ -3,7 +3,7 @@
 // RoadNa AI: the staff members' floating assistant (never shown to residents; the server refuses them too).
 // The question goes to POST /ai/ask, which asks the Python AI service. The service answers from the city's own
 // documents, filtered by the signed-in person's city and role on the server. Nothing is answered in the browser.
-// Look: the RoadNa roundabout (a car circling it) is the button, the avatar and the "thinking" sign;
+// Look (css/ai-chat.css): the RoadNa R is the button. A car drives along it while an answer is looked up; it never moves by itself;
 // behaviour: what people expect from any chat assistant (starters, follow-ups, sources, copy, retry, new chat).
 (() => {
   const role = document.querySelector('meta[name="roadna-role"]')?.content;
@@ -21,46 +21,42 @@
   ];
   const FOLLOW = ["When is a job overdue?", "Who approves finished work?", "How are priorities decided?", "What is the volunteer policy?", "How does a report move through RoadNa?"];
 
-  // ---------- The roundabout: launcher, avatar and thinking sign ----------
-  const ROUNDABOUT = (cls) => `<svg class="ai-orb__svg ${cls}" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
-      <circle class="ai-orb__halo" cx="36" cy="36" r="34"/>
-      <circle cx="36" cy="36" r="31" fill="#3f454c"/>
-      <circle class="ai-orb__lane" cx="36" cy="36" r="25" fill="none" stroke="#f3eedb" stroke-width="2" stroke-dasharray="5 6"/>
-      <circle cx="36" cy="36" r="19" fill="#00626a"/>
-      <circle cx="36" cy="36" r="19" fill="none" stroke="#ffffff" stroke-width="2" opacity=".9"/>
-      <path class="ai-orb__spark" d="M36 26c.9 4.4 3 6.6 7.4 7.5-4.4.9-6.5 3-7.4 7.5-.9-4.5-3.1-6.6-7.5-7.5 4.4-.9 6.6-3.1 7.5-7.5z" fill="#ffffff"/>
-      <circle class="ai-orb__spark2" cx="44.5" cy="27.5" r="1.8" fill="#f2a33a"/>
-      <g class="ai-orb__car"><rect x="33" y="2.5" width="9" height="5.5" rx="2" fill="#f2a33a"/><rect x="38.4" y="3.4" width="2.2" height="3.7" rx=".6" fill="#7a4a07"/></g>
-    </svg>`;
+  // ---------- The RoadNa R: launcher, header and thinking sign ----------
+  const ROAD = "M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55";
+  const LOGO = `<svg viewBox="1 0 54 64" aria-hidden="true" focusable="false"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${ROAD}" stroke="currentColor" stroke-width="12"/><path class="rai-r__lane" d="${ROAD}"/></g>
+    <g class="rai-r__car"><rect x="-7.5" y="-4.7" width="15" height="9.4" rx="3.4" fill="#0b1718"/><rect x=".8" y="-3.2" width="3.2" height="6.4" rx="1.2" fill="#ffc95c"/><circle cx="6.3" cy="-2.7" r="1.1" fill="#fff"/><circle cx="6.3" cy="2.7" r="1.1" fill="#fff"/></g></svg>`;
 
   // A few small line icons, all on the same 24px grid
+  const icon = (d) => `<svg class="rai-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
   const ICON = {
-    x: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
-    down: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    fresh: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    send: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.4 20.4l17.4-7.5c.8-.3.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.2-1.4.9V9c0 .5.4.9.9 1l12.1 2-12.1 2c-.5.1-.9.5-.9 1v4.5c0 .7.7 1.2 1.4.9z" fill="currentColor"/></svg>',
-    copy: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-    check: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    retry: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    doc: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM13.5 3.5V8h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    x: icon('<path d="M7 7l10 10M17 7 7 17"/>'),
+    down: icon('<path d="M6 9.5l6 6 6-6"/>'),
+    fresh: icon('<path d="M12 5v14M5 12h14"/>'),
+    wide: icon('<path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/>'),
+    send: icon('<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>'),
+    copy: icon('<rect x="9" y="9" width="10.5" height="10.5" rx="2.5"/><path d="M15 9V6.500A2 2 0 0 0 13 4.500H6.500a2 2 0 0 0-2 2V13a2 2 0 0 0 2 2H9"/>'),
+    check: icon('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
+    retry: icon('<path d="M4.500 12a7.500 7.500 0 1 0 2.200-5.300M4.500 4v4.500H9"/>'),
+    doc: icon('<path d="M7 3.500h7l4 4V20.500H7zM13.500 3.500V8H18M9.500 12.500h5M9.500 16h5"/>'),
+    arrow: icon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   };
 
   const root = document.createElement("div");
   root.className = "ai-chat";
   root.innerHTML = `
-    <button class="ai-orb" type="button" aria-expanded="false" aria-controls="ai-panel"><span class="sr-only">Ask RoadNa AI</span>${ROUNDABOUT("")}<span class="ai-orb__x">${ICON.x}</span></button>
+    <div class="ai-dim" aria-hidden="true"></div>
+    <button class="ai-orb" type="button" aria-expanded="false" aria-controls="ai-panel"><span class="sr-only">Ask RoadNa AI</span><span class="rai-r">${LOGO}</span><span class="ai-orb__new" hidden>1<span class="sr-only"> new answer</span></span></button>
     <span class="ai-hint" aria-hidden="true">Ask RoadNa AI</span>
     <section class="ai-panel" id="ai-panel" role="dialog" aria-labelledby="ai-panel-title" hidden>
       <header class="rai-head">
-        <span class="rai-head__mark" aria-hidden="true">${ROUNDABOUT("ai-orb__svg--mini")}</span>
+        <span class="rai-r" aria-hidden="true">${LOGO}</span>
         <div class="rai-head__text">
           <h2 id="ai-panel-title">RoadNa AI</h2>
-          <p><span class="rai-live" aria-hidden="true"></span>Online · your city's rules</p>
+          <p class="rai-state"></p>
         </div>
         <button class="rai-icon-btn" type="button" data-act="fresh" aria-label="Start a new chat" title="New chat">${ICON.fresh}</button>
-        <button class="rai-icon-btn" type="button" data-act="close" aria-label="Minimise the chat" title="Minimise">${ICON.down}</button>
-        <span class="rai-road" aria-hidden="true"><i></i></span>
+        <button class="rai-icon-btn" type="button" data-act="wide" aria-pressed="false" aria-label="Wide chat" title="Make the chat wider">${ICON.wide}</button>
+        <button class="rai-icon-btn" type="button" data-act="close" aria-label="Close the chat" title="Close">${ICON.x}</button>
       </header>
       <div class="rai-stage">
         <div class="rai-log" id="ai-log" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -70,7 +66,7 @@
       <form class="rai-form" id="ai-form">
         <label class="sr-only" for="ai-q">Ask about rules, priorities or policies</label>
         <div class="rai-box">
-          <textarea id="ai-q" rows="1" maxlength="${MAX}" placeholder="Ask about rules, priorities or policies" autocomplete="off"></textarea>
+          <textarea id="ai-q" rows="1" dir="auto" maxlength="${MAX}" placeholder="Ask about rules, priorities or policies" autocomplete="off"></textarea>
           <button type="submit" class="rai-send" aria-label="Send" disabled>${ICON.send}</button>
         </div>
         <p class="rai-note"><span>AI can make mistakes. Check important details with your supervisor.</span><span class="rai-count" aria-live="polite"></span></p>
@@ -81,6 +77,7 @@
 
   const orb = root.querySelector(".ai-orb"), panel = root.querySelector(".ai-panel"), log = root.querySelector("#ai-log");
   const chipsBox = root.querySelector("#ai-chips"), form = root.querySelector("#ai-form"), input = root.querySelector("#ai-q");
+  const newBadge = root.querySelector(".ai-orb__new"), state = root.querySelector(".rai-state");
   const sendBtn = root.querySelector(".rai-send"), jump = root.querySelector(".rai-jump"), count = root.querySelector(".rai-count");
 
   // ---------- Scrolling: follow new text unless the person scrolled up to read ----------
@@ -101,7 +98,7 @@
   const welcome = () => {
     log.innerHTML = `
       <div class="rai-welcome">
-        <span class="rai-welcome__mark" aria-hidden="true">${ROUNDABOUT("ai-orb__svg--hero")}</span>
+        <span class="rai-r" aria-hidden="true">${LOGO}</span>
         <h3>How can I help today?</h3>
         <p>I answer from your city's own rules: response times, priorities, how a report moves, budgets and the volunteer policy.</p>
         <div class="rai-starters">${STARTERS.map(([q, about]) => `<button type="button" class="rai-starter" data-q="${esc(q)}"><span class="rai-starter__text"><b>${esc(q)}</b><small>${esc(about)}</small></span>${ICON.arrow}</button>`).join("")}</div>
@@ -115,7 +112,7 @@
   const addMe = (text) => {
     const row = document.createElement("div");
     row.className = "rai-row rai-row--me";
-    row.innerHTML = `<div class="rai-bubble">${esc(text)}</div>`;
+    row.innerHTML = `<div class="rai-bubble" dir="auto">${esc(text)}</div>`;
     log.append(row);
     toBottom(true);
     return row;
@@ -123,8 +120,7 @@
   const addAi = () => {
     const row = document.createElement("div");
     row.className = "rai-row rai-row--ai is-thinking";
-    row.innerHTML = `<span class="rai-av" aria-hidden="true">${ROUNDABOUT("ai-orb__svg--av")}</span>
-      <div class="rai-body"><div class="rai-bubble"><span class="rai-think" role="status"><span class="rai-think__road" aria-hidden="true"><i></i></span><span>Looking it up in your documents</span></span></div></div>`;
+    row.innerHTML = `<div class="rai-body"><span class="rai-r rai-av" aria-hidden="true">${LOGO}</span><div class="rai-bubble" dir="auto"><span role="status">Looking it up in your documents</span></div></div>`;
     log.append(row);
     toBottom(true);
     return row;
@@ -190,6 +186,16 @@
   };
 
   let busy = false;
+  // One line under the name says what is going on; the launcher shows it too while the chat is closed
+  const showState = () => {
+    const offline = !navigator.onLine;
+    root.classList.toggle("is-offline", offline);
+    root.classList.toggle("is-busy", busy);
+    state.textContent = offline ? "No connection" : busy ? "Looking it up" : "City rules and policies";
+  };
+  window.addEventListener("online", showState);
+  window.addEventListener("offline", showState);
+  showState();
   const update = () => {
     const n = input.value.length;
     sendBtn.disabled = busy || !input.value.trim();
@@ -201,6 +207,7 @@
     q = q.trim();
     if (!q || busy) return;
     busy = true;
+    showState();
     update();
     log.querySelector(".rai-welcome")?.remove();
     setChips([]);
@@ -228,8 +235,10 @@
     }
     toBottom();
     busy = false;
+    showState();
     update();
-    input.focus({ preventScroll: true });
+    if (panel.hidden || root.classList.contains("is-closing")) newBadge.hidden = false;   // answered after the chat was closed
+    else input.focus({ preventScroll: true });
   };
 
   // ---------- Open and close ----------
@@ -239,7 +248,7 @@
       panel.hidden = false;
       root.classList.add("is-open");
       orb.setAttribute("aria-expanded", "true");
-      root.querySelector(".ai-hint").classList.remove("is-shown");
+      newBadge.hidden = true;
     }
     if (!opened) { opened = true; welcome(); }
     if (question) window.setTimeout(() => ask(question), reduce ? 0 : 300);
@@ -250,12 +259,13 @@
     root.classList.remove("is-open");
     root.classList.add("is-closing");
     orb.setAttribute("aria-expanded", "false");
-    window.setTimeout(() => { panel.hidden = true; root.classList.remove("is-closing"); }, reduce ? 0 : 300);
+    window.setTimeout(() => { panel.hidden = true; root.classList.remove("is-closing"); }, reduce ? 0 : 200);
     orb.focus({ preventScroll: true });
   };
 
   orb.addEventListener("click", () => (panel.hidden ? open() : close()));
   root.querySelector('[data-act="close"]').addEventListener("click", close);
+  root.querySelector('[data-act="wide"]').addEventListener("click", (e) => { e.currentTarget.setAttribute("aria-pressed", String(root.classList.toggle("is-wide"))); });
   root.querySelector('[data-act="fresh"]').addEventListener("click", () => { if (busy) return; welcome(); input.value = ""; grow(); update(); input.focus({ preventScroll: true }); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) close(); });
   log.addEventListener("click", (e) => { const b = e.target.closest(".rai-starter"); if (b) ask(b.dataset.q); });
@@ -265,11 +275,5 @@
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener("submit", (e) => { e.preventDefault(); const q = input.value; input.value = ""; grow(); update(); ask(q); });
 
-  // Once per page, the label slides out to say what the roundabout is
-  if (!reduce) {
-    const hint = root.querySelector(".ai-hint");
-    window.setTimeout(() => { if (panel.hidden) hint.classList.add("is-shown"); }, 1400);
-    window.setTimeout(() => hint.classList.remove("is-shown"), 5200);
-  }
   window.RoadNaAI = { open, ask: (q) => open(q) };
 })();

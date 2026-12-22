@@ -500,8 +500,6 @@ p, li, dd { text-wrap: pretty; }
 :root:is([data-theme="dark"], [data-theme="glass"]) :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-bar a, .leaflet-container .leaflet-control-attribution) { background: var(--popover); color: var(--text); border-color: var(--line); }
 :root:is([data-theme="dark"], [data-theme="glass"]) .leaflet-container .leaflet-control-attribution a { color: var(--accent-ink); }
 
-/* The floating menu button of the staff pages sits over the start of the view-only bar. */
-@media (max-width: 1024px) { .view-only { padding-inline-start: 84px; } }
 
 /* ---------- Look choice (staff profile; js/theme.js reads the radio buttons) ---------- */
 .look { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }

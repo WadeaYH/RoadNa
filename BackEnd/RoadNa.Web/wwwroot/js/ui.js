@@ -36,7 +36,7 @@ window.RoadNaTenants?.flush();
   });
   // Top-bar search opens the matching list with the query filled in:
   // staff search the incident queue, residents search their own reports.
-  document.querySelectorAll(".topbar__search input").forEach((input) => {
+  document.querySelectorAll(".topbar__search input, .menu-search input").forEach((input) => {
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
@@ -83,65 +83,6 @@ window.RoadNaTenants?.flush();
     syncShadow();
     window.addEventListener("scroll", syncShadow, { passive: true });
   });
-
-  // App shell: the sidebar becomes an off-canvas drawer on small screens.
-  const shell = document.querySelector(".app-shell");
-  const drawerToggles = document.querySelectorAll("[data-sidebar-toggle]");
-  if (shell && drawerToggles.length) {
-    const sidebar = document.querySelector("#app-sidebar");
-    const main = document.querySelector(".app-main");
-    const topbar = document.querySelector(".app-topbar, .admin-header");
-    const closeButton = document.createElement("button");
-    closeButton.type = "button";
-    closeButton.className = "icon-btn sidebar__close";
-    closeButton.setAttribute("aria-label", "Close navigation menu");
-    closeButton.setAttribute("data-sidebar-close", "");
-    closeButton.innerHTML = '<span aria-hidden="true">×</span>';
-    (sidebar.querySelector(".sidebar__top") || sidebar).append(closeButton);
-    const isMobile = window.matchMedia("(max-width: 1024px)");
-    let oldOverflow = "";
-    const setDrawer = (open) => {
-      shell.classList.toggle("is-drawer-open", open);
-      drawerToggles.forEach((button) => button.setAttribute("aria-expanded", String(open)));
-      sidebar.inert = isMobile.matches && !open;
-      if (open) { sidebar.setAttribute("role", "dialog"); sidebar.setAttribute("aria-modal", "true"); }
-      else { sidebar.removeAttribute("role"); sidebar.removeAttribute("aria-modal"); }
-      if (open) {
-        main.inert = true;
-        if (topbar) topbar.inert = true;
-        oldOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        closeButton.focus();
-      } else {
-        document.body.style.overflow = oldOverflow;
-        main.inert = false;
-        if (topbar) topbar.inert = false;
-      }
-    };
-    sidebar.inert = isMobile.matches;
-    isMobile.addEventListener("change", () => {
-      const focusedSidebar = sidebar.contains(document.activeElement);
-      const focusedClose = document.activeElement === closeButton;
-      setDrawer(false);
-      if (isMobile.matches && focusedSidebar) drawerToggles[0].focus();
-      else if (!isMobile.matches && focusedClose) sidebar.querySelector("a[href]")?.focus();
-    });
-    drawerToggles.forEach((button) => button.addEventListener("click", () => setDrawer(!shell.classList.contains("is-drawer-open"))));
-    document.querySelectorAll("[data-sidebar-close]").forEach((el) => el.addEventListener("click", () => { setDrawer(false); drawerToggles[0].focus(); }));
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !preview.open && shell.classList.contains("is-drawer-open")) {
-        setDrawer(false);
-        drawerToggles[0].focus();
-      }
-      if (event.key === "Tab" && !preview.open && shell.classList.contains("is-drawer-open")) {
-        const controls = [...sidebar.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')];
-        const first = controls[0];
-        const last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
-    });
-  }
 
   // Arrow keys move between sample filters; one active filter is in the Tab order.
   document.querySelectorAll(".tabs").forEach((group) => {
@@ -255,7 +196,7 @@ window.RoadNaTenants?.flush();
   // Which header is on this page decides what the sign says
   let kind = null, trigger = null;
   const resident = document.querySelector("header .user-chip");
-  const consoleChip = document.querySelector(".sidebar .role-chip, .admin-header .role-chip");
+  const consoleChip = document.querySelector(".staff-menu .role-chip");
   const teamOut = document.querySelector('.team-bar a.icon-btn[href*="login"]');
   if (resident) {
     kind = "resident";
@@ -390,36 +331,6 @@ window.RoadNaTenants?.flush();
   menu.addEventListener("click", (e) => { if (e.target.closest(".acct-menu__item--exit")) access()?.clear(); });
   document.addEventListener("pointerdown", (e) => { if (!wrap.contains(e.target)) close(); });
   wrap.addEventListener("focusout", (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
-})();
-
-// Sign sidebar: a short amber lane marker glides to the link under the pointer or the keyboard
-// focus, and settles back beside the current screen. Transform only; still under reduced motion.
-(() => {
-  const face = document.querySelector(".sidebar--sign .sidebar__face");
-  if (!face) return;
-  const marker = document.createElement("span");
-  marker.className = "sign-marker";
-  marker.setAttribute("aria-hidden", "true");
-  face.prepend(marker);
-  const here = () => face.querySelector('.nav-item[aria-current="page"]');
-  const place = (item) => {
-    if (!item || !item.offsetParent) { marker.classList.remove("is-on"); return; }
-    const f = face.getBoundingClientRect(), r = item.getBoundingClientRect();
-    marker.style.height = `${Math.max(12, r.height - 16)}px`;
-    marker.style.transform = `translateY(${r.top - f.top + face.scrollTop + 8}px)`;
-    marker.classList.add("is-on");
-  };
-  const settle = () => place(here());
-  face.addEventListener("pointerover", (e) => { const item = e.target.closest(".nav-item"); if (item) place(item); });
-  face.querySelectorAll("nav").forEach((nav) => nav.addEventListener("pointerleave", settle));
-  face.addEventListener("focusin", (e) => { const item = e.target.closest(".nav-item"); if (item) place(item); });
-  face.addEventListener("focusout", (e) => { if (!e.relatedTarget?.closest?.(".sidebar--sign .nav-item")) settle(); });
-  // access.js reorders the links for the role on DOMContentLoaded; place the marker after that, without a fly-in
-  // (no requestAnimationFrame here: it never fires in a background tab, which left the marker unplaced)
-  document.addEventListener("DOMContentLoaded", () => { settle(); window.setTimeout(() => marker.classList.add("is-ready"), 80); });
-  window.addEventListener("load", settle);
-  window.addEventListener("resize", settle);
-  document.querySelectorAll("[data-sidebar-toggle]").forEach((b) => b.addEventListener("click", settle));
 })();
 
 

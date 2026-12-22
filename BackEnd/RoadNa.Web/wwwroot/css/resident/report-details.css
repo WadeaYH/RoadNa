@@ -31,9 +31,7 @@
 .ai-box strong { font-weight: 600; color: var(--text); }
 
 /* Progress */
-@keyframes fill-bar { from { transform: scaleX(0); } } }
-.timeline__item.is-current .timeline__dot { animation: dot-pulse 2s ease-in-out infinite; }
-@keyframes dot-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(217 119 6 / 35%); } 50% { box-shadow: 0 0 0 7px rgb(217 119 6 / 0%); } }
+@keyframes fill-bar { from { transform: scaleX(0); } }
 
 /* Rating */
 .rate { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }

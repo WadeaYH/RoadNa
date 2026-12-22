@@ -4,7 +4,7 @@
 @model CheckWorkPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
-    ViewData["Title"] = "Check completed work | RoadNa JO Admin";
+    ViewData["Title"] = "Check work | RoadNa JO Admin";
     ViewData["Description"] = "Supervisor check of completed repairs: compare before and after photos, approve and close, or send back with a reassessment.";
     ViewData["BodyClass"] = "page-check-work";
     ViewData["Active"] = "/admin/check-work";
@@ -38,8 +38,7 @@
         @Html.AntiForgeryToken()
         <header class="page-head">
           <div class="page-head__text">
-            <p class="eyebrow">Supervisor check</p>
-            <h1>Check completed work</h1>
+            <h1>Check work</h1>
             <p>Every finished repair is checked before its report closes. Approve it, or send it back to the team with a reason.</p>
             @if (!Model.CanAct)
             {

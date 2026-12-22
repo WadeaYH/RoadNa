@@ -3,7 +3,7 @@
 @model SlaPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
-    ViewData["Title"] = "SLA and work orders | RoadNa JO Admin";
+    ViewData["Title"] = "Deadlines | RoadNa JO Admin";
     ViewData["Description"] = "Track service deadlines, work orders and escalations against SLA targets.";
     ViewData["BodyClass"] = "page-sla";
     ViewData["Active"] = "/admin/sla-orders";
@@ -22,8 +22,7 @@
         @Html.AntiForgeryToken()
         <header class="page-head">
           <div class="page-head__text">
-            <p class="eyebrow">Service levels</p>
-            <h1>SLA &amp; work orders</h1>
+            <h1>Deadlines</h1>
             <p>Every work order carries a deadline set by its priority. Watch what is at risk and escalate before a target is missed.</p>
           </div>
         </header>

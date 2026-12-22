@@ -48,14 +48,14 @@
     "admin/city": { manager: FULL, reviewer: FULL, admin: FULL },
     "admin/live-map": { manager: FULL, reviewer: FULL, admin: FULL },
   };
-  // The sidebar lists only each role's own screens, in this order. View-only screens open from links
+  // The staff menu lists only each role's own screens (staff-menu.js hides the rest). View-only screens open from links
   // inside the work (a map card, a dashboard row) and show the View only bar.
   const NAV = {
-    reviewer: ["admin/review-assign", "admin/ops-map"],
-    supervisor: ["admin/check-work", "admin/ops-map", "team/tasks", "admin/sla-orders", "admin/archive"],
-    manager: ["admin/dashboard", "admin/ops-map", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/volunteers", "admin/finance", "admin/archive"],
+    reviewer: ["admin/review-assign", "admin/ops-map", "public/public-map"],
+    supervisor: ["admin/check-work", "admin/ops-map", "team/tasks", "admin/sla-orders", "admin/archive", "public/public-map"],
+    manager: ["admin/dashboard", "admin/ops-map", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/volunteers", "admin/finance", "admin/archive", "public/public-map"],
     // The super admin runs the platform: every admin screen, acting as the municipality chosen in the sidebar ("Working in")
-    admin: ["admin/dashboard", "admin/ops-map", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "team/tasks", "admin/accounts", "admin/ai-documents"],
+    admin: ["admin/dashboard", "admin/ops-map", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "team/tasks", "admin/municipalities", "admin/accounts", "admin/ai-documents", "public/public-map"],
   };
   const PREFIX = "roadna-role:";
   const CITY_ROLES = ["manager", "reviewer", "admin"];
@@ -73,7 +73,7 @@
   const level = (screen, role) => (!role || !ACCESS[screen] ? FULL : role === "admin" ? (screen.startsWith("admin/") ? FULL : VIEW) : ACCESS[screen][role] || null);
   const rolesFor = (screen) => Object.keys(ACCESS[screen] || {}).map((r) => ROLES[r].label);
 
-  window.RoadNaAccess = { ROLES, ACCESS, NAV, get role() { return getRole(); }, set: setRole, clear: () => setRole(null), level, home: (role) => ROLES[role]?.home || "/public/landing" };
+  window.RoadNaAccess = { ROLES, ACCESS, NAV, folderOf, get role() { return getRole(); }, set: setRole, clear: () => setRole(null), level, home: (role) => ROLES[role]?.home || "/public/landing" };
 
   // View-only: forms in the page and buttons marked data-action stay visible but cannot be used.
   // Filters, search, exports, maps and links elsewhere keep working. A capture-phase guard also
@@ -109,44 +109,16 @@
     const info = { ...ROLES[role] };
     const mine = level(screen, role);
 
-    // City mode and the live map (manager for now): a Classic | City | Map switch at the top of the sidebar.
-    // Choosing City is remembered in this tab, so the brand and home lead back to the city.
-    const cityView = /(?:^|;)roadna-view:city(?:;|$)/.test(window.name || "");
-    if (CITY_ROLES.includes(role)) {
-      if (cityView) info.home = "/admin/city";
-      const top = document.querySelector(".sidebar .sidebar__top");
-      if (top) {
-        const nav = document.createElement("nav");
-        nav.className = "view-switch view-switch--sidebar";
-        nav.setAttribute("aria-label", "View");
-        const classic = document.createElement("a");
-        classic.className = "view-switch__opt"; classic.href = location.pathname.split("/").pop() + location.search; classic.textContent = "Classic"; classic.setAttribute("aria-current", "page");
-        const city = document.createElement("a");
-        city.className = "view-switch__opt"; city.href = "/admin/city"; city.textContent = "City";
-        const live = document.createElement("a");
-        live.className = "view-switch__opt"; live.href = "/admin/live-map"; live.textContent = "Map";
-        nav.append(classic, city, live);
-        top.after(nav);
-      }
-    }
+    // Choosing City is remembered in this tab, so home leads back to the city.
+    if (CITY_ROLES.includes(role) && /(?:^|;)roadna-view:city(?:;|$)/.test(window.name || "")) info.home = "/admin/city";
 
-    // Navigation shows only what this role can open; the staff sidebar only the role's own work.
+    // Navigation shows only what this role can open. The staff menu is filtered by staff-menu.js, before the first paint.
     document.querySelectorAll(".sidebar .nav-item[href], .res-nav a[href], .res-tabs a[href]").forEach((a) => {
       const target = folderOf(a.getAttribute("href"));
       if (ACCESS[target] && !level(target, role)) (a.closest("li") || a).hidden = true;
     });
-    const own = NAV[role];
-    const list = document.querySelector(".sidebar .sidebar__nav");
-    if (own && list) {
-      list.querySelectorAll(":scope > li").forEach((li) => {
-        const target = folderOf(li.querySelector("a")?.getAttribute("href") || "");
-        li.hidden = !own.includes(target);
-      });
-      own.forEach((target) => { const li = [...list.querySelectorAll("a[href]")].find((a) => folderOf(a.getAttribute("href")) === target)?.closest("li"); if (li) list.append(li); });
-    }
-    // The bell leads to this role's home, not to a screen of another role. The sidebar logo opens the site's home page.
-    // Signed in, the server already points the bell at this role's waiting work (with its live count).
-    document.querySelectorAll(serverRole ? ".admin-header__brand" : ".sidebar__bell, .admin-header__brand, .admin-header a.icon-btn[href]").forEach((a) => { a.href = info.home; });
+    // Crew screens opened by staff: the server decided who may look, and drew the View only bar itself.
+    if (document.querySelector(".crew-staff")) return;
 
     // The console header names the person signed in for this role.
     const chipEl = document.querySelector(".role-chip");
@@ -165,9 +137,7 @@
       chip.className = "role-pill";
       chip.href = "/account/login";
       chip.textContent = `Preview role: ${info.label} · change`;
-      // Inside the sidebar, above the account card (a fixed pill used to cover that card); pages with no sidebar keep it floating.
-      const account = document.querySelector(".sidebar .sidebar__account");
-      if (account) { chip.classList.add("role-pill--inline"); account.before(chip); } else document.body.append(chip);
+      document.body.append(chip);
     }
 
     if (mine === VIEW) {

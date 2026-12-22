@@ -1,20 +1,21 @@
 @*
-    Full-screen staff screens (City mode, Live map): no sidebar, the page fills the window.
+    Full-screen staff screens (City mode, Live map): the strip of icons beside a page that fills the window.
     ViewData["Tenants"] = false leaves out /js/tenants.js (the live map has its own city logic).
 *@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewData["Staff"] = true;
+    ViewData["FullScreen"] = true;
     var tenants = ViewData["Tenants"] as bool? ?? true;
 }
 @section Styles {
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/staff.css">
   @await RenderSectionAsync("Styles", required: false)
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
-  <script src="/js/access.js"></script>
   @if (tenants)
   {
     <script src="/js/tenants.js"></script>
@@ -23,4 +24,5 @@
 @section AfterShell {
   @await RenderSectionAsync("AfterShell", required: false)
 }
+@await Html.PartialAsync("Sidebars/_AdminSidebar")
 @RenderBody()

@@ -1,66 +1,111 @@
-@* Sidebar of every staff screen. Which item is highlighted comes from ViewData["Active"] (set by each view).
-   Role filtering of the list is still done in the browser by /js/access.js until sign-in exists. *@
+@* The menu of every staff screen: groups that open and close, or a narrow strip of icons (css/staff.css).
+   /js/staff-menu.js keeps only the pages of the signed-in role (the list is NAV in /js/access.js) and runs the strip and the drawer.
+   ViewData["Active"] marks the current page. ViewData["FullScreen"] = true: a page that fills the window (City, 3D map), with its own top bar. *@
 @inject RoadNa.Web.Services.Figures.IStaffBadgeService BadgeService
+@using RoadNa.Web.Infrastructure
 @{
-    string? Cur(string href) => (ViewData["Active"] as string) == href ? "page" : null;
-    // Live counts for this city (never typed into the page): a badge shows only when there is something to do.
+    var active = ViewData["Active"] as string;
+    string? Cur(string href) => active == href ? "page" : null;
+    var fullScreen = ViewData["FullScreen"] as bool? ?? false;
+    var strip = fullScreen || active is "/admin/ops-map" or "/admin/heatmap";   // maps get the room
+    // Live counts for this city (never typed into the page): a count shows only when there is something to do.
     var badges = await BadgeService.GetAsync();
-    Microsoft.AspNetCore.Html.IHtmlContent Badge(int n, string what) => n > 0
-        ? new Microsoft.AspNetCore.Html.HtmlString($"<span class=\"nav-item__badge\"><bdi>{n}</bdi><span class=\"sr-only\"> {System.Net.WebUtility.HtmlEncode(what)}</span></span>")
-        : Microsoft.AspNetCore.Html.HtmlString.Empty;
     var bellText = badges.UnreadNotes == 0 ? "Notifications" : $"{badges.UnreadNotes} unread notification{(badges.UnreadNotes == 1 ? "" : "s")}";
     var fullName = User.FindFirst(RoadNa.Web.Services.Auth.AppClaims.FullName)?.Value ?? "Signed in";
-    var initials = RoadNa.Web.Infrastructure.CrewText.Initials(fullName);   // same rule as the profile and crew screens (titles such as "Eng." skipped)
-    var roleName = (User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "") switch
+    var initials = CrewText.Initials(fullName);   // same rule as the profile and crew screens (titles such as "Eng." skipped)
+    var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+    var isAdmin = role == Statuses.AppUserRole.Admin;
+    var roleName = role switch
     {
         "reviewer" => "Report reviewer", "supervisor" => "Supervisor", "manager" => "City manager", "admin" => "Super admin", var other => other,
     };
-}
-  <button class="sign-tab" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="app-sidebar" aria-label="Open navigation menu">@await Html.PartialAsync("_LogoMark")<svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><span class="sign-tab__dot" aria-hidden="true"></span></button>
-    <aside class="sidebar sidebar--sign" id="app-sidebar" aria-label="Administration navigation">
-    <div class="sidebar__face">
-    <div class="sidebar__top">
-      <a class="sidebar__brand brand" href="/" aria-label="RoadNa JO home page">
-      <span class="brand__name" dir="ltr">@await Html.PartialAsync("_Logo")</span>
-      <span class="console-badge">Operations console</span>
-    </a>
-      @await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")
-      <a class="icon-btn sidebar__bell" href="/admin/notifications" aria-label="@bellText" title="@bellText"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
-    </div>
-    @if (User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Admin))
+    var hasMaps = role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Reviewer or Statuses.AppUserRole.Admin;
+
+    var groups = new List<(string Id, string Name, string Icon, List<(string Href, string Text, string Icon, int Count, string What)> Pages)>
     {
-        @await Html.PartialAsync("Sidebars/_CitySwitcher")
-    }
-    <label class="topbar__search sidebar__search">
-      <span class="sr-only">Search incidents, work orders and units</span>
-      <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg>
-      <input type="search" placeholder="Search reports and orders" autocomplete="off">
-    </label>
-    <span class="sign-lane" aria-hidden="true"></span>
-    <p class="sidebar__label">Operations</p>
+        ("today", "Today", "grid", [("/admin/dashboard", "Dashboard", "grid", badges.Escalations, "escalations waiting")]),
+        ("reports", "Reports", "inbox",
+        [
+            ("/admin/review-assign", "Review and assign", "inbox", badges.ToReview, "reports to review"),
+            ("/admin/check-work", "Check work", "inbox", badges.ToCheck, "jobs to check"),
+            ("/admin/sla-orders", "Deadlines", "inbox", badges.Late, "late jobs"),
+            ("/admin/archive", "Archive", "inbox", 0, ""),
+        ]),
+        ("crews", "Crews", "crew", [("/team/tasks", "Team tasks", "crew", 0, "")]),
+        ("map", "Map", "map", [("/admin/ops-map", "Operations map", "map", 0, ""), ("/admin/heatmap", "Heat map", "map", 0, "")]),
+        ("votes", "Votes and volunteers", "vote", [("/admin/community", "Community votes", "vote", 0, ""), ("/admin/volunteers", "Volunteer work", "vote", 0, "")]),
+        ("money", "Budget and costs", "coin", [("/admin/finance", "Budget and costs", "coin", 0, "")]),
+        ("platform", "Platform", "cog", isAdmin
+            ? [("/admin/municipalities", "Cities", "cog", 0, ""), ("/admin/accounts", "Accounts and teams", "cog", 0, ""), ("/admin/ai-documents", "AI documents", "cog", 0, ""), ("/public/public-map", "Public map", "pin", 0, "")]
+            : [("/public/public-map", "Public map", "pin", 0, "")]),
+    };
+}
+<svg width="0" height="0" class="menu-icons" aria-hidden="true" focusable="false">
+  <symbol id="m-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></symbol>
+  <symbol id="m-inbox" viewBox="0 0 24 24"><path d="M4 13 6.500 5h11L20 13v6H4zM4 13h4.500l1 2.500h5l1-2.500H20"/></symbol>
+  <symbol id="m-crew" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.5-3.500 2.800-5 6-5s5.500 1.500 6 5M16 5.600a3 3 0 0 1 0 5.800M18 14.400c1.900.7 2.800 2.200 3 4.600"/></symbol>
+  <symbol id="m-map" viewBox="0 0 24 24"><path d="M9 4 3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></symbol>
+  <symbol id="m-vote" viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-5"/></symbol>
+  <symbol id="m-coin" viewBox="0 0 24 24"><rect x="3.500" y="6" width="17" height="12.500" rx="2.500"/><path d="M3.500 10h17M7 15h3"/></symbol>
+  <symbol id="m-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900 18 18M18 6l-2.100 2.100M8.100 15.900 6 18"/></symbol>
+  <symbol id="m-pin" viewBox="0 0 24 24"><path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/></symbol>
+  <symbol id="m-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/></symbol>
+  <symbol id="m-bell" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/></symbol>
+  <symbol id="m-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="m-lines" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></symbol>
+</svg>
+@if (!fullScreen)
+{
+    <div class="staff-bar">
+      <button class="menu-round" type="button" data-menu-open aria-expanded="false" aria-controls="app-sidebar" aria-label="Open the menu"><svg class="menu-icon"><use href="#m-lines"/></svg></button>
+      <a class="staff-bar__brand" href="/" aria-label="RoadNa JO home page">@await Html.PartialAsync("_Logo")</a>
+      <a class="menu-round menu-bell" href="/admin/notifications" aria-label="@bellText"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
+    </div>
+}
+<aside class="staff-menu" id="app-sidebar" aria-label="Staff menu" data-strip="@(strip ? "true" : "false")">
+  <div class="staff-menu__top">
+    <a class="staff-menu__brand" href="/" aria-label="RoadNa JO home page"><span class="staff-menu__logo">@await Html.PartialAsync("_Logo")</span><span class="staff-menu__tile">@await Html.PartialAsync("_LogoMark")</span></a>
+    @await Html.PartialAsync("_ThemeButton", "")
+    <button class="menu-round" type="button" data-menu-size aria-controls="app-sidebar" aria-label="Make the menu small" title="Make the menu small"><svg class="menu-icon"><use href="#m-right"/></svg></button>
+  </div>
+  @if (isAdmin)
+  {
+      @await Html.PartialAsync("Sidebars/_CitySwitcher")
+  }
+  @if (hasMaps && !fullScreen)
+  {
+      <nav class="menu-view" aria-label="View">
+        <a href="@(Context.Request.Path + Context.Request.QueryString)" aria-current="page">Classic</a>
+        <a href="/admin/city">City</a>
+        <a href="/admin/live-map">Map</a>
+      </nav>
+  }
+  <label class="menu-search">
+    <span class="sr-only">Search reports and orders</span>
+    <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
+    <input type="search" placeholder="Search reports" autocomplete="off">
+  </label>
+  <div class="staff-menu__scroll">
     <nav aria-label="Main">
-      <ul class="sidebar__nav">
-        <li><a class="nav-item" href="/admin/dashboard" aria-current="@Cur("/admin/dashboard")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-dashboard"/></svg>Dashboard@(Badge(badges.Escalations, "escalations waiting"))</a></li>
-        <li><a class="nav-item" href="/admin/ops-map" aria-current="@Cur("/admin/ops-map")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Operations map</a></li>
-        <li><a class="nav-item" href="/admin/review-assign" aria-current="@Cur("/admin/review-assign")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-assignment-done"/></svg>Review &amp; assign@(Badge(badges.ToReview, "reports to review"))</a></li>
-        <li><a class="nav-item" href="/admin/check-work" aria-current="@Cur("/admin/check-work")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-check-circle"/></svg>Check work@(Badge(badges.ToCheck, "jobs to check"))</a></li>
-        <li><a class="nav-item" href="/admin/community" aria-current="@Cur("/admin/community")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg>Community votes</a></li>
-        <li><a class="nav-item" href="/admin/sla-orders" aria-current="@Cur("/admin/sla-orders")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hourglass"/></svg>SLA &amp; orders@(Badge(badges.Late, "late jobs"))</a></li>
-        <li><a class="nav-item" href="/admin/heatmap" aria-current="@Cur("/admin/heatmap")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-hot"/></svg>Heatmap</a></li>
-        <li><a class="nav-item" href="/admin/volunteers" aria-current="@Cur("/admin/volunteers")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 11h4v11H1zm15-7.75C16.65 2.49 17.66 2 18.7 2 20.55 2 22 3.45 22 5.3c0 2.27-2.91 4.9-6 7.7-3.09-2.81-6-5.44-6-7.7C10 3.45 11.45 2 13.3 2c1.04 0 2.05.49 2.7 1.25zM20 17h-7l-2.09-.73.33-.94L13 16h2.82c.65 0 1.18-.53 1.18-1.18 0-.49-.31-.93-.77-1.11L8.97 11H7v9.02L14 22l8-3c-.01-1.1-.89-2-2-2z"/></svg>Volunteer work</a></li>
-        <li><a class="nav-item" href="/admin/finance" aria-current="@Cur("/admin/finance")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>Finance</a></li>
-        <li><a class="nav-item" href="/admin/archive" aria-current="@Cur("/admin/archive")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>Archive</a></li>
-        <li><a class="nav-item" href="/team/tasks" aria-current="@Cur("/team/tasks")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>Team tasks</a></li>
-        <li><a class="nav-item" href="/admin/accounts" aria-current="@Cur("/admin/accounts")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>Accounts &amp; teams</a></li>
-        @if (User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Admin))
+      <ul class="menu-groups">
+        @foreach (var g in groups)
         {
-        <li><a class="nav-item" href="/admin/ai-documents" aria-current="@Cur("/admin/ai-documents")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>AI documents</a></li>
+            var here = g.Pages.Any(p => p.Href == active);
+            <li class="menu-group@(here ? " is-open is-here" : "")" data-group="@g.Id">
+              <button class="menu-group__head" type="button" aria-expanded="@(here ? "true" : "false")" aria-controls="menu-@g.Id">
+                <svg class="menu-icon" aria-hidden="true"><use href="#m-@g.Icon"/></svg><span class="menu-group__name">@g.Name</span><span class="menu-group__count" hidden></span><svg class="menu-icon menu-group__chev" aria-hidden="true"><use href="#m-right"/></svg>
+              </button>
+              <div class="menu-group__pages" id="menu-@g.Id">
+                <p class="menu-group__title" aria-hidden="true">@g.Name</p>
+                <ul>
+                  @foreach (var p in g.Pages)
+                  {
+                      <li><a class="menu-link" href="@p.Href" aria-current="@Cur(p.Href)"><svg class="menu-icon" aria-hidden="true"><use href="#m-@p.Icon"/></svg><span class="menu-link__text">@p.Text</span>@if (p.Count > 0) {<span class="menu-link__count"><bdi>@p.Count</bdi><span class="sr-only"> @p.What</span></span>}</a></li>
+                  }
+                </ul>
+              </div>
+            </li>
         }
-      </ul>
-      <p class="sidebar__label">Platform</p>
-      <ul class="sidebar__nav">
-        <li><a class="nav-item" href="/admin/municipalities" aria-current="@Cur("/admin/municipalities")"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 11V5l-3-3-3 3v2H3v14h18V11h-6zm-8 8H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm6 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm6 12h-2v-2h2v2zm0-4h-2v-2h2v2z"/></svg>Municipalities</a></li>
-        <li><a class="nav-item" href="/public/public-map" aria-current="@Cur("/public/public-map")"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Public map</a></li>
       </ul>
     </nav>
     @if (badges.Work is { } card)
@@ -71,7 +116,7 @@
           <ul class="work-card__counts">
             @foreach (var line in card.Lines)
             {
-                <li class="work-card__count@(line.Alert ? " work-card__count--alert" : "")"><b><bdi>@line.Count</bdi></b><span>@line.Text</span></li>
+                <li class="@(line.Alert ? "is-alert" : null)"><b><bdi>@line.Count</bdi></b><span>@line.Text</span></li>
             }
           </ul>
           <h3 class="work-card__sub">Your shift today</h3>
@@ -83,11 +128,17 @@
           </ul>
           @if (Cur(card.Href) is null)
           {
-              <a class="work-card__link" href="@card.Href">@card.LinkText<svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-arrow-forward"/></svg></a>
+              <a class="work-card__link" href="@card.Href">@card.LinkText<svg class="menu-icon" aria-hidden="true"><use href="#m-right"/></svg></a>
           }
         </section>
     }
-    <div class="sidebar__account"><p class="role-chip"><strong>@fullName</strong>@roleName</p><span class="avatar avatar--slate" aria-hidden="true">@initials</span></div>
-    </div>
-  </aside>
-  <button class="scrim" type="button" aria-label="Close navigation menu" data-sidebar-close></button>
+  </div>
+  <div class="staff-menu__foot">
+    <div class="staff-menu__account"><p class="role-chip"><strong>@fullName</strong>@roleName</p><span class="avatar" aria-hidden="true">@initials</span></div>
+    <a class="menu-round menu-bell" href="/admin/notifications" aria-label="@bellText" title="@bellText" aria-current="@Cur("/admin/notifications")"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
+  </div>
+</aside>
+<button class="menu-scrim" type="button" aria-label="Close the menu" data-menu-close tabindex="-1"></button>
+@* Right after the menu, so the role filter and the strip are in place before the first paint. *@
+<script src="/js/access.js"></script>
+<script src="/js/staff-menu.js"></script>
