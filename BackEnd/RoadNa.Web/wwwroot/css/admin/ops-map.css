@@ -8,9 +8,9 @@
 .ops { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .ops-map-panel { overflow: hidden; }
 .ops-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.ops-tools__hint { margin-inline-start: auto; font-size: 12px; line-height: 16px; color: var(--muted); }
+.ops-tools__hint { margin-inline-start: auto; font-size: 13px; line-height: 18px; color: var(--muted); }
 .ops-map { height: clamp(420px, 66vh, 680px); }
-.rn-marker.is-active .rn-dot { transform: scale(1.5); box-shadow: 0 0 0 4px light-dark(rgb(255 255 255 / 80%), rgb(25 35 35 / 80%)), 0 6px 14px rgb(8 40 42 / 30%); }
+.rn-marker.is-active .rn-dot { transform: scale(1.5); box-shadow: 0 0 0 4px color-mix(in srgb, var(--popover) 80%, transparent), 0 6px 14px rgb(8 40 42 / 30%); }
 .rn-dot { transition: transform .2s var(--ease-out), box-shadow .2s ease; }
 .rn-marker.ops-team .rn-pin { width: 30px; height: 30px; margin: 3px; border-width: 2px; }
 

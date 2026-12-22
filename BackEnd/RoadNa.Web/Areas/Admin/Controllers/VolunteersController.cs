@@ -12,7 +12,8 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Reviewer)]
 public class VolunteersController(
-    IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy, ICurrentUser user) : Controller
+    IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
+    IVolunteerProfileService volunteers, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -22,20 +23,27 @@ public class VolunteersController(
     public async Task<IActionResult> Board() => Json((await LoadPageAsync()).Data);
 
     [HttpPost]
-    public async Task<IActionResult> Post(string kind, string title, string place, string? details, int spots, DateTime? startsAt, DateTime? endsAt)
+    public async Task<IActionResult> Post(string kind, string title, string place, string? details, int spots, DateTime? startsAt, DateTime? endsAt, int? reportId)
     {
         if (startsAt is null) return Reply(Result.Fail("Choose when it starts."));
-        var request = new NewAd(kind ?? "", title ?? "", place ?? "", AmmanTime.ToUtc(startsAt.Value), spots, details, endsAt is DateTime end ? AmmanTime.ToUtc(end) : null);
+        var request = new NewAd(kind ?? "", title ?? "", place ?? "", AmmanTime.ToUtc(startsAt.Value), spots, details, endsAt is DateTime end ? AmmanTime.ToUtc(end) : null, reportId);
         return Reply(await ads.PostAsync(Me, request));
     }
 
     [HttpPost] public async Task<IActionResult> Close(int adId) => Reply(await ads.CloseAsync(adId, Me));
     [HttpPost] public async Task<IActionResult> Accept(int applicationId) => Reply(await ads.AcceptAsync(applicationId, Me));
     [HttpPost] public async Task<IActionResult> Decline(int applicationId) => Reply(await ads.DeclineAsync(applicationId, Me));
-    [HttpPost] public async Task<IActionResult> Hours(int applicationId, decimal hours) => Reply(await ads.RecordHoursAsync(applicationId, Me, hours));
+    [HttpPost] public async Task<IActionResult> Help(int applicationId, decimal? hours, string? items) => Reply(await ads.RecordHelpAsync(applicationId, Me, hours, items));
 
-    [HttpPost] public async Task<IActionResult> AcceptOffer(int offerId, int? adId) => Reply(await offers.AcceptAsync(offerId, Me, adId, null));
+    [HttpPost] public async Task<IActionResult> AcceptOffer(int offerId, int? adId, int? reportId) => Reply(await offers.AcceptAsync(offerId, Me, adId, reportId));
+    [HttpPost] public async Task<IActionResult> OfferReceived(int offerId, decimal? hours, string? items) => Reply(await offers.RecordReceivedAsync(offerId, Me, hours, items));
     [HttpPost] public async Task<IActionResult> DeclineOffer(int offerId, string reason) => Reply(await offers.DeclineAsync(offerId, Me, reason ?? ""));
+
+    [HttpPost] public async Task<IActionResult> Invite(int userId, int adId) => Reply(await volunteers.InviteAsync(Me, userId, adId));
+
+    /// <summary>The "Volunteers on this report" list as HTML, empty when nobody was accepted. Used by the review, check and archive screens.</summary>
+    [HttpGet]
+    public IActionResult ReportHelp(int reportId) => ViewComponent("ReportHelp", new { reportId });
 
     [HttpPost] public async Task<IActionResult> PublishPolicy(string body, string? changes) => Reply(await policy.PublishAsync(Me, body ?? "", changes));
 

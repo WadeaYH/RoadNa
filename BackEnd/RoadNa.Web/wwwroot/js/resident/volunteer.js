@@ -110,19 +110,53 @@ offerForm.addEventListener("submit", (e) => {
   else { pending = sendOffer; openSign(); }
 });
 
+// ---------- When and where I can help ----------
+const DAYS = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
+const TIMES = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
+const profileForm = $("profile-form");
+const pick = (name, value, label, on) => `<label class="vol-pick"><input type="checkbox" name="${name}" value="${value}"${on ? " checked" : ""}><span>${esc(label)}</span></label>`;
+function renderProfile() {
+  const p = data.profile;
+  profileForm.elements.work.checked = p?.work ?? true;
+  profileForm.elements.lend.checked = p?.lend ?? false;
+  $("profile-skills").value = p?.skills ?? "";
+  $("pick-days").innerHTML = Object.entries(DAYS).map(([id, name]) => pick("days", id, name, p?.days.includes(id))).join("");
+  $("pick-times").innerHTML = Object.entries(TIMES).map(([id, name]) => pick("times", id, name, p?.times.includes(id))).join("");
+  $("pick-cities").innerHTML = data.cities.map((c) => pick("cities", c.id, c.id === data.cityId ? `${c.name} (your city)` : c.name, p ? p.cities.includes(c.id) : c.id === data.cityId)).join("");
+}
+const picked = (name) => [...profileForm.querySelectorAll(`[name="${name}"]:checked`)].map((box) => box.value);
+const saveProfile = async () => {
+  const ok = await act("profile", {
+    canWork: profileForm.elements.work.checked, canLend: profileForm.elements.lend.checked, skills: $("profile-skills").value.trim(),
+    days: picked("days"), times: picked("times"), cities: picked("cities"),
+  }, "Saved. The municipalities you chose can now invite you.");
+  if (ok) renderProfile();
+};
+profileForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const missing = !profileForm.elements.work.checked && !profileForm.elements.lend.checked ? ["Choose how you can help.", profileForm.elements.work]
+    : !picked("days").length ? ["Choose at least one day.", $("pick-days").querySelector("input")]
+      : !picked("times").length ? ["Choose at least one time of day.", $("pick-times").querySelector("input")]
+        : !picked("cities").length ? ["Choose at least one municipality.", $("pick-cities").querySelector("input")] : null;
+  $("profile-error").hidden = !missing;
+  if (missing) { $("profile-error").textContent = missing[0]; missing[1].focus(); return; }
+  if (data.signedCurrent) saveProfile();
+  else { pending = saveProfile; openSign(); }
+});
+
 // ---------- My volunteering ----------
 const STATUS = { pending: ["chip--submitted", "Waiting for reply"], accepted: ["chip--resolved", "Accepted"], declined: ["chip--critical", "Declined"], new: ["chip--submitted", "Sent, waiting for review"], withdrawn: ["chip--critical", "Withdrawn"] };
 function renderMine() {
   const apps = data.applications.filter((a) => a.status !== "withdrawn").map((a) => {
     const [cls, label] = STATUS[a.status];
-    const note = a.status === "accepted" ? `Meet at ${a.place}, ${a.when}.` : a.status === "pending" ? `${a.city} will reply before the day.` : "";
-    const withdraw = a.status === "pending" || a.status === "accepted" ? `<button class="btn btn--outline btn--sm" type="button" data-withdraw="${a.id}">Withdraw</button>` : "";
+    const note = a.given ? `You gave ${a.given}. Thank you.` : a.status === "accepted" ? `Meet at ${a.place}, ${a.when}.` : a.status === "pending" ? `${a.city} will reply before the day.` : "";
+    const withdraw = !a.given && (a.status === "pending" || a.status === "accepted") ? `<button class="btn btn--outline btn--sm" type="button" data-withdraw="${a.id}">Withdraw</button>` : "";
     return `<li class="vol-mine__item"><span class="vol-kind vol-kind--${a.kind}">${HELP[a.kind].short}</span><div><h3>${esc(a.title)}</h3><p>${esc(a.city)} · ${esc(a.when)}</p>${note ? `<p class="vol-mine__note">${esc(note)}</p>` : ""}</div><span class="chip ${cls}">${label}</span>${withdraw}</li>`;
   }).join("");
   const offers = data.offers.map((o) => {
     const [cls, label] = STATUS[o.status];
     const withdraw = o.status === "new" ? `<button class="btn btn--outline btn--sm" type="button" data-withdraw-offer="${o.id}">Withdraw</button>` : "";
-    return `<li class="vol-mine__item"><span class="vol-kind vol-kind--${o.kind}">${HELP[o.kind].short}</span><div><h3>${esc(o.what)}</h3><p>Offer to ${esc(data.city)} · ${esc(o.when)}</p>${o.reason ? `<p class="vol-mine__note">${esc(o.reason)}</p>` : ""}</div><span class="chip ${cls}">${label}</span>${withdraw}</li>`;
+    return `<li class="vol-mine__item"><span class="vol-kind vol-kind--${o.kind}">${HELP[o.kind].short}</span><div><h3>${esc(o.what)}</h3><p>Offer to ${esc(data.city)} · ${esc(o.when)}</p>${o.reason || o.given ? `<p class="vol-mine__note">${esc(o.reason || `You gave ${o.given}. Thank you.`)}</p>` : ""}</div><span class="chip ${cls}">${label}</span>${withdraw}</li>`;
   }).join("");
   $("mine").innerHTML = `<h2 class="vol-mine__head">Ads you applied to</h2><ul class="vol-mine__list">${apps || '<li class="vol-empty">No applications yet.</li>'}</ul>`
     + `<h2 class="vol-mine__head">Help you offered</h2><ul class="vol-mine__list">${offers || '<li class="vol-empty">No offers yet.</li>'}</ul>`;
@@ -215,4 +249,6 @@ signBtn.addEventListener("click", async () => {
 
 function renderAll() { renderStatus(); renderCityFilter(); renderAds(); renderMine(); renderPolicyText(); }
 renderAll();
-if (new URLSearchParams(location.search).get("tab") === "mine") showTab($("tab-mine"));
+renderProfile(); // not part of renderAll: another action must not wipe answers that are not saved yet
+const startTab = $(`tab-${new URLSearchParams(location.search).get("tab")}`);
+if (startTab) showTab(startTab);

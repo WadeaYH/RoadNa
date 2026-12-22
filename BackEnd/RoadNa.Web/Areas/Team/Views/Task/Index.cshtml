@@ -58,6 +58,7 @@
 @section Styles {
   <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
   <link rel="stylesheet" href="/css/map.css">
+  <link rel="stylesheet" href="/css/report-help.css">
 }
 @section Scripts {
   <script src="/lib/leaflet/leaflet.js" defer></script>
@@ -282,6 +283,8 @@
         <p class="report-private">@Ui.Icon("i-lock", 16)Reported by a resident. Their contact details stay private.</p>
       </div>
     </section>
+
+    @await Component.InvokeAsync("ReportHelp", new { reportId = r.Id })
 
     <section class="card o-activity" aria-labelledby="ac-h">
       <div class="card__head"><h2 class="card__title" id="ac-h">Activity</h2></div>

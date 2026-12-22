@@ -1,5 +1,5 @@
 /* The daily AI analysis card (ViewComponents/AiBriefingViewComponent). Same card on every admin page. */
-.brief { container-type: inline-size; margin-bottom: 24px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+.brief { container-type: inline-size; margin-bottom: 24px; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 /* RoadNa's road dashes: whole dashes only */
 .brief::before { content: ""; display: block; height: 4px; background: linear-gradient(90deg, var(--lane) 0 16px, transparent 16px) 0 0 / 28px 4px round, var(--teal-deep); }
 
@@ -37,8 +37,8 @@
 .brief__bars li { display: grid; grid-template-columns: minmax(88px, 30%) minmax(0, 1fr) minmax(56px, auto); align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
 .brief__bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brief__bar-value { font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
-.brief__bar > span { background: light-dark(var(--teal), #35a3ac); }
-.brief__bar--urgent > span { background: light-dark(var(--red), #e5645c); }
+.brief__bar > span { background: var(--accent); }
+.brief__bar--urgent > span { background: var(--red-ink); }
 .brief__bar--watch > span { background: var(--amber); }
 
 .brief__sub--today { color: var(--red-ink); }
@@ -52,7 +52,7 @@
 
 .brief__empty { padding: 4px 20px 20px 72px; font-size: 14px; line-height: 22px; color: var(--muted); }
 .brief__empty strong { color: var(--text); }
-.brief__note { padding: 10px 20px; border-top: 1px solid var(--line); font-size: 12px; line-height: 16px; color: var(--muted); }
+.brief__note { padding: 10px 20px; border-top: 1px solid var(--line); font-size: 13px; line-height: 18px; color: var(--muted); }
 
 @container (max-width: 720px) {
   .brief__body, .brief__body--wide .brief__story { grid-template-columns: minmax(0, 1fr); }

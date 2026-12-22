@@ -15,10 +15,10 @@ public sealed record AdCard(int Id, string Code, string City, string CityCode, i
     public string When => VolunteerText.When(StartsAt, EndsAt);
 }
 
-public sealed record ApplicantCard(int Id, string Name, bool FromOtherCity, string? Note, string Status, decimal? Hours);
-public sealed record ManagerAd(AdCard Ad, List<ApplicantCard> Applicants);
-public sealed record OfferCard(int Id, string From, string Area, string Kind, string What, string Availability, string Status, string? Reason, string? LinkedTo, DateTime SentAt);
-public sealed record VolunteerCard(string Name, string Area, bool SignedCurrent);
+public sealed record ApplicantCard(int Id, string Name, bool FromOtherCity, string? Note, string Status, decimal? Hours, string? Items);
+public sealed record ManagerAd(AdCard Ad, List<ApplicantCard> Applicants, string? Report);
+public sealed record OfferCard(int Id, string From, string Area, string Kind, string What, string Availability, string Status, string? Reason, string? LinkedTo, DateTime SentAt,
+    bool Received, decimal? Hours, string? Items);
 public sealed record PolicyCard(int Version, string Body, string? Changes, DateTime PublishedAt)
 {
     public string Published => AmmanTime.ToLocal(PublishedAt).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
@@ -26,17 +26,19 @@ public sealed record PolicyCard(int Version, string Body, string? Changes, DateT
 
 /// <summary>What the manager's volunteer screen shows. <see cref="Policy"/> is null for the super admin (every city has its own).</summary>
 public sealed record ManagerBoard(string CityName, List<ManagerAd> Ads, List<OfferCard> Offers, List<VolunteerCard> Volunteers, PolicyCard? Policy,
-    int HelpPeople, decimal HelpHours, int HelpJobs);
+    int HelpPeople, decimal HelpHours, int HelpJobs, List<ReportChoice> OpenReports);
 
-public sealed record MyApplication(int Id, int AdId, string Title, string Kind, string City, string Place, DateTime StartsAt, string Status)
+public sealed record MyApplication(int Id, int AdId, string Title, string Kind, string City, string Place, DateTime StartsAt, string Status, string? Given)
 {
     public string When => VolunteerText.When(StartsAt, null);
 }
-public sealed record MyOffer(int Id, string Kind, string What, string Availability, string Status, string? Reason);
+public sealed record MyOffer(int Id, string Kind, string What, string Availability, string Status, string? Reason, string? Given);
+public sealed record CityChoice(int Id, string Name);
 
 /// <summary>What a resident's volunteer screen shows.</summary>
 public sealed record ResidentBoard(string Name, string CityName, int? CityId, PolicyCard? Policy, int? SignedVersion, DateTime? SignedOn, bool Available,
-    List<AdCard> Ads, List<MyApplication> Applications, List<MyOffer> Offers)
+    List<AdCard> Ads, List<MyApplication> Applications, List<MyOffer> Offers,
+    VolunteerProfile? Profile, List<CityChoice> Cities)
 {
     public bool SignedCurrent => Policy is not null && SignedVersion == Policy.Version;
 }
@@ -65,6 +67,7 @@ public interface IVolunteerBoardService
 
 public sealed class VolunteerBoardService(
     IVolunteerRepository ads,
+    IVolunteerProfileService profiles,
     IRepository<VolunteerApplication> applications,
     IRepository<VolunteerOffer> offers,
     IRepository<VolunteerPolicy> policies,
@@ -84,20 +87,25 @@ public sealed class VolunteerBoardService(
         var adIds = cityAds.Select(a => a.Id).ToList();
         var filled = await ads.ListFilledAsync(adIds);
         var applicants = (await ads.ListApplicantsAsync(adIds)).ToLookup(a => a.AdId);
-        var managerAds = cityAds.Select(a => new ManagerAd(Card(a, cityList, filled, now),
-            applicants[a.Id].Select(p => new ApplicantCard(p.Id, p.Name, p.MunicipalityId != a.MunicipalityId, p.Note, p.Status, p.HoursGiven)).ToList())).ToList();
-
         var offerRows = (await offers.ListAsync()).OrderByDescending(o => o.CreatedAt).Where(o => o.Status != Statuses.VolunteerOfferStatus.Withdrawn).Take(40).ToList();
+        var reportIds = cityAds.Select(a => a.ReportId).Concat(offerRows.Select(o => o.ReportId)).OfType<int>().Distinct().ToList();
+        var reports = await ads.ListReportChoicesAsync(municipalityId, reportIds);
+        var reportLabels = reports.ToDictionary(r => r.Id, r => r.Label);
+        var managerAds = cityAds.Select(a => new ManagerAd(Card(a, cityList, filled, now),
+            applicants[a.Id].Select(p => new ApplicantCard(p.Id, p.Name, p.MunicipalityId != a.MunicipalityId, p.Note, p.Status, p.HoursGiven, p.ItemsGiven)).ToList(),
+            a.ReportId is int r ? reportLabels.GetValueOrDefault(r) : null)).ToList();
+
         var offerUsers = await UsersByIdAsync(offerRows.Select(o => o.UserId));
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
         var offerCards = offerRows.Select(o => new OfferCard(o.Id, offerUsers.GetValueOrDefault(o.UserId)?.FullName ?? "Resident", AreaOf(offerUsers.GetValueOrDefault(o.UserId), areaNames),
-            o.Kind, o.What, o.Availability, o.Status, o.DeclineReason, LinkText(o, cityAds), o.CreatedAt)).ToList();
+            o.Kind, o.What, o.Availability, o.Status, o.DeclineReason, LinkText(o, cityAds, reportLabels), o.CreatedAt, o.ReceivedAt is not null, o.HoursGiven, o.ItemsGiven)).ToList();
 
         var policy = municipalityId is int cityId ? await CurrentPolicyAsync(cityId) : null;
-        var volunteers = municipalityId is int c2 ? await VolunteerCardsAsync(c2, policy, areaNames) : [];
+        var volunteers = municipalityId is int c2 ? await profiles.ListForCityAsync(c2) : [];
 
         var help = municipalityId is int c3 ? await ads.ListHelpAsync(c3, now.Year) : [];
-        return new ManagerBoard(cityName, managerAds, offerCards, volunteers, policy, help.Sum(h => h.People), help.Sum(h => h.Hours), help.Count);
+        return new ManagerBoard(cityName, managerAds, offerCards, volunteers, policy, help.Sum(h => h.People), help.Sum(h => h.Hours), help.Count,
+            reports.Where(r => r.Open).ToList());
     }
 
     public async Task<ResidentBoard?> GetResidentBoardAsync(int userId)
@@ -117,15 +125,18 @@ public sealed class VolunteerBoardService(
         var cards = allAds.ToDictionary(a => a.Id, a => Card(a, cityList, filled, now));
 
         var applications2 = mine.OrderByDescending(a => a.AppliedAt).Where(a => cards.ContainsKey(a.AdId))
-            .Select(a => new MyApplication(a.Id, a.AdId, cards[a.AdId].Title, cards[a.AdId].Kind, cards[a.AdId].City, cards[a.AdId].Place, cards[a.AdId].StartsAt, a.Status)).ToList();
+            .Select(a => new MyApplication(a.Id, a.AdId, cards[a.AdId].Title, cards[a.AdId].Kind, cards[a.AdId].City, cards[a.AdId].Place, cards[a.AdId].StartsAt, a.Status, HelpGiven.Text(a.HoursGiven, a.ItemsGiven))).ToList();
         var myOffers = (await offers.ListAsync(o => o.UserId == userId)).OrderByDescending(o => o.CreatedAt)
             .Where(o => o.Status != Statuses.VolunteerOfferStatus.Withdrawn)
-            .Select(o => new MyOffer(o.Id, o.Kind, o.What, o.Availability, o.Status, o.DeclineReason)).ToList();
+            .Select(o => new MyOffer(o.Id, o.Kind, o.What, o.Availability, o.Status, o.DeclineReason, HelpGiven.Text(o.HoursGiven, o.ItemsGiven))).ToList();
 
         var policy = user.MunicipalityId is int cityId ? await CurrentPolicyAsync(cityId) : null;
         var (version, signedOn) = await LastSignatureAsync(userId);
         return new ResidentBoard(user.FullName, home?.Name ?? "your city", user.MunicipalityId, policy, version, signedOn, user.VolunteerAvailable,
-            openAds.Select(a => cards[a.Id]).ToList(), applications2, myOffers);
+            openAds.Select(a => cards[a.Id]).ToList(), applications2, myOffers,
+            await profiles.GetAsync(userId),
+            cityList.Where(c => c.Status == Statuses.MunicipalityStatus.Live || c.Id == user.MunicipalityId).OrderByDescending(c => c.Id == user.MunicipalityId).ThenBy(c => c.Name)
+                .Select(c => new CityChoice(c.Id, c.Name)).ToList());
     }
 
     private static AdCard Card(VolunteerAd a, List<Municipality> cityList, Dictionary<int, int> filled, DateTime now)
@@ -135,8 +146,8 @@ public sealed class VolunteerBoardService(
             a.Spots, filled.GetValueOrDefault(a.Id), a.ClosedAt is not null, now);
     }
 
-    private static string? LinkText(VolunteerOffer o, List<VolunteerAd> cityAds) =>
-        o.AdId is int adId ? cityAds.FirstOrDefault(a => a.Id == adId)?.Title : o.ReportId is not null ? "a report" : null;
+    private static string? LinkText(VolunteerOffer o, List<VolunteerAd> cityAds, Dictionary<int, string> reportLabels) =>
+        o.AdId is int adId ? cityAds.FirstOrDefault(a => a.Id == adId)?.Title : o.ReportId is int reportId ? reportLabels.GetValueOrDefault(reportId, "a report") : null;
 
     private async Task<PolicyCard?> CurrentPolicyAsync(int municipalityId)
     {
@@ -151,15 +162,6 @@ public sealed class VolunteerBoardService(
         var versions = (await policies.ListAsync()).ToDictionary(p => p.Id, p => p.Version);
         var last = mine.Where(s => versions.ContainsKey(s.PolicyId)).MaxBy(s => versions[s.PolicyId]);
         return last is null ? (null, null) : (versions[last.PolicyId], last.SignedAt);
-    }
-
-    private async Task<List<VolunteerCard>> VolunteerCardsAsync(int municipalityId, PolicyCard? policy, Dictionary<int, string> areaNames)
-    {
-        var cityPolicies = (await policies.ListAsync(p => p.MunicipalityId == municipalityId)).ToList();
-        var policyIds = cityPolicies.Select(p => p.Id).ToList();
-        var signedUserIds = (await signatures.ListAsync(s => policyIds.Contains(s.PolicyId))).Select(s => s.UserId).Distinct().ToList();
-        var people = (await users.ListAsync(u => signedUserIds.Contains(u.Id) && u.MunicipalityId == municipalityId)).OrderBy(u => u.FullName);
-        return people.Select(u => new VolunteerCard(u.FullName, AreaOf(u, areaNames), u.VolunteerAvailable)).ToList();
     }
 
     private async Task<Dictionary<int, AppUser>> UsersByIdAsync(IEnumerable<int> ids)

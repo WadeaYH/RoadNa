@@ -25,7 +25,7 @@
 .aid-empty { padding: 20px; color: var(--muted); }
 .aid-table td { vertical-align: middle; }
 .aid-table td strong { display: block; }
-.aid-table td small { display: block; color: var(--muted); font-size: 12px; }
+.aid-table td small { display: block; color: var(--muted); font-size: 13px; }
 .aid-table .aid-wait { color: var(--amber-ink); font-weight: 600; }
 .aid-row--blocked td:not(:last-child) { opacity: .7; }
 .aid-actions-cell { display: flex; flex-wrap: wrap; gap: 6px; min-width: 220px; }

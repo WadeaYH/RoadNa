@@ -50,6 +50,8 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IVolunteerAdService, VolunteerAdService>();
         services.AddScoped<IVolunteerOfferService, VolunteerOfferService>();
         services.AddScoped<IVolunteerBoardService, VolunteerBoardService>();
+        services.AddScoped<IVolunteerProfileService, VolunteerProfileService>();
+        services.AddScoped<IReportHelpService, ReportHelpService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<ISlaTargetService, SlaTargetService>();
         services.AddScoped<IDashboardService, DashboardService>();

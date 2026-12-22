@@ -168,15 +168,21 @@
       c("kind", "NVARCHAR(10)", "", "work,resources"), c("title", "NVARCHAR(160)"), c("details", "NVARCHAR(600)", "null"),
       c("place", "NVARCHAR(200)"), c("starts_at", NOW), c("ends_at", NOW, "null"), c("spots", "INT"),
       c("report_id", "INT", "fk null"), c("closed_at", NOW, "null"), c("created_at", NOW, "now")),
-    t("volunteer_application", "volunteer", "A resident applies to an ad; the city that posted it accepts or declines. Hours are recorded after the job.",
+    t("volunteer_application", "volunteer", "A resident applies to an ad; the city that posted it accepts or declines. Hours or items are recorded after the job.",
       c("id", "INT", "pk"), c("ad_id", "INT", "fk"), c("user_id", "INT", "fk"), c("note", "NVARCHAR(300)", "null"),
       c("status", "NVARCHAR(10)", "", "pending,accepted,declined,withdrawn"), c("decided_by_id", "INT", "fk null"),
-      c("decided_at", NOW, "null"), c("hours_given", "DECIMAL(5,1)", "null"), c("applied_at", NOW, "now")),
-    t("volunteer_offer", "volunteer", "Free help a resident offers on their own to their home city: work or resources. Accepted offers are linked to an ad or a report.",
+      c("decided_at", NOW, "null"), c("hours_given", "DECIMAL(5,1)", "null"), c("items_given", "NVARCHAR(300)", "null"), c("applied_at", NOW, "now")),
+    t("volunteer_offer", "volunteer", "Free help a resident offers on their own to their home city: work or resources. Accepted offers are linked to an ad or a report; what was given is recorded when it arrives.",
       c("id", "INT", "pk"), c("user_id", "INT", "fk"), c("municipality_id", "INT", "fk"), c("kind", "NVARCHAR(10)", "", "work,resources"),
       c("what", "NVARCHAR(400)"), c("availability", "NVARCHAR(200)"), c("status", "NVARCHAR(10)", "", "new,accepted,declined,withdrawn"),
       c("ad_id", "INT", "fk null"), c("report_id", "INT", "fk null"), c("decline_reason", "NVARCHAR(300)", "null"),
-      c("decided_by_id", "INT", "fk null"), c("decided_at", NOW, "null"), c("created_at", NOW, "now")),
+      c("decided_by_id", "INT", "fk null"), c("decided_at", NOW, "null"), c("received_at", NOW, "null"), c("hours_given", "DECIMAL(5,1)", "null"),
+      c("items_given", "NVARCHAR(300)", "null"), c("created_at", NOW, "now")),
+    t("volunteer_profile", "volunteer", "What a resident can help with and when they are free. Optional, one per resident. The cities that may ask them are in volunteer_profile_municipality.",
+      c("user_id", "INT", "pk fk"), c("can_work", "BIT"), c("can_lend", "BIT"), c("skills", "NVARCHAR(400)", "null"),
+      c("free_days", "NVARCHAR(40)"), c("free_times", "NVARCHAR(40)"), c("updated_at", NOW, "now")),
+    t("volunteer_profile_municipality", "volunteer", "The cities a volunteer is available for. Each of them sees the person in its list of volunteers.",
+      c("user_id", "INT", "pk fk"), c("municipality_id", "INT", "pk fk")),
 
     // --- Messages ---------------------------------------------------------------------------------------------------------
     t("notification", "messages", "A message to a person, for example 'your report is fixed'.",
@@ -296,6 +302,9 @@
     r("volunteer_offer", "ad_id", "volunteer_ad", "zeroMany", "zeroOne", "used for"),
     r("volunteer_offer", "report_id", "report", "zeroMany", "zeroOne", "used on"),
     r("volunteer_offer", "decided_by_id", "app_user", "zeroMany", "zeroOne", "decided by"),
+    r("volunteer_profile", "user_id", "app_user", "zeroOne", "one", "describes"),
+    r("volunteer_profile_municipality", "user_id", "volunteer_profile", "zeroMany", "one", "belongs to"),
+    r("volunteer_profile_municipality", "municipality_id", "municipality", "zeroMany", "one", "available for"),
 
     r("notification", "user_id", "app_user", "zeroMany", "one", "sent to"),
     r("notification", "report_id", "report", "zeroMany", "zeroOne", "is about"),
@@ -314,7 +323,7 @@
     ["report", "report_photo", "report_flag", "report_event", "comment", "report_vote", "report_follow", "rating", "reopen_request"],
     ["work_order", "work_order_event", "work_photo", "work_note", "work_check", "deadline_extension", "escalation", "escalation_decision"],
     ["work_cost", "budget_transfer", "proposal", "proposal_option", "proposal_vote", "proposal_decision"],
-    ["volunteer_policy", "volunteer_signature", "volunteer_ad", "volunteer_application", "volunteer_offer", "ai_document", "ai_document_role", "ai_document_municipality", "ai_briefing"],
+    ["volunteer_policy", "volunteer_signature", "volunteer_ad", "volunteer_application", "volunteer_offer", "volunteer_profile", "volunteer_profile_municipality", "ai_document", "ai_document_role", "ai_document_municipality", "ai_briefing"],
   ];
 
   // Statements the column definitions cannot express: composite rules, indexes, and the views that give back
@@ -330,6 +339,7 @@
     "CREATE UNIQUE INDEX [UX_proposal_option_order] ON [proposal_option]([proposal_id], [sort_order]);",
     "",
     "-- Checks",
+    "ALTER TABLE [volunteer_profile] ADD CONSTRAINT [CK_volunteer_profile_kind] CHECK ([can_work] = 1 OR [can_lend] = 1);",
     "ALTER TABLE [volunteer_signature] ADD CONSTRAINT [CK_signature_mark] CHECK ([signature_png] IS NOT NULL OR [typed_name] IS NOT NULL);",
     "ALTER TABLE [rating] ADD CONSTRAINT [CK_rating_stars] CHECK ([stars] BETWEEN 1 AND 5);",
     "ALTER TABLE [team_shift] ADD CONSTRAINT [CK_team_shift_order] CHECK ([ends_at] > [starts_at]);",

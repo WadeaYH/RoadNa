@@ -215,7 +215,7 @@ export async function mountStory() {
   // --- The directed timeline --------------------------------------------------------------------------
   function direct(p, time, dt) {
     // Light: blue hour, sunrise, bright day, a warm afternoon for the finale.
-    const dark = document.documentElement.dataset.theme === 'dark';   // the dark theme stays at night
+    const dark = document.documentElement.dataset.theme !== 'light';   // the dark theme stays at night
     const night = dark ? 0.88 : p < 0.015 ? 0.88 : lerp(0.88, 0, ease(p, 0.015, 0.13));
     const warm = dark ? 0 : Math.max(lerp(0.9, 0, ease(p, 0.02, 0.2)), 0.3 * ease(p, 0.84, 0.95));
     if (Math.abs(night - engine.daylight.night) > 0.001 || Math.abs(warm - engine.daylight.warm) > 0.001) engine.setDaylight(night, warm);

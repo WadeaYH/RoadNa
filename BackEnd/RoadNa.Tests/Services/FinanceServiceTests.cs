@@ -101,7 +101,7 @@ public class FinanceServiceTests : ServiceTest
         var application = (await ads.ApplyAsync(w.Resident.Id, ad.Id, null)).Value;
         await ads.AcceptAsync(application.Id, w.Manager.Id);
         Clock.Advance(TimeSpan.FromDays(2));
-        await ads.RecordHoursAsync(application.Id, w.Manager.Id, 4.5m);
+        await ads.RecordHelpAsync(application.Id, w.Manager.Id, 4.5m);
 
         var help = await Get<IFinanceService>().GetVolunteerHelpAsync(w.City.Id, 2098);
 

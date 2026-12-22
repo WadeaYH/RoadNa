@@ -1,7 +1,7 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @model ArchivePage
 @{
-    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Archive | RoadNa JO Admin";
     ViewData["Description"] = "Every closed report, fixed or rejected, with its team, dates and outcome. Search and filter past work.";
     ViewData["BodyClass"] = "page-heatmap";
@@ -9,8 +9,10 @@
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/archive.css">
+    <link rel="stylesheet" href="/css/report-help.css">
 }
 @section Scripts {
+    <script src="/js/admin/report-help.js" defer></script>
     <script src="/js/admin/archive.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
@@ -62,6 +64,7 @@
           <header class="panel__head"><div><h2 class="panel__title" id="detail-title"></h2><p class="panel__sub" id="detail-sub"></p></div><span id="detail-chip"></span></header>
           <div class="panel__body">
             <dl class="arch-facts" id="detail-facts"></dl>
+            <div id="d-help" hidden></div>
             <h3 class="arch-detail__h">History</h3>
             <ol class="arch-history" id="detail-history"></ol>
           </div>

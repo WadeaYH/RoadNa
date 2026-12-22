@@ -1,0 +1,8 @@
+@* Shown by js/loader.js when the next page needs more than half a second. After 8 seconds it says so and offers "Try again". *@
+<div class="loader" id="page-loader" role="status" hidden>
+  <div class="loader__box">
+    <svg class="road-r" viewBox="3 0 53 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="road-r__bed" d="M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55" stroke-width="12"/><path class="road-r__drive" d="M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55" stroke-width="12" pathLength="100"/><path d="M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55" stroke="#f2a541" stroke-width="1.9" stroke-dasharray="5 4.5"/></svg>
+    <span data-loader-text>Opening the page</span>
+    <div class="loader__slow" data-loader-slow hidden><span data-loader-why></span><button class="btn btn--outline" type="button" data-loader-retry>Try again</button></div>
+  </div>
+</div>

@@ -1756,6 +1756,11 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("decimal(5,1)")
                         .HasColumnName("hours_given");
 
+                    b.Property<string>("ItemsGiven")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("items_given");
+
                     b.Property<string>("Note")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)")
@@ -1825,6 +1830,15 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("nvarchar(300)")
                         .HasColumnName("decline_reason");
 
+                    b.Property<decimal?>("HoursGiven")
+                        .HasColumnType("decimal(5,1)")
+                        .HasColumnName("hours_given");
+
+                    b.Property<string>("ItemsGiven")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("items_given");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -1834,6 +1848,10 @@ namespace RoadNa.Web.Migrations
                     b.Property<int>("MunicipalityId")
                         .HasColumnType("int")
                         .HasColumnName("municipality_id");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("received_at");
 
                     b.Property<int?>("ReportId")
                         .HasColumnType("int")
@@ -1921,6 +1939,69 @@ namespace RoadNa.Web.Migrations
                         .HasDatabaseName("UX_volunteer_policy_version");
 
                     b.ToTable("volunteer_policy", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerProfile", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("CanLend")
+                        .HasColumnType("bit")
+                        .HasColumnName("can_lend");
+
+                    b.Property<bool>("CanWork")
+                        .HasColumnType("bit")
+                        .HasColumnName("can_work");
+
+                    b.Property<string>("FreeDays")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("free_days");
+
+                    b.Property<string>("FreeTimes")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("free_times");
+
+                    b.Property<string>("Skills")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)")
+                        .HasColumnName("skills");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("volunteer_profile", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_volunteer_profile_kind", "[can_work] = 1 OR [can_lend] = 1");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerProfileCity", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.HasKey("UserId", "MunicipalityId");
+
+                    b.HasIndex("MunicipalityId")
+                        .HasDatabaseName("IX_volunteer_profile_municipality_municipality_id");
+
+                    b.ToTable("volunteer_profile_municipality", (string)null);
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerSignature", b =>
@@ -3260,6 +3341,39 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("PublishedBy");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerProfile", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "User")
+                        .WithOne()
+                        .HasForeignKey("RoadNa.Web.Data.Entities.VolunteerProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_profile_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerProfileCity", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_profile_municipality_municipality_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerProfile", "Profile")
+                        .WithMany("Cities")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_profile_municipality_user_id");
+
+                    b.Navigation("Municipality");
+
+                    b.Navigation("Profile");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerSignature", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.VolunteerPolicy", "Policy")
@@ -3428,6 +3542,11 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("Cities");
 
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerProfile", b =>
+                {
+                    b.Navigation("Cities");
                 });
 #pragma warning restore 612, 618
         }

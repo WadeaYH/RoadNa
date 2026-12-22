@@ -16,7 +16,7 @@
     var latest = Model.Recent.FirstOrDefault();
 }
 @{
-    ViewData["ThemeColor"] = "#fafaf6";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "RoadNa JO | See it. Report it. Get it fixed.";
     ViewData["Description"] = "RoadNa JO connects residents with municipal public works. Report potholes, streetlights, drainage and other infrastructure problems and track every fix.";
     ViewData["BodyClass"] = "page-landing page-story";
@@ -32,7 +32,7 @@
     <div class="container site-header__inner">
       <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
         <span class="brand__text">
-          <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
+          <span class="brand__name">@await Html.PartialAsync("_Logo")</span>
           <span class="brand__tag">Municipal portal</span>
         </span>
       </a>
@@ -113,7 +113,7 @@
         </div>
 
         <aside class="report" id="story-report" aria-hidden="true">
-          <header class="report__head"><span class="report__app"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span><span class="report__status" id="report-status" data-step="0">Received</span></header>
+          <header class="report__head"><span class="report__app">@await Html.PartialAsync("_Logo")</span><span class="report__status" id="report-status" data-step="0">Received</span></header>
           <div class="report__photo"><svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice"><rect width="220" height="96" fill="#3d474c"/><path d="M0 70h220" stroke="#efe9d8" stroke-width="3" stroke-dasharray="16 12"/><path d="M58 40c-6-14 22-24 52-21 26 3 50 6 58 18 8 13-2 27-26 30-24 3-52-2-68-8-8-3-12-10-16-19z" fill="#1d2428"/><path d="M76 42c-3-9 15-15 34-13 18 2 33 5 38 13 4 8-2 16-18 18-17 2-36-1-46-6-5-2-7-7-8-12z" fill="#11171a"/><circle cx="196" cy="18" r="10" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M190 18h12M196 12v12" stroke="#fff" stroke-width="2.5"/></svg><span>Photo</span></div>
           <ol class="report__lines">
             <li data-at="0.455"><span class="report__tick"></span>Photo attached</li>
@@ -536,7 +536,7 @@
       <div class="site-footer__grid">
         <div class="site-footer__brand">
           <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
-            <span class="brand__name"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
+            <span class="brand__name">@await Html.PartialAsync("_Logo")</span>
           </a>
           <p class="site-footer__blurb">A direct line between the residents of @city and the teams that fix their streets.</p>
         </div>

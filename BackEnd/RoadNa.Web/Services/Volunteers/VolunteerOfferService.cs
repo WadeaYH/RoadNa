@@ -15,6 +15,8 @@ public interface IVolunteerOfferService
     Task<List<VolunteerOffer>> ListNewAsync();
     /// <summary>Accepting links the offer to an ad or to a report of the city (one of them is needed).</summary>
     Task<Result> AcceptAsync(int offerId, int managerId, int? adId, int? reportId);
+    /// <summary>After an accepted offer was used: the hours of work, the items, or both.</summary>
+    Task<Result> RecordReceivedAsync(int offerId, int managerId, decimal? hours, string? items);
     Task<Result> DeclineAsync(int offerId, int managerId, string reason);
     Task<Result> WithdrawAsync(int offerId, int userId);
 }
@@ -68,6 +70,22 @@ public sealed class VolunteerOfferService(
         return Result.Ok();
     }
 
+    public async Task<Result> RecordReceivedAsync(int offerId, int managerId, decimal? hours, string? items)
+    {
+        var (offer, error) = await LoadOfferAsync(offerId, managerId);
+        if (offer is null) return Result.Fail(error);
+        if (offer.Status != Statuses.VolunteerOfferStatus.Accepted) return Result.Fail("Only an accepted offer can be received.");
+        if (HelpGiven.Problem(hours, items, maxHours: 200) is { } problem) return Result.Fail(problem);
+
+        // Saving again corrects the numbers; the resident is thanked once.
+        if (offer.ReceivedAt is null) notifications.Send(offer.UserId, null, NotificationKinds.VolunteerAnswer, "Your help was received and recorded. Thank you.");
+        offer.ReceivedAt ??= clock.GetUtcNow().UtcDateTime;
+        offer.HoursGiven = hours;
+        offer.ItemsGiven = HelpGiven.Clean(items);
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
     public async Task<Result> DeclineAsync(int offerId, int managerId, string reason)
     {
         var (offer, error) = await LoadNewOfferAsync(offerId, managerId);
@@ -102,11 +120,16 @@ public sealed class VolunteerOfferService(
 
     private async Task<(VolunteerOffer? Offer, string Error)> LoadNewOfferAsync(int offerId, int managerId)
     {
+        var (offer, error) = await LoadOfferAsync(offerId, managerId);
+        return offer is { Status: not Statuses.VolunteerOfferStatus.New } ? (null, "This offer was already answered.") : (offer, error);
+    }
+
+    private async Task<(VolunteerOffer? Offer, string Error)> LoadOfferAsync(int offerId, int managerId)
+    {
         var offer = await offers.FindAsync(offerId);
         var manager = await users.FindAsync(managerId);
         if (offer is null) return (null, "Offer not found.");
         if (!CityManagers.Manages(manager, offer.MunicipalityId)) return (null, "Only the manager of the resident's city can answer this offer.");
-        if (offer.Status != Statuses.VolunteerOfferStatus.New) return (null, "This offer was already answered.");
         return (offer, "");
     }
 }

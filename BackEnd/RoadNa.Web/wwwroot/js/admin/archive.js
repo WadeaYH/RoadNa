@@ -43,6 +43,7 @@ async function show(row) {
     return wrap;
   }));
   $("detail-history").replaceChildren(Object.assign(document.createElement("li"), { textContent: "Loading the history…" }));
+  window.RoadNa.reportHelp($("d-help"), row.dataset.id);
   render();
   $("detail").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   try {

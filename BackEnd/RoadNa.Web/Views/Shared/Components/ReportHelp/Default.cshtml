@@ -1,0 +1,15 @@
+@using RoadNa.Web.Services.Volunteers
+@model List<ReportHelperCard>
+<div class="helpers">
+  <h3 class="helpers__title">Volunteers on this report</h3>
+  <ul class="helpers__list">
+    @foreach (var h in Model)
+    {
+      <li class="helper">
+        <span class="helper__kind helper__kind--@h.Kind">@(h.Kind == Statuses.VolunteerOfferKind.Work ? "Work" : "Resources")</span>
+        <div class="helper__who"><strong>@h.Name</strong>@if (h.OtherCity is not null) {<small>from @h.OtherCity</small>}<p>@h.What</p></div>
+        <span class="helper__given@(h.Given is null ? " helper__given--wait" : "")">@(h.Given is null ? "Accepted, help not recorded yet" : $"Gave {h.Given}")</span>
+      </li>
+    }
+  </ul>
+</div>

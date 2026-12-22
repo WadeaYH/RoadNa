@@ -23,7 +23,8 @@ public interface IVolunteerAdService
     Task<Result> AcceptAsync(int applicationId, int managerId);
     Task<Result> DeclineAsync(int applicationId, int managerId);
     Task<Result> WithdrawAsync(int applicationId, int userId);
-    Task<Result> RecordHoursAsync(int applicationId, int managerId, decimal hours);
+    /// <summary>After the job: the hours the person gave, the items they brought, or both.</summary>
+    Task<Result> RecordHelpAsync(int applicationId, int managerId, decimal? hours, string? items = null);
 }
 
 public sealed class VolunteerAdService(
@@ -91,15 +92,18 @@ public sealed class VolunteerAdService(
         if (!user.VolunteerAvailable) return Result<VolunteerApplication>.Fail("Read and sign the volunteer policy first.");
         if (ad.ClosedAt is not null || (ad.EndsAt ?? ad.StartsAt) < clock.GetUtcNow().UtcDateTime) return Result<VolunteerApplication>.Fail("This ad is closed.");
         if (note is { Length: > 300 }) return Result<VolunteerApplication>.Fail("The note is too long (up to 300 characters).");
-        if (await applications.AnyAsync(a => a.AdId == adId && a.UserId == userId
-                && (a.Status == Statuses.VolunteerApplicationStatus.Pending || a.Status == Statuses.VolunteerApplicationStatus.Accepted)))
-            return Result<VolunteerApplication>.Fail("You already applied to this ad.");
-
-        var application = new VolunteerApplication
-        {
-            AdId = adId, UserId = userId, Note = note?.Trim(), Status = Statuses.VolunteerApplicationStatus.Pending, AppliedAt = clock.GetUtcNow().UtcDateTime,
-        };
-        applications.Add(application);
+        // One row per person and ad: whoever withdrew may apply again on the same row, a declined person may not.
+        var application = await applications.FirstOrDefaultAsync(a => a.AdId == adId && a.UserId == userId);
+        if (application?.Status == Statuses.VolunteerApplicationStatus.Declined) return Result<VolunteerApplication>.Fail("The municipality already answered you for this ad.");
+        if (application is not null && application.Status != Statuses.VolunteerApplicationStatus.Withdrawn) return Result<VolunteerApplication>.Fail("You already applied to this ad.");
+        if (application is null) applications.Add(application = new VolunteerApplication { AdId = adId, UserId = userId });
+        application.Note = note?.Trim();
+        application.Status = Statuses.VolunteerApplicationStatus.Pending;
+        application.AppliedAt = clock.GetUtcNow().UtcDateTime;
+        application.DecidedById = null;
+        application.DecidedAt = null;
+        application.HoursGiven = null;
+        application.ItemsGiven = null;
         await unitOfWork.SaveChangesAsync();
         return Result<VolunteerApplication>.Ok(application);
     }
@@ -134,21 +138,23 @@ public sealed class VolunteerAdService(
         var application = await applications.FindAsync(applicationId);
         if (application is null || application.UserId != userId) return Result.Fail("Application not found.");
         if (application.Status is not (Statuses.VolunteerApplicationStatus.Pending or Statuses.VolunteerApplicationStatus.Accepted)) return Result.Fail("This application is already finished.");
+        if (application.HoursGiven is not null || application.ItemsGiven is not null) return Result.Fail("Your help is already recorded, so there is nothing to withdraw.");
 
         application.Status = Statuses.VolunteerApplicationStatus.Withdrawn;
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }
 
-    public async Task<Result> RecordHoursAsync(int applicationId, int managerId, decimal hours)
+    public async Task<Result> RecordHelpAsync(int applicationId, int managerId, decimal? hours, string? items = null)
     {
         var (application, ad, error) = await LoadForManagerAsync(applicationId, managerId);
         if (application is null || ad is null) return Result.Fail(error);
-        if (application.Status != Statuses.VolunteerApplicationStatus.Accepted) return Result.Fail("Only accepted volunteers have hours.");
+        if (application.Status != Statuses.VolunteerApplicationStatus.Accepted) return Result.Fail("Only accepted volunteers have recorded help.");
         if (ad.StartsAt > clock.GetUtcNow().UtcDateTime) return Result.Fail("The job has not started yet.");
-        if (hours is <= 0 or > 24) return Result.Fail("Hours must be more than 0 and at most 24.");
+        if (HelpGiven.Problem(hours, items, maxHours: 24) is { } problem) return Result.Fail(problem);
 
         application.HoursGiven = hours;
+        application.ItemsGiven = HelpGiven.Clean(items);
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }

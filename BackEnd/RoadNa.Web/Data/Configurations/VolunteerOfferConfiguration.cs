@@ -27,6 +27,9 @@ public class VolunteerOfferConfiguration : IEntityTypeConfiguration<VolunteerOff
         b.Property(x => x.DeclineReason).HasColumnName("decline_reason").HasMaxLength(300);
         b.Property(x => x.DecidedById).HasColumnName("decided_by_id");
         b.Property(x => x.DecidedAt).HasColumnName("decided_at");
+        b.Property(x => x.ReceivedAt).HasColumnName("received_at");
+        b.Property(x => x.HoursGiven).HasColumnName("hours_given").HasColumnType("decimal(5,1)");
+        b.Property(x => x.ItemsGiven).HasColumnName("items_given").HasMaxLength(300);
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).HasConstraintName("FK_volunteer_offer_user_id").OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Municipality).WithMany().HasForeignKey(x => x.MunicipalityId).HasConstraintName("FK_volunteer_offer_municipality_id").OnDelete(DeleteBehavior.Restrict);

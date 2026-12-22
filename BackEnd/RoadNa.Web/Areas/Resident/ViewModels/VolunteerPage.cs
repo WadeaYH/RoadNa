@@ -20,7 +20,13 @@ public sealed record VolunteerPage(ResidentBoard Board)
             id = a.Id, code = a.Code, kind = a.Kind, title = a.Title, details = a.Details, place = a.Place, when = a.When,
             city = a.City, cityCode = a.CityCode, cityId = a.CityId, spots = a.Spots, filled = a.Filled, full = a.Full,
         }),
-        applications = Board.Applications.Select(a => new { id = a.Id, adId = a.AdId, title = a.Title, kind = a.Kind, city = a.City, place = a.Place, when = a.When, status = a.Status }),
-        offers = Board.Offers.Select(o => new { id = o.Id, kind = o.Kind, what = o.What, when = o.Availability, status = o.Status, reason = o.Reason }),
+        applications = Board.Applications.Select(a => new { id = a.Id, adId = a.AdId, title = a.Title, kind = a.Kind, city = a.City, place = a.Place, when = a.When, status = a.Status, given = a.Given }),
+        offers = Board.Offers.Select(o => new { id = o.Id, kind = o.Kind, what = o.What, when = o.Availability, status = o.Status, reason = o.Reason, given = o.Given }),
+        cities = Board.Cities.Select(c => new { id = c.Id, name = c.Name }),
+        profile = Board.Profile is not { } p ? null : new
+        {
+            work = p.CanWork, lend = p.CanLend, skills = p.Skills, days = VolunteerProfileService.Split(p.FreeDays), times = VolunteerProfileService.Split(p.FreeTimes),
+            cities = p.Cities.Select(c => c.MunicipalityId),
+        },
     };
 }

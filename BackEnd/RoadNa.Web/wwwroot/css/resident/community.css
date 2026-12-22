@@ -11,7 +11,7 @@
 }
 .tab:hover { color: var(--text); border-color: var(--line-strong); }
 .tab.is-active { background: var(--teal-deep); border-color: var(--teal-deep); color: var(--on-brand); }
-.tab__count { font-size: 13px; line-height: 16px; font-weight: 700; opacity: .75; }
+.tab__count { font-size: 13px; line-height: 18px; font-weight: 700; }
 
 @media (prefers-reduced-motion: no-preference) {
   .props .prop:not([hidden]) { animation: list-in .4s var(--ease-out) backwards; }

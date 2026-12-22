@@ -16,12 +16,12 @@
         "reviewer" => "Report reviewer", "supervisor" => "Supervisor", "manager" => "City manager", "admin" => "Super admin", var other => other,
     };
 }
-  <button class="sign-tab" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="app-sidebar" aria-label="Open navigation menu"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><span class="sign-tab__dot" aria-hidden="true"></span></button>
+  <button class="sign-tab" type="button" data-sidebar-toggle aria-expanded="false" aria-controls="app-sidebar" aria-label="Open navigation menu">@await Html.PartialAsync("_LogoMark")<svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg><span class="sign-tab__dot" aria-hidden="true"></span></button>
     <aside class="sidebar sidebar--sign" id="app-sidebar" aria-label="Administration navigation">
     <div class="sidebar__face">
     <div class="sidebar__top">
       <a class="sidebar__brand brand" href="/" aria-label="RoadNa JO home page">
-      <span class="brand__name" dir="ltr"><svg class="r-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4V20M7 5.7H13A4.2 4.2 0 0 1 13 14.1H7M12.8 14.1L17.6 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 8.2V9.6M7 12V13.4M7 15.8V17.2" fill="none" stroke="#d97706" stroke-width="1.3" stroke-linecap="round"/></svg>oadNa<span class="logo-jo">JO</span></span>
+      <span class="brand__name" dir="ltr">@await Html.PartialAsync("_Logo")</span>
       <span class="console-badge">Operations console</span>
     </a>
       @await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")

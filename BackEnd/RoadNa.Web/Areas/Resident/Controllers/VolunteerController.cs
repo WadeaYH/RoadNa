@@ -12,7 +12,8 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [Area("Resident")]
 [AllowRoles(Statuses.AppUserRole.Resident, Statuses.AppUserRole.Manager)]
 public class VolunteerController(
-    IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy, ICurrentUser user) : Controller
+    IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
+    IVolunteerProfileService profiles, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -34,6 +35,10 @@ public class VolunteerController(
     [HttpPost] public async Task<IActionResult> Offer(string kind, string what, string when) => Reply(await offers.OfferAsync(Me, kind ?? "", what ?? "", when ?? ""));
     [HttpPost] public async Task<IActionResult> WithdrawOffer(int offerId) => Reply(await offers.WithdrawAsync(offerId, Me));
     [HttpPost] public async Task<IActionResult> Available(bool on) => Reply(await policy.SetAvailableAsync(Me, on));
+
+    [HttpPost]
+    public async Task<IActionResult> Profile(bool canWork, bool canLend, string? skills, List<string> days, List<string> times, List<int> cities) =>
+        Reply(await profiles.SaveAsync(Me, new ProfileInput(canWork, canLend, skills, days, times, cities)));
 
     /// <summary>The pen picture arrives as a data URL from the canvas; typing the name instead sends no picture.</summary>
     [HttpPost]

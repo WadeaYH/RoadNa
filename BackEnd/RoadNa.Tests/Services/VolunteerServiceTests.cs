@@ -118,7 +118,7 @@ public class VolunteerServiceTests : ServiceTest
     }
 
     [Fact]
-    public async Task Hours_are_recorded_after_the_job_and_a_withdrawn_application_frees_the_person()
+    public async Task Hours_are_recorded_after_the_job_and_then_nobody_can_withdraw()
     {
         var w = await SetUpWorldAsync();
         var service = Get<IVolunteerAdService>();
@@ -127,11 +127,24 @@ public class VolunteerServiceTests : ServiceTest
         var application = (await service.ApplyAsync(w.Resident.Id, ad.Id, null)).Value;
         await service.AcceptAsync(application.Id, w.Manager.Id);
 
-        Assert.False((await service.RecordHoursAsync(application.Id, w.Manager.Id, 3)).Succeeded); // the job has not started
+        Assert.False((await service.RecordHelpAsync(application.Id, w.Manager.Id, 3)).Succeeded); // the job has not started
         Clock.Advance(TimeSpan.FromDays(4));
-        Assert.False((await service.RecordHoursAsync(application.Id, w.Manager.Id, 30)).Succeeded);
-        Assert.True((await service.RecordHoursAsync(application.Id, w.Manager.Id, 3.5m)).Succeeded);
+        Assert.False((await service.RecordHelpAsync(application.Id, w.Manager.Id, 30)).Succeeded);
+        Assert.True((await service.RecordHelpAsync(application.Id, w.Manager.Id, 3.5m)).Succeeded);
         Assert.Equal(3.5m, (await Fresh().VolunteerApplications.SingleAsync()).HoursGiven);
+
+        Assert.False((await service.WithdrawAsync(application.Id, w.Resident.Id)).Succeeded); // the recorded help stays
+    }
+
+    [Fact]
+    public async Task An_accepted_person_can_withdraw_once_before_the_job()
+    {
+        var w = await SetUpWorldAsync();
+        var service = Get<IVolunteerAdService>();
+        var ad = (await service.PostAsync(w.Manager.Id, Ad())).Value;
+        await SignAsync(w, w.Resident.Id);
+        var application = (await service.ApplyAsync(w.Resident.Id, ad.Id, null)).Value;
+        await service.AcceptAsync(application.Id, w.Manager.Id);
 
         Assert.True((await service.WithdrawAsync(application.Id, w.Resident.Id)).Succeeded);
         Assert.False((await service.WithdrawAsync(application.Id, w.Resident.Id)).Succeeded);

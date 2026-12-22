@@ -6,9 +6,10 @@
 @inject RoadNa.Web.Services.Auth.ICurrentUser CurrentUser
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Staff"] = true;
     var shell = await CrewService.GetShellAsync(CurrentUser.UserId ?? 0, CurrentUser.Role);
     ViewData["Active"] = "/team/tasks";
-    ViewData["ThemeColor"] ??= "#f4f9f8";
+    ViewData["ThemeColor"] ??= "#e6ecec";
     var home = RoadNa.Web.Services.Auth.RoleHome.For(CurrentUser.Role);
 }
 @section Styles {

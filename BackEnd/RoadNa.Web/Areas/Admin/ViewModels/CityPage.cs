@@ -103,7 +103,7 @@ public sealed record CityPage(
         }),
         volunteers = new
         {
-            ready = Volunteers.Volunteers.Count(v => v.SignedCurrent),
+            ready = Volunteers.Volunteers.Count(v => v.Available),
             hours = Volunteers.HelpHours, people = Volunteers.HelpPeople,
             newOffers = Volunteers.Offers.Count(o => o.Status == Statuses.VolunteerOfferStatus.New),
             ads = Volunteers.Ads.Where(a => CanAct && a.Ad.CityId == Volunteers.Ads.FirstOrDefault()?.Ad.CityId).Take(4)

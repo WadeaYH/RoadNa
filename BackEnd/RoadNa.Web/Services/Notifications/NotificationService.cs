@@ -25,6 +25,7 @@ public static class NotificationKinds
     public const string Comment = "report_comment";
     public const string PolicyChanged = "volunteer_policy";
     public const string VolunteerAnswer = "volunteer_answer";
+    public const string VolunteerInvite = "volunteer_invite";
 }
 
 public interface INotificationService

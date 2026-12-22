@@ -1,16 +1,28 @@
-/* RoadNa JO: light / dark theme. Loaded in <head> without defer, so the saved theme is on <html> before the first paint.
-   The switch is any [data-theme-toggle] button. Changing theme floods the screen with bubbles of the new one. */
+/* RoadNa JO: the look (dark, light or glass). Loaded in <head> without defer, so the right look is on <html> before the first paint.
+   No saved choice: dark for staff and crews, light for everyone else. A saved choice always wins.
+   The [data-theme-toggle] button switches dark and light; the [data-look] radio buttons on the staff profile also offer glass.
+   Glass only exists on staff screens (meta roadna-glass); a public page shows dark instead.
+   Changing the look floods the screen with bubbles of the new one. */
 (() => {
   "use strict";
-  const KEY = "roadna-theme";
+  const KEY = "roadna-theme", LOOKS = ["dark", "light", "glass"], PAGE = { light: "#e6ecec", dark: "#0b0e0f", glass: "#0d1516" };
   const root = document.documentElement;
+  const meta = (name) => document.querySelector(`meta[name="${name}"]`);
+  const role = meta("roadna-role")?.content ?? "", glassPage = !!meta("roadna-glass");
   const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const save = (theme) => { try { localStorage.setItem(KEY, theme); } catch { /* private window: the choice lasts for this page */ } };
-  const current = () => (root.dataset.theme === "dark" ? "dark" : "light");
+  const current = () => root.dataset.theme;
+  function resolve(saved) {
+    const look = LOOKS.includes(saved) ? saved : role && role !== "resident" ? "dark" : "light";
+    return look === "glass" && !glassPage ? "dark" : look;
+  }
 
   function apply(theme) {
     root.dataset.theme = theme;
-    document.querySelectorAll("[data-theme-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(theme === "dark")));
+    document.querySelectorAll("[data-theme-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(theme !== "light")));
+    document.querySelectorAll("[data-look]").forEach((r) => { r.checked = r.value === theme; });
+    const bar = meta("theme-color");   // the phone's status bar follows the page, except on pages with their own colour
+    if (bar && Object.values(PAGE).includes(bar.content)) bar.content = PAGE[theme];
     dispatchEvent(new CustomEvent("roadna:theme", { detail: theme }));
   }
 
@@ -64,21 +76,23 @@
     transition.finished.finally(() => { busy = false; });
   }
 
-  function toggle(button) {
-    if (busy) return;
-    const next = current() === "dark" ? "light" : "dark";
-    save(next);
-    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) apply(next);
-    else floodBubbles(next, button);
+  function change(theme, button) {
+    save(theme);
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) apply(theme);
+    else floodBubbles(theme, button);
   }
 
-  root.dataset.theme = read() === "dark" ? "dark" : "light";
+  root.dataset.theme = resolve(read());
   document.addEventListener("DOMContentLoaded", () => apply(current()));
   document.addEventListener("click", (e) => {
     const button = e.target.closest("[data-theme-toggle]");
-    if (button) toggle(button);
+    if (button && !busy) change(current() === "light" ? "dark" : "light", button);
+  });
+  document.addEventListener("change", (e) => {
+    if (!e.target.matches("[data-look]")) return;
+    if (busy) { save(e.target.value); apply(e.target.value); } else change(e.target.value, e.target.closest("label"));
   });
   // Another tab changed it, or the Back button brought back an old page.
-  addEventListener("storage", (e) => { if (e.key === KEY) apply(e.newValue === "dark" ? "dark" : "light"); });
-  addEventListener("pageshow", (e) => { if (e.persisted) apply(read() === "dark" ? "dark" : "light"); });
+  addEventListener("storage", (e) => { if (e.key === KEY) apply(resolve(e.newValue)); });
+  addEventListener("pageshow", (e) => { if (e.persisted) apply(resolve(read())); });
 })();

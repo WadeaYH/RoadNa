@@ -3,7 +3,7 @@
 @using RoadNa.Web.Services.Work
 @model CheckWorkPage
 @{
-    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Check completed work | RoadNa JO Admin";
     ViewData["Description"] = "Supervisor check of completed repairs: compare before and after photos, approve and close, or send back with a reassessment.";
     ViewData["BodyClass"] = "page-check-work";
@@ -26,8 +26,10 @@
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/check-work.css">
+    <link rel="stylesheet" href="/css/report-help.css">
 }
 @section Scripts {
+    <script src="/js/admin/report-help.js" defer></script>
     <script src="/js/admin/check-work.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
@@ -61,7 +63,7 @@
                     var o = item.Order;
                     var r = item.Report;
                     <li><button type="button" class="review-item" aria-current="false"
-                        data-id="@o.Id" data-status="@o.Status" data-code="@o.Code" data-ref="@r.Reference" data-title="@r.Title"
+                        data-id="@o.Id" data-report="@r.Id" data-status="@o.Status" data-code="@o.Code" data-ref="@r.Reference" data-title="@r.Title"
                         data-place="@PlaceText.Of(r.Address, item.AreaName)" data-team="@item.TeamName" data-prio="@r.Priority"
                         data-status-label="@WorkStatusText.Label(o.Status)" data-tone="@WorkStatusText.Tone(o.Status)" data-reopened="@item.ReopenedNote" data-sendbacks="@item.SendBacks"
                         data-result="@(o.Status == Statuses.WorkOrderStatus.Approved ? $"Approved {TimeAgo.Since(item.ApprovedAt ?? o.CreatedAt, now)}. Report {r.Reference} is closed and archived, and the resident sees \u201cFixed\u201d." : "")">
@@ -118,6 +120,8 @@
                 <h3>Team notes</h3>
                 <ul id="d-notes"></ul>
               </div>
+
+              <div id="d-help" hidden></div>
 
               <div class="review-sentback" id="d-sentback" hidden></div>
 

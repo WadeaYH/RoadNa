@@ -29,7 +29,7 @@ public class VolunteerBoardServiceTests : ServiceTest
         Assert.Equal("accepted", applicant.Status);
         Assert.False(applicant.FromOtherCity);
         Assert.Equal(1, board.Policy!.Version);
-        Assert.Contains(board.Volunteers, v => v.SignedCurrent);
+        Assert.Contains(board.Volunteers, v => v.Available);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class VolunteerBoardServiceTests : ServiceTest
         var board = await Get<IVolunteerBoardService>().GetManagerBoardAsync(w.City.Id);
 
         Assert.Equal(2, board.Policy!.Version);
-        Assert.All(board.Volunteers, v => Assert.False(v.SignedCurrent));
+        Assert.All(board.Volunteers, v => Assert.False(v.Available));
         Assert.NotEmpty(board.Volunteers);
     }
 

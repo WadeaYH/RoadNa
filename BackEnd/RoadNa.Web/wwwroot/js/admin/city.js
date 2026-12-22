@@ -711,7 +711,7 @@ async function start() {
   // --- Frame hooks --------------------------------------------------------------------------------
   let tick = 0;
   engine.onFrame((dt) => {
-    const dark = document.documentElement.dataset.theme === 'dark';   // the dark theme is night in the city
+    const dark = document.documentElement.dataset.theme !== 'light';   // the dark theme is night in the city
     const dl = dark ? { night: 0.85, warm: 0 } : engine.daylightFromClock(ammanMinutes());
     if (Math.abs(dl.night - engine.daylight.night) > 0.002 || Math.abs(dl.warm - engine.daylight.warm) > 0.002) engine.setDaylight(dl.night, dl.warm);
     if (state.follow && !state.follow.van.hidden) rig.focus({ x: state.follow.van.x, y: 0, z: state.follow.van.z });

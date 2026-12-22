@@ -1,7 +1,7 @@
 @using RoadNa.Web.Areas.Resident.ViewModels
 @model VolunteerPage
 @{
-    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Volunteer work | RoadNa JO";
     ViewData["Description"] = "Volunteer for free in any city on RoadNa: apply to municipal volunteer ads or offer your time and resources.";
     ViewData["BodyClass"] = "page-volunteer";
@@ -34,6 +34,7 @@
         <div class="vol-tabs" role="tablist" aria-label="Volunteer work">
           <button class="vol-tab" type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Volunteer ads <span class="vol-tab__n" id="n-ads"></span></button>
           <button class="vol-tab" type="button" role="tab" id="tab-offer" aria-controls="panel-offer" aria-selected="false" tabindex="-1">Offer help</button>
+          <button class="vol-tab" type="button" role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="false" tabindex="-1">When I can help</button>
           <button class="vol-tab" type="button" role="tab" id="tab-mine" aria-controls="panel-mine" aria-selected="false" tabindex="-1">My volunteering</button>
         </div>
 
@@ -57,6 +58,24 @@
               <div class="field"><label for="offer-when">When you are free</label><input class="input" id="offer-when" type="text" placeholder="For example: Saturday mornings in November" aria-describedby="offer-when-error"><p class="vol-error" id="offer-when-error" hidden>Say when you are free.</p></div>
               <p class="vol-free">Volunteer help is always free. You never pay, and you are never paid.</p>
               <button class="btn btn--primary" type="submit">Send offer</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="vol-panel" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
+          <form class="panel" id="profile-form" novalidate>
+            <header class="panel__head"><div><h2 class="panel__title">When and where I can help</h2><p class="panel__sub">The municipalities you choose see your name, area and these answers when they need volunteers. They can invite you, and you decide each time.</p></div></header>
+            <div class="panel__body vol-offer__body">
+              <fieldset class="vol-kinds"><legend>How can you help?</legend>
+                <label class="vol-kind-card"><input type="checkbox" name="work"><span><strong>Work support</strong><small>Take part in repairs, planting, painting or clean-ups.</small></span></label>
+                <label class="vol-kind-card"><input type="checkbox" name="lend"><span><strong>Resources support</strong><small>Lend a truck, tools, materials or a space.</small></span></label>
+              </fieldset>
+              <div class="field"><label for="profile-skills">Skills or things you have (optional)</label><textarea class="input vol-textarea" id="profile-skills" rows="2" maxlength="400" placeholder="For example: electrician, own a pickup truck"></textarea></div>
+              <fieldset class="vol-picks"><legend>Days you are free</legend><div class="vol-picks__row" id="pick-days"></div></fieldset>
+              <fieldset class="vol-picks"><legend>Time of day</legend><div class="vol-picks__row" id="pick-times"></div></fieldset>
+              <fieldset class="vol-picks"><legend>Municipalities you can help</legend><div class="vol-picks__row" id="pick-cities"></div></fieldset>
+              <p class="vol-error" id="profile-error" role="alert" hidden></p>
+              <button class="btn btn--primary" type="submit">Save</button>
             </div>
           </form>
         </section>

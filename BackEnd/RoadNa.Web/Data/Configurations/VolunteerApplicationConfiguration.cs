@@ -22,6 +22,7 @@ public class VolunteerApplicationConfiguration : IEntityTypeConfiguration<Volunt
         b.Property(x => x.DecidedById).HasColumnName("decided_by_id");
         b.Property(x => x.DecidedAt).HasColumnName("decided_at");
         b.Property(x => x.HoursGiven).HasColumnName("hours_given").HasColumnType("decimal(5,1)");
+        b.Property(x => x.ItemsGiven).HasColumnName("items_given").HasMaxLength(300);
         b.Property(x => x.AppliedAt).HasColumnName("applied_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasIndex(x => new { x.AdId, x.UserId }).IsUnique().HasDatabaseName("UX_volunteer_application_once");
         b.HasOne(x => x.Ad).WithMany().HasForeignKey(x => x.AdId).HasConstraintName("FK_volunteer_application_ad_id").OnDelete(DeleteBehavior.Restrict);

@@ -87,6 +87,15 @@
         </div>
       </section>
 
+      <section class="profile-card" aria-labelledby="look-h">
+        <div class="profile-card__head"><h2 class="profile-card__title" id="look-h">Look</h2><p class="profile-card__sub">Saved in this browser.</p></div>
+        <fieldset class="look" aria-labelledby="look-h">
+          <label class="look__opt"><input type="radio" name="look" value="dark" data-look><span class="look__swatch look__swatch--dark" aria-hidden="true"></span><span><span class="look__name">Dark</span><span class="look__sub">Easy on the eyes all day</span></span></label>
+          <label class="look__opt"><input type="radio" name="look" value="light" data-look><span class="look__swatch look__swatch--light" aria-hidden="true"></span><span><span class="look__name">Light</span><span class="look__sub">Best in the sun</span></span></label>
+          <label class="look__opt"><input type="radio" name="look" value="glass" data-look><span class="look__swatch look__swatch--glass" aria-hidden="true"></span><span><span class="look__name">Glass</span><span class="look__sub">See-through cards over the city. Staff pages only.</span></span></label>
+        </fieldset>
+      </section>
+
       <section class="profile-card profile-out" aria-labelledby="out-h">
         <div class="profile-card__head"><h2 class="profile-card__title" id="out-h">Sign out</h2><p class="profile-card__sub">You sign out on this device only.</p></div>
         <a class="btn btn--danger" href="/account/logout">@Ui.Icon("i-logout", 18)Sign out</a>

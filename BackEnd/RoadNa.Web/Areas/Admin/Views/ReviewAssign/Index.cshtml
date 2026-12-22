@@ -3,7 +3,7 @@
 @using RoadNa.Web.Services.Reports
 @model ReviewAssignPage
 @{
-    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Review and assign | RoadNa JO Admin";
     ViewData["Description"] = "Review new resident reports, confirm type and priority, and assign a maintenance team. Reports wait in a list when no team is free.";
     ViewData["BodyClass"] = "page-triage";
@@ -21,8 +21,10 @@
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/review-assign.css">
+    <link rel="stylesheet" href="/css/report-help.css">
 }
 @section Scripts {
+    <script src="/js/admin/report-help.js" defer></script>
     <script src="/js/admin/review-assign.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
@@ -135,6 +137,7 @@
                 </dl>
               </div>
 
+              <div id="d-help" hidden></div>
               <p class="d-result" id="d-result" hidden></p>
 
               <form class="decision" id="decision">

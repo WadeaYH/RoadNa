@@ -15,6 +15,8 @@ public class VolunteerApplication
     public int? DecidedById { get; set; }
     public DateTime? DecidedAt { get; set; }
     public decimal? HoursGiven { get; set; }
+    /// <summary>What they brought, for an ad that asks for resources.</summary>
+    public string? ItemsGiven { get; set; }
     public DateTime AppliedAt { get; set; } = DateTime.UtcNow;
 
     public VolunteerAd Ad { get; set; } = null!;

@@ -24,9 +24,9 @@
 .decide__pick label { position: relative; display: inline-flex; }
 .decide__pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .decide__pick span { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
-.decide__pick label:hover span { border-color: var(--teal); }
-.decide__pick input:checked + span { background: var(--teal); border-color: var(--teal); color: #fff; }
-.decide__pick input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 2px; }
+.decide__pick label:hover span { border-color: var(--accent); }
+.decide__pick input:checked + span { background: var(--teal); border-color: var(--accent); color: #fff; }
+.decide__pick input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .decide .btn { align-self: flex-start; }
 
 @media (max-width: 1100px) {

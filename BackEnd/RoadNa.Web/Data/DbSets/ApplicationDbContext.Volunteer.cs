@@ -11,4 +11,6 @@ public partial class ApplicationDbContext
     public DbSet<VolunteerAd> VolunteerAds => Set<VolunteerAd>();
     public DbSet<VolunteerApplication> VolunteerApplications => Set<VolunteerApplication>();
     public DbSet<VolunteerOffer> VolunteerOffers => Set<VolunteerOffer>();
+    public DbSet<VolunteerProfile> VolunteerProfiles => Set<VolunteerProfile>();
+    public DbSet<VolunteerProfileCity> VolunteerProfileCities => Set<VolunteerProfileCity>();
 }

@@ -6,12 +6,14 @@
       Title, Description, ThemeColor, BodyClass    the page head and <body class>
       SkipTo, SkipText, SkipLink = false           the "skip to content" link (default: #main)
       Icons = false                                leave out the SVG icon sprite
+      Staff = true                                 a staff or crew screen: the Glass look works here, and the tab icon is the dark one
     and fills the sections Styles (page CSS), Scripts (page JS) and AfterShell (dialogs and toasts after the page frame).
 *@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var showSkip = ViewData["SkipLink"] as bool? ?? true;
     var showIcons = ViewData["Icons"] as bool? ?? true;
+    var staff = ViewData["Staff"] as bool? ?? false;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -32,13 +34,22 @@
     <meta name="roadna-csrf" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
   }
   <title>@ViewData["Title"]</title>
-  <link rel="icon" type="image/svg+xml" href="/images/logo.svg">
+  @if (staff)
+  {
+    <meta name="roadna-glass" content="yes">
+  }
+  <link rel="icon" type="image/svg+xml" href="/images/@(staff ? "logo-staff.svg" : "logo.svg")">
+  <link rel="apple-touch-icon" href="/images/icons/@(staff ? "staff-180.png" : "app-180.png")">
+  <link rel="manifest" href="/roadna.webmanifest">
   <script src="/js/theme.js"></script>
+  <script src="/js/splash.js"></script>
   <link rel="stylesheet" href="/css/base.css">
+  <script src="/js/loader.js" defer></script>
   @await RenderSectionAsync("Styles", required: false)
   @await RenderSectionAsync("Scripts", required: false)
 </head>
 <body class="@ViewData["BodyClass"]">
+  @await Html.PartialAsync("_Splash")
   @if (showSkip)
   {
     <a class="skip-link" href="@(ViewData["SkipTo"] ?? "#main")">@(ViewData["SkipText"] ?? "Skip to main content")</a>
@@ -49,5 +60,6 @@
   }
   @RenderBody()
   @await RenderSectionAsync("AfterShell", required: false)
+  @await Html.PartialAsync("_Loader")
 </body>
 </html>

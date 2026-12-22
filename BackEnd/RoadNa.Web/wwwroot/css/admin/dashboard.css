@@ -4,7 +4,7 @@
 .dash-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .attention { margin-top: 24px; }
 
-.legend { display: flex; gap: 16px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.legend { display: flex; gap: 16px; font-size: 13px; line-height: 18px; color: var(--muted); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend__swatch { width: 10px; height: 10px; border-radius: 4px; }
 .legend__swatch--received { background: var(--amber); }
@@ -30,13 +30,13 @@
 .hotspots { display: flex; flex-direction: column; }
 .hotspots li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 20px; }
 .hotspots li + li { border-top: 1px solid var(--line); }
-.hotspots__rank { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--red-wash); font-size: 12px; font-weight: 700; color: var(--red-ink); }
+.hotspots__rank { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--red-wash); font-size: 13px; font-weight: 700; color: var(--red-ink); }
 .hotspots strong { display: block; font-size: 13px; line-height: 18px; font-weight: 600; }
-.hotspots div span { font-size: 12px; line-height: 16px; color: var(--muted); }
+.hotspots div span { font-size: 13px; line-height: 18px; color: var(--muted); }
 
 .attention td strong { display: block; font-size: 13px; line-height: 18px; font-weight: 600; }
 .attention td .mono { color: var(--muted); }
-.sla-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--surface-3); font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.sla-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--surface-3); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .sla-badge--breach { background: var(--red-wash); color: var(--red-ink); }
 .sla-badge--risk { background: var(--amber-tint); color: var(--amber-ink); }
 
@@ -74,12 +74,12 @@
 .escalated__list { display: flex; flex-direction: column; }
 .escalated__item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 20px; border-top: 1px solid var(--line); }
 .escalated__item p { margin-top: 4px; max-width: 70ch; }
-.escalated__item small { color: var(--muted); font-size: 12px; }
+.escalated__item small { color: var(--muted); font-size: 13px; }
 .escalated__item--new { background: var(--red-wash); }
 .escalated__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .escalated__empty { padding: 14px 20px; color: var(--muted); }
 
 /* Escalation decision (manager) and the AI summary text */
 .escalated__form { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.escalated__form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.escalated__form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .escalated__message { flex: 1 1 260px; }

@@ -7,7 +7,7 @@
 .arch-table tbody tr:hover, .arch-table tbody tr[aria-selected="true"] { background: var(--teal-wash); }
 .arch-table td strong { display: block; }
 /* The second line of a cell (report number, team, days open) sits under the first, never run into it. */
-.arch-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.arch-table td small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
 .arch-table { min-width: 760px; }
 .arch-table td:first-child { min-width: 220px; }
 /* Phones and narrow tablets: every report is a card; the column name is written beside each value. */
@@ -18,20 +18,20 @@
   .arch-table tr { padding: 14px 16px; border-bottom: 1px solid var(--line); }
   .arch-table tr[hidden] { display: none; }
   .arch-table td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 6px 0; border: 0; }
-  .arch-table td::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 600; }
+  .arch-table td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 600; }
   .arch-table td:first-child { display: block; min-width: 0; padding-bottom: 8px; font-size: 15px; }
   .arch-table td:first-child::before { content: none; }
   .arch-table td > :not(small):not(strong) { justify-self: start; }
   .arch-table td small { grid-column: 2; margin-top: 0; }
   .arch-table .row-btn { min-height: 44px; text-align: start; }
 }
-.arch-table .row-btn { padding: 0; border: 0; background: none; color: light-dark(var(--teal-deep), #7fd3d5); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.arch-table .row-btn { padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
 .arch-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px; color: var(--muted); }
 .arch-detail { margin-top: 24px; }
 .arch-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 24px; margin-bottom: 20px; font-size: 14px; }
-.arch-facts dt { color: var(--muted); font-size: 12px; }
+.arch-facts dt { color: var(--muted); font-size: 13px; }
 .arch-facts dd { margin: 2px 0 0; }
 .arch-detail__h { margin-bottom: 8px; font: 700 14px/20px var(--font-head); }
 .arch-history { display: flex; flex-direction: column; gap: 8px; padding-inline-start: 18px; list-style: disc; font-size: 14px; }
-.arch-history small { display: block; color: var(--muted); font-size: 12px; }
+.arch-history small { display: block; color: var(--muted); font-size: 13px; }
 @media (max-width: 640px) { .filters__field, .filters__field .select { width: 100%; } }

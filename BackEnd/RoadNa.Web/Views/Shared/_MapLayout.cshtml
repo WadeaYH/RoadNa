@@ -4,6 +4,7 @@
 *@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Staff"] = true;
     var tenants = ViewData["Tenants"] as bool? ?? true;
 }
 @section Styles {

@@ -16,18 +16,18 @@
 }
 .tab:hover { color: var(--text); border-color: var(--line-strong); }
 .tab.is-active { background: var(--teal-deep); border-color: var(--teal-deep); color: var(--on-brand); }
-.tab__count { font-size: 13px; line-height: 16px; font-weight: 700; opacity: .75; }
+.tab__count { font-size: 13px; line-height: 18px; font-weight: 700; }
 
 .rcards--list { grid-template-columns: minmax(0, 1fr); }
 .rcard--row { flex-direction: row; }
 .rcard--row .rcard__art { flex: none; width: 128px; height: auto; min-height: 140px; }
-.rcard__art--ramp { background: linear-gradient(135deg, light-dark(#dde7f0, #1e2e3d), light-dark(#c3d2e0, #273b4c)); color: light-dark(#4a6a85, #96afc4); }
-.rcard__art--drain { background: linear-gradient(135deg, light-dark(#d9e8ef, #1f353f), light-dark(#b5d0dd, #2a4755)); color: light-dark(#35718a, #90c0d4); }
-.rcard__art--walk { background: linear-gradient(135deg, light-dark(#e6e3ee, #272137), light-dark(#cbc6dc, #332c48)); color: light-dark(#5d5683, #9e98bc); }
+.rcard__art--ramp { background: linear-gradient(135deg, var(--blue-tint), var(--blue-tint)); color: var(--blue-ink); }
+.rcard__art--drain { background: linear-gradient(135deg, var(--blue-tint), light-dark(#b5d0dd, #2a4755)); color: var(--blue-ink); }
+.rcard__art--walk { background: linear-gradient(135deg, var(--surface-3), var(--violet-tint)); color: var(--violet-ink); }
 .rcard[hidden] { display: none; }
 .rcard__rate { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.rate-link { font-size: 15px; line-height: 20px; font-weight: 600; color: light-dark(var(--teal-deep), #7fd3d5); text-decoration: underline; }
-.rated { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: light-dark(#b45309, #e0ac85); }
+.rate-link { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--accent-ink); text-decoration: underline; }
+.rated { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--amber-ink); }
 .rcard--row .steps3 { max-width: 360px; }
 
 .list-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; font-size: 14px; line-height: 20px; color: var(--muted); }

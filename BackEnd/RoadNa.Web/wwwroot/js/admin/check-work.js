@@ -86,6 +86,7 @@ function renderDetail() {
   $("d-after").innerHTML = part(d.id, "after").innerHTML;
   $("d-notes").innerHTML = part(d.id, "notes").innerHTML;
   showSlide(d.id);
+  window.RoadNa.reportHelp($("d-help"), d.report);
   $("d-reopened").hidden = !d.reopened;
   $("d-reopened").textContent = d.reopened ? `${d.reopened}. Check the repair again and send the team back if needed.` : "";
 

@@ -5,7 +5,7 @@
 
 .fin-head { align-items: flex-end; }
 .fin-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
-.fin-kpi { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.fin-kpi { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
 .fin-kpi__label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); }
 .fin-kpi__value { font: 700 28px/34px var(--font-head); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
 .fin-kpi__note { font-size: 13px; line-height: 18px; color: var(--muted); }
@@ -26,12 +26,12 @@
 .fin-key--plan { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
 .fin-key--muni { background: var(--c-muni); }
 .fin-key--res { background: var(--c-res); }
-.fin-key--target { width: 3px; height: 14px; border-radius: 2px; background: light-dark(var(--text), #2c4141); }
+.fin-key--target { width: 3px; height: 14px; border-radius: 2px; background: var(--ink-fill); }
 
 /* ---- Spending by month ---- */
 .fin-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .fin-grid-line { stroke: var(--line); stroke-width: 1; }
-.fin-axis { fill: var(--muted); font-size: 11px; font-family: var(--font-body); }
+.fin-axis { fill: var(--muted); font-size: 13px; font-family: var(--font-body); }
 .fin-plan { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
 .fin-line { fill: none; stroke: var(--c-budget); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .fin-dot { fill: var(--c-budget); stroke: var(--surface); stroke-width: 2; transition: opacity .2s var(--ease-out); }
@@ -49,7 +49,7 @@
 .fin-bullet__track, .fin-bar__track, .fin-stack__track { position: relative; height: 22px; }
 .fin-bullet__budget { position: absolute; inset-block: 0; left: 0; width: var(--w); border-radius: 4px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .fin-bullet__spent { position: absolute; inset-block: 6px; left: 0; width: var(--w); border-radius: 0 4px 4px 0; background: var(--c-budget); transform-origin: left center; }
-.fin-bullet__tick { position: absolute; top: -2px; bottom: -2px; left: var(--x); width: 3px; margin-left: -1.5px; border-radius: 2px; background: light-dark(var(--text), #2c4141); }
+.fin-bullet__tick { position: absolute; top: -2px; bottom: -2px; left: var(--x); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink-fill); }
 .fin-bullet.is-over .fin-bullet__tick { background: var(--red); box-shadow: 0 0 0 2px var(--surface); }
 
 .fin-bar__fill { position: absolute; inset-block: 4px; left: 0; width: var(--w); border-radius: 0 4px 4px 0; background: var(--c-budget); transform-origin: left center; }
@@ -65,7 +65,7 @@
 .fin-stack__seg:empty:first-child { border-radius: 0; }
 .fin-stack__seg--muni { background: var(--c-muni); }
 .fin-stack__seg--res { background: var(--c-res); border-radius: 0 4px 4px 0; }
-.fin-stack__target { position: absolute; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; border-radius: 2px; background: light-dark(var(--text), #2c4141); }
+.fin-stack__target { position: absolute; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink-fill); }
 
 /* Marks grow once when their panel scrolls into view */
 @media (prefers-reduced-motion: no-preference) {
@@ -84,10 +84,10 @@
 
 /* Show the numbers: the table view behind each chart */
 .fin-table { margin-top: 14px; font-size: 13px; }
-.fin-table summary { cursor: pointer; width: max-content; padding: 4px 0; font-weight: 600; color: light-dark(var(--teal-deep), #7fd3d5); }
+.fin-table summary { cursor: pointer; width: max-content; padding: 4px 0; font-weight: 600; color: var(--accent-ink); }
 .fin-mini { width: 100%; margin-top: 8px; border-collapse: collapse; }
 .fin-mini th, .fin-mini td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; }
-.fin-mini th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.fin-mini th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .num { text-align: end !important; font-variant-numeric: tabular-nums; }
 
 /* ---- AI summary: a teal plate with a white inner border, like the console's sign ---- */
@@ -99,14 +99,14 @@
 .fin-search { position: relative; width: min(300px, 100%); }
 .fin-search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .fin-search input { width: 100%; height: 40px; padding: 0 12px 0 38px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); font-size: 14px; }
-.fin-search input:focus { outline: none; border-color: var(--teal); background: var(--surface); box-shadow: 0 0 0 3px rgb(14 124 134 / 14%); }
+.fin-search input:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
 .fin-ledger { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; }
-.fin-ledger th { padding: 10px 20px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: start; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.fin-ledger th { padding: 10px 20px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: start; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .fin-ledger td { padding: 12px 20px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .fin-ledger tr:last-child td { border-bottom: 0; }
 .fin-ledger td a { font-weight: 600; color: var(--text); }
-.fin-ledger .mono, .fin-ledger small { display: block; font-size: 12px; color: var(--muted); }
-.fin-paid { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-3); font-size: 12px; font-weight: 700; color: var(--slate-ink); }
+.fin-ledger .mono, .fin-ledger small { display: block; font-size: 13px; color: var(--muted); }
+.fin-paid { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-3); font-size: 13px; font-weight: 700; color: var(--slate-ink); }
 .fin-paid--camp { background: var(--amber-tint); color: var(--amber-ink); }
 .fin-cost { position: relative; font-weight: 700; white-space: nowrap; }
 .fin-cost__bar { position: absolute; right: 20px; bottom: 6px; width: calc(var(--w) * .9px); max-width: 90px; height: 3px; border-radius: 2px; background: var(--c-budget); opacity: .6; }
@@ -131,5 +131,5 @@
 /* Set a budget / move money (manager) */
 .fin-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
 .fin-form { display: flex; flex-direction: column; gap: 10px; }
-.fin-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-.fin-form__status { min-height: 18px; font-size: 12px; color: var(--red-ink); }
+.fin-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.fin-form__status { min-height: 18px; font-size: 13px; color: var(--red-ink); }

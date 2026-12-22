@@ -2,6 +2,7 @@ using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Volunteers;
 
 namespace RoadNa.Web.Services.Reports;
 
@@ -12,7 +13,7 @@ public sealed record CommentEntry(string Author, bool IsStaff, string Body, Date
 public sealed record ReportDetails(
     Report Report, IReadOnlyList<string> PhotoUrls, IReadOnlyList<string> Flags, IReadOnlyList<TimelineEntry> Timeline,
     IReadOnlyList<CommentEntry> Comments, int Votes, int Followers, bool IsMine, bool HasVoted, bool IsFollowing,
-    int? MyStars, bool CanRate, bool CanReopen, bool CanChange);
+    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped);
 
 public interface IReportDetailsService
 {
@@ -30,6 +31,7 @@ public sealed class ReportDetailsService(
     IRepository<Rating> ratings,
     IRepository<AppUser> users,
     IReportActivityService activity,
+    IReportHelpService help,
     TimeProvider clock) : IReportDetailsService
 {
     private const int ReopenDays = 30;
@@ -64,7 +66,8 @@ public sealed class ReportDetailsService(
             MyStars: rating?.Stars,
             CanRate: isMine && closed && rating is null,
             CanReopen: isMine && closed && withinReopen,
-            CanChange: isMine && report.Stage == Statuses.ReportStage.Review);
+            CanChange: isMine && report.Stage == Statuses.ReportStage.Review,
+            VolunteersHelped: await help.CountHelpedAsync(reportId));
     }
 
     private static CommentEntry ToEntry(Comment c, AppUser? author)

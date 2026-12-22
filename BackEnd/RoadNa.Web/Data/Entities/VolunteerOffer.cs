@@ -20,6 +20,10 @@ public class VolunteerOffer
     public string? DeclineReason { get; set; }
     public int? DecidedById { get; set; }
     public DateTime? DecidedAt { get; set; }
+    /// <summary>When the manager recorded that the help arrived, with the hours, the items or both.</summary>
+    public DateTime? ReceivedAt { get; set; }
+    public decimal? HoursGiven { get; set; }
+    public string? ItemsGiven { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public AppUser User { get; set; } = null!;

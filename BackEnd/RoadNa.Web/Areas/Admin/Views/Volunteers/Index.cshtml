@@ -1,7 +1,7 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @model VolunteersPage
 @{
-    ViewData["ThemeColor"] = "#f4f9f8";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Volunteer work | RoadNa JO Admin";
     ViewData["Description"] = "Volunteer work: post volunteer ads for residents of every city, answer residents' offers of free help, and keep the volunteer policy current.";
     ViewData["BodyClass"] = "page-volunteers";
@@ -52,6 +52,7 @@
               <div class="field"><label for="p-start">Starts</label><input class="input" id="p-start" type="datetime-local"></div>
               <div class="field"><label for="p-end">Ends (optional)</label><input class="input" id="p-end" type="datetime-local"></div>
               <div class="field"><label for="p-place">Where</label><input class="input" id="p-place" type="text" placeholder="Street or park"></div>
+              <div class="field vk-post__wide"><label for="p-report">For which report? (optional)</label><select class="input" id="p-report"></select><p class="vk-hint">The people you accept then show on that report. Leave it empty for general help, such as a park clean-up.</p></div>
               <div class="field vk-post__wide"><label for="p-bring">What to bring, or what is needed</label><input class="input" id="p-bring" type="text" placeholder="Gloves and water. Tools are provided."></div>
               <div class="vk-post__actions vk-post__wide"><button class="btn btn--outline" type="button" id="post-cancel">Cancel</button><button class="btn btn--primary" type="submit">Publish to every city</button></div>
             </div>
@@ -60,13 +61,18 @@
         </section>
 
         <section class="vk-panel" id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" hidden>
-          <p class="vk-panel__intro">Residents offer free help on their own: work (time and skills) or resources (something they lend). Accept it for one of your ads, or decline with a short reason.</p>
+          <p class="vk-panel__intro">Residents offer free help on their own: work (time and skills) or resources (something they lend). Accept it for a report or for one of your ads, or decline with a short reason. When the help has arrived, record what was given.</p>
           <ul class="vk-offers" id="offers"></ul>
         </section>
 
         <section class="vk-panel" id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" hidden>
-          <p class="vk-panel__intro">Residents who signed the volunteer policy. Anyone on an older version, or who paused, is not available until they sign or resume.</p>
-          <div class="table-wrap panel"><table class="vk-table"><caption class="sr-only">Available volunteers</caption><thead><tr><th scope="col">Name</th><th scope="col">Area</th><th scope="col">Policy</th></tr></thead><tbody id="vols"></tbody></table></div>
+          <p class="vk-panel__intro">People you can ask for help: your own residents who signed the policy, and residents of other cities who chose yours. Invite someone to an open ad; they apply, and you accept them.</p>
+          <div class="vk-find">
+            <label class="vk-link"><span>Can help with</span><select class="input" id="v-kind"><option value="">Work or resources</option><option value="work">Work</option><option value="lend">Resources</option></select></label>
+            <label class="vk-link"><span>Free on</span><select class="input" id="v-day"><option value="">Any day</option></select></label>
+            @if (Model.CanChange) {<label class="vk-link vk-find__ad"><span>Invite to</span><select class="input" id="v-ad"></select></label>}
+          </div>
+          <ul class="vk-people" id="vols"></ul>
         </section>
 
         <section class="vk-panel" id="panel-policy" role="tabpanel" aria-labelledby="tab-policy" hidden>

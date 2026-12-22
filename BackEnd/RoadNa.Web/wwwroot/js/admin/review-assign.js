@@ -159,6 +159,7 @@ const select = (item) => {
   detail.photo.dataset.kind = d.icon;
   detail.photoImg.hidden = !d.photo;
   if (d.photo) detail.photoImg.src = d.photo;
+  window.RoadNa.reportHelp(el("#d-help"), d.id);
   detail.id.textContent = d.ref;
   detail.title.textContent = d.title;
   detail.desc.textContent = d.desc;

@@ -7,7 +7,7 @@
     var chipClass = ReportRow.Chip(r.Stage);
     var stageLabel = ReportRow.Label(r.Stage);
     var step = r.Stage switch { Statuses.ReportStage.Closed => 3, Statuses.ReportStage.Assigned or Statuses.ReportStage.InProgress or Statuses.ReportStage.Checking => 2, _ => 1 };
-    ViewData["ThemeColor"] = "#f2f9f8";
+    ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = $"{r.Title} | RoadNa JO";
     ViewData["Description"] = $"Report {r.Reference}: details, community votes, and progress toward resolution.";
     ViewData["BodyClass"] = "page-details";
@@ -209,6 +209,7 @@
               <dl class="facts">
                 <div><dt>Reference</dt><dd class="mono" id="report-ref">@r.Reference</dd></div>
                 <div><dt>Category</dt><dd id="report-cat">@r.Category.Name</dd></div>
+                @if (Model.VolunteersHelped > 0) {<div><dt>Volunteers</dt><dd class="num">@Model.VolunteersHelped volunteer@(Model.VolunteersHelped == 1 ? "" : "s") helped</dd></div>}
                 <div><dt>Followers</dt><dd class="num">@Model.Followers resident@(Model.Followers == 1 ? "" : "s")</dd></div>
               </dl>
               <div class="panel__body facts-map">

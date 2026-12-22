@@ -214,6 +214,17 @@ public static partial class Statuses
         public static readonly string[] All = [New, Accepted, Declined, Withdrawn];
     }
 
+    /// <summary>Days a volunteer is free, in the order of the week in Jordan.</summary>
+    public static class VolunteerDay
+    {
+        public static readonly string[] All = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+    }
+
+    public static class VolunteerTime
+    {
+        public static readonly string[] All = ["morning", "afternoon", "evening"];
+    }
+
     public static class AiDocumentStatus
     {
         public const string Active = "active";

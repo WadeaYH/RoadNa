@@ -652,3 +652,53 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Chat:** answers only what was asked (before, it added other facts from the same document). Special spaces the online model sometimes wrote are turned into normal ones.
 - **Checked:** 252 .NET tests, 165 Python tests and the 4 live tests (twice) pass. Report check about 1 s (was about 4 s and sometimes too late), chat 2 to 4 s (was about 6 s).
 - **Open:** the model answers one request at a time. While a city's daily analysis is being written (20 to 50 seconds), a new report can fall back to the rules and a chat question can wait or quote the document.
+
+### Session 2026-12-22 - volunteers on reports, help received, volunteer profile
+- **Report link:** a volunteer ad has an optional "For which report?", and an offer is accepted for a report or for an ad. One report can have many helpers, some with work and some with resources; the manager accepts each one.
+- **Help received:** the manager records hours or items for an accepted applicant, and hours and/or items for an accepted offer. These hours count in Finance and on the volunteer page. Once help is recorded, the application cannot be withdrawn.
+- **"Volunteers on this report":** one view component (`ViewComponents/ReportHelpViewComponent.cs`) on Review and assign, Check work, Archive and the crew's task page. Residents see only a number on their report, for example "2 volunteers helped", never names.
+- **Volunteer profile:** `/resident/volunteer?tab=profile`: work and/or resources, skills, free days and times, and the municipalities they are available for. Each chosen city sees them in Volunteer work > Volunteers (filters by kind and day; no phone or email) and can invite them to an open ad. An invitation is only a notification: they apply, and the manager accepts.
+- **Rules kept:** signing the home city's current policy covers every city; offers still go to the home city. Someone who withdrew can apply again; a declined person cannot.
+- **Database:** migration `VolunteerProfileAndReportHelp`: new tables `volunteer_profile` and `volunteer_profile_municipality` (52 tables), new columns on `volunteer_offer` and `volunteer_application`. `DataBase/database-data.js` updated.
+- **Also fixed:** the crew task page opened by staff had cards without padding.
+- **Checked:** 259 .NET tests pass (4 live AI tests skipped). Whole flow done in the browser as resident and manager, light and dark, desktop and phone; test records removed afterwards. The list on Review and assign was wired but not seen with data.
+- **Tools/patterns:** Repository, Unit of Work, Result, View Component. Not added: RabbitMQ (would send invitations in the background), Docker, Nginx, CI/CD (would run the tests on every push).
+
+### Session 2026-12-22 - new design, phase 1 (look and plan) and the owner's decisions
+- **Asked for:** put the approved design from `../RoadNa-design-pack` (next to the repo, not in it) on the existing pages, one phase at a time. `PROMPT-FOR-CLAUDE-CODE.md` in that folder holds the rules. Phase 1 changed no project file.
+- **Before pictures:** `../RoadNa-before` (outside the repo).
+- **Decisions made by the owner:**
+  1. **New numbers:** in phase 4, with the dashboard and not before, add read-only counting for exactly five things: crews today with done jobs, work that came back, spread of ratings, when people report, this week against last week. Only data we already have: no new tables, no migrations, no change to how reports, crews or roles work. Add tests, keep the city filter and the role rules, and show a clear empty state when there is not enough data. After the dashboard works, the daily AI analysis gets the same numbers from the same service; show the owner before starting that AI part.
+  2. **Sidebar:** wide with group names on staff pages; the narrow icon strip only on maps and small screens.
+  3. **Crew phones:** add the AI chat, opened from the top bar.
+  4. **Residents:** see only Received, In progress, Fixed, or Rejected with a reason. No crew names and no promised time.
+- **Also decided:** archive, notifications and the staff profile are in phase 5. The home page story uses the film from the pack, not the live 3D. When the site is run for tests, the AI service starts first.
+- **Phases (stop after each one for the owner's OK):** 2 foundation (colours, three themes, type, parts, logo, splash, loading, a simple Look choice on the staff profile); 3 staff sidebar, header and AI chat; 4 dashboard, AI card and the five numbers; 5 review, check work, deadlines, team tasks, archive, notifications, staff profile; 6 maps; 7 votes, volunteers, budget, cities, accounts, AI documents; 8 crew phone; 9 residents; 10 home, account pages, help, public map, 404; 11 last check.
+- **Left out, because the code has no data or feature for it (waits for later):**
+  - Everywhere: photos of people (initials are used), search by vehicle plate.
+  - Dashboard and AI: vehicles ready, "late by 6 pm" forecasts, weather, action buttons on the AI's steps.
+  - Review and Check work: "96% sure", minutes to reach a job, "Ask resident", AI comparison of photos.
+  - Budget and Archive: approving payments, vehicle costs, Export to Excel.
+  - Maps: close a street, ask for a photo, real distance or arrival time.
+  - Staff and super admin: quiet hours, how to be notified, changing your photo, city setup progress, questions per AI document.
+  - Crew phone: hours worked, breaks, vehicle problems, messages from the supervisor.
+  - Residents: crew names, promised times, text message and weekly email switches.
+  - Home page: sample numbers and the picture of the staff dashboard. Real numbers stay.
+  - The 14 screens in section 10 of the prompt.
+- **Newer than the design, so kept and restyled:** volunteers on reports, help received, the volunteer profile.
+- **Problems found, fixed in their phase:** Team tasks opened by staff shows every sidebar link (`_TeamStaffLayout` does not load `access.js`; phase 3); the SLA targets table is squeezed at 1440 px (phase 5); the comment box on the resident's report page is too narrow (phase 9).
+
+### Session 2026-12-22 - new design, phase 2 (foundation)
+- **Colours and looks:** all colours are tokens at the top of `css/base.css` (page, cards, text, accent, one family per status). Three looks through `<html data-theme>`: dark, light and glass. Glass works on staff and crew screens only (`ViewData["Staff"] = true` in the four staff layouts, meta `roadna-glass`); a public or resident page shows dark instead. Without a saved choice: dark for staff and crews, light for residents and guests. A saved choice always wins (`js/theme.js`, localStorage `roadna-theme`).
+- **Rules for new CSS:** use the tokens, never a colour of your own. Text on a tint uses the `-ink` token of the same family; white text on red or green uses `-solid`. Anything that floats (menu, dialog, sticky bar) uses `--popover`, because `--surface` is see-through in glass. Crew pages load `crew.css`, not `app.css`.
+- **Shared parts restyled:** buttons (new `.btn--now`, amber, for the crew's main step), chips, priorities, fields, switches, segmented buttons, tables, cards, dialogs, titles. Small text is at least 13 px, except on the two map screens and the drawn home story (their own phases).
+- **Logo:** `_Logo.cshtml` (whole name) and `_LogoMark.cshtml` (the road R) are the only two places it is drawn. New tab icons (staff has a dark one), phone icons in `images/icons`, `roadna.webmanifest`.
+- **Splash and loading:** `_Splash.cshtml` + `js/splash.js` (first visit only, 2.3 s, a tap or a key skips it). `_Loader.cshtml` + `js/loader.js` (road R after half a second; after 8 s it explains, with "Try again" for links only, so a form is never sent twice).
+- **Look choice:** card "Look" on the staff and crew profile. Saved in the browser, not in the account.
+- **Fixed on the way:** squeezed comment box on the resident's report page, view-only bar hidden under the menu button on tablets, crew status tags that could not be read in dark, titles with an icon on its own line.
+- **Checked:** every page in light and dark at 1440, light and dark at 768, dark at 1024, light at 390, staff pages in glass, and 12 windows: no sideways scroll, no script errors, no missing files. Text contrast measured; what is left is the text on the login artwork (the script cannot see the picture; read by eye) and decoration on the home story (phase 10). Splash, loader, looks, keyboard focus, Escape and reduced motion tested. 259 .NET tests pass (4 live AI skipped), 165 Python tests pass (1 skipped). The build still has its 2 old warnings.
+- **Not checked:** a real phone, Safari and Firefox, a screen reader, Arabic pages.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after` (outside the repo).
+- **Good to know:** a copy of the site that runs without its AI service or Ollama rewrites the daily analyses with plain figures every ten minutes, for every copy that uses the same database. On 2026-12-22 this was the open Debug copy: nothing was running on port 8000. Start Ollama and the AI service first.
+- **Tools/patterns:** design tokens (CSS variables), partial views as the single source of the logo, progressive enhancement (without scripts the pages still work). Not added: Docker, RabbitMQ, Nginx (could cache the stylesheets and pictures), CI/CD (could run the picture and contrast check on every push).
+- **Next:** phase 3 (staff sidebar, header and AI chat), after the owner's OK.
