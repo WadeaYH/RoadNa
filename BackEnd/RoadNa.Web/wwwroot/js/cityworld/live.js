@@ -12,8 +12,10 @@ export const CREW_KINDS = {
   drainage: { code: 'D', issue: 'drain', truck: 'Jetter tanker' },
 };
 const ON_SITE = ['arrived', 'in_progress'];
-// The same rule as the server: a crew with jobs it has not set out for yet can still be given one.
-export const isBusy = (crew) => ['on_way', ...ON_SITE].includes(crew.doing);
+// The same rule as the server (CrewRules): out on a job, or an emergency it has not set out for yet.
+export const isBusy = (crew) => Boolean(crew.emergency) || ['on_way', ...ON_SITE].includes(crew.doing);
+// The colour of the ring on the street: the same five states as the pins (css/map-pins.css).
+const RING = { review: '#f1f5f4', waiting: '#ff6f64', progress: '#f2a541', check: '#a595ff', fixed: '#6bd98b' };
 const SHORT_OF_SITE = 6; // a crew "on the way" stops this far before the spot until it presses "Arrived"
 
 export function createLiveCity(engine, { cityId }) {
@@ -24,6 +26,7 @@ export function createLiveCity(engine, { cityId }) {
   const laneEC = world.net.byId.get('E>C'), doors = SPOTS.depotDoors;
   const joinS = (door) => laneEC.project(door.x - 1.25, -0.85);
   const laneClear = (s) => !traffic.cars.some((c) => !c.hidden && c.piece === laneEC && c.s > s - 4.5 && c.s < s + 1.6 && !c.maneuver);
+  const glows = new Map();   // reports fixed today: ref → where they glow on the streets
   let loaded = false;
 
   // ---------- Vans ----------
@@ -109,6 +112,7 @@ export function createLiveCity(engine, { cityId }) {
       if (issue.status === 'working') issues.stopWork(issue);
       issues.setStatus(issue, issue.live === 'review' || issue.live === 'waiting' ? 'reported' : 'assigned');
     }
+    issue.meshes.ring?.material.color.set(RING[issue.live] ?? RING.review);
   }
 
   const reportText = (issue) => {
@@ -121,8 +125,21 @@ export function createLiveCity(engine, { cityId }) {
   const crewStatus = (crew) => {
     const issue = byRef.get(crew.plan[0]), at = issue?.street ?? crew.plan[0];
     const text = { assigned: `Has ${crew.plan[0]}, not left yet`, on_way: `On the way to ${at}`, arrived: `Arrived at ${at}`, in_progress: `Working at ${at}`, sent_back: `${crew.plan[0]} sent back to redo` }[crew.doing] ?? 'Free at the depot';
-    return crew.plan.length > 1 ? `${text} · ${crew.plan.length - 1} more waiting` : text;
+    if (crew.emergency && !['on_way', ...ON_SITE].includes(crew.doing)) return `Going to an emergency, ${crew.emergency}`;
+    return crew.plan.length > 1 ? `${text}, ${crew.plan.length - 1} more waiting` : text;
   };
+
+  // A repaired problem is no longer drawn, so its place on the model street comes from its number: always the same one.
+  function glowSpot(ref) {
+    const lanes = world.net.lanes.filter((l) => !l.reserved && l.length > 7);
+    let hash = 7;
+    for (const ch of ref) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    for (let turn = 0; ; turn++) {
+      const lane = lanes[(hash + turn * 5) % lanes.length], p = lane.sample(2.6 + ((hash >>> 8) + turn * 37) % 100 / 100 * (lane.length - 5.2), { x: 0, z: 0, h: 0 });
+      const taken = [...glows.values(), ...byRef.values()].some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 2.2);
+      if (!taken || turn > 24) return { x: p.x, z: p.z };
+    }
+  }
 
   function apply(data) {
     const mine = data.reports.filter((r) => r.municipalityId === cityId);
@@ -136,22 +153,26 @@ export function createLiveCity(engine, { cityId }) {
       const fresh = !issue;
       issue ??= addReport({ ...r, kind: kindOfDept.get(r.dept) });
       if (!issue) continue;
-      issue.live = r.status; issue.priority = r.priority; issue.dept = r.dept;
+      Object.assign(issue, { live: r.status, priority: r.priority, dept: r.dept, icon: r.icon, late: r.late });
+      if (fresh && loaded) issue.isNew = true;
       open.add(r.ref);
       if (fresh && loaded) emit(`New report · ${issue.info.label}`, `${issue.ref} · ${issue.street}`, 'warn');
     }
     for (const [ref, issue] of byRef) {
       if (open.has(ref)) continue;
       const fixed = mine.some((r) => r.ref === ref && r.status === 'fixed');
-      if (fixed) { issue.live = 'fixed'; issues.finish(issue); emit(`${issue.info.label} fixed`, `${ref} · ${issue.street}`, 'good'); }
+      if (fixed) { issue.live = 'fixed'; glows.set(ref, { x: issue.x, z: issue.z }); issues.finish(issue); emit(`${issue.info.label} fixed`, `${ref} · ${issue.street}`, 'good'); }
       else issues.remove(issue);
       byRef.delete(ref);
     }
+    const today = mine.filter((r) => r.fixedToday);
+    for (const r of today) glows.set(r.ref, { ...(glows.get(r.ref) ?? glowSpot(r.ref)), ref: r.ref, title: r.title, place: r.place });
+    for (const ref of [...glows.keys()]) if (!today.some((r) => r.ref === ref)) glows.delete(ref);
     for (const c of teams) {
       const crew = crewById.get(c.id) ?? addCrew(c);
       if (!crew) continue;
       const before = `${crew.plan[0]}:${crew.doing}`;
-      Object.assign(crew, { name: c.name, dept: c.dept, leader: c.leader, plan: c.plan, doing: c.doing });
+      Object.assign(crew, { name: c.name, dept: c.dept, leader: c.leader, plan: c.plan, doing: c.doing, emergency: c.emergency });
       sendVan(crew, byRef.get(c.plan[0]));
       if (loaded && `${c.plan[0]}:${c.doing}` !== before) emit(`${c.name}: ${crewStatus(crew)}`, c.plan[0] ?? '', c.doing === 'in_progress' ? 'good' : '');
     }
@@ -160,7 +181,7 @@ export function createLiveCity(engine, { cityId }) {
   }
 
   return {
-    apply, crews, crewOf, crewStatus, reportText,
+    apply, crews, glows, crewOf, crewStatus, reportText,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }

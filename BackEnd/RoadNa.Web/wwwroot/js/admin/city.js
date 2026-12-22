@@ -5,6 +5,7 @@
 import * as THREE from '/js/cityworld/three.js';
 import { SIGN_TEXT } from '/js/cityworld/textures.js';
 
+const Pins = window.RoadNaPins;   // js/map-pins.js: the same pins as on every map
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = (id, size = 18) => `<svg class="icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
@@ -19,11 +20,11 @@ const PLACES = {
   hall: { name: 'City Hall', page: 'Overview and escalations', icon: 'hall', href: '/admin/dashboard' },
   triage: { name: 'Dispatch', page: 'Review and assign', icon: 'dispatch', href: '/admin/review-assign' },
   depot: { name: 'Crew Depot', page: 'Crews and operations map', icon: 'truck', href: '/admin/ops-map' },
-  clock: { name: 'Clock Tower', page: 'SLA and work orders', icon: 'clock', href: '/admin/sla-orders' },
-  observatory: { name: 'Data Observatory', page: 'Heatmap and forecast', icon: 'heat', href: '/admin/heatmap' },
+  clock: { name: 'Clock Tower', page: 'Deadlines', also: 'sla work orders', icon: 'clock', href: '/admin/sla-orders' },
+  observatory: { name: 'Data Observatory', page: 'Heat map', also: 'heatmap', icon: 'heat', href: '/admin/heatmap' },
   community: { name: 'Community Centre', page: 'Community votes', icon: 'votes', href: '/admin/community' },
   home: { name: 'Volunteer Centre', page: 'Volunteer work', icon: 'hand', href: '/admin/volunteers' },
-  vault: { name: 'Treasury', page: 'Finance', icon: 'finance', href: '/admin/finance' },
+  vault: { name: 'Treasury', page: 'Budget and costs', also: 'finance', icon: 'finance', href: '/admin/finance' },
   archive: { name: 'Records Office', page: 'Archive', icon: 'archive', href: '/admin/archive' },
   map: { name: 'Map Centre', page: 'Public map', icon: 'map', href: '/public/public-map' },
 };
@@ -31,10 +32,10 @@ const PLACES = {
 Object.assign(SIGN_TEXT, {
   triage: { title: 'Dispatch', sub: 'Review & assign', icon: 'alert', bg: '#087f80' },
   home: { title: 'VOLUNTEER CENTRE', icon: 'home', bg: '#5b3f8f', banner: true },
-  vault: { title: 'Treasury', sub: 'Finance', icon: 'shield', bg: '#4f78a8' },
+  vault: { title: 'Treasury', sub: 'Budget', icon: 'shield', bg: '#4f78a8' },
   archive: { title: 'Records Office', sub: 'Archive', icon: 'folder', bg: '#e0862f' },
   community: { title: 'Community Centre', sub: 'Votes', icon: 'megaphone', bg: '#4f9a6b' },
-  observatory: { title: 'Data Observatory', sub: 'Heatmap', icon: 'heat', bg: '#087f80' },
+  observatory: { title: 'Data Observatory', sub: 'Heat map', icon: 'heat', bg: '#087f80' },
 });
 
 // The city's real figures, read once when the page opens (see CityPage.Data on the server).
@@ -53,7 +54,7 @@ const REASON = { materials: 'Waiting for materials', weather: 'Weather on site',
 // The time now in Jordan, as "14:05" and as minutes since midnight.
 const ammanNow = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 const ammanMinutes = () => { const [h, m] = ammanNow().split(':').map(Number); return h * 60 + m; };
-const state = { escalations: [...DB.escalations], layers: { reports: true, crews: true, heat: false, labels: true }, open: null, follow: null, decisions: [], budgetLog: [],
+const state = { escalations: [...DB.escalations], layers: { reports: true, crews: true, heat: false, labels: true, names: false }, open: null, follow: null, decisions: [], budgetLog: [],
   orders: DB.orders.map((o) => ({ ...o, status: o.late ? 'late' : 'risk' })),
   proposals: DB.proposals,
   departments: DB.finance.departments.map((d) => ({ ...d })) };
@@ -119,41 +120,85 @@ async function start() {
   function overview() {
     const fov = isPhone() ? 38 : 30, r = isPhone() ? 27 : 34;
     return flat()
-      ? { target: { x: 0, y: 0, z: 0.5 }, dist: rig.fit(r + 2, fov), az: 0, el: 1.38, fov, sx: shiftX(), sy: isPhone() ? -0.06 : 0 }
+      ? { target: { x: 0, y: 0, z: 0.5 }, dist: rig.fit(r + 2, fov), az: 0, el: 1.38, fov, sx: shiftX(), sy: isPhone() ? -0.03 : 0 }
       : { target: { x: 0.5, y: 0, z: 1.2 }, dist: rig.fit(r, fov), az: Math.PI / 4, el: 0.86, fov, sx: shiftX(), sy: 0.03 };
   }
   const focusOn = (x, z, d) => { rig.focus({ x, y: 0, z }, isPhone() ? d * 1.6 : d * 1.8); rig.set({ sx: shiftX(), sy: isPhone() ? -0.1 : 0.02, ...(flat() ? { el: 1.3, az: 0 } : {}) }); };
   const resetView = () => { state.follow = null; rig.set(overview()); };
 
   // --- Building labels -----------------------------------------------------------------------
+  // A small round icon. Its name opens on hover or focus, and stays open while the building has something to say.
   const labels = new Map();
   for (const [id, info] of Object.entries(PLACES)) {
     const place = placeOf(id); if (!place) continue;
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'city-label'; b.dataset.place = id;
-    b.innerHTML = `<span class="city-label__icon">${icon(info.icon, 16)}</span><span class="city-label__text"><strong>${esc(info.name)}</strong><small>${esc(info.page)}</small></span>${id === 'hall' ? `<span class="city-label__alert" id="hall-alert">${state.escalations.length}</span>` : ''}`;
+    b.innerHTML = `<span class="city-label__icon">${icon(info.icon, 16)}</span><span class="city-label__text"><strong>${esc(info.name)}</strong> <em></em></span>`;
     b.addEventListener('click', () => openPlace(id));
     labels.set(id, overlay.add(b, place.label.clone().setY(place.label.y + 0.6)));
   }
+  const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  // What each building has to say now, from the same figures as its drawer: the words, the tone, and whether it calls for someone.
+  const SAYS = {
+    hall: () => state.escalations.length && [count(state.escalations.length, 'decision'), 'bad', true],
+    clock: () => { const n = state.orders.filter((o) => o.status === 'late').length; return n && [`${n} late`, 'bad', true]; },
+    triage: () => { const n = openIssues().filter((i) => i.live === 'review').length; return n && [`${n} to review`, 'warn', true]; },
+    depot: () => { const n = live.crews.filter((c) => !isBusy(c)).length; return live.crews.length && (n ? [`${count(n, 'crew')} free`, 'good', true] : ['no crew free', 'bad', true]); },
+    community: () => { const n = state.proposals.filter((p) => p.state === 'closed').length; return n && [`${n} to decide`, 'warn', true]; },
+    home: () => DB.volunteers.newOffers && [count(DB.volunteers.newOffers, 'new offer'), 'warn', false],
+    archive: () => live.glows.size && [`${live.glows.size} fixed today`, 'good', false],
+  };
+  function syncLabels() {
+    for (const [id, it] of labels) {
+      const [text, tone, calls] = SAYS[id]?.() || ['', '', false];
+      if (it.said === text) continue;
+      it.said = text; it.open = calls; it.w = 0;
+      it.el.querySelector('em').textContent = text;
+      it.el.dataset.tone = tone; it.el.classList.toggle('is-open', calls);
+      it.el.setAttribute('aria-label', `${PLACES[id].name}, ${PLACES[id].page}${text ? `. ${text}` : ''}`);
+    }
+  }
 
   // --- Report pins and crew tags ----------------------------------------------------------------
-  const pins = new Map(), tags = new Map();
-  function syncPins() {
-    const open = openIssues();
+  const pins = new Map(), tags = new Map(), glows = new Map();
+  const landing = Pins.fresh(DB.cityId, DB.live.reports.filter((r) => r.municipalityId === DB.cityId && r.status !== 'fixed').map((r) => r.id));
+  function syncPins(landDelay = 0) {
+    const open = openIssues(), marked = selected();
     for (const [issue, it] of pins) if (!open.includes(issue)) { overlay.remove(it); pins.delete(issue); }
     for (const issue of open) {
       let it = pins.get(issue);
+      const isFirst = !it;
       if (!it) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'city-pin';
         b.addEventListener('click', () => openReport(issue));
-        it = overlay.add(b, issue.anchor);
+        // The foot of the pin stands on the problem itself; a lamp's pin stands at its base.
+        const at = issue.meshes.ring.position;
+        it = overlay.add(b, new THREE.Vector3(at.x, at.y, at.z));
         pins.set(issue, it);
       }
-      const tone = unassigned(issue) ? 'reported' : 'working';
-      if (it.tone !== tone) { it.el.dataset.tone = tone; it.tone = tone; }
-      const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${live.reportText(issue)}`;
-      if (it.el.getAttribute('aria-label') !== label) { it.el.setAttribute('aria-label', label); it.el.textContent = issue.code.split('-').pop(); }
+      const look = `${issue.live}${issue.late}${issue.icon}`;
+      if (it.look !== look) { it.look = look; it.el.innerHTML = Pins.html({ status: issue.live, late: issue.late, icon: issue.icon }, { stem: true }); }
+      const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${live.reportText(issue)}${issue.late ? ', late' : ''}`;
+      if (it.el.getAttribute('aria-label') !== label) { it.el.setAttribute('aria-label', label); it.el.title = `${issue.info.label}, ${issue.street}`; }
+      it.el.classList.toggle('is-selected', issue === marked);
+      it.hidden = !state.layers.reports;
+      if (isFirst && (issue.isNew || landing.has(issue.dbId))) { Pins.land(it.el, landDelay); if (issue.isNew) Pins.fresh(DB.cityId, [issue.dbId]); }
+    }
+  }
+  // A green glow where something was fixed today.
+  function syncGlows() {
+    for (const [ref, it] of glows) if (!live.glows.has(ref)) { overlay.remove(it); glows.delete(ref); }
+    for (const [ref, spot] of live.glows) {
+      let it = glows.get(ref);
+      if (!it) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'city-glow';
+        b.setAttribute('aria-label', `Fixed today: ${spot.title}, ${spot.place}, ${ref}`); b.title = `Fixed today: ${spot.title}, ${spot.place}`;
+        b.addEventListener('click', () => (PLACES.archive ? openPlace('archive') : null));
+        it = overlay.add(b, new THREE.Vector3(spot.x, 0.1, spot.z));
+        glows.set(ref, it);
+      }
       it.hidden = !state.layers.reports;
     }
   }
@@ -162,7 +207,7 @@ async function start() {
       let it = tags.get(crew);
       if (!it) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'city-tag'; b.dataset.type = crew.type; b.textContent = crew.code;
+        b.type = 'button'; b.className = 'city-tag'; b.innerHTML = Pins.crewHtml(crew.name);
         b.setAttribute('aria-label', `${crew.name}. Follow`);
         b.addEventListener('click', () => { state.follow = crew; openPlace('depot', { fly: false }); });
         it = overlay.add(b, () => new THREE.Vector3(crew.van.x, 1.3, crew.van.z));
@@ -175,7 +220,7 @@ async function start() {
   // --- Heat layer: a warm patch under every open problem -------------------------------------------
   const heat = new THREE.Group(); heat.visible = false; world.root.add(heat);
   const heatGeo = new THREE.CircleGeometry(3.4, 40);
-  const heatMat = new THREE.MeshBasicMaterial({ color: '#e5484d', transparent: true, opacity: 0.2, depthWrite: false });
+  const heatMat = new THREE.MeshBasicMaterial({ color: '#ff6f64', transparent: true, opacity: 0.22, depthWrite: false });
   const heatMeshes = new Map();
   function syncHeat() {
     const open = issues.list.filter((i) => i.status !== 'fixed');
@@ -197,6 +242,54 @@ async function start() {
   }
   setInterval(() => { if (!document.hidden) refreshLive(); }, 10000);
 
+  // --- Needs someone: the reports no crew has yet, the late ones first -----------------------------
+  const needsCard = $('#city-needs'), RANK = ['critical', 'high', 'medium', 'low'];
+  const rank = (i) => (RANK.indexOf(i.priority) + 1 || 9);
+  const needing = () => openIssues().filter(unassigned).sort((a, b) => (b.late === true) - (a.late === true) || rank(a) - rank(b) || a.createdAt - b.createdAt);
+  let needsRef = null;
+  const needed = () => { const list = needing(); return list.find((i) => i.ref === needsRef) ?? list[0] ?? null; };
+  // The ringed pin: the report that is open, else the one on the card.
+  const selected = () => (state.open?.startsWith('report:') ? issues.list.find((i) => state.open === `report:${i.id}`) : needsCard.offsetParent ? needed() : null);
+  const longWait = (issue) => { const m = waited(issue); return m < 60 ? count(Math.max(1, m), 'minute') : m < 2880 ? count(Math.round(m / 60), 'hour') : count(Math.round(m / 1440), 'day'); };
+  function syncNeeds() {
+    const list = needing(), issue = needed();
+    needsRef = issue?.ref ?? null;
+    if (!issue) { repaint(needsCard, '<h2 class="needs__title" id="needs-title">Every report has a crew</h2><p class="needs__why">A new report shows here first.</p>'); return; }
+    const why = `${issue.priority === 'critical' ? 'It is critical and has' : 'It has'} waited ${longWait(issue)}. ${issue.live === 'review' ? 'Nobody has reviewed it yet.' : 'It is reviewed, but no crew has it yet.'}`;
+    repaint(needsCard, `<p class="needs__head"><span>Needs someone, ${list.indexOf(issue) + 1} of ${list.length}</span><span class="needs__tag" data-state="${issue.live}">${esc(Pins.stateText({ status: issue.live, late: issue.late }))}</span></p>
+      <div aria-live="polite"><h2 class="needs__title" id="needs-title">${esc(issue.info.label)}</h2><p class="needs__place">${esc(issue.street)}, <bdi>${esc(issue.code)}</bdi></p><p class="needs__why">${why}</p></div>
+      <div class="needs__go"><button class="btn btn--primary" type="button" data-needs="open">Open the report</button>${list.length > 1 ? `<button class="btn btn--outline" type="button" data-needs="next">Next ${icon('next', 16)}</button>` : ''}</div>`);
+  }
+  needsCard.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-needs]')?.dataset.needs; if (!go) return;
+    if (go === 'open') { openReport(needed()); return; }
+    const list = needing(), next = list[(list.indexOf(needed()) + 1) % list.length];
+    needsRef = next.ref; state.follow = null;
+    syncNeeds(); syncPins(); focusOn(next.x, next.z, 24);
+    needsCard.querySelector('[data-needs="next"]')?.focus({ preventScroll: true });
+  });
+
+  // --- Light over the city: the real hour, or the one you choose ------------------------------------
+  const LIGHT = { day: { night: 0, warm: 0 }, sunset: { night: 0.3, warm: 1 }, night: { night: 0.85, warm: 0 } };
+  const lightGoal = () => { if (LIGHT[state.light]) return LIGHT[state.light]; const d = engine.daylightFromClock(ammanMinutes()); return { night: Math.min(0.85, d.night), warm: d.warm }; };
+  try { state.light = localStorage.getItem('roadna-city-light'); } catch { /* private window: it starts with the real hour */ }
+  if (!LIGHT[state.light]) state.light = 'now';
+  function setLight(name) {
+    state.light = name;
+    try { localStorage.setItem('roadna-city-light', name); } catch { /* the choice lasts for this page */ }
+    document.querySelectorAll('[data-light]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.light === name)));
+  }
+  document.querySelectorAll('[data-light]').forEach((b) => b.addEventListener('click', () => setLight(b.dataset.light)));
+  setLight(state.light);
+  // The light moves to its goal in about a second and then rests; with reduced motion it is there at once.
+  function moveLight(dt) {
+    const goal = lightGoal(), now = engine.daylight, k = motionQuery.matches || dt === 0 ? 1 : 1 - Math.exp(-dt * 4);
+    const night = goal.night - now.night, warm = goal.warm - now.warm;
+    if (Math.abs(night) < 0.004 && Math.abs(warm) < 0.004) return;
+    engine.setDaylight(now.night + night * k, now.warm + warm * k);
+  }
+  engine.onSky((sky) => { app.style.setProperty('--sky-top', sky.top); app.style.setProperty('--sky-bottom', sky.bottom); });
+
   // --- Drawer -------------------------------------------------------------------------------------
   let lastFocus = null, refresh = null;
   // The panels are redrawn on a timer: only touch the page when something really changed, or a click that lands
@@ -211,6 +304,7 @@ async function start() {
     $('#drawer-foot').innerHTML = foot || '';
     drawer.hidden = false; app.classList.add('has-drawer');
     $('#city-brief').hidden = true;
+    syncPins();
     $('#drawer-title').focus({ preventScroll: true });
   }
   function closeDrawer() {
@@ -238,13 +332,13 @@ async function start() {
         const action = unassigned(i) && canAssign
           ? `<button class="btn btn--primary btn--sm" type="button" data-act="assign" data-id="${i.id}">Assign</button>`
           : `<span class="chip ${unassigned(i) ? 'chip--progress' : 'chip--assigned'}">${esc(live.crewOf(i)?.code ?? 'No crew')}</span>`;
-        return `<li class="d-row"><button class="d-row__main" type="button" data-report="${i.id}"><strong>${esc(i.info.label)}${i.priority ? ` · ${esc(PRIORITY[i.priority])}` : ''}</strong><span>${esc(i.code)} · ${esc(i.street)} · ${esc(live.reportText(i))} · ${waitText(i)}</span></button>${action}</li>`;
+        return `<li class="d-row"><button class="d-row__main" type="button" data-report="${i.id}"><strong>${esc(i.info.label)}${i.priority ? ` · ${esc(PRIORITY[i.priority])}` : ''}</strong><span>${esc(i.street)}, <bdi>${esc(i.code)}</bdi></span><span>${esc(live.reportText(i))}${i.late ? ', late' : ''}, ${waitText(i)}</span></button>${action}</li>`;
       }).join('');
       return `<p class="d-lede">${canAssign ? 'Give each waiting report to a free crew. Reject or merge one on Review and assign.' : 'The reviewer gives reports to crews. You see where each one stands.'}</p>
         <section class="d-section"><h3 class="d-h">Open reports</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">No report is open.</p>'}</section>`;
     },
     depot: () => {
-      const rows = live.crews.map((c) => `<li class="d-row"><span class="d-row__main"><strong><span class="crew-code" data-type="${c.type}">${esc(c.code)}</span>${esc(c.name)}</strong><span>${esc(c.truck)} · ${esc(live.crewStatus(c))}</span></span><button class="btn btn--outline btn--sm" type="button" data-follow="${c.id}" aria-pressed="${state.follow === c}">${state.follow === c ? 'Following' : 'Follow'}</button></li>`).join('');
+      const rows = live.crews.map((c) => `<li class="d-row"><span class="d-row__main"><strong><span class="crew-code" data-type="${c.type}">${esc(c.code)}</span>${esc(c.name)}</strong><span>${esc(c.truck)}, ${esc(live.crewStatus(c)).replace(/^./, (x) => x.toLowerCase())}</span></span><button class="btn btn--outline btn--sm" type="button" data-follow="${c.id}" aria-pressed="${state.follow === c}">${state.follow === c ? 'Following' : 'Follow'}</button></li>`).join('');
       const free = live.crews.filter((c) => !isBusy(c)).length;
       return `<div class="d-stats d-stats--3">${stat('Crews', String(live.crews.length))}${stat('Free', String(free))}${stat('On a job', String(live.crews.length - free))}</div>
         <section class="d-section"><h3 class="d-h">Crews</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">This city has no crew yet.</p>'}</section>
@@ -252,7 +346,7 @@ async function start() {
     },
     clock: () => {
       const late = state.orders.filter((o) => o.status === 'late').length;
-      const rows = state.orders.map((o) => `<li class="d-row"><span class="d-row__main"><strong>${esc(o.title)}</strong><span><bdi>${esc(o.code)}</bdi> · ${esc(o.area || 'No area')} · ${esc(o.crew)}</span><span>${o.status === 'extended' ? `Extended to ${esc(o.due)} · ${esc(REASON[o.reason] ?? o.reason)}` : `${o.status === 'late' ? 'Was due' : 'Due'} ${esc(o.due)}`}</span></span>${o.status === 'extended' ? '<span class="chip chip--resolved">Extended</span>' : canAct ? `<button class="btn btn--outline btn--sm" type="button" data-act="extend" data-id="${o.id}">Extend</button>` : ''}</li>`).join('');
+      const rows = state.orders.map((o) => `<li class="d-row"><span class="d-row__main"><strong>${esc(o.title)}</strong><span>${esc(o.area || 'No area')}, ${esc(o.crew)}, <bdi>${esc(o.code)}</bdi></span><span>${o.status === 'extended' ? `Extended to ${esc(o.due)}, ${esc(REASON[o.reason] ?? o.reason)}` : `${o.status === 'late' ? 'Was due' : 'Due'} ${esc(o.due)}`}</span></span>${o.status === 'extended' ? '<span class="chip chip--resolved">Extended</span>' : canAct ? `<button class="btn btn--outline btn--sm" type="button" data-act="extend" data-id="${o.id}">More time</button>` : ''}</li>`).join('');
       const CHIP = { critical: 'chip--critical', high: 'chip--progress' };
       const targets = DB.targets.map((t) => `<tr><td><span class="chip ${CHIP[t.priority] ?? ''}">${esc(PRIORITY[t.priority] ?? t.priority)}</span></td><td>${esc(t.respond)}</td><td>${esc(t.fix)}</td></tr>`).join('');
       return `<div class="d-stats">${stat('On time', DB.kpi.sla, 'last 30 days')}${stat('Late or due in 6 h', String(state.orders.length), late ? `${late} already late` : 'none late')}</div>
@@ -419,7 +513,7 @@ async function start() {
             { value: 'overtime', label: 'Approve overtime', sub: 'The crew on site stays until it is done' },
             { value: 'extend', label: 'Extend the deadline', sub: '24 more hours for this work order' },
           ])
-          + fArea('note', 'Message to the supervisor', { ph: 'Move Crew 6 over after lunch and keep me posted.', hint: 'The supervisor sees it on the SLA screen.' }),
+          + fArea('note', 'Message to the supervisor', { ph: 'Move Crew 6 over after lunch and keep me posted.', hint: 'The supervisor sees it on the Deadlines page.' }),
         async onSubmit(v) {
           const c = v.get('choice'), msg = v.get('note');
           if (!c) v.fail('choice', 'Choose what happens next.');
@@ -468,8 +562,8 @@ async function start() {
       const label = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
       const MORE = { '4h': 4, '1d': 24, '2d': 48 };
       openModal({
-        eyebrow: `Clock Tower · ${o.code}`, title: `Extend: ${o.title}`, iconId: 'clock', submit: 'Extend deadline',
-        body: note(`${esc(o.area || 'No area')} · ${esc(o.crew)}<br>${o.status === 'late' ? 'Was due' : 'Due'} <strong>${esc(o.due)}</strong>`)
+        eyebrow: `Clock Tower · ${o.code}`, title: `More time: ${o.title}`, iconId: 'clock', submit: 'Give more time',
+        body: note(`${esc(o.area || 'No area')}, ${esc(o.crew)}<br>${o.status === 'late' ? 'Was due' : 'Due'} <strong>${esc(o.due)}</strong>`)
           + fOpts('more', 'New deadline', [{ value: '4h', label: '4 more hours', sub: label(at(4)) }, { value: '1d', label: '1 more day', sub: label(at(24)) }, { value: '2d', label: '2 more days', sub: label(at(48)) }])
           + fSelect('reason', 'Reason', Object.entries(REASON), { placeholder: 'Choose a reason' })
           + fCheck('tell', 'Tell the residents who follow this report'),
@@ -605,7 +699,7 @@ async function start() {
     const n = state.escalations.length;
     document.querySelector('[data-kpi="escalated"]').textContent = String(n);
     $('#hud-escalated').closest('li').classList.toggle('is-clear', n === 0);
-    const a = $('#hall-alert'); if (a) { a.textContent = String(n); a.hidden = n === 0; }
+    syncLabels();
   }
   $('#hud-escalated').addEventListener('click', () => openPlace('hall'));
   $('#brief-close').addEventListener('click', () => { $('#city-brief').hidden = true; canvas.focus({ preventScroll: true }); });
@@ -616,6 +710,7 @@ async function start() {
     document.querySelectorAll(`[data-layer="${name}"]`).forEach((b) => b.setAttribute('aria-pressed', String(on)));
     if (name === 'heat') { heat.visible = on; if (on) syncHeat(); }
     if (name === 'labels') labels.forEach((it) => { it.hidden = !on; });
+    if (name === 'names') { labels.forEach((it) => { it.w = 0; }); app.classList.toggle('all-names', on); if (on && !state.layers.labels) setLayer('labels', true); return; }
     app.classList.toggle(`no-${name}`, !on);
   }
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => setLayer(b.dataset.layer, !state.layers[b.dataset.layer])));
@@ -635,11 +730,11 @@ async function start() {
     e.preventDefault();
     const q = $('#city-q').value.trim().toLowerCase(), msg = $('#city-q-msg');
     if (!q) { msg.textContent = 'Type a place, a screen or a report number.'; return; }
-    const placeId = Object.keys(PLACES).find((id) => PLACES[id].name.toLowerCase().includes(q) || PLACES[id].page.toLowerCase().includes(q));
+    const placeId = Object.keys(PLACES).find((id) => PLACES[id].name.toLowerCase().includes(q) || PLACES[id].page.toLowerCase().includes(q) || PLACES[id].also?.includes(q));
     const num = q.replace(/[^0-9]/g, ''), issue = num && issues.list.find((i) => i.code.endsWith(num) && i.status !== 'fixed');
     if (issue) { msg.textContent = ''; openReport(issue); }
     else if (placeId) { msg.textContent = ''; openPlace(placeId); }
-    else msg.textContent = `Nothing called “${$('#city-q').value.trim()}”. Try Finance or a report number.`;
+    else msg.textContent = `Nothing called “${$('#city-q').value.trim()}”. Try Treasury or a report number.`;
   });
   $('#city-q').addEventListener('input', () => { $('#city-q-msg').textContent = ''; });
 
@@ -696,7 +791,7 @@ async function start() {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); rig.zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0022)); }, { passive: false });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (modal.open) return; if (!newMenu.hidden) { closeNewMenu(); newBtn.focus(); return; } if ($('#places-menu').open) { $('#places-menu').open = false; return; } if (drawerOpen()) { closeDrawer(); return; } }
+    if (e.key === 'Escape') { if (modal.open) return; if (!newMenu.hidden) { closeNewMenu(); newBtn.focus(); return; } const menu = document.querySelector('.places[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); return; } if (drawerOpen()) { closeDrawer(); return; } }
     if (e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (e.target !== canvas && e.target !== document.body) return;
     const k = e.key;
@@ -709,28 +804,39 @@ async function start() {
   });
 
   // --- Frame hooks --------------------------------------------------------------------------------
+  const clock12 = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Amman', hour: 'numeric', minute: '2-digit' });
+  function showClock() {
+    const text = clock12.format(new Date()).toLowerCase();
+    if ($('#city-clock').textContent !== text) document.querySelectorAll('#city-clock, #light-now').forEach((el) => { el.textContent = text; });
+  }
   let tick = 0;
   engine.onFrame((dt) => {
-    const dark = document.documentElement.dataset.theme !== 'light';   // the dark theme is night in the city
-    const dl = dark ? { night: 0.85, warm: 0 } : engine.daylightFromClock(ammanMinutes());
-    if (Math.abs(dl.night - engine.daylight.night) > 0.002 || Math.abs(dl.warm - engine.daylight.warm) > 0.002) engine.setDaylight(dl.night, dl.warm);
+    moveLight(dt);
     if (state.follow && !state.follow.van.hidden) rig.focus({ x: state.follow.van.x, y: 0, z: state.follow.van.z });
     tick += dt;
     if (tick > 0.5) {
       tick = 0;
-      syncPins(); syncTags(); if (heat.visible) syncHeat();
-      $('#city-clock').textContent = ammanNow();
+      syncPins(); syncTags(); syncGlows(); syncLabels(); syncNeeds(); if (heat.visible) syncHeat();
+      showClock();
       refresh?.();
     }
   });
   // Labels never cover each other: nearer ones keep their place, the others step up.
-  const boxes = [];
+  const boxes = [], ROUND = 36;
+  let wasCompact = null;
   function declutter() {
-    app.classList.toggle('is-compact', isPhone() || rig.cur.dist > 72);
+    const compact = isPhone() || rig.cur.dist > 72;
+    if (compact !== wasCompact) { wasCompact = compact; app.classList.toggle('is-compact', compact); }
     const shown = [...labels.values()].filter((it) => it.vis && !it.hidden).sort((a, b) => a.depth - b.depth);
     boxes.length = 0;
+    // The ringed pin stays clear: names step aside for it.
+    const ringed = pins.get(selected());
+    if (ringed?.vis && !ringed.hidden && !isPhone()) boxes.push({ x0: ringed.x - 20, x1: ringed.x + 20, y0: ringed.y - 58, y1: ringed.y });
     for (const it of shown) {
-      const w = it.el.offsetWidth, h = it.el.offsetHeight;
+      // A name that is open only for the pointer never pushes the others: every label keeps its place while you point at it.
+      const open = !isPhone() && (it.open || state.layers.names);
+      if (open && !it.w) it.w = it.el.offsetWidth;
+      const w = open ? it.w : ROUND, h = ROUND;
       let dy = 0;
       for (let tries = 0; tries < 6; tries++) {
         const x0 = it.x - w / 2, x1 = it.x + w / 2, y1 = it.y - dy, y0 = y1 - h;
@@ -761,11 +867,12 @@ async function start() {
   engine.start();
   rig.set(startView);
   setTimeout(() => { rig.stiffness = motionQuery.matches ? 40 : 6; }, swoop ? 3000 : 0);
-  syncPins(); syncTags(); updateEscalations();
+  moveLight(0); showClock();
+  syncNeeds(); syncPins(swoop ? 3.3 : 0); syncTags(); syncGlows(); updateEscalations();
   app.dataset.state = 'ready';
   $('#city-loading').hidden = true;
   // Test and screenshot hook: drive frames even when the tab is hidden.
-  window.RoadNaCity = { engine, live, openPlace, openReport, closeDrawer, setLayer, act: ACT, closeModal, state };
+  window.RoadNaCity = { engine, live, setLight, needing, openPlace, openReport, closeDrawer, setLayer, act: ACT, closeModal, state };
 }
 
 start().catch((error) => { console.warn('City mode:', error); fallback(); });

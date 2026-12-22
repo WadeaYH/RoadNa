@@ -19,9 +19,6 @@ public sealed record DayCount(DateTime Day, int Received, int Closed);
 public sealed record DepartmentLoad(int DepartmentId, string Name, int Teams, int Busy);
 
 /// <summary>One report as a point on the heatmap.</summary>
-/// <summary>A report as a pin on the operations map: where it is and which stage it has reached.</summary>
-public sealed record MapReport(int Id, string Reference, string Title, decimal Lat, decimal Lng, string Stage, string Priority, string? Area, string? Address, DateTime CreatedAt);
-
 public sealed record ReportPoint(int Id, string Reference, string Title, decimal Lat, decimal Lng, int CategoryId, int? AreaId, DateTime CreatedAt);
 
 public sealed record RatingSummary(double? Average, int Count);
@@ -60,8 +57,6 @@ public interface IOverviewRepository
     Task<List<ArchiveRow>> ListArchiveAsync(int take);
     /// <summary>Every report received since a date, newest first, as a point (at most <paramref name="take"/>).</summary>
     Task<List<ReportPoint>> ListReportPointsAsync(DateTime since, int take);
-    /// <summary>The reports that are still open, plus the ones closed since a date, newest first (at most <paramref name="take"/>).</summary>
-    Task<List<MapReport>> ListMapReportsAsync(DateTime closedSince, int take);
 }
 
 public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepository
@@ -151,10 +146,11 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
 
     public async Task<List<DepartmentLoad>> ListDepartmentLoadAsync()
     {
+        var emergencies = db.WorkOrders.Where(CrewRules.IsEmergencyAhead);
         var teams = await (from t in db.Teams
                            join d in db.Departments on t.DepartmentId equals d.Id
                            join s in db.TeamStatus on t.Id equals s.TeamId
-                           select new { d.Id, d.Name, s.Status }).ToListAsync();
+                           select new { d.Id, d.Name, Status = emergencies.Any(w => w.TeamId == t.Id) ? "busy" : s.Status }).ToListAsync();
         var departments = await db.Departments.OrderBy(d => d.Name).Select(d => new { d.Id, d.Name }).ToListAsync();
         return departments.Select(d => new DepartmentLoad(d.Id, d.Name, teams.Count(t => t.Id == d.Id), teams.Count(t => t.Id == d.Id && t.Status == "busy"))).ToList();
     }
@@ -205,18 +201,4 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         (await db.Reports.Where(r => r.CreatedAt >= since).OrderByDescending(r => r.CreatedAt).Take(take)
             .Select(r => new { r.Id, r.Reference, r.Title, r.Lat, r.Lng, r.CategoryId, r.AreaId, r.CreatedAt }).ToListAsync())
         .Select(r => new ReportPoint(r.Id, r.Reference, r.Title, r.Lat, r.Lng, r.CategoryId, r.AreaId, r.CreatedAt)).ToList();
-
-    public async Task<List<MapReport>> ListMapReportsAsync(DateTime closedSince, int take)
-    {
-        var rows = await (from r in db.Reports
-                          join c in db.ReportClosed on r.Id equals c.ReportId into closed
-                          from c in closed.DefaultIfEmpty()
-                          join a in db.Areas on r.AreaId equals a.Id into areas
-                          from a in areas.DefaultIfEmpty()
-                          where Statuses.OpenReportStages.Contains(r.Stage) || (r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= closedSince)
-                          orderby r.CreatedAt descending
-                          select new { r.Id, r.Reference, r.Title, r.Lat, r.Lng, r.Stage, r.Priority, Area = a.Name, r.Address, r.CreatedAt })
-                         .Take(take).ToListAsync();
-        return rows.Select(r => new MapReport(r.Id, r.Reference, r.Title, r.Lat, r.Lng, r.Stage, r.Priority, r.Area, r.Address, r.CreatedAt)).ToList();
-    }
 }

@@ -248,5 +248,7 @@ if (!canAct) {
   });
 }
 
-showTab("review");
+// A searched report opens in the tab that holds it.
+const holds = (tab) => { showTab(tab); return firstVisible(); };
+if (!incoming || !["review", "waiting", "returned"].some(holds)) showTab("review");
 select(firstVisible());

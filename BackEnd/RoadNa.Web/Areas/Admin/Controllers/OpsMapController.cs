@@ -11,5 +11,5 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class OpsMapController(IOverviewService overview, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index() => View(new OpsMapPage(await overview.GetOpsMapAsync(), user.Role ?? "", clock.GetUtcNow().UtcDateTime));
+    public async Task<IActionResult> Index() => View(new OpsMapPage(await overview.GetOpsMapAsync(), user.Role ?? "", user.WorkingCityId ?? 0, clock.GetUtcNow().UtcDateTime));
 }

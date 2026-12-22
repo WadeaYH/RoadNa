@@ -1,0 +1,79 @@
+/* Report pins and crew labels, the same on every map (js/map-pins.js).
+   Picture: what is broken. Colour: where the job stands. Mark: late. Square label: a crew. */
+:root {
+  --pin-review: light-dark(#33484a, #f1f5f4);
+  --pin-review-ink: light-dark(#ffffff, var(--on-status));
+  --pin-waiting: #ff6f64;
+  --pin-progress: var(--amber);
+  --pin-check: var(--violet);
+  --pin-fixed: #6bd98b;
+  --pin-rim: light-dark(#ffffff, #0b0e0f);
+  --pin-halo: light-dark(rgb(8 40 42 / 22%), rgb(255 255 255 / 22%));
+}
+
+.mpin { position: relative; display: grid; place-items: center; width: 44px; height: 44px; }
+.mpin__head {
+  display: grid; place-items: center; width: 38px; height: 38px; border: 3px solid var(--pin-rim); border-radius: 50%;
+  background: var(--pin, var(--pin-review)); color: var(--pin-ink, var(--on-status));
+  box-shadow: 0 0 0 3px var(--pin-halo), 0 6px 14px rgb(0 0 0 / 28%); transition: transform .2s var(--ease-out);
+}
+.mpin[data-state="review"] { --pin: var(--pin-review); --pin-ink: var(--pin-review-ink); }
+.mpin[data-state="waiting"] { --pin: var(--pin-waiting); }
+.mpin[data-state="progress"] { --pin: var(--pin-progress); }
+.mpin[data-state="check"] { --pin: var(--pin-check); }
+.mpin[data-state="fixed"] { --pin: var(--pin-fixed); }
+/* A fixed problem steps back: smaller, with a tick. */
+.mpin[data-state="fixed"] .mpin__head { width: 28px; height: 28px; border-width: 2px; }
+.mpin[data-state="fixed"] .icon { width: 15px; height: 15px; }
+
+.mpin__late { position: absolute; top: -3px; right: -3px; display: none; place-items: center; width: 19px; height: 19px; border: 2px solid var(--pin-waiting); border-radius: 50%; background: #0b0e0f; color: #ffffff; font: 800 12px/1 var(--font-body); }
+.mpin.is-late .mpin__late { display: grid; }
+
+:is(a, button, .rn-marker):hover > .mpin .mpin__head { transform: scale(1.1); }
+:is(.is-selected, .is-active) > .mpin .mpin__head, .mpin.is-selected .mpin__head { box-shadow: 0 0 0 3px var(--pin-rim), 0 0 0 6px var(--now), 0 6px 14px rgb(0 0 0 / 28%); }
+:is(button, .rn-marker):focus-visible > .mpin .mpin__head { box-shadow: 0 0 0 3px var(--focus-gap), 0 0 0 6px var(--accent); }
+
+/* In the 3D city the pin stands on the street */
+.mpin--stem { height: 60px; place-items: start center; }
+.mpin--stem::before { content: ""; position: absolute; left: 50%; bottom: 0; width: 20px; height: 8px; border: 2px solid var(--pin-rim); border-radius: 50%; background: var(--pin, var(--pin-review)); translate: -50% 0; }
+.mpin--stem::after { content: ""; position: absolute; left: 50%; top: 38px; bottom: 4px; width: 3px; background: var(--pin-rim); translate: -50% 0; }
+.mpin--stem .mpin__head { position: relative; z-index: 1; }
+.mpin--stem .mpin__late { z-index: 2; }
+
+/* A crew: a square label with a truck */
+.mcrew { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px 0 8px; border: 2px solid #0b0e0f; border-radius: 10px; background: #f1f5f4; color: #0b1718; font: 700 13px/1 var(--font-body); white-space: nowrap; box-shadow: 0 0 0 2px var(--pin-halo), 0 6px 14px rgb(0 0 0 / 26%); }
+:is(.is-selected, .is-active) > .mcrew { box-shadow: 0 0 0 3px var(--now), 0 6px 14px rgb(0 0 0 / 26%); }
+:is(button, .rn-marker):hover > .mcrew { background: #ffffff; }
+:is(button, .rn-marker):focus-visible > .mcrew { box-shadow: 0 0 0 3px var(--focus-gap), 0 0 0 6px var(--accent); }
+
+/* The parts of a marker the map library makes are only a frame */
+.rn-marker--pin { display: grid; place-items: center; }
+.rn-marker--crew { display: flex; justify-content: center; align-items: center; width: auto !important; }
+
+/* A new report lands once: it falls, settles, and one ring opens under it. */
+.mpin.is-landing .mpin__head { animation: pin-land .62s var(--land-delay, 0s) cubic-bezier(.3, .8, .4, 1) both; }
+.mpin.is-landing .mpin__late { animation: pin-mark .25s calc(var(--land-delay, 0s) + .55s) both; }
+.mpin.is-landing > .mpin__head::after { content: ""; position: absolute; inset: -3px; border: 2px solid var(--pin); border-radius: 50%; opacity: 0; animation: pin-ring .7s calc(var(--land-delay, 0s) + .42s) ease-out both; }
+@keyframes pin-land { 0% { opacity: 0; transform: translateY(-64px); } 25% { opacity: 1; } 62% { transform: translateY(0); } 78% { transform: translateY(-9px); } 100% { transform: none; } }
+@keyframes pin-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes pin-mark { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+
+/* How to read a pin (Views/Shared/_PinLegend.cshtml) */
+.pin-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin: 0; padding: 0; list-style: none; }
+.pin-legend li { display: flex; align-items: center; gap: 11px; }
+.pin-legend strong { display: block; font-size: 14px; line-height: 19px; color: var(--text); }
+.pin-legend small { display: block; font-size: 13px; line-height: 17px; color: var(--muted); }
+.pin-legend .mpin { width: 34px; height: 34px; }
+.pin-legend .mpin__head { width: 30px; height: 30px; border-width: 2px; box-shadow: 0 0 0 2px var(--pin-halo); }
+.pin-legend .icon { width: 16px; height: 16px; }
+.pin-legend .mpin__late { position: static; }
+.pin-legend .mcrew { width: 32px; padding: 0; justify-content: center; box-shadow: none; }
+.pin-dots { display: flex; gap: 6px; }
+.pin-dot { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--pin); box-shadow: 0 0 0 2px var(--pin-rim); }
+.pin-dot[data-state="review"] { --pin: var(--pin-review); } .pin-dot[data-state="waiting"] { --pin: var(--pin-waiting); }
+.pin-dot[data-state="progress"] { --pin: var(--pin-progress); } .pin-dot[data-state="check"] { --pin: var(--pin-check); } .pin-dot[data-state="fixed"] { --pin: var(--pin-fixed); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mpin__head { transition: none; }
+  .mpin.is-landing :is(.mpin__head, .mpin__late), .mpin.is-landing > .mpin__head::after { animation: none; }
+}

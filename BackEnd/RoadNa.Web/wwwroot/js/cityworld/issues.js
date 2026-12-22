@@ -214,9 +214,8 @@ export function createIssues(world, traffic, people, fx, opts = {}) {
       if (main && !issue.removing) main.scale.setScalar(Math.max(0.01, grow * (issue.baseScale ?? 1) * (issue.type === 'pothole' ? 0.85 + issue.severity * 0.15 : 1)));
       const ring = issue.meshes.ring;
       if (ring) {
-        const pulse = issue.status === 'fixed' ? 1 : 1 + Math.sin(time * 4 + issue.id) * 0.08;
-        ring.scale.setScalar(pulse * (issue.lane ? 1.05 : 0.8));
-        ring.material.opacity = issue.status === 'fixed' ? Math.max(0, 0.8 - issue.fixedAge * 0.6) : 0.55 + Math.sin(time * 4 + issue.id) * 0.25;
+        ring.scale.setScalar(issue.lane ? 1.05 : 0.8);
+        ring.material.opacity = issue.status === 'fixed' ? Math.max(0, 0.8 - issue.fixedAge * 0.6) : 0.7;
       }
       if (issue.meshes.cones) { const c = issue.meshes.cones; const t = issue.status === 'working' ? 1 : 0; c.scale.setScalar(Math.max(0.01, c.scale.x + (t - c.scale.x) * Math.min(1, dt * 8))); }
       if (issue.status === 'working' && issue.type === 'pothole' && R() < dt * 4) fx.emit('dust', issue.x, 0.12, issue.z, 2, { spread: 0.5 });

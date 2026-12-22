@@ -10,11 +10,13 @@
     ViewData["SkipText"] = "Skip to the list of places";
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/map-pins.css">
     <link rel="stylesheet" href="/css/admin/city.css">
 }
 @section Scripts {
     @* The city's real figures for the building drawers, and its real crews and reports for the streets. *@
     <script type="application/json" id="city-db">@Ui.Json(Model.Data)</script>
+    <script src="/js/map-pins.js" defer></script>
     <script type="module" src="/js/admin/city.js"></script>
 }
 
@@ -32,11 +34,11 @@
         <a class="view-switch__opt" href="/admin/city" data-view="city" aria-current="page">City</a>
         <a class="view-switch__opt" href="/admin/live-map" data-view="map">Map</a>
       </nav>
-      <p class="city-top__where"><strong>@Model.CityName</strong> <span>Real reports and crews · <time id="city-clock">--:--</time></span></p>
+      <p class="city-top__where"><strong>@Model.CityName</strong> <span>Real reports and crews, <time id="city-clock">--:--</time></span></p>
       <form class="city-search" id="city-search" role="search">
         <label class="sr-only" for="city-q">Find a place or a report</label>
         <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg>
-        <input id="city-q" type="search" placeholder="@(Model.CanAssign ? "RN-2026-0001, Crew Depot…" : "Finance, RN-2026-0001, Crew Depot…")" autocomplete="off" aria-describedby="city-q-msg">
+        <input id="city-q" type="search" placeholder="@(Model.CanAssign ? "RN-2026-0001, Crew Depot…" : "Treasury, RN-2026-0001, Crew Depot…")" autocomplete="off" aria-describedby="city-q-msg">
         <p class="city-search__msg" id="city-q-msg" role="status"></p>
       </form>
       <div class="city-new" hidden="@Model.CanAssign">
@@ -75,6 +77,15 @@
         <button class="btn btn--outline btn--sm" type="button" id="brief-close">Got it</button>
       </div>
     </section>
+
+    <section class="needs" id="city-needs" aria-labelledby="needs-title"></section>
+
+    <div class="city-light" role="group" aria-label="Light over the city">
+      <button type="button" data-light="now" aria-pressed="true">Now<span class="city-light__time">, <time id="light-now">--:--</time></span></button>
+      <button type="button" data-light="day" aria-pressed="false">Day</button>
+      <button type="button" data-light="sunset" aria-pressed="false">Sunset</button>
+      <button type="button" data-light="night" aria-pressed="false">Night</button>
+    </div>
 
     <aside class="city-drawer" id="city-drawer" aria-labelledby="drawer-title" hidden>
       <header class="city-drawer__head">
@@ -121,6 +132,7 @@
         <button type="button" class="chip-toggle" data-layer="crews" aria-pressed="true">Crews</button>
         <button type="button" class="chip-toggle" data-layer="heat" aria-pressed="false">Heat</button>
         <button type="button" class="chip-toggle" data-layer="labels" aria-pressed="true">Labels</button>
+        <button type="button" class="chip-toggle" data-layer="names" aria-pressed="false">All names</button>
       </div>
       <div class="dock-group" role="group" aria-label="Camera">
         <button type="button" class="dock-btn" id="next-report"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-next"/></svg>Next report</button>
@@ -128,7 +140,19 @@
         <button type="button" class="dock-btn dock-btn--icon" id="rot-r" aria-label="Rotate right"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-rotr"/></svg></button>
         <button type="button" class="dock-btn dock-btn--icon" id="reset-view" aria-label="Show the whole city"><svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-center"/></svg></button>
       </div>
-      <p class="dock-legend" aria-label="Pin colours"><span class="dot dot--reported"></span>Waiting <span class="dot dot--working"></span>Crew on it</p>
+      <details class="places places--key">
+        <summary>Key</summary>
+        <div class="city-key">
+          @await Html.PartialAsync("_PinLegend")
+          <ul class="city-key__states">
+            <li><i class="pin-dot" data-state="review"></i>To review</li>
+            <li><i class="pin-dot" data-state="waiting"></i>Waiting for a crew</li>
+            <li><i class="pin-dot" data-state="progress"></i>Being fixed</li>
+            <li><i class="pin-dot" data-state="check"></i>To check</li>
+            <li><i class="city-key__glow"></i>Fixed today</li>
+          </ul>
+        </div>
+      </details>
     </div>
 
     <section class="city-fallback" id="city-fallback" hidden aria-labelledby="fallback-title">

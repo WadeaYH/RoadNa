@@ -12,7 +12,7 @@ public interface IWorkOrderRepository : IRepository<WorkOrder>
     /// <summary>A team's open orders in route order (the queue position is the order of stops).</summary>
     Task<List<WorkOrder>> ListOpenForTeamAsync(int teamId);
     Task<List<WorkOrder>> ListByStatusAsync(string status);
-    /// <summary>Jobs of a department's crews that are on the way or just arrived (work has not started) and are not critical: an emergency may take their crew.</summary>
+    /// <summary>Jobs of a department's crews that are on the way or just arrived (work has not started) and are not critical: an emergency may take their crew, unless it already has an emergency ahead.</summary>
     Task<List<WorkOrder>> ListPullableAsync(int departmentId);
     /// <summary>The orders in one status that belong to a supervisor's crews (the supervisor's "to check" list), oldest first.</summary>
     Task<List<WorkOrder>> ListByStatusForSupervisorAsync(int supervisorId, string status);
@@ -32,10 +32,14 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     public Task<List<WorkOrder>> ListByStatusAsync(string status) =>
         Set.Where(w => w.Status == status).OrderBy(w => w.DueAt).ToListAsync();
 
-    public Task<List<WorkOrder>> ListPullableAsync(int departmentId) =>
-        Set.Include(w => w.Report).Where(w => (w.Status == Statuses.WorkOrderStatus.OnWay || w.Status == Statuses.WorkOrderStatus.Arrived)
+    public Task<List<WorkOrder>> ListPullableAsync(int departmentId)
+    {
+        var emergencies = Set.Where(CrewRules.IsEmergencyAhead);
+        return Set.Include(w => w.Report).Where(w => (w.Status == Statuses.WorkOrderStatus.OnWay || w.Status == Statuses.WorkOrderStatus.Arrived)
                        && w.Report.Priority != Statuses.ReportPriority.Critical
+                       && !emergencies.Any(e => e.TeamId == w.TeamId)
                        && Db.Teams.Any(t => t.Id == w.TeamId && t.DepartmentId == departmentId)).ToListAsync();
+    }
 
     public Task<List<WorkOrder>> ListByStatusForSupervisorAsync(int supervisorId, string status) =>
         Set.Where(w => w.Status == status && Db.Teams.Any(t => t.Id == w.TeamId && t.SupervisorId == supervisorId))

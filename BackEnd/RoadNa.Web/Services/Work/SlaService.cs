@@ -16,7 +16,7 @@ public sealed class SlaService(IRepository<SlaTarget> targets, TimeProvider cloc
 {
     // A city that has not set its SLA yet gets these, so a work order always has a due date.
     private const int DefaultFixHours = 72;
-    private const int DefaultRespondHours = 24;
+    public const int DefaultRespondHours = 24;
 
     public async Task<DateTime> FixDueAsync(int municipalityId, string priority)
     {

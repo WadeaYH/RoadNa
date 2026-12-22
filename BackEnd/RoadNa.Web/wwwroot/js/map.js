@@ -18,9 +18,9 @@
   // Radial gradients for the heat layer. Browsers only paint them when they live inside the
   // same SVG as the path, so they are added to the map's own vector layer on first use.
   const HEAT = {
-    hot: [["#ba1a1a", 0.85], ["#ea580c", 0.6], ["#f59e0b", 0]],
-    warm: [["#ea580c", 0.75], ["#f59e0b", 0.48], ["#facc15", 0]],
-    mild: [["#f59e0b", 0.65], ["#facc15", 0.38], ["#a3e635", 0]],
+    hot: [["#ff6f64", 0.9], ["#f2a541", 0.5], ["#f2a541", 0]],
+    warm: [["#f2a541", 0.8], ["#4fd4cb", 0.36], ["#4fd4cb", 0]],
+    mild: [["#4fd4cb", 0.7], ["#4fd4cb", 0.34], ["#4fd4cb", 0]],
   };
   const heatDefs = (key) => {
     const stops = (list) => list.map(([color, opacity], i) => `<stop offset="${[0, 0.5, 1][i]}" stop-color="${color}" stop-opacity="${opacity}"/>`).join("");
@@ -111,13 +111,32 @@
 
   function ring(map, { lat, lng, radius = 260 }) {
     if (!map) return null;
-    return L.circle([lat, lng], { radius, color: "#0e7c86", weight: 2, dashArray: "7 6", fill: false, interactive: false, className: "rn-ring" });
+    return L.circle([lat, lng], { radius, color: "var(--accent)", weight: 2, dashArray: "7 6", fill: false, interactive: false, className: "rn-ring" });
   }
 
   function fit(map, points, padding = 32, maxZoom = 16) {
     if (!map || !points.length) return;
     if (points.length === 1) { map.setView(points[0], maxZoom, { animate: false }); return; }
-    map.fitBounds(L.latLngBounds(points), { padding: [padding, padding], maxZoom, animate: false });
+    // `padding` is a number, or Leaflet's own padding options when panels cover a side of the map.
+    map.fitBounds(L.latLngBounds(points), { ...(typeof padding === "number" ? { padding: [padding, padding] } : padding), maxZoom, animate: false });
+  }
+
+  // Bring one place to the middle of the part of the map that no panel covers.
+  function lookAt(map, at, zoom, pad) {
+    if (!map) return;
+    const [left, top] = pad?.paddingTopLeft ?? [0, 0], [right, bottom] = pad?.paddingBottomRight ?? [0, 0];
+    const target = map.unproject(map.project([at.lat, at.lng], zoom).add([(right - left) / 2, (bottom - top) / 2]), zoom);
+    reduceMotion ? map.setView(target, zoom, { animate: false }) : map.flyTo(target, zoom, { duration: 0.6 });
+  }
+
+  // The zoom buttons of Views/Shared/_MapZoom.cshtml
+  function zoom(map, box, reset) {
+    box?.addEventListener("click", (e) => {
+      const action = e.target.closest("[data-zoom]")?.dataset.zoom;
+      if (action === "in") map?.zoomIn();
+      else if (action === "out") map?.zoomOut();
+      else if (action) reset();
+    });
   }
 
   // Declarative maps: <div class="rn-map" data-rn-map="still" data-zoom="15">
@@ -136,6 +155,6 @@
     });
   }
 
-  window.RoadNaMap = { CITY, JORDAN, create, pin, heat, ring, fit };
+  window.RoadNaMap = { CITY, JORDAN, create, pin, heat, ring, fit, lookAt, zoom };
   auto();
 })();

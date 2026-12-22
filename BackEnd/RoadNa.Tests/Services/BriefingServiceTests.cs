@@ -355,6 +355,7 @@ public class BriefingServiceTests : ServiceTest
         Assert.DoesNotContain(facts, f => f.Id == "O5");        // no ratings
         Assert.DoesNotContain(Ai.LastBriefing.Sections.SelectMany(s => s.Facts), f => f.Id is "D7" or "P3");
         Assert.Empty((await CardAsync(BriefingSections.Operations)).Part!.Figures.Bars);
+        Assert.Empty((await CardAsync(BriefingSections.Places)).Part!.Figures.Bars);
     }
 
     [Fact]

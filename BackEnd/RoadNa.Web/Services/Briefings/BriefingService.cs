@@ -85,8 +85,8 @@ public sealed class BriefingService(
 
         var level = BriefingProgress.Level(steps, part.Figures.Facts, facts);
         if (BriefingProgress.Story(steps, part.Analysis, facts, row.GeneratedAt, next, now) is { } story) part = part with { Headline = story.Headline, Analysis = story.Text };
-        // The dashboard shows where the open reports are in a card of its own. (Analyses from before that change still hold the bars.)
-        if (key == BriefingSections.Operations) part = part with { Figures = part.Figures with { Bars = [] } };
+        // The dashboard and the heat map show these bars in a card of their own. (Analyses from before that change still hold the bars.)
+        if (key is BriefingSections.Operations or BriefingSections.Places) part = part with { Figures = part.Figures with { Bars = [] } };
 
         var (numbers, comparedWith) = await NumbersAsync(cityId, key, part.Figures.Metrics, row.GeneratedAt);
         return new(section, BriefingState.Ready, level, part, steps, row.ByModel, row.GeneratedAt, next) { Numbers = numbers, ComparedWith = comparedWith };

@@ -9,19 +9,18 @@
   --glass: color-mix(in srgb, var(--popover) 86%, transparent); --glass-line: color-mix(in srgb, var(--popover) 72%, transparent);
   --glass-shadow: 0 14px 36px -16px rgb(8 52 56 / 38%), 0 1px 0 rgb(255 255 255 / 85%) inset;
   --hud-top: calc(var(--gutter) + var(--top-h) + var(--gap));
-  position: fixed; inset: 0; overflow: hidden; background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-3) 100%); color: var(--text); font-size: 14px;
+  position: fixed; inset: 0; overflow: hidden; background: linear-gradient(180deg, var(--sky-top, var(--surface-2)) 0%, var(--sky-bottom, var(--surface-3)) 100%); color: var(--text); font-size: 14px;
 }
 .city__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 .city__canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--teal); }
 .city__canvas.is-grabbing { cursor: grabbing; }
-.city__canvas.is-pointing, .is-placing .city__canvas { cursor: crosshair; }
 .city__canvas.is-pointing { cursor: pointer; }
 .city__layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .city__loading { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; color: var(--accent-ink); }
 .city__loading[hidden] { display: none; }
 
 /* Glass: one recipe for every floating surface */
-.city-top, .city-hud, .city-brief, .city-drawer, .city-dock, .feed-item, .city-placing, .new-menu, .places nav, .city-modal__panel {
+.city-top, .city-hud, .city-brief, .city-drawer, .city-dock, .feed-item, .new-menu, .places nav, .city-key, .needs, .city-light, .city-modal__panel {
   border: 1px solid var(--glass-line); background: var(--glass); box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25);
 }
@@ -46,7 +45,7 @@
 .view-switch { display: inline-grid; grid-template-columns: repeat(3, 1fr); flex: none; height: 40px; padding: 4px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .view-switch__opt { display: grid; place-items: center; min-width: 60px; padding: 0 12px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; transition: color .2s ease, background-color .2s ease; }
 .view-switch__opt:hover { color: var(--accent-ink); }
-.view-switch__opt[aria-current="page"] { background: var(--teal-deep); color: #fff; box-shadow: 0 2px 8px -3px rgb(8 52 56 / 55%); }
+.view-switch__opt[aria-current="page"] { background: var(--nav-active); color: var(--nav-active-text); }
 .view-switch__opt:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 
 /* Search */
@@ -137,9 +136,7 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 .d-table th { padding: 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: left; }
 .d-table td { padding: 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .d-table tr:last-child td { border-bottom: 0; }
-.crew-code { display: inline-grid; place-items: center; min-width: 32px; height: 20px; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: var(--teal-deep); color: #fff; font-size: 12px; }
-.crew-code[data-type="roads"] { background: #a4520f; } .crew-code[data-type="lighting"] { background: #8a6a10; }
-.crew-code[data-type="sanitation"] { background: #2f6f4d; } .crew-code[data-type="drainage"] { background: #3b5f88; } .crew-code[data-type="parks"] { background: #3d6b2f; }
+.crew-code { display: inline-grid; place-items: center; min-width: 34px; height: 22px; margin-right: 8px; padding: 0 6px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-size: 12px; }
 .bar { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; overflow: hidden; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
 .bar span, .bar strong { position: relative; z-index: 1; }
 .bar__fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--teal-tint); }
@@ -148,9 +145,9 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 .progress__fill { height: 100%; width: 0; background: var(--teal); transition: width .4s ease; }
 [data-p="10"] { width: 10%; } [data-p="20"] { width: 20%; } [data-p="30"] { width: 30%; } [data-p="40"] { width: 40%; } [data-p="50"] { width: 50%; }
 [data-p="60"] { width: 60%; } [data-p="70"] { width: 70%; } [data-p="80"] { width: 80%; } [data-p="90"] { width: 90%; } [data-p="100"] { width: 100%; }
-.meter { height: 6px; overflow: hidden; border-radius: 3px; background: rgb(8 52 56 / 10%); }
+.meter { height: 6px; overflow: hidden; border-radius: 3px; background: var(--surface-3); }
 .meter i { display: block; height: 100%; background: var(--teal); }
-.meter--warn i { background: #e08a1e; } .meter--bad i { background: var(--red); }
+.meter--warn i { background: var(--amber); } .meter--bad i { background: var(--red); }
 
 /* Glass popup for actions */
 .city-modal { width: min(480px, calc(100% - var(--gutter) * 2)); max-height: calc(100% - var(--gutter) * 2); margin: auto; padding: 0; border: 0; background: transparent; color: var(--text); overflow: visible; }
@@ -185,68 +182,94 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 .opt:has(input:disabled) { cursor: not-allowed; opacity: .55; }
 .opts[aria-invalid="true"] .opt { border-color: var(--red-line); }
 
-/* Placing a new problem on the map */
-.city-placing { position: absolute; left: 50%; top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); z-index: 35; display: flex; align-items: center; gap: var(--gap); translate: -50% 0; padding: 8px 8px 8px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; }
-.city-placing[hidden] { display: none; }
-.city-placing span { color: var(--muted); font-weight: 400; }
-
 /* Building labels pinned over the city. Their position is a transform set by overlay.js, so never use scale or rotate on a
    pinned element: the browser would apply it to the position too and the label would jump away from the cursor. */
 .cw-pin { position: absolute; top: 0; left: 0; pointer-events: auto; will-change: transform; }
 .cw-pin.is-off { visibility: hidden; }
-.city-label { top: var(--dy, 0px); display: flex; align-items: center; gap: 8px; translate: -50% -100%; padding: 4px 12px 4px 4px; border: 1px solid color-mix(in srgb, var(--popover) 75%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--popover) 92%, transparent); color: var(--text); box-shadow: 0 6px 16px -8px rgb(8 52 56 / 55%); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, box-shadow .15s ease; }
-.city-label::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: calc(6px - var(--dy, 0px)); translate: -50% 0; background: rgb(8 52 56 / 35%); pointer-events: none; }
-.city-label:hover, .city-label:focus-visible { background: var(--surface); outline: none; box-shadow: 0 0 0 3px var(--teal), 0 8px 18px -8px rgb(8 52 56 / 55%); }
-.city-label.is-active { background: var(--teal-deep); color: #fff; }
-.city-label.is-active small { color: #cfe9e5; }
-.city-label__icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--teal-tint); color: var(--accent-ink); }
-.city-label.is-active .city-label__icon { background: rgb(255 255 255 / 18%); color: #fff; }
-.city-label__text { display: grid; gap: 1px; line-height: 1.15; }
-.city-label__text strong { font-size: 13px; }
-.city-label__text small { font-size: 12px; color: var(--muted); }
-.is-compact .city-label__text small { display: none; }
-.city-label__alert { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red-solid); color: #fff; font-size: 12px; font-weight: 700; animation: city-beat 1.6s ease-in-out infinite; }
-.city-label__alert[hidden] { display: none; }
+.city-label { top: var(--dy, 0px); display: flex; align-items: center; height: 36px; translate: -50% -100%; padding: 0 3px; border: 1px solid rgb(255 255 255 / 16%); border-radius: 999px; background: #14201f; color: #f1f5f4; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 16px -8px rgb(0 0 0 / 60%); }
+.city-label::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: calc(6px - var(--dy, 0px)); translate: -50% 0; background: rgb(8 52 56 / 45%); pointer-events: none; }
+.city-label__icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; }
+/* The name: closed until you point at it, unless the building has something to say. It opens at once and only fades in, so nothing slides under the pointer. */
+.city-label__text { display: none; padding: 0 11px 0 3px; font-size: 13.5px; line-height: 1; }
+.city-label__text strong { font-weight: 600; }
+.city-label__text em { margin-left: 5px; font-style: normal; font-weight: 600; }
+.city-label__text em:empty { display: none; }
+.city-label[data-tone="bad"] em { color: #ffa79f; } .city-label[data-tone="warn"] em { color: #f7c27e; } .city-label[data-tone="good"] em { color: #93e5ab; }
+.city-label:is(:hover, :focus-visible, .is-active, .is-open) .city-label__text, .all-names .city-label .city-label__text { display: block; }
+.city-label:not(.is-open):is(:hover, :focus-visible) .city-label__text { animation: city-fade .18s both; }
+.city-label:is(:hover, :focus-visible) { z-index: 2000 !important; background: #22302f; }
+.city-label:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.city-label.is-active { background: #f1f5f4; color: #0b1718; }
+.city-label.is-active em { color: inherit; }
 .no-labels .city-label { display: none; }
 
-.city-pin { display: grid; place-items: center; min-width: 32px; height: 22px; translate: -50% -50%; padding: 0 6px; border: 2px solid var(--popover); border-radius: 11px; background: var(--red-solid); color: #fff; font: 700 11px/1 var(--font-body); box-shadow: 0 4px 10px -4px rgb(0 0 0 / 45%); cursor: pointer; }
-.city-pin[data-tone="reported"] { background: var(--now); color: var(--on-now); }
-.city-pin[data-tone="working"] { background: var(--teal); }
-.city-pin:hover, .city-pin:focus-visible { outline: 3px solid var(--teal-deep); outline-offset: 1px; }
-.city-tag { translate: -50% -50%; padding: 2px 8px; border: 0; border-radius: 6px; background: var(--ink-fill); color: #fff; font: 700 11px/1.5 var(--font-body); cursor: pointer; box-shadow: 0 3px 8px -3px rgb(0 0 0 / 50%); }
-.city-tag[data-type="roads"] { background: #a4520f; } .city-tag[data-type="lighting"] { background: #8a6a10; }
-.city-tag[data-type="sanitation"] { background: #2f6f4d; } .city-tag[data-type="drainage"] { background: #3b5f88; } .city-tag[data-type="parks"] { background: #3d6b2f; }
-.city-tag:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.no-reports .city-pin, .no-crews .city-tag { display: none; }
+/* A report stands on its spot (css/map-pins.css draws it); a crew is a square label over its van. */
+.city-pin, .city-glow, .city-tag { padding: 0; border: 0; background: none; cursor: pointer; }
+.city-pin { translate: -50% calc(-100% + 4px); }
+.city-pin .mpin { transform-origin: 50% 100%; }
+.is-compact .city-pin .mpin { transform: scale(.82); }
+.city-pin:is(:hover, :focus-visible, .is-selected) { z-index: 1900 !important; }
+.city-tag { translate: -50% -100%; }
+.is-compact .city-tag .mcrew { height: 28px; padding: 0 8px 0 6px; font-size: 12px; }
+.city-tag:is(:hover, :focus-visible) { z-index: 1900 !important; }
+.city-pin:focus-visible, .city-tag:focus-visible { outline: none; }
+.city-glow { display: grid; place-items: center; width: 64px; height: 64px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, rgb(107 217 139 / 62%) 0, rgb(107 217 139 / 26%) 38%, transparent 70%); }
+.city-glow::before { content: ""; width: 16px; height: 16px; border: 2px solid rgb(255 255 255 / 75%); border-radius: 50%; background: var(--pin-fixed); }
+.city-glow:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.no-reports :is(.city-pin, .city-glow), .no-crews .city-tag { display: none; }
+
+/* Needs someone: the next report no crew has yet */
+.needs { position: absolute; left: var(--gutter); bottom: var(--gutter); z-index: 20; display: grid; gap: 14px; width: 372px; padding: var(--sheet-pad); border-radius: 22px; }
+.needs__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.needs__tag { padding: 6px 12px; border-radius: 999px; background: var(--pin-review); color: var(--pin-review-ink); font-weight: 600; line-height: 1.3; }
+.needs__tag[data-state="waiting"] { background: var(--pin-waiting); color: var(--on-status); }
+.needs__title { font: 700 23px/1.2 var(--font-head); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.needs__place { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.needs__place bdi { white-space: nowrap; }
+.needs__why { margin-top: 10px; font-size: 15px; line-height: 1.5; }
+.needs__go { display: flex; gap: 10px; }
+.needs__go .btn { height: 46px; border-radius: 12px; font-size: 14px; }
+.needs__go .btn--primary { flex: 1; }
+.has-drawer .needs { display: none; }
+
+/* Light over the city */
+.city-light { position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); z-index: 20; display: flex; gap: 2px; padding: 5px; border-radius: 999px; }
+.city-light button { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.city-light button:hover { color: var(--text); }
+.city-light button[aria-pressed="true"] { background: var(--nav-active); color: var(--nav-active-text); }
+.city-light button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.has-drawer .city-light { right: calc(400px + var(--gutter) * 2); }
 
 /* Activity feed */
-.city-feed { position: absolute; left: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); z-index: 15; display: grid; gap: 8px; width: min(320px, calc(100% - var(--gutter) * 2)); margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.city-feed { position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 52px + 46px + var(--gap) * 2); z-index: 15; display: grid; gap: 8px; width: min(320px, calc(100% - var(--gutter) * 2)); margin: 0; padding: 0; list-style: none; pointer-events: none; }
 .feed-item { display: grid; gap: 2px; padding: 10px 14px; border-left: 4px solid var(--accent); border-radius: var(--r-card); font-size: 13px; line-height: 1.35; animation: city-rise .35s both; transition: opacity .6s ease; }
 .feed-item span { color: var(--muted); font-size: 12px; }
-.feed-item--warn { border-left-color: #e08a1e; } .feed-item--bad { border-left-color: var(--red); } .feed-item--good { border-left-color: var(--green); }
+.feed-item--warn { border-left-color: var(--amber); } .feed-item--bad { border-left-color: var(--red); } .feed-item--good { border-left-color: var(--green); }
 .feed-item.is-old { opacity: .55; }
 .has-drawer .city-feed { display: none; }
 
 /* Dock */
-.city-dock { position: absolute; left: 50%; bottom: var(--gutter); z-index: 30; display: flex; align-items: center; gap: var(--gap); height: 52px; translate: -50% 0; max-width: calc(100% - var(--gutter) * 2); padding: 0 var(--bar-pad); border-radius: var(--r-panel); }
-.has-drawer .city-dock { left: calc((100% - 400px - var(--gutter) * 2) / 2 + var(--gutter) / 2); }
+.city-dock { position: absolute; left: calc(var(--gutter) + 372px + var(--gap)); bottom: var(--gutter); z-index: 30; display: flex; align-items: center; gap: var(--gap); height: 52px; max-width: calc(100% - var(--gutter) * 2); padding: 0 var(--bar-pad); border-radius: var(--r-panel); }
+.has-drawer .city-dock { left: var(--gutter); }
 .dock-group { display: flex; gap: 4px; }
-.dock-group + .dock-group, .dock-legend { padding-left: var(--gap); border-left: 1px solid var(--line); }
+.dock-group + .dock-group { padding-left: var(--gap); border-left: 1px solid var(--line); }
 .chip-toggle, .dock-btn, .places summary { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl); padding: 0 12px; border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .chip-toggle[aria-pressed="true"] { background: var(--teal-tint); color: var(--accent-ink); border-color: var(--teal-line); }
 .dock-btn:hover, .chip-toggle:hover { color: var(--accent-ink); background: var(--surface-2); }
 .dock-btn--icon { width: var(--ctl); padding: 0; justify-content: center; }
 .chip-toggle:focus-visible, .dock-btn:focus-visible, .places summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.dock-legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
-.dot + .dot, .dock-legend .dot:not(:first-child) { margin-left: 6px; }
-.dot--reported { background: #e08a1e; } .dot--working { background: var(--teal); }
-
 .places { position: relative; }
 .places summary { list-style: none; background: var(--teal-deep); color: #fff; }
 .places summary::-webkit-details-marker { display: none; }
 .places summary:hover { background: var(--ink-fill); }
-.places nav { position: absolute; left: 0; bottom: calc(100% + 14px); width: 300px; max-height: min(60vh, 460px); overflow-y: auto; padding: 6px; border-radius: 14px; }
+.places--key summary { background: transparent; color: var(--muted); }
+.places--key summary:hover { background: var(--surface-2); color: var(--text); }
+.places nav, .city-key { background: var(--popover); position: absolute; left: 0; bottom: calc(100% + 14px); width: 300px; max-height: min(60vh, 460px); overflow-y: auto; padding: 6px; border-radius: 14px; }
+.city-key { left: auto; right: 0; width: 340px; padding: 18px; border-radius: 18px; }
+.city-key .pin-legend { display: grid; }
+.city-key__states { display: grid; gap: 10px; margin: 16px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); list-style: none; font-size: 14px; }
+.city-key__states li { display: flex; align-items: center; gap: 12px; }
+.city-key__glow { width: 13px; height: 13px; border-radius: 50%; background: var(--pin-fixed); box-shadow: 0 0 0 5px rgb(107 217 139 / 35%); }
 .places__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .places__list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--accent-ink); font: inherit; text-align: left; cursor: pointer; }
 .places__list button span { display: grid; gap: 1px; font-size: 12px; color: var(--muted); }
@@ -267,24 +290,34 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 @keyframes city-slide { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes city-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes city-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes city-beat { 50% { transform: scale(1.15); } }
 
 @media (max-width: 1240px) {
   .city-top__who { display: none; }
   .hud-stat { min-width: 92px; padding: 0 12px; }
-  .dock-legend { display: none; }
 }
+/* Not enough room beside the card: the dock takes the bottom row and the card stands above it. */
+@media (max-width: 1360px) {
+  .city-dock, .has-drawer .city-dock { left: 50%; translate: -50% 0; }
+  .needs { bottom: calc(var(--gutter) + 52px + var(--gap)); }
+}
+/* A low window: the briefing first, then the card. */
+@media (max-height: 860px) { .city:has(.city-brief:not([hidden])) .needs { display: none; } }
 @media (max-width: 1040px) {
+  .city-light { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); bottom: auto; }
+  .city-light button { padding: 0 11px; }
+  .city-light__time, .has-drawer .city-light { display: none; }
   .city-top__where { display: none; }
   .city-hud .seg { display: none; }
-  .has-drawer .city-dock { left: 50%; }
 }
 /* Phone: a flat map, a bottom sheet for the drawer, and a compact top bar */
 @media (max-width: 720px) {
   .city { --gutter: 8px; --gap: 8px; --sheet-pad: 16px; --top-h: 104px; --hud-h: 56px; }
-  .city-top { flex-wrap: wrap; align-content: center; gap: 8px; padding: 8px 8px 8px 12px; }
+  /* Two rows: the switch, the theme and New; then the search. */
+  .city-top { flex-wrap: wrap; align-content: center; gap: 8px; padding: 8px; }
+  .city-top__brand { display: none; }
+  .view-switch { flex: 1; margin-right: auto; }
+  .view-switch__opt { min-width: 0; padding: 0 8px; }
   .city-search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
-  .view-switch { order: 1; margin-left: auto; }
   .city-new { order: 2; }
   .city-new > .btn { width: 40px; padding: 0; justify-content: center; }
   .city-new__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -296,22 +329,30 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
   .hud-stat--alert + .hud-stat { border-left: 0; }
   .city-brief { top: auto; bottom: calc(var(--gutter) + 52px + var(--gap)); right: var(--gutter); width: auto; }
   .city-drawer { top: auto; left: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); width: auto; max-height: 60vh; animation-name: city-rise; }
-  .city-dock { left: var(--gutter); right: var(--gutter); translate: none; max-width: none; gap: 8px; overflow-x: auto; }
-  .has-drawer .city-dock { left: var(--gutter); }
+  .city-dock, .has-drawer .city-dock { left: var(--gutter); right: var(--gutter); translate: none; max-width: none; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--popover); }
+  .needs { right: var(--gutter); width: auto; gap: 10px; padding: 16px; }
+  .city:has(.city-brief:not([hidden])) .needs { display: none; }
+  .needs__title { font-size: 19px; }
+  .needs__why { margin-top: 6px; font-size: 14px; }
+  .needs__go .btn { height: 44px; }
+  .city-light, .has-drawer .city-light { display: flex; top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); right: var(--gutter); bottom: auto; }
+  .city-light button { height: 38px; padding: 0 12px; }
+  .city-light__time { display: none; }
   .dock-group + .dock-group { padding-left: 8px; }
   #next-report { padding: 0 10px; }
   .city-feed { display: none; }
-  .places nav { position: fixed; left: var(--gutter); right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); width: auto; }
+  .places nav, .city-key { position: fixed; left: var(--gutter); right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); width: auto; }
   .new-menu { position: fixed; top: calc(var(--gutter) + 56px); left: var(--gutter); right: var(--gutter); width: auto; }
   .page-city .role-pill { display: none; }
-  .city-label { padding: 3px; }
-  .city-label__text { display: none; }
-  .city-label__icon { width: 30px; height: 30px; }
-  .city-placing { left: var(--gutter); right: var(--gutter); translate: none; justify-content: space-between; }
+  /* Icons only on a phone: a dot marks a building that has something to say. */
+  .city-label .city-label__text { display: none !important; }
+  .city-label:is([data-tone="bad"], [data-tone="warn"])::before { content: ""; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border: 2px solid #14201f; border-radius: 50%; background: var(--amber); }
+  .city-label[data-tone="bad"]::before { background: var(--pin-waiting); }
+  .is-compact .city-pin .mpin { transform: scale(.76); }
   .m-grid, .opts--2 { grid-template-columns: 1fr; }
   .city-modal { width: calc(100% - var(--gutter) * 2); margin: auto var(--gutter) var(--gutter); }
 }
 @media (prefers-reduced-motion: reduce) {
   .city-brief, .city-drawer, .feed-item, .city-modal[open], .city-modal[open]::backdrop { animation: none; }
-  .city-label__alert { animation: none; }
+  .city-label .city-label__text { animation: none !important; }
 }

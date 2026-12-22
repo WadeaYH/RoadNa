@@ -1,4 +1,5 @@
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Work;
 
@@ -39,6 +40,64 @@ public class LiveMapServiceTests : ServiceTest
         Assert.Equal(w.Supervisor.FullName, pin.Escalation!.By);
         Assert.True(pin.Escalation.DueAt > Clock.GetUtcNow().UtcDateTime);
     }
+
+    [Fact]
+    public async Task A_pin_is_late_after_its_deadline_or_when_no_crew_has_it_in_time()
+    {
+        var w = await SetUpWorldAsync(fixHours: 48, respondHours: 4);
+        var (job, _) = await AssignedJobAsync(w);
+        var waiting = await AddReportAsync(w.City, w.Resident, w.Category, Statuses.ReportStage.Waiting, createdAt: Clock.GetUtcNow().UtcDateTime);
+
+        Assert.Equal((false, false), await LateAsync(job, waiting.Id));
+        Clock.Advance(TimeSpan.FromHours(5));
+        Assert.Equal((false, true), await LateAsync(job, waiting.Id));   // a crew has the job, so its own deadline counts
+        Clock.Advance(TimeSpan.FromHours(48));
+        Assert.Equal((true, true), await LateAsync(job, waiting.Id));
+    }
+
+    private async Task<(bool Job, bool Waiting)> LateAsync(int job, int waiting)
+    {
+        var late = (await Get<ILiveMapService>().ListPinsAsync()).ToDictionary(p => p.Id, p => p.Late);
+        return (late[job], late[waiting]);
+    }
+
+    [Fact]
+    public async Task A_repair_counts_as_fixed_today_only_on_the_day_it_was_approved()
+    {
+        var w = await SetUpWorldAsync();
+        var (report, order) = await AssignedJobAsync(w);
+        await SubmitJobAsync(w, order);
+        Assert.True((await Get<IWorkCheckService>().ApproveAsync(order, w.Supervisor.Id)).Succeeded);
+
+        var pin = Assert.Single(await Get<ILiveMapService>().ListPinsAsync(), p => p.Id == report);
+        Assert.Equal(("fixed", true, false), (pin.Status, pin.FixedToday, pin.Late));
+        Clock.Advance(TimeSpan.FromDays(1));
+        Assert.False(Assert.Single(await Get<ILiveMapService>().ListPinsAsync(), p => p.Id == report).FixedToday);
+    }
+
+    [Fact]
+    public async Task Pins_belong_to_the_city_of_the_person_who_looks()
+    {
+        var w = await SetUpWorldAsync();
+        var other = await SetUpWorldAsync("TB");
+        var mine = await AddReportAsync(w.City, w.Resident, w.Category);
+        var theirs = await AddReportAsync(other.City, other.Resident, other.Category);
+        await using var db = As(new FakeCurrentUser(w.City.Id, Statuses.AppUserRole.Supervisor, w.Supervisor.Id));
+
+        var pins = await new LiveMapRepository(db).ListPinsAsync(Clock.GetUtcNow().UtcDateTime.AddDays(-7), 500);
+
+        Assert.Contains(pins, p => p.Id == mine.Id);
+        Assert.DoesNotContain(pins, p => p.Id == theirs.Id);
+    }
+
+    [Theory]
+    [InlineData("Roads & Potholes", "i-pin-road")]
+    [InlineData("Lights & Signals", "i-pin-lamp")]
+    [InlineData("Rubbish & Debris", "i-pin-bin")]
+    [InlineData("Parks & Trees", "i-pin-tree")]
+    [InlineData("Water & Drains", "i-pin-drop")]
+    [InlineData("Sidewalks & Signs", "i-walk")]
+    public void Every_kind_of_problem_has_its_own_picture(string category, string icon) => Assert.Equal(icon, CategoryLook.Pin(category));
 
     [Theory]
     [InlineData("Street Lighting", "lighting", "bucket")]

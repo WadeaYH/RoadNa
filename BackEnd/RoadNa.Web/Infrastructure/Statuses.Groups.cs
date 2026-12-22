@@ -12,7 +12,7 @@ public static partial class Statuses
     public static readonly string[] OpenWorkOrderStatuses =
         [WorkOrderStatus.Assigned, WorkOrderStatus.OnWay, WorkOrderStatus.Arrived, WorkOrderStatus.InProgress, WorkOrderStatus.Checking, WorkOrderStatus.SentBack];
 
-    /// <summary>A crew is busy while its order is on the way, on site or being worked (the same rule as vw_team_status).</summary>
+    /// <summary>A crew is busy while its order is on the way, on site or being worked (the same rule as vw_team_status). Whether it can take another job is in CrewRules.</summary>
     public static readonly string[] BusyWorkOrderStatuses =
         [WorkOrderStatus.OnWay, WorkOrderStatus.Arrived, WorkOrderStatus.InProgress];
 }

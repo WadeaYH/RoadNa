@@ -19,8 +19,6 @@
 .rn-marker.is-hidden { display: none; }
 
 .rn-heat { cursor: pointer; transition: fill-opacity .3s ease; }
-.rn-ring { animation: rn-dash 24s linear infinite; }
-@keyframes rn-dash { to { stroke-dashoffset: -260; } }
 
 .rn-map__offline { position: absolute; inset-inline: 12px; top: 12px; z-index: 1000; padding: 8px 12px; border: 1px solid var(--amber-line); border-radius: var(--radius-sm); background: var(--amber-wash); color: var(--amber-ink); font-size: 13px; line-height: 18px; pointer-events: none; }
 
@@ -30,6 +28,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rn-pin, .rn-heat { transition: none; }
-  .rn-ring { animation: none; }
 }
 .rn-pin.rn-pin--crew { width: 28px; height: 28px; border-width: 2px; }

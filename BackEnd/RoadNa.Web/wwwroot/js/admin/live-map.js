@@ -11,18 +11,20 @@ import * as THREE from '/js/cityworld/three.js';
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = (id, size = 18) => `<svg class="icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
+const Pins = window.RoadNaPins;
 const app = $('#live'), detail = $('#live-detail');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPhone = () => window.innerWidth < 720;
 const KIND_COLOR = { roads: '#e0862f', lighting: '#d6a72a', sanitation: '#3f9a6d', parks: '#5aa86f', drainage: '#4f86c0' };
-const KIND_CODE = { roads: 'R', lighting: 'L', sanitation: 'S', parks: 'P', drainage: 'D' };
 const VEHICLE = { patch: 'Asphalt patch truck', bucket: 'Bucket truck', compactor: 'Compactor truck', jetter: 'Jetter tanker' };
 const BUILDINGS = ['irbid', 'amman', 'zarqa']; // municipalities with stored building footprints
 const SPEED = 8; // a van on the way is drawn eight times faster than real time
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 const NOW_MIN = nowMin(), DAY_START = NOW_MIN; // Replay and Coverage cover the time since the map was opened
 const toRad = Math.PI / 180;
-const fmtClock = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+const fmtClock = (m) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(Math.floor(m % 60)).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+// Minutes in words: 40 min, 5 h, 3 days.
+const span = (min) => (min < 90 ? `${min} min` : min < 2880 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} days`);
 
 function fallback(text) { app.dataset.state = 'fallback'; if (text) $('#fallback-text').textContent = text; $('#live-fallback').hidden = false; }
 function webglAvailable() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } }
@@ -58,13 +60,13 @@ function scopeFor(D, DB) {
 function fromServer(BASE, DB) {
   const REPORTS = DB.reports.map((r) => ({
     id: r.ref, dbId: r.id, municipality_id: r.municipalityId, title: r.title, place: r.place || r.category, dept: r.dept,
-    lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, createdAt: r.createdAt, note: '',
+    lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, icon: r.icon, late: r.late, createdAt: r.createdAt,
     escalation: r.escalation ? { id: r.escalation.id, order: r.escalation.order, by: r.escalation.by, quote: r.escalation.quote, minutes: r.escalation.minutes, dueAt: r.escalation.dueAt } : null,
   }));
   const known = new Set(REPORTS.map((r) => r.id));
   const CREWS = DB.crews.map((c) => ({
     id: c.id, municipality_id: c.municipalityId, name: c.name, kind: c.kind, vehicle: c.vehicle, plate: c.plate || 'no vehicle yet',
-    leader: c.leader, members: c.members, supervisor: c.supervisor, dept: c.dept, doing: c.doing, plan: c.plan.filter((ref) => known.has(ref)),
+    leader: c.leader, members: c.members, supervisor: c.supervisor, dept: c.dept, doing: c.doing, emergency: c.emergency, plan: c.plan.filter((ref) => known.has(ref)),
   }));
   return { MUNICIPALITIES: BASE.MUNICIPALITIES, CREWS, REPORTS };
 }
@@ -155,9 +157,9 @@ function start() {
 
   // --- Crews: their open jobs in order, and where the van is drawn ----------------------------------------
   const crews = D.CREWS.filter((c) => ids.has(c.municipality_id)).map((c) => {
-    const muni = muniOf(c.municipality_id), n = c.name.match(/\d+/)?.[0] ?? '1';
+    const muni = muniOf(c.municipality_id), short = Pins.shortName(c.name);
     const depot = muni.depot ?? muni.center;
-    return { ...c, muni: { ...muni, depot }, code: `${KIND_CODE[c.kind]}-${n}`, color: KIND_COLOR[c.kind], at: 'depot', from: 'depot', to: null, leg: null, d: 0, phase: 'idle', hold: true, wait: 0, pos: depot, heading: 0, speedMs: 0, ping: 0, plan: [...c.plan], serverPlan: String(c.plan), done: [], trail: [], legSpeed: 7, segI: 0 };
+    return { ...c, muni: { ...muni, depot }, short, color: KIND_COLOR[c.kind], at: 'depot', from: 'depot', to: null, leg: null, d: 0, phase: 'idle', hold: true, wait: 0, pos: depot, heading: 0, speedMs: 0, ping: 0, plan: [...c.plan], serverPlan: String(c.plan), done: [], trail: [], legSpeed: 7, segI: 0 };
   });
   const crewById = new Map(crews.map((c) => [c.id, c]));
   function startLeg(c, to) {
@@ -224,13 +226,15 @@ function start() {
     }
     if (crews.some((c) => c.plan.includes(r.id))) return 'queued';
     if (r.status === 'check') return 'check';
-    if (r.status === 'progress') return 'waiting';
     return r.status;
   }
-  const STATE_TEXT = { review: 'To review', waiting: 'Waiting for a crew', queued: 'Next on a crew’s route', enroute: 'Crew on the way', working: 'Crew working on it', check: 'Done, waiting for the check', fixed: 'Fixed' };
-  const TONE = { review: 'review', waiting: 'waiting', queued: 'queued', enroute: 'progress', working: 'progress', check: 'check', fixed: 'fixed' };
+  const STATE_TEXT = { review: 'To review', waiting: 'Waiting for a crew', queued: 'Crew assigned, not left yet', enroute: 'Crew on the way', working: 'Crew working on it', progress: 'Being fixed', check: 'Fixed, waiting for the check', fixed: 'Fixed' };
+  // The pin says the same on every map: the state the server gave.
+  const pinOf = (r) => ({ ...r, status: fixed.has(r.id) ? 'fixed' : r.status, late: r.late && !fixed.has(r.id) });
   const crewFor = (r) => crews.find((c) => c.to === r.id || (c.at === r.id && c.phase === 'work')) || crews.find((c) => c.plan.includes(r.id));
-  const statusText = (c) => c.phase === 'drive' ? (c.to === 'depot' ? 'Driving back to the depot' : 'On the way') : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived at the site' : 'On site, working') : c.plan.length ? `At the depot · ${c.plan.length} job${c.plan.length > 1 ? 's' : ''} assigned` : 'Free at the depot';
+  const statusText = (c) => c.emergency && !['on_way', 'arrived', 'in_progress'].includes(c.doing) ? 'Going to an emergency' : c.phase === 'drive' ? (c.to === 'depot' ? 'Driving back to the depot' : 'On the way') : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived at the site' : 'On site, working') : c.plan.length ? `At the depot, ${c.plan.length} job${c.plan.length > 1 ? 's' : ''} assigned` : 'Free at the depot';
+  // What a crew is doing, as one word for its colour. "Free" is the server's rule: not out on a job and no emergency ahead.
+  const goOf = (c) => (c.phase === 'work' && c.at !== 'depot' ? 'job' : c.phase === 'drive' ? 'way' : c.emergency ? 'emergency' : 'free');
   const placeOf = (id) => (id === 'depot' ? 'Depot' : reportById.get(id)?.place ?? id);
 
   // --- Map --------------------------------------------------------------------------------------------
@@ -330,7 +334,7 @@ function start() {
         const [x, z] = local(shown.pos[0], shown.pos[1]);
         const v = c.van, u = v.userData;
         v.position.set(x, 0, z); v.rotation.y = shown.heading; v.scale.setScalar(2.6 * k); v.visible = state.layers.crews;
-        u.beacon.material.emissiveIntensity = c.phase !== 'idle' ? (Math.sin(t * 7 + c.id) > 0 ? 1.8 : 0.15) : 0.1;
+        u.beacon.material.emissiveIntensity = c.phase !== 'idle' ? 1.8 : 0.1; // steady: on while the crew is out
         u.glow.material.opacity = state.selected === c ? 0.45 : 0.18;
         u.site.visible = shown.working && k < 6;
         if (u.site.visible && !reduced) { u.worker.rotation.y = Math.sin(t * 0.8 + c.id) * 0.6; u.arm.rotation.z = Math.sin(t * 4 + c.id) * 0.7; }
@@ -346,16 +350,17 @@ function start() {
   function reportMarker(r) {
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'rep-pin';
-    el.innerHTML = '<span class="rep-pin__dot"></span><span class="rep-pin__flag" aria-hidden="true">!</span>';
     el.addEventListener('click', (e) => { e.stopPropagation(); selectReport(r); });
-    return { r, el, marker: new ML.Marker({ element: el, anchor: 'center' }).setLngLat([r.lng, r.lat]) };
+    return { r, el, look: '', marker: new ML.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([r.lng, r.lat]) };
   }
+  // A report this browser has not shown yet lands once, on whichever map shows it first.
+  const seenKey = DB.municipalityId ?? 'all';
+  const landing = Pins.fresh(seenKey, reports.filter((r) => r.status !== 'fixed').map((r) => r.dbId));
   const reportMarkers = reports.map(reportMarker);
   const crewMarkers = crews.map((c) => {
     const el = document.createElement('button');
-    el.type = 'button'; el.className = 'van-tag'; el.dataset.kind = c.kind;
-    el.innerHTML = `<strong>${esc(c.code)}</strong><span></span>`;
-    el.setAttribute('aria-label', `${c.name}. Show details`);
+    el.type = 'button'; el.className = 'van-tag';
+    el.innerHTML = Pins.crewHtml(c.name);
     el.addEventListener('click', (e) => { e.stopPropagation(); selectCrew(c); });
     return { c, el, marker: new ML.Marker({ element: el, anchor: 'bottom', offset: [0, -34] }).setLngLat(c.pos) };
   });
@@ -363,7 +368,7 @@ function start() {
     const n = crews.filter((c) => c.municipality_id === m.id).length;
     const el = document.createElement('button');
     el.type = 'button'; el.className = `city-dot${n ? ' city-dot--live' : ''}`;
-    el.innerHTML = `<span class="city-dot__ring"></span><span class="city-dot__label"><strong>${esc(m.short)}</strong>${n ? `${n} crews live` : m.setup ? 'Setting up' : 'No crews live'} · ID ${m.id}</span>`;
+    el.innerHTML = `<span class="city-dot__ring"></span><span class="city-dot__label"><strong>${esc(m.short)}</strong>${n ? `${n} crews` : m.setup ? 'Setting up' : 'No crews'}</span>`;
     el.addEventListener('click', () => flyTo({ center: m.center, zoom: 13.4, pitch: 55, bearing: -15 }));
     return new ML.Marker({ element: el, anchor: 'center' }).setLngLat(m.center);
   }) : [];
@@ -392,8 +397,8 @@ function start() {
     map.addSource('heat', { type: 'geojson', data: heatData() });
     const under = 'buildings-osm';
     map.addLayer({ id: 'heat', type: 'heatmap', source: 'heat', maxzoom: 17, layout: { visibility: 'none' },
-      paint: { 'heatmap-weight': ['get', 'w'], 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 16, 2], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 14, 16, 46],
-        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,0,0)', 0.2, 'rgba(60,196,201,0.35)', 0.45, 'rgba(240,168,60,0.6)', 0.75, 'rgba(229,72,77,0.75)', 1, 'rgba(255,220,200,0.9)'], 'heatmap-opacity': 0.85 } }, under);
+      paint: { 'heatmap-weight': ['get', 'w'], 'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 16, 2], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 24, 16, 96],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,0,0)', 0.2, 'rgba(79,212,203,0.4)', 0.5, 'rgba(242,165,65,0.62)', 0.8, 'rgba(255,111,100,0.78)', 1, 'rgba(255,111,100,0.92)'], 'heatmap-opacity': 0.85 } }, 'street-names'); // over the buildings, so it can be seen
     map.addLayer({ id: 'coverage-glow', type: 'line', source: 'coverage', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#9ff3f5', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 16, 20], 'line-opacity': 0.35, 'line-blur': 6 } }, under);
     map.addLayer({ id: 'coverage', type: 'line', source: 'coverage', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.6, 16, 5], 'line-opacity': 0.95 } }, under);
     map.addLayer({ id: 'routes', type: 'line', source: 'routes', minzoom: 11, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1, 16, 3], 'line-opacity': 0.45 } }, under);
@@ -406,16 +411,16 @@ function start() {
     cityMarkers.forEach((m) => m.addTo(map));
     app.dataset.state = 'ready'; $('#live-loading').hidden = true;
     renderList(); syncMarkers(); updateHud();
+    if (!reduced) reportMarkers.filter((m) => landing.has(m.r.dbId)).forEach((m) => Pins.land(m.el, scope.all ? 0.4 : 4.8)); // after the camera has come down
     if (!scope.all) { if (reduced) map.jumpTo(STREETS()); else setTimeout(() => fly('streets', 4200), 600); }
     requestAnimationFrame(loop);
   });
 
   // --- Top bar: whose map this is ---------------------------------------------------------------------
-  $('#live-scope').textContent = scope.all ? 'All municipalities' : own.name;
-  $('#live-scope-id').textContent = scope.all ? `${D.MUNICIPALITIES.length} municipalities` : `Municipality ID ${own.id}`;
+  $('#live-scope').textContent = scope.all ? 'all cities' : own.short;
   if (scope.role === 'admin') {
     $('#muni-pick').hidden = false;
-    $('#muni-select').innerHTML = `<option value="">All of Jordan</option>${D.MUNICIPALITIES.map((m) => `<option value="${m.key}" ${!scope.all && m.key === own.key ? 'selected' : ''}>${esc(m.short)} · ID ${m.id}</option>`).join('')}`;
+    $('#muni-select').innerHTML = `<option value="">All of Jordan</option>${D.MUNICIPALITIES.map((m) => `<option value="${m.key}" ${!scope.all && m.key === own.key ? 'selected' : ''}>${esc(m.short)}</option>`).join('')}`;
     $('#muni-select').addEventListener('change', (e) => {
       const parts = (window.name || '').split(';').filter((p) => p && !p.startsWith('roadna-muni:'));
       if (e.target.value) parts.push(`roadna-muni:${e.target.value}`);
@@ -425,7 +430,7 @@ function start() {
   $('[data-fly="area"]').textContent = scope.all ? 'Jordan' : 'Municipality';
 
   // --- Camera -------------------------------------------------------------------------------------------
-  const padding = () => (isPhone() ? { top: 120, bottom: 220, left: 20, right: 20 } : { top: 90, bottom: 90, left: 360, right: detail.hidden ? 40 : 430 });
+  const padding = () => (isPhone() ? { top: 170, bottom: 260, left: 20, right: 20 } : { top: 140, bottom: 90, left: 360, right: detail.hidden ? 40 : 430 });
   function flyTo(o, duration = 2200) { if (reduced) map.jumpTo(o); else map.flyTo({ ...o, duration, essential: true, padding: padding() }); }
   function fly(where, duration) {
     document.querySelectorAll('[data-fly]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fly === where)));
@@ -437,6 +442,7 @@ function start() {
   const farCheck = () => app.classList.toggle('is-far', map.getZoom() < 11);
   map.on('zoom', farCheck); map.on('load', farCheck);
   $('#reset-view').addEventListener('click', () => fly('streets'));
+  document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => map.easeTo({ zoom: map.getZoom() + (b.dataset.zoom === 'in' ? 1 : -1), duration: reduced ? 0 : 400 })));
   $('#rot-l').addEventListener('click', () => map.easeTo({ bearing: map.getBearing() - 45, duration: reduced ? 0 : 600 }));
   $('#rot-r').addEventListener('click', () => map.easeTo({ bearing: map.getBearing() + 45, duration: reduced ? 0 : 600 }));
   $('#tilt').addEventListener('click', (e) => { const flat = map.getPitch() > 10; map.easeTo({ pitch: flat ? 0 : 60, duration: reduced ? 0 : 700 }); e.currentTarget.setAttribute('aria-pressed', String(!flat)); e.currentTarget.textContent = flat ? '2D' : '3D'; });
@@ -464,7 +470,7 @@ function start() {
     const bits = [];
     if (state.layers.heat) bits.push('Heat: open reports and the ones fixed this week');
     if (state.layers.coverage) bits.push(`Coverage: ${coverageKm(replay.on ? replay.t : clock).toFixed(1)} km driven since you opened the map`);
-    $('#insight').textContent = bits.join(' · '); $('#insight').hidden = !bits.length;
+    $('#insight').textContent = bits.join('. '); $('#insight').hidden = !bits.length;
   }
 
   // Replay: a time slider from the start of the shift to now
@@ -478,7 +484,7 @@ function start() {
   }
   function paintReplay() {
     $('#replay-time').textContent = fmtClock(replay.t);
-    slider.setAttribute('aria-valuetext', fmtClock(replay.t));
+    slider.setAttribute('aria-valuetext', fmtClock(replay.t)); $('#replay-from').textContent = fmtClock(DAY_START);
     map.getSource('coverage')?.setData(coverageData(replay.t));
     for (const m of crewMarkers) m.marker.setLngLat(replayAt(m.c, replay.t).pos);
     updateInsight();
@@ -494,35 +500,48 @@ function start() {
 
   // --- HUD: escalations and late reports --------------------------------------------------------------------
   const openEsc = () => reports.filter((r) => r.escalation && !r.decided && !fixed.has(r.id));
-  const late = () => reports.filter((r) => reportState(r) === 'waiting' && r.waitMin > 90);
+  // What each button at the top counts, and what it says when there is nothing.
+  const NEXT = {
+    esc: [openEsc, 'Nothing is escalated', 'Supervisors send jobs here when they need a decision.'],
+    late: [() => reports.filter((r) => pinOf(r).late), 'Nothing is late', 'Every open report is inside its time.'],
+    check: [() => reports.filter((r) => pinOf(r).status === 'check'), 'Nothing to check', 'No crew has sent work to be checked.'],
+    way: [() => crews.filter((c) => goOf(c) === 'way'), 'No crew is on the way', ''],
+    job: [() => crews.filter((c) => goOf(c) === 'job'), 'No crew is on a job', ''],
+    free: [() => crews.filter((c) => goOf(c) === 'free'), 'No crew is free', ''],
+  };
+  const nextButtons = [...document.querySelectorAll('[data-next]')];
   function updateHud() {
-    const e = openEsc().length, l = late().length;
-    $('#hud-esc strong').textContent = String(e); $('#hud-esc').classList.toggle('is-clear', !e);
-    $('#hud-late strong').textContent = String(l); $('#hud-late').classList.toggle('is-clear', !l);
+    for (const b of nextButtons) {
+      const n = NEXT[b.dataset.next][0]().length;
+      $('strong', b).textContent = String(n); b.classList.toggle('is-clear', !n);
+    }
   }
-  $('#hud-esc').addEventListener('click', () => { const r = openEsc()[0]; if (r) selectReport(r); else note('Nothing is escalated', 'Supervisors send work orders here when they need a decision.', 'good'); });
-  $('#hud-late').addEventListener('click', () => { const r = late()[0]; if (r) selectReport(r); else note('Nothing is late', 'Every waiting report is inside its time.', 'good'); });
+  // Each press goes to the next one of that kind.
+  nextButtons.forEach((b) => b.addEventListener('click', () => {
+    const [find, title, text] = NEXT[b.dataset.next], list = find();
+    const next = list[(list.indexOf(state.report ?? state.selected) + 1) % list.length];
+    if (!next) note(title, text, 'good'); else if (crews.includes(next)) selectCrew(next); else selectReport(next);
+  }));
 
   // --- Crew list --------------------------------------------------------------------------------------------
   function renderList() {
     const onRoad = crews.filter((c) => c.phase === 'drive').length;
-    $('#list-sum').textContent = `${crews.length} crews · ${onRoad} on the road`;
+    $('#list-sum').textContent = `${crews.length} crews, ${onRoad} on the road`;
     const list = $('#crew-list');
     if (!crews.length) { list.innerHTML = `<li class="crew-empty">No crews are live for ${esc(own.short)} yet.</li>`; return; }
     if (!list.querySelector('.crew-row')) {
       list.replaceChildren(...crews.map((c) => {
         const li = document.createElement('li'), b = document.createElement('button');
         b.type = 'button'; b.className = 'crew-row'; b.dataset.crew = c.id;
-        b.innerHTML = `<span class="crew-row__code" data-kind="${c.kind}">${esc(c.code)}</span><span class="crew-row__main"><strong>${esc(c.name)}</strong><span class="crew-row__status"></span></span><span class="crew-row__eta"></span>`;
+        b.innerHTML = `<span class="crew-row__mark">${icon('pin-truck', 20)}</span><span class="crew-row__main"><strong>${esc(c.name)}</strong><span class="crew-row__status"></span></span>`;
         b.addEventListener('click', () => selectCrew(c));
         li.append(b); return li;
       }));
     }
     for (const c of crews) {
       const b = list.querySelector(`[data-crew="${c.id}"]`);
-      b.querySelector('.crew-row__status').textContent = `${statusText(c)}${c.phase !== 'idle' && c.to && c.to !== 'depot' ? ` · ${placeOf(c.to)}` : ''}`;
-      b.querySelector('.crew-row__eta').textContent = c.phase === 'drive' ? 'On the way' : c.phase === 'work' && c.at !== 'depot' ? 'On site' : c.phase === 'idle' ? 'Free' : 'Depot';
-      b.classList.toggle('is-selected', state.selected === c); b.dataset.phase = c.phase;
+      b.querySelector('.crew-row__status').textContent = `${statusText(c)}${c.phase !== 'idle' && c.to && c.to !== 'depot' ? `, ${placeOf(c.to)}` : ''}`;
+      b.classList.toggle('is-selected', state.selected === c); b.dataset.go = goOf(c);
     }
   }
 
@@ -543,64 +562,85 @@ function start() {
   }
   $('#detail-close').addEventListener('click', closeDetail);
 
-  const busy = (c) => ['on_way', 'arrived', 'in_progress'].includes(c.doing);
+  const busy = (c) => Boolean(c.emergency) || ['on_way', 'arrived', 'in_progress'].includes(c.doing);
   function crewBody(c) {
     const dest = c.to && c.to !== 'depot' && c.phase !== 'idle' ? reportById.get(c.to) : null;
-    const cur = c.phase !== 'idle' && c.to ? `<li class="stop is-now"><span class="stop__dot"></span><span><strong>${c.to === 'depot' ? 'Back to the depot' : esc(dest?.title)}</strong><small>${c.to === 'depot' ? 'Depot' : `${esc(dest?.id)} · ${esc(dest?.place)}`} · ${c.phase === 'drive' ? 'on the way' : 'here now'}</small></span></li>` : '';
+    const cur = c.phase !== 'idle' && c.to ? `<li class="stop is-now"><span class="stop__dot"></span><span><strong>${c.to === 'depot' ? 'Back to the depot' : esc(dest?.title)}</strong><small>${c.to === 'depot' ? 'Depot' : `${esc(dest?.id)}, ${esc(dest?.place)}`}, ${c.phase === 'drive' ? 'on the way' : 'here now'}</small></span></li>` : '';
     // The order of the jobs is the crew's queue on its task list; the map shows it, the crew works through it.
     const planned = c.plan.map((s) => {
       const r = reportById.get(s);
-      return `<li class="stop"><span class="stop__dot"></span><span><strong>${esc(r?.title ?? s)}</strong><small>${esc(r?.id ?? '')} · ${esc(r?.place ?? '')}</small></span></li>`;
+      return `<li class="stop"><span class="stop__dot"></span><span><strong>${esc(r?.title ?? s)}</strong><small>${esc(r?.id ?? '')}, ${esc(r?.place ?? '')}</small></span></li>`;
     }).join('');
-    const done = c.done.map((s) => `<li class="stop is-done"><span class="stop__dot"></span><span><strong>${esc(reportById.get(s)?.title ?? s)}</strong><small>Fixed today · ${esc(reportById.get(s)?.place ?? '')}</small></span></li>`).join('');
+    const done = c.done.map((s) => `<li class="stop is-done"><span class="stop__dot"></span><span><strong>${esc(reportById.get(s)?.title ?? s)}</strong><small>Fixed today, ${esc(reportById.get(s)?.place ?? '')}</small></span></li>`).join('');
     const back = c.phase !== 'idle' && c.to !== 'depot' ? '<li class="stop"><span class="stop__dot"></span><span><strong>Back to the depot</strong><small>When the route is done</small></span></li>' : '';
-    return `<p class="live-status" data-phase="${c.phase}"><span class="live-dot" aria-hidden="true"></span>${esc(statusText(c))} · position drawn, no GPS yet</p>
+    return `<div><p class="live-status" data-go="${goOf(c)}">${esc(statusText(c))}</p><p class="d-muted">The van's position is drawn. There is no GPS yet.</p></div>
       <div class="d-stats">${stat('Going to', c.phase === 'idle' ? 'Waiting at the depot' : placeOf(c.to), dest ? dest.id : '')}${stat('Status', c.phase === 'drive' ? 'On the way' : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived' : 'Working') : c.plan.length ? 'Not left yet' : 'Free')}${stat('Jobs waiting', String(c.plan.length))}</div>
-      ${dest ? `<section class="d-card"><p class="d-card__eyebrow">Destination</p><p class="d-card__title">${esc(dest.title)}</p><p class="d-muted">${esc(dest.id)} · ${esc(dest.place)} · ${esc(dest.dept)}</p><div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-report="${esc(dest.id)}">${icon('pin', 16)}Show the report</button></div></section>` : ''}
+      ${dest ? `<section class="d-card"><p class="d-card__eyebrow">Destination</p><p class="d-card__title">${esc(dest.title)}</p><p class="d-muted">${esc(dest.id)}, ${esc(dest.place)}</p><div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-report="${esc(dest.id)}">${icon('pin', 16)}Show the report</button></div></section>` : ''}
       <section class="d-section"><div class="d-section__head"><h3 class="d-h">Jobs in order</h3>${canAssign && !busy(c) ? '<button class="btn btn--outline btn--sm" type="button" data-add-stop>+ Give a job</button>' : ''}</div><ol class="stops">${done}${cur}${planned}${back}</ol></section>
-      <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ')}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${esc(VEHICLE[c.vehicle] ?? 'Crew van')} · ${esc(c.plate)}</dd></div><div><dt>Municipality</dt><dd>${esc(c.muni.short)} · ID ${c.municipality_id}</dd></div></dl></section>`;
+      <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ')}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${esc(VEHICLE[c.vehicle] ?? 'Crew van')}, ${esc(c.plate)}</dd></div><div><dt>City</dt><dd>${esc(c.muni.short)}</dd></div></dl></section>`;
   }
   const followBtn = () => `<button class="btn btn--primary btn--sm" type="button" id="follow-btn" aria-pressed="${state.follow}">${icon('follow', 16)}<span>${state.follow ? 'Following' : 'Follow'}</span></button><a class="btn btn--outline btn--sm" href="/admin/ops-map">Operations map ${icon('next', 16)}</a>`;
   function updateFollowBtn() { const b = $('#follow-btn'); if (b) { b.setAttribute('aria-pressed', String(state.follow)); b.querySelector('span').textContent = state.follow ? 'Following' : 'Follow'; } }
   function selectCrew(c, o = {}) {
     state.selected = c; state.report = null; state.follow = o.follow ?? true;
-    showDetail({ eyebrow: `${c.code} · ${c.dept}`, title: c.name, iconHtml: `<span class="crew-badge" data-kind="${c.kind}">${icon('truck', 22)}</span>`, body: crewBody(c), foot: followBtn() });
+    showDetail({ eyebrow: c.dept, title: c.name, iconHtml: `<span class="crew-badge">${icon('pin-truck', 22)}</span>`, body: crewBody(c), foot: followBtn() });
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
     flyTo({ center: replay.on ? replayAt(c, replay.t).pos : c.pos, zoom: Math.max(map.getZoom(), 16), pitch: 62, bearing: map.getBearing() }, 1600);
     $('#detail-title').focus({ preventScroll: true });
   }
+  // Only a report no crew has yet can be sent; moving a job between crews is not part of the flow.
+  const canSend = (r) => canAssign && ['waiting', 'review'].includes(r.status) && !crews.some((x) => x.plan.includes(r.id) || x.to === r.id);
+  // The crews of the report's department, free ones first: the server gives a job only to a free one.
+  const whoCanGo = (r) => crews.filter((c) => c.municipality_id === r.municipality_id && c.dept === r.dept).sort((a, b) => busy(a) - busy(b));
+  const pickedFor = (r) => { const free = whoCanGo(r).filter((c) => !busy(c)); return free.find((c) => c.id === state.pick) ?? free[0] ?? null; };
+  function whoBody(r) {
+    const list = whoCanGo(r), picked = pickedFor(r);
+    if (!list.length) return `<section class="d-section"><h3 class="d-h">Who can go</h3><p class="d-lede">${esc(muniOf(r.municipality_id).short)} has no crew for ${esc(r.dept)} yet.</p></section>`;
+    return `<section class="d-section"><h3 class="d-h">Who can go</h3>${list.map((c) => `<button type="button" class="who" data-pick="${c.id}" data-go="${goOf(c)}" aria-pressed="${c === picked}" ${busy(c) ? 'disabled' : ''}><span class="crew-row__mark">${icon('pin-truck', 20)}</span><span><strong>${esc(c.name)}</strong><small>${esc(statusText(c))}</small></span></button>`).join('')}${picked ? '' : '<p class="d-muted">Every crew of this department is busy now.</p>'}</section>`;
+  }
   function reportBody(r) {
-    const st = reportState(r), c = crewFor(r);
-    const crewLine = c ? (st === 'enroute' ? `${c.name} is on the way` : st === 'working' ? `${c.name} is working on it now` : `Next on ${c.name}’s route`) : fixed.has(r.id) ? 'Fixed' : 'No crew yet';
-    // Only a report no crew has yet can be sent; moving a job between crews is not part of the flow.
-    const canSend = canAssign && ['waiting', 'review'].includes(r.status) && !crews.some((x) => x.plan.includes(r.id) || x.to === r.id);
-    const escCard = r.escalation && !r.decided ? `<section class="d-card d-card--alert"><p class="d-card__eyebrow">Escalated to the manager · ${esc(r.escalation.order)} · ${r.escalation.minutes} min ago</p><p class="d-card__title">“${esc(r.escalation.quote)}”</p><p class="d-muted">${esc(r.escalation.by)}</p>${canDecide ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-decide="${esc(r.id)}">Decide</button></div>` : ''}</section>`
+    const st = reportState(r), c = crewFor(r), pin = pinOf(r);
+    const crewLine = c ? (st === 'enroute' ? `${c.name} is on the way` : st === 'working' ? `${c.name} is on the job now` : `${c.name} has this job and has not left yet`) : st === 'fixed' ? 'The work is done' : st === 'check' ? 'The crew sent its work to be checked' : 'No crew yet';
+    const escCard = r.escalation && !r.decided ? `<section class="d-card d-card--alert"><p class="d-card__eyebrow">Escalated to the manager ${span(r.escalation.minutes)} ago, ${esc(r.escalation.order)}</p><p class="d-card__title">“${esc(r.escalation.quote)}”</p><p class="d-muted">${esc(r.escalation.by)}</p>${canDecide ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-decide="${esc(r.id)}">Decide</button></div>` : ''}</section>`
       : r.decided ? `<section class="d-card d-card--done"><p class="d-card__eyebrow">Decided</p><p class="d-card__title">${esc(r.decided.choice)}</p><p class="d-muted">“${esc(r.decided.note)}”</p></section>` : '';
-    return `<p class="live-status" data-tone="${TONE[st]}"><span class="live-dot" aria-hidden="true"></span>${esc(STATE_TEXT[st])}${st === 'waiting' && r.waitMin ? ` · ${r.waitMin} min${r.waitMin > 90 ? ', late' : ''}` : ''}</p>
+    return `<p class="d-tags"><span class="d-tag" data-state="${pin.status}">${esc(STATE_TEXT[st])}${pin.late ? ', late' : ''}</span><span class="d-tag">${esc(r.priority[0].toUpperCase() + r.priority.slice(1))} priority</span></p>
       ${escCard}
-      <div class="d-stats">${stat('Place', r.place)}${stat('Department', r.dept)}</div>
-      <section class="d-card"><p class="d-card__eyebrow">Crew</p><p class="d-card__title">${esc(crewLine)}</p><div class="d-actions">${canSend ? `<button class="btn btn--primary btn--sm" type="button" data-send="${esc(r.id)}">${icon('truck', 16)}Send a crew</button>` : ''}${c ? `<button class="btn btn--outline btn--sm" type="button" data-show-crew="${c.id}">Show ${esc(c.code)}</button>` : ''}</div></section>
-      ${r.note ? `<p class="d-lede">${esc(r.note)}</p>` : ''}<p class="d-muted">${esc(muniOf(r.municipality_id).short)} · municipality ID ${r.municipality_id}</p>`;
+      <div class="d-stats">${stat('Place', r.place)}${stat('Department', r.dept)}${r.waitMin ? stat('Waiting', span(r.waitMin)) : ''}</div>
+      ${canSend(r) ? whoBody(r) : `<section class="d-card"><p class="d-card__eyebrow">Crew</p><p class="d-card__title">${esc(crewLine)}</p>${c ? `<div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-crew="${c.id}">Show ${esc(c.short)}</button></div>` : ''}</section>`}`;
+  }
+  // Where a report opens for this person; the reviewer has no page for work that is on the road.
+  function reportLink(r) {
+    const status = pinOf(r).status;
+    if (status === 'review' || status === 'waiting') return ['Open the report', `/admin/review-assign?q=${encodeURIComponent(r.id)}`];
+    if (status === 'fixed') return ['Open the archive', '/admin/archive'];
+    if (canAssign) return null;
+    return status === 'check' ? ['Open check work', '/admin/check-work'] : ['Open deadlines', '/admin/sla-orders'];
+  }
+  function reportFoot(r) {
+    const link = reportLink(r), picked = canSend(r) ? pickedFor(r) : null;
+    return `${link ? `<a class="btn btn--outline btn--sm" href="${link[1]}">${link[0]}</a>` : ''}${picked ? `<button class="btn btn--primary btn--sm" type="button" data-send-to="${picked.id}">Send ${esc(picked.short)}</button>` : ''}`;
   }
   function selectReport(r) {
     state.report = r; state.selected = null; state.follow = false;
-    showDetail({ eyebrow: r.id, title: r.title, iconHtml: icon('pin', 22), body: reportBody(r), foot: `<a class="btn btn--outline btn--sm" href="/admin/review-assign">Review and assign ${icon('next', 16)}</a>` });
+    state.pick = null;
+    showDetail({ eyebrow: r.id, title: r.title, iconHtml: `<svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#${esc(r.icon)}"/></svg>`, body: reportBody(r), foot: reportFoot(r) });
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
     flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 16), pitch: 58 }, 1400);
     $('#detail-title').focus({ preventScroll: true });
   }
   function redraw() {
     if (state.selected) { $('#detail-body').innerHTML = crewBody(state.selected); map.getSource('active')?.setData(activeData()); }
-    else if (state.report) $('#detail-body').innerHTML = reportBody(state.report);
+    else if (state.report) { $('#detail-body').innerHTML = reportBody(state.report); $('#detail-foot').innerHTML = reportFoot(state.report); }
     map.getSource('routes')?.setData(routesData()); syncMarkers(); renderList(); updateHud();
   }
-  detail.addEventListener('click', (e) => {
+  detail.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const c = state.selected;
     if (b.id === 'follow-btn') { state.follow = !state.follow; updateFollowBtn(); if (state.follow && c) flyTo({ center: c.pos, zoom: Math.max(map.getZoom(), 16) }, 900); }
     else if (b.dataset.showReport) { const r = reportById.get(b.dataset.showReport); if (r) selectReport(r); }
     else if (b.dataset.showCrew) { const x = crewById.get(Number(b.dataset.showCrew)); if (x) selectCrew(x); }
-    else if (b.dataset.send) sendCrew(reportById.get(b.dataset.send));
+    else if (b.dataset.pick) { state.pick = Number(b.dataset.pick); redraw(); $(`[data-pick="${state.pick}"]`)?.focus(); }
+    else if (b.dataset.sendTo) { const r = state.report, x = crewById.get(Number(b.dataset.sendTo)); if (r && x && await assign(r, x)) selectCrew(x); }
     else if (b.dataset.decide) decide(reportById.get(b.dataset.decide));
     else if (b.hasAttribute('data-add-stop') && c) addStop(c);
   });
@@ -611,11 +651,11 @@ function start() {
     const result = await window.RoadNa.post('/admin/review-assign/assign', { id: r.dbId, teamId: c.id });
     if (!result.ok) return false;
     r.status = 'progress'; c.plan.push(r.id);
-    note(`${r.id} given to ${c.name}`, `${r.place} · it is on the crew’s task list now`, 'good');
+    note(`${r.id} given to ${c.name}`, `${r.place}. It is on the crew’s task list now.`, 'good');
     return true;
   }
 
-  // --- Glass popup: send a crew, add a stop, decide an escalation -----------------------------------------------
+  // --- Glass popup: give a crew a job, decide an escalation -----------------------------------------------
   const modal = $('#live-modal'), mform = $('#modal-form');
   let handler = null, returnTo = null;
   function openModal({ eyebrow, title, body, submit, onSubmit }) {
@@ -640,34 +680,12 @@ function start() {
   });
   const opt = (nm, value, label, sub, o = {}) => `<label class="opt"><input type="radio" name="${nm}" value="${esc(value)}" ${o.checked ? 'checked' : ''} ${o.disabled ? 'disabled' : ''}><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${o.badge ? `<em>${esc(o.badge)}</em>` : ''}</label>`;
   const opts = (nm, legend, items) => `<fieldset class="opts" aria-describedby="modal-error"><legend>${esc(legend)}</legend>${items}</fieldset>`;
-  const sameDept = (r) => crews.filter((c) => c.municipality_id === r.municipality_id && c.dept === r.dept);
-  function sendCrew(r) {
-    const list = sameDept(r);
-    if (!list.length) { openModal({ eyebrow: `Send a crew · ${r.id}`, title: `No ${r.dept} crew is live`, body: `<p class="m-note">${esc(muniOf(r.municipality_id).short)} has no crew from ${esc(r.dept)} on duty right now.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
-    // Free crews first: the server gives a job only to a free one.
-    // The same rule as the server: busy means on the way, arrived or working; queued jobs do not block.
-    const free = (c) => !busy(c);
-    const sorted = [...list].sort((a, b) => free(b) - free(a));
-    openModal({
-      eyebrow: `Send a crew · ${r.id}`, title: r.title, submit: free(sorted[0]) ? 'Give the job' : 'Close',
-      body: `<p class="m-note">${esc(r.place)} · ${esc(r.dept)} · ${esc(STATE_TEXT[reportState(r)])}</p>`
-        + opts('crew', 'Crew, free ones first', sorted.map((c, i) => opt('crew', c.id, `${c.code} · ${c.name}`, statusText(c), { checked: i === 0 && free(c), disabled: !free(c), badge: !free(c) ? 'Busy' : c.plan.length ? `${c.plan.length} waiting` : 'Free' })).join(''))
-        + '<p class="m-note">The crew sees the job on its task list. Its van moves when the team leader presses “On my way”.</p>',
-      async onSubmit(data, fail) {
-        if (!free(sorted[0])) return;
-        const c = crewById.get(Number(data.get('crew')));
-        if (!c) return fail('Choose a crew.', 'crew');
-        if (!(await assign(r, c))) return 'fail';
-        selectCrew(c);
-      },
-    });
-  }
   function addStop(c) {
     const pool = reports.filter((r) => r.municipality_id === c.municipality_id && r.dept === c.dept && ['waiting', 'review'].includes(r.status) && !crews.some((x) => x.plan.includes(r.id)));
-    if (!pool.length) { openModal({ eyebrow: `${c.code} · give a job`, title: 'Nothing waiting for this crew', body: `<p class="m-note">There are no waiting ${esc(c.dept)} reports in ${esc(c.muni.short)}.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
+    if (!pool.length) { openModal({ eyebrow: 'Give a job', title: 'Nothing waiting for this crew', body: `<p class="m-note">There are no waiting ${esc(c.dept)} reports in ${esc(c.muni.short)}.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
     openModal({
-      eyebrow: `${c.code} · give a job`, title: `Give ${c.name} a job`, submit: 'Give the job',
-      body: opts('report', `Waiting ${c.dept} reports`, pool.map((r, i) => opt('report', r.id, `${r.id} · ${r.title}`, `${r.place}${r.waitMin ? ` · waiting ${r.waitMin} min` : ''}`, { checked: i === 0, badge: r.escalation && !r.decided ? 'Escalated' : '' })).join(''))
+      eyebrow: 'Give a job', title: `Give ${c.name} a job`, submit: 'Give the job',
+      body: opts('report', `Waiting ${c.dept} reports`, pool.map((r, i) => opt('report', r.id, r.title, `${r.id}, ${r.place}${r.waitMin ? `, waiting ${span(r.waitMin)}` : ''}`, { checked: i === 0, badge: r.escalation && !r.decided ? 'Escalated' : '' })).join(''))
         + '<p class="m-note">The crew sees it on its task list.</p>',
       async onSubmit(data, fail) {
         const r = reportById.get(data.get('report')); if (!r) return fail('Choose a report.', 'report');
@@ -679,9 +697,9 @@ function start() {
   function decide(r) {
     const e = r.escalation;
     openModal({
-      eyebrow: `Escalation · ${e.order}`, title: r.title, submit: 'Send decision',
+      eyebrow: `Escalation, ${e.order}`, title: r.title, submit: 'Send decision',
       body: `<p class="m-note">“${esc(e.quote)}”<br><strong>${esc(e.by)}</strong></p>`
-        + opts('choice', 'Your decision', opt('choice', 'send_crew', 'Send another crew', 'Opens the crew list next') + opt('choice', 'move_crew', 'Move a crew here', 'The supervisor moves one of their crews') + opt('choice', 'overtime', 'Approve overtime', 'The crew on site stays until it is done') + opt('choice', 'call_help', 'Call in outside help', 'For example the water authority with a jetter tanker') + opt('choice', 'extend', 'Extend the deadline', '24 more hours'))
+        + opts('choice', 'Your decision', opt('choice', 'send_crew', 'Send another crew', 'A second crew joins the job') + opt('choice', 'move_crew', 'Move a crew here', 'The supervisor moves one of their crews') + opt('choice', 'overtime', 'Approve overtime', 'The crew on site stays until it is done') + opt('choice', 'call_help', 'Call in outside help', 'For example the water authority with a jetter tanker') + opt('choice', 'extend', 'Extend the deadline', '24 more hours'))
         + '<div class="field"><label class="field__label" for="m-note">Message to the supervisor</label><textarea class="textarea" id="m-note" name="note" rows="3" placeholder="Send Crew 3 straight after lunch and keep me posted."></textarea></div>',
       async onSubmit(data, fail) {
         const ch = data.get('choice'), msg = String(data.get('note') || '').trim();
@@ -692,9 +710,8 @@ function start() {
         const result = await window.RoadNa.post('/admin/dashboard/decide', { id: e.id, choice: ch, message: msg, newDueAt });
         if (!result.ok) return fail(result.error || 'The decision was not saved.');
         const LABEL = { send_crew: 'Send another crew', move_crew: 'Move a crew here', overtime: 'Approve overtime', call_help: 'Call in outside help', extend: 'Extend the deadline by 24 hours' };
-        r.decided = { choice: LABEL[ch], note: msg }; note('Decision sent', `${e.by} · ${LABEL[ch]}`, 'good');
+        r.decided = { choice: LABEL[ch], note: msg }; note('Decision sent', `${e.by}: ${LABEL[ch]}`, 'good');
         redraw();
-        if (ch === 'send_crew' && ['waiting', 'review'].includes(r.status)) { closeModal(); sendCrew(r); return 'fail'; }
       },
     });
   }
@@ -711,17 +728,26 @@ function start() {
 
   function syncMarkers() {
     for (const m of reportMarkers) {
-      const st = reportState(m.r), escalated = !!m.r.escalation && !m.r.decided && st !== 'fixed';
-      m.el.dataset.tone = TONE[st];
-      m.el.classList.toggle('is-escalated', escalated);
-      m.el.classList.toggle('is-late', st === 'waiting' && m.r.waitMin > 90);
-      m.el.classList.toggle('is-target', !!state.selected && state.selected.to === m.r.id);
-      m.el.classList.toggle('is-selected', state.report === m.r);
-      m.el.setAttribute('aria-label', `${m.r.id}, ${m.r.title}, ${m.r.place}. ${STATE_TEXT[st]}${escalated ? '. Escalated to you' : ''}`);
+      const pin = pinOf(m.r), look = `${pin.status}${pin.late}`;
+      if (look !== m.look) { m.look = look; m.el.innerHTML = Pins.html(pin, { stem: true }); }
+      m.el.classList.toggle('is-selected', state.report === m.r || (!!state.selected && state.selected.to === m.r.id));
+      m.el.setAttribute('aria-label', `${m.r.id}, ${m.r.title}, ${m.r.place}. ${STATE_TEXT[reportState(m.r)]}${pin.late ? ', late' : ''}${m.r.escalation && !m.r.decided ? '. Escalated to the manager' : ''}`);
     }
     for (const m of crewMarkers) {
       m.el.classList.toggle('is-selected', state.selected === m.c);
-      m.el.querySelector('span').textContent = replay.on ? fmtClock(replay.t) : m.c.phase === 'drive' ? 'On the way' : m.c.phase === 'work' && m.c.at !== 'depot' ? 'On site' : m.c.phase === 'idle' ? 'Free' : 'Depot';
+      m.el.dataset.go = goOf(m.c);
+      m.el.setAttribute('aria-label', `${m.c.name}. ${statusText(m.c)}`);
+    }
+  }
+  // Crews that stand close together: their labels stack, so every name can be read.
+  function stackLabels() {
+    const placed = [];
+    for (const m of crewMarkers) {
+      const at = map.project(m.marker.getLngLat()), half = (m.el.offsetWidth || 90) / 2;
+      let up = 34;
+      while (placed.some((p) => Math.abs(p.x - at.x) < p.half + half + 4 && Math.abs(p.y - (at.y - up)) < 38)) up += 6;
+      if (up !== m.up) { m.up = up; m.marker.setOffset([0, -up]); }
+      placed.push({ x: at.x, y: at.y - up, half });
     }
   }
   document.addEventListener('keydown', (e) => {
@@ -742,13 +768,15 @@ function start() {
     for (const row of data.REPORTS) {
       if (!ids.has(row.municipality_id) || !inBoundary(muniOf(row.municipality_id).boundary, [row.lng, row.lat])) continue;
       const r = reportById.get(row.id);
-      if (r) { changed ||= r.status !== row.status || !!r.escalation !== !!row.escalation; Object.assign(r, { status: row.status, priority: row.priority, escalation: row.escalation }); }
+      if (r) { changed ||= r.status !== row.status || r.late !== row.late || !!r.escalation !== !!row.escalation; Object.assign(r, { status: row.status, priority: row.priority, late: row.late, escalation: row.escalation }); }
       else {
         changed = true;
         const fresh = { ...row, waitMin: 0, decided: null };
         reports.push(fresh); reportById.set(fresh.id, fresh);
-        const m = reportMarker(fresh); reportMarkers.push(m); m.marker.addTo(map);
-        note(`New report · ${fresh.title}`, `${fresh.id} · ${fresh.place}`, 'warn');
+        const m = reportMarker(fresh); reportMarkers.push(m); m.marker.addTo(map); syncMarkers();
+        if (!reduced) Pins.land(m.el);
+        Pins.fresh(seenKey, [fresh.dbId]);
+        note(`New report: ${fresh.title}`, `${fresh.id}, ${fresh.place}`, 'warn');
       }
       if (row.status === 'fixed') fixed.add(row.id); else fixed.delete(row.id);
     }
@@ -757,7 +785,7 @@ function start() {
       const before = `${c.doing}:${c.serverPlan}`, now = `${row.doing}:${row.plan}`;
       if (before === now) continue;
       changed = true;
-      c.doing = row.doing; c.serverPlan = String(row.plan); c.plan = [...row.plan]; c.hold = true;
+      c.doing = row.doing; c.emergency = row.emergency; c.serverPlan = String(row.plan); c.plan = [...row.plan]; c.hold = true;
       if (row.plan.length) { c.phase = 'idle'; c.leg = null; place(c); }
       else if (c.at !== 'depot') startLeg(c, 'depot');
       else { c.phase = 'idle'; c.leg = null; c.pos = c.muni.depot; }
@@ -783,7 +811,7 @@ function start() {
     if (slow > 0.5) {
       slow = 0;
       $('#live-clock').textContent = fmtClock(clock);
-      renderList(); syncMarkers(); updateHud();
+      renderList(); syncMarkers(); stackLabels(); updateHud();
       map.getSource('routes')?.setData(routesData());
       if (state.layers.coverage && !replay.on) { map.getSource('coverage')?.setData(coverageData()); updateInsight(); }
       if (replay.on) slider.max = String(Math.floor(clock));
@@ -791,13 +819,13 @@ function start() {
         map.getSource('active')?.setData(activeData());
         if (!modal.open && (!detail.contains(document.activeElement) || document.activeElement === $('#detail-title') || document.activeElement?.id === 'follow-btn')) repaint($('#detail-body'), crewBody(state.selected));
         state.selected.ping = 0;
-      } else if (state.report && !modal.open && !detail.contains(document.activeElement)) repaint($('#detail-body'), reportBody(state.report));
+      } else if (state.report && !modal.open && (!detail.contains(document.activeElement) || document.activeElement === $('#detail-title'))) { repaint($('#detail-body'), reportBody(state.report)); repaint($('#detail-foot'), reportFoot(state.report)); }
     }
     map.triggerRepaint();
     requestAnimationFrame(loop);
   }
 
-  window.RoadNaLive = { map, crews, reports, scope, selectCrew, selectReport, closeDetail, fly, setLayer, sendCrew, addStop, decide, step, replay, reportState };
+  window.RoadNaLive = { map, crews, reports, scope, selectCrew, selectReport, closeDetail, fly, setLayer, addStop, decide, step, replay, reportState };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

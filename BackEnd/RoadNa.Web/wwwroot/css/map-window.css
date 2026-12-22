@@ -1,0 +1,56 @@
+/* The flat staff maps (Operations map, Heat map): the map fills the window and the panels float over it.
+   On small screens the same parts stack: the title and filters, the map, then the panels. */
+.mapwin.app-content { position: relative; max-width: none; height: 100vh; height: 100dvh; padding: 0; overflow: hidden; --edge: 16px; --side: 340px; }
+.mapwin__map { position: absolute; inset: 0; }
+/* Quieter streets, so the pins are what you see first */
+.mapwin .leaflet-tile-pane { filter: saturate(.3) brightness(1.03); }
+:root:is([data-theme="dark"], [data-theme="glass"]) .mapwin .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.22); }
+.mapwin .leaflet-bottom.leaflet-right { right: calc(var(--side) + var(--edge) * 2); }
+
+.mapwin__title, .mapwin__key, .mapwin__zoom, .mapwin__group, .mapwin .panel, .map-chip { border: 1px solid var(--line); background: var(--popover); box-shadow: var(--shadow-sm); }
+.mapwin__top { position: absolute; top: var(--edge); left: var(--edge); right: calc(var(--side) + var(--edge) * 2); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
+.mapwin__top > * { pointer-events: auto; }
+.mapwin__title { padding: 9px 18px 10px; border-radius: 18px; }
+.mapwin__title h1 { font: 600 21px/26px var(--font-head); letter-spacing: -.02em; white-space: nowrap; }
+.mapwin__title p { font-size: 13px; line-height: 18px; color: var(--muted); }
+
+/* Layers you switch on and off, with their count */
+.map-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.map-chip { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border-radius: var(--radius-pill); color: var(--text); font: 600 14px/20px var(--font-body); white-space: nowrap; cursor: pointer; }
+.map-chip strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.map-chip:hover { background: var(--surface-2); }
+.map-chip[aria-pressed="false"] { border-style: dashed; border-color: var(--line-strong); color: var(--muted); }
+.map-chip[aria-pressed="false"] :is(.pin-dot, .icon) { opacity: .45; }
+.map-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.mapwin__foot { position: absolute; left: var(--edge); bottom: var(--edge); z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; max-width: calc(100% - var(--side) - var(--edge) * 3); }
+.mapwin__key { padding: 13px 20px; border-radius: 20px; }
+.mapwin__zoom { display: flex; gap: 2px; padding: 5px; border-radius: var(--radius-pill); }
+.mapwin__zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+.mapwin__zoom button:hover { background: var(--surface-2); }
+.mapwin__zoom button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Its bottom leaves room for the AI button */
+.mapwin__side { position: absolute; top: var(--edge); right: var(--edge); bottom: 108px; z-index: 2; display: flex; flex-direction: column; gap: 12px; width: var(--side); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; pointer-events: none; border-radius: 22px; }
+.mapwin__side > * { flex: none; pointer-events: auto; }
+.mapwin .panel { border-radius: 22px; }
+
+@media (max-width: 1240px) { .mapwin__key .pin-legend small { display: none; } }
+@media (max-width: 980px) {
+  .mapwin.app-content { display: flex; flex-direction: column; gap: 12px; height: auto; padding: 16px 16px 112px; overflow: visible; }
+  .mapwin :is(.mapwin__top, .mapwin__foot, .mapwin__side) { position: static; width: auto; max-width: none; overflow: visible; }
+  .mapwin__title { border: 0; padding: 0; background: none; box-shadow: none; flex-basis: 100%; }
+  .mapwin__title h1 { font-size: 28px; line-height: 34px; }
+  .mapwin__title p { margin-top: 4px; font-size: 15px; line-height: 22px; }
+  .mapwin__map { position: relative; inset: auto; flex: none; height: 56vh; height: 56dvh; min-height: 340px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+  .mapwin .leaflet-bottom.leaflet-right { right: 0; }
+  .mapwin__key .pin-legend small { display: block; }
+}
+@media (max-width: 720px) {
+  .map-chips { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  .mapwin__top:has(.map-chips) { overflow: visible; }
+  .mapwin__top .map-chips { max-width: 100vw; }
+  .mapwin__key { flex: 1 1 100%; }
+  .mapwin__key .pin-legend { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; gap: 14px; }
+  .mapwin__key .pin-legend li:nth-child(2) { grid-column: 1 / -1; }
+}

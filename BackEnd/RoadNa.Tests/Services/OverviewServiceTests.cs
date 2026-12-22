@@ -50,7 +50,7 @@ public class OverviewServiceTests : ServiceTest
 
         var map = await Get<IOverviewService>().GetOpsMapAsync();
 
-        Assert.Contains(map.Reports, r => r.Id == open.Id && r.Stage == Statuses.ReportStage.Waiting);
+        Assert.Contains(map.Reports, r => r.Id == open.Id && r.Status == "waiting");
         Assert.DoesNotContain(map.Reports, r => r.Id == closedOld.Id);   // closed without a closing date is not "this week"
         Assert.DoesNotContain(map.Reports, r => r.Id == rejected.Id);
     }

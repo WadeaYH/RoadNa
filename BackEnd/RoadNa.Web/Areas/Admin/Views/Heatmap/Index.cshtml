@@ -12,96 +12,68 @@
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
     <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/map-pins.css">
+    <link rel="stylesheet" href="/css/map-window.css">
     <link rel="stylesheet" href="/css/admin/heatmap.css">
 }
 @section Scripts {
     <script src="/lib/leaflet/leaflet.js" defer></script>
     <script src="/js/map.js" defer></script>
+    <script src="/js/map-pins.js" defer></script>
     <script src="/js/admin/heatmap.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
 
-<main class="app-content app-content--wide" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Heat map</h1>
-            <p>Where residents are reporting problems. Use it to place crews before the calls arrive.</p>
-          </div>
-</header>
+<main class="app-content mapwin" id="main">
+  <header class="mapwin__top">
+    <div class="mapwin__title"><h1>Heat map</h1><p id="map-sub" role="status"></p></div>
+    <div class="segmented mapwin__group" role="group" aria-label="Category" id="category">
+      <button type="button" aria-pressed="true" data-category="all">All</button>
+      @foreach (var c in Model.Categories) { <button type="button" aria-pressed="false" data-category="@c.Id" aria-label="@c.Name" title="@c.Name">@c.Name.Split(" & ")[0]</button> }
+    </div>
+    <div class="segmented mapwin__group" role="group" aria-label="Period" id="period">
+      <button type="button" aria-pressed="false" data-days="7">7 days</button>
+      <button type="button" aria-pressed="true" data-days="30">30 days</button>
+      <button type="button" aria-pressed="false" data-days="90">90 days</button>
+    </div>
+    <label class="heat-district"><span class="sr-only">District</span>
+      <select class="select" id="district">
+        <option value="all">All districts</option>
+        @foreach (var a in Model.Areas) { <option value="@a.Id">@a.Name</option> }
+      </select></label>
+    <ul class="map-chips" aria-label="Layers">
+      <li><button type="button" class="map-chip" data-layer="heat" aria-pressed="true">Density</button></li>
+      <li><button type="button" class="map-chip" data-layer="pins" aria-pressed="true">Incidents</button></li>
+      <li><button type="button" class="map-chip" data-layer="crews" aria-pressed="false">Crews</button></li>
+    </ul>
+  </header>
 
-        @await Component.InvokeAsync("AiBriefing", new { section = "places" })
+  <div class="rn-map mapwin__map" id="heat-map"></div>
 
-        <div class="filters panel" role="group" aria-label="Map filters">
-          <label class="filters__field"><span class="field__label">Category</span>
-            <select class="select" id="category">
-              <option value="all">All categories</option>
-              @foreach (var c in Model.Categories) { <option value="@c.Id">@c.Name</option> }
-            </select></label>
-          <label class="filters__field"><span class="field__label">District</span>
-            <select class="select" id="district">
-              <option value="all">All districts</option>
-              @foreach (var a in Model.Areas) { <option value="@a.Id">@a.Name</option> }
-            </select></label>
-          <div class="filters__field"><span class="field__label" id="period-label">Period</span>
-            <div class="segmented" role="group" aria-labelledby="period-label" id="period">
-              <button type="button" aria-pressed="false" data-days="7">7 days</button>
-              <button type="button" aria-pressed="true" data-days="30">30 days</button>
-              <button type="button" aria-pressed="false" data-days="90">90 days</button>
-            </div></div>
-          <fieldset class="layers"><legend class="field__label">Layers</legend>
-            <label class="layer"><input type="checkbox" checked data-layer="heat"><span>Density</span></label>
-            <label class="layer"><input type="checkbox" checked data-layer="pins"><span>Incidents</span></label>
-            <label class="layer"><input type="checkbox" data-layer="crews"><span>Crews</span></label>
-          </fieldset>
-        </div>
+  <div class="mapwin__foot">
+    <ul class="mapwin__key heat-key" aria-label="Map key">
+      <li><span>Fewer</span><span class="heat-key__bar" aria-hidden="true"></span><span>More reports</span></li>
+      <li><span class="heat-dot" aria-hidden="true"></span>One report</li>
+    </ul>
+    @await Html.PartialAsync("_MapZoom")
+  </div>
 
-        <div class="heat-layout">
-          <section class="panel map-panel" aria-labelledby="map-title">
-            <header class="panel__head"><div><h2 class="panel__title" id="map-title">Report density</h2><p class="panel__sub" id="map-sub" role="status"></p></div>
-              <div class="scale" aria-label="Colour scale"><span>Fewer</span><span class="scale__bar" aria-hidden="true"></span><span>More</span></div></header>
-            <div class="map-wrap">
-              <div class="heatmap" id="heatmap" data-show-heat data-show-pins>
-                <div class="rn-map heatmap__map" id="heat-map"></div>
-                <div class="map-tip" id="map-tip" hidden role="status">
-                    <strong id="tip-name"></strong>
-                    <span id="tip-meta"></span>
-                </div>
-                <div class="map-zoom" role="group" aria-label="Map controls">
-                  <button type="button" data-zoom="in" aria-label="Zoom in">@Ui.Icon("i-plus", 20)</button>
-                  <button type="button" data-zoom="out" aria-label="Zoom out">@Ui.Icon("i-remove", 36)</button>
-                  <button type="button" data-zoom="reset" aria-label="Reset map view" class="is-accent">@Ui.Icon("i-gps", 18)</button>
-                </div>
-              </div>
-            </div>
-            <ul class="map-key" aria-label="Map key">
-              <li><span class="key key--heat"></span>Report density</li>
-              <li><span class="key key--pin"></span>Individual incident</li>
-              <li><span class="key key--crew"></span>Field crew</li>
-            </ul>
-          </section>
+  <aside class="mapwin__side">
+    @await Component.InvokeAsync("AiBriefing", new { section = "places" })
 
-          <div class="stack">
-            <section class="panel" aria-labelledby="rank-title">
-              <header class="panel__head"><h2 class="panel__title" id="rank-title">Hotspot ranking</h2><span class="panel__sub">Select to highlight on the map</span></header>
-              <ol class="ranking" id="ranking"></ol>
-              <p class="panel__body" id="rank-empty" role="status" hidden>No hotspots match these filters. Try another category, district or period.</p>
-            </section>
+    <section class="panel heat-panel" aria-labelledby="rank-title">
+      <h2 id="rank-title">Busiest areas</h2>
+      <ol class="ranking" id="ranking"></ol>
+      <p class="heat-note" id="rank-empty" role="status" hidden>No area matches these filters. Try another category, district or period.</p>
+    </section>
 
-            <section class="panel forecast" aria-labelledby="fc-title">
-              <header class="panel__head"><h2 class="panel__title" id="fc-title">@Ui.Icon("i-sparkle") Trend</h2><span class="ai-tag" id="fc-period"></span></header>
-              <div class="panel__body forecast__body">
-                <p class="forecast__big"><strong class="num" id="fc-change">-</strong><span id="fc-text">compared with the period before</span></p>
-                <ul id="fc-lines"></ul>
-                <p class="forecast__note">Counted from the reports on this map. No prediction is made.</p>
-                <a class="btn btn--outline btn--sm" href="/admin/ops-map">See crews</a>
-              </div>
-            </section>
-
-            <section class="panel" aria-labelledby="dist-title">
-              <header class="panel__head"><h2 class="panel__title" id="dist-title">Reports by district</h2></header>
-              <ul class="bars panel__body" id="district-bars"></ul>
-            </section>
-          </div>
-        </div>
-        <script type="application/json" id="heat-data">@Ui.Json(Model)</script>
-      </main>
+    <section class="panel heat-panel heat-trend" aria-labelledby="fc-title">
+      <h2 id="fc-title">Trend, <span id="fc-period"></span></h2>
+      <p class="heat-trend__big"><strong id="fc-change">-</strong> <span id="fc-text">compared with the period before</span></p>
+      <ul id="fc-lines"></ul>
+      <p class="heat-note">Counted from the reports on this map. No prediction is made.</p>
+      <a class="btn btn--outline" href="/admin/ops-map">See crews</a>
+    </section>
+  </aside>
+  <script type="application/json" id="heat-data">@Ui.Json(Model)</script>
+</main>

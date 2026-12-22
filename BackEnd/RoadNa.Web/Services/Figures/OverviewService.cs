@@ -19,7 +19,7 @@ public sealed record HeatCrew(string Name, string Kind, decimal Lat, decimal Lng
 public sealed record HeatmapData(IReadOnlyList<HeatArea> Areas, IReadOnlyList<HeatCategory> Categories, IReadOnlyList<ReportPoint> Points, IReadOnlyList<HeatCrew> Crews, DateTime Now);
 
 /// <summary>What the operations map draws: report pins and the newest position of each vehicle.</summary>
-public sealed record OpsMapData(List<MapReport> Reports, List<LiveVehicle> Vehicles);
+public sealed record OpsMapData(IReadOnlyList<MapPin> Reports, List<LiveVehicle> Vehicles);
 
 /// <summary>One line of a report's history: when, who and what happened.</summary>
 public sealed record HistoryLine(DateTime At, string Who, string What);
@@ -39,7 +39,7 @@ public interface IOverviewService
 }
 
 public sealed class OverviewService(
-    IOverviewRepository overview, IDashboardService dashboard, IFleetService fleet,
+    IOverviewRepository overview, IDashboardService dashboard, IFleetService fleet, ILiveMapService map,
     IRepository<Area> areas, IRepository<Category> categories, IRepository<Report> reports,
     IRepository<ReportEvent> events, IRepository<AppUser> users, TimeProvider clock) : IOverviewService
 {
@@ -71,7 +71,7 @@ public sealed class OverviewService(
     public Task<List<ArchiveRow>> ListArchiveAsync(int take = 300) => overview.ListArchiveAsync(take);
 
     public async Task<OpsMapData> GetOpsMapAsync() =>
-        new(await overview.ListMapReportsAsync(clock.GetUtcNow().UtcDateTime.AddDays(-7), 500), await fleet.GetLiveAsync());
+        new(await map.ListPinsAsync(), await fleet.GetLiveAsync());
 
     public async Task<HeatmapData> GetHeatmapAsync()
     {

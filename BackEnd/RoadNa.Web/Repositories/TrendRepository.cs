@@ -11,7 +11,7 @@ public sealed record ReturnRow(int ReportId, string Title, string? Area, DateTim
 public sealed record CrewNameRow(int TeamId, string Name, string Leader, string Department);
 
 /// <summary>A job a crew still has to do.</summary>
-public sealed record CrewJobRow(int TeamId, string Title, string? Area, string Status, DateTime DueAt);
+public sealed record CrewJobRow(int TeamId, string Title, string? Area, string Status, string Priority, DateTime DueAt);
 
 /// <summary>How many jobs a crew handed in during a time, and how many of all its jobs wait for the supervisor.</summary>
 public sealed record CrewDoneRow(int TeamId, int Done, int Checking);
@@ -93,8 +93,8 @@ public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
                 from a in areas.DefaultIfEmpty()
                 where ToDo.Contains(w.Status)
                 orderby Statuses.BusyWorkOrderStatuses.Contains(w.Status) ? 0 : 1, w.QueuePosition, w.CreatedAt
-                select new { w.TeamId, r.Title, Area = a.Name, w.Status, due.DueAt }).ToListAsync())
-        .Select(x => new CrewJobRow(x.TeamId, x.Title, x.Area, x.Status, x.DueAt)).ToList();
+                select new { w.TeamId, r.Title, Area = a.Name, w.Status, r.Priority, due.DueAt }).ToListAsync())
+        .Select(x => new CrewJobRow(x.TeamId, x.Title, x.Area, x.Status, x.Priority, x.DueAt)).ToList();
 
     public async Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since, DateTime? until = null)
     {

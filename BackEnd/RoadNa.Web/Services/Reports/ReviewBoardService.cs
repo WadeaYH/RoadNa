@@ -152,7 +152,8 @@ public sealed class ReviewBoardService(
 
     private async Task<IReadOnlyList<BoardTeam>> TeamsAsync(Dictionary<int, string> departmentNames)
     {
-        var busyOrders = (await workOrders.ListAsync(w => Statuses.BusyWorkOrderStatuses.Contains(w.Status))).GroupBy(w => w.TeamId).ToDictionary(g => g.Key, g => g.First());
+        var busyOrders = (await workOrders.ListAsync(CrewRules.KeepsCrew)).GroupBy(w => w.TeamId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(w => w.Status == Statuses.WorkOrderStatus.Assigned).ThenBy(w => w.QueuePosition).First()); // the job it is out on comes before an emergency ahead
         var busyReportIds = busyOrders.Values.Select(w => w.ReportId).ToList();
         var references = (await reports.ListAsync(r => busyReportIds.Contains(r.Id))).ToDictionary(r => r.Id, r => r.Reference);
         var allTeams = await teams.ListAsync();
@@ -172,6 +173,7 @@ public sealed class ReviewBoardService(
                     Statuses.WorkOrderStatus.OnWay => "On the way",
                     Statuses.WorkOrderStatus.Arrived => "On site",
                     Statuses.WorkOrderStatus.InProgress => "Working",
+                    Statuses.WorkOrderStatus.Assigned => CrewRules.EmergencyLabel,
                     _ => null,
                 },
                 CanBePulled: pullable.Contains(team.Id));

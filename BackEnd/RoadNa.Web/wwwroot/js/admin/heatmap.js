@@ -1,21 +1,17 @@
 "use strict";
 
-// The heatmap. The server hands this page the last 90 days of reports (as points), the areas and the crews
+// The heat map. The server hands this page the last 90 days of reports (as points), the areas and the crews
 // in #heat-data. The script groups the points by area for the chosen period, category and district, and draws
 // them on the real map (Leaflet + OpenStreetMap through map.js). Nothing is stored here.
 const M = window.RoadNaMap;
 const data = JSON.parse(document.querySelector("#heat-data").textContent);
-const container = document.querySelector("#heatmap");
-const tip = document.querySelector("#map-tip");
-const tipName = document.querySelector("#tip-name");
-const tipMeta = document.querySelector("#tip-meta");
+const Pins = window.RoadNaPins;
 const category = document.querySelector("#category");
 const district = document.querySelector("#district");
 const period = document.querySelector("#period");
 const sub = document.querySelector("#map-sub");
 const ranking = document.querySelector("#ranking");
 const rankEmpty = document.querySelector("#rank-empty");
-const bars = document.querySelector("#district-bars");
 
 const now = new Date(data.now).getTime();
 const DAY = 86400000;
@@ -25,14 +21,15 @@ const points = data.points.map((p) => ({ ...p, at: new Date(p.createdAt).getTime
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const map = M?.create(document.querySelector("#heat-map"), { zoom: 13, wheel: true, label: "Map of the city with report density hotspots. Use the arrow keys to pan and plus or minus to zoom." });
-const groups = window.L ? { heat: L.layerGroup(), pins: L.layerGroup(), crews: L.layerGroup() } : {};
+const groups = window.L ? { heat: L.layerGroup(), pins: L.layerGroup(), names: L.layerGroup(), crews: L.layerGroup() } : {};
 let days = 30;
+let kind = "all";
 let activeId = null;
 let spots = [];
 
 // Reports that pass the category and period filters (the district filter is applied to the spots).
 const matching = () => points.filter((p) =>
-  now - p.at <= days * DAY && (category.value === "all" || String(p.categoryId) === category.value));
+  now - p.at <= days * DAY && (kind === "all" || String(p.categoryId) === kind));
 
 const buildSpots = () => {
   const byArea = new Map();
@@ -54,40 +51,49 @@ const visibleSpots = () => spots.filter((s) => district.value === "all" || Strin
 
 const clearMap = () => Object.values(groups).forEach((g) => g.clearLayers());
 
+// A report this browser has not shown yet lands once.
+const fresh = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? new Set() : Pins.fresh(`heat-${M.CITY}`, points.map((p) => p.id));
+const esc = (text) => Object.assign(document.createElement("i"), { textContent: text }).innerHTML;
+
 const draw = () => {
   clearMap();
   if (!map) return;
   visibleSpots().forEach((spot) => {
     const layer = M.heat(map, { lat: spot.lat, lng: spot.lng, radius: spot.radius, level: spot.level, opacity: 0.8 });
     layer.on("click", () => highlight(spot.id));
-    spot.layer = layer;
     groups.heat.addLayer(layer);
     spot.reports.forEach((r) => {
-      const marker = L.marker([r.lat, r.lng], { icon: L.divIcon({ className: "rn-marker", html: '<span class="rn-dot rn-dot--ink"></span>', iconSize: [18, 18], iconAnchor: [9, 9] }), title: `${r.reference}: ${r.title}` });
-      groups.pins.addLayer(marker);
+      const isNew = fresh.delete(r.id);
+      groups.pins.addLayer(L.marker([r.lat, r.lng], { icon: L.divIcon({ className: "rn-marker", html: `<span class="heat-dot${isNew ? " is-landing" : ""}"></span>`, iconSize: [11, 11], iconAnchor: [5.5, 5.5] }), title: `${r.reference}: ${r.title}`, keyboard: false }));
     });
+    const label = L.marker([spot.lat, spot.lng], {
+      icon: L.divIcon({ className: "rn-marker area-marker", html: `<span class="area-label">${esc(spot.name)} <strong>${spot.count}</strong><small>mostly ${esc(spot.topCategory)}</small></span>`, iconSize: [0, 0], iconAnchor: [0, 0] }),
+      zIndexOffset: 1000, riseOnHover: true,
+    });
+    label.on("click", () => highlight(spot.id));
+    label.on("add", () => { const node = label.getElement(); node.setAttribute("role", "button"); node.setAttribute("aria-label", `${spot.name}, ${plural(spot.count, "report")}, mostly ${spot.topCategory}`); });
+    spot.label = label;
+    groups.names.addLayer(label);
   });
-  data.crews.forEach((c) => {
-    const marker = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: "rn-marker", html: '<span class="rn-pin rn-pin--teal rn-pin--crew"></span>', iconSize: [28, 28], iconAnchor: [14, 14] }), title: c.name });
-    groups.crews.addLayer(marker);
-  });
+  data.crews.forEach((c) => groups.crews.addLayer(L.marker([c.lat, c.lng], {
+    icon: L.divIcon({ className: "rn-marker rn-marker--crew", html: Pins.crewHtml(c.name), iconSize: [44, 44], iconAnchor: [22, 22] }), title: c.name, zIndexOffset: 500,
+  })));
 };
 
-const positionTip = () => {
-  const spot = spots.find((s) => s.id === activeId);
-  if (tip.hidden || !spot || !map) return;
-  const point = map.latLngToContainerPoint([spot.lat, spot.lng]);
-  const width = container.clientWidth;
-  const height = container.clientHeight;
-  const controls = container.querySelector(".map-zoom");
-  const above = point.y - tip.offsetHeight - 18;
-  const top = Math.max(12, Math.min(height - tip.offsetHeight - 12, above >= 12 ? above : point.y + 18));
-  let rightInset = 12;
-  if (top < controls.offsetTop + controls.offsetHeight) rightInset += controls.offsetWidth + 12;
-  const edge = tip.offsetWidth / 2;
-  tip.style.left = Math.max(12 + edge, Math.min(width - rightInset - edge, point.x)) + "px";
-  tip.style.top = top + "px";
-};
+// Two names never cover each other: the picked area keeps its place, then the busiest ones; the next one moves up or down.
+function placeNames() {
+  if (!map) return;
+  const placed = [];
+  [...visibleSpots()].sort((a, b) => (b.id === activeId) - (a.id === activeId) || b.count - a.count).forEach((spot) => {
+    const label = spot.label?.getElement()?.firstElementChild;
+    if (!label) return;
+    const at = map.latLngToContainerPoint([spot.lat, spot.lng]), w = label.offsetWidth / 2 + 4, h = label.offsetHeight / 2 + 3;
+    const hits = (y) => placed.some((p) => Math.abs(p.x - at.x) < p.w + w && Math.abs(p.y - y) < p.h + h);
+    const dy = [0, -34, 34, -58, 58, -84, 84, -112, 112].find((d) => !hits(at.y + d)) ?? 0;
+    label.style.setProperty("--dy", `${dy}px`);
+    placed.push({ x: at.x, y: at.y + dy, w, h });
+  });
+}
 
 function highlight(id, pan = false) {
   activeId = id;
@@ -97,59 +103,37 @@ function highlight(id, pan = false) {
     rank.classList.toggle("is-active", active);
     rank.setAttribute("aria-pressed", String(active));
   });
-  spots.forEach((s) => s.layer?.getElement()?.classList.toggle("is-active", s === spot));
-  if (!spot) { tip.hidden = true; return; }
-  tipName.textContent = spot.name;
-  tipMeta.textContent = `${plural(spot.count, "report")} · mostly ${spot.topCategory}`;
-  tip.hidden = false;
-  if (pan && map) map.panTo([spot.lat, spot.lng], { animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-  positionTip();
+  spots.forEach((s) => s.label?.getElement()?.classList.toggle("is-active", s === spot));
+  placeNames();
+  if (pan && spot) M.lookAt(map, spot, Math.max(map.getZoom(), 13), sidePad());
 }
 
-// Hotspot ranking and the "by district" bars, built from the spots (text only, no markup from data)
+// The busiest areas (text only, no markup from data)
 const drawLists = () => {
-  const shown = visibleSpots();
-  ranking.replaceChildren(...shown.map((spot, i) => {
-    const li = document.createElement("li");
-    const button = document.createElement("button");
+  const shown = visibleSpots(), top = shown[0]?.count || 1;
+  const make = (tag, className, text = "") => Object.assign(document.createElement(tag), { className, textContent: text });
+  ranking.replaceChildren(...shown.map((spot) => {
+    const li = document.createElement("li"), button = make("button", "rank"), bar = make("span", "rank__bar"), fill = document.createElement("i");
     button.type = "button";
-    button.className = "rank";
     button.dataset.id = String(spot.id);
-    const n = Object.assign(document.createElement("span"), { className: "rank__n", textContent: String(i + 1) });
-    const main = document.createElement("span");
-    main.className = "rank__main";
-    const name = Object.assign(document.createElement("strong"), { textContent: spot.name });
-    const meta = Object.assign(document.createElement("span"), { textContent: `${plural(spot.count, "report")} · mostly ${spot.topCategory}` });
-    main.append(name, meta);
-    const count = Object.assign(document.createElement("span"), { className: "rank__count", textContent: String(spot.count) });
-    button.append(n, main, count);
+    button.dataset.level = spot.level;
+    fill.style.transform = `scaleX(${spot.count / top})`;
+    bar.setAttribute("aria-hidden", "true");
+    bar.append(fill);
+    button.append(make("strong", "", spot.name), make("span", "rank__count", String(spot.count)), bar, make("small", "", `Mostly ${spot.topCategory}`));
     button.addEventListener("click", () => highlight(spot.id, true));
     li.append(button);
     return li;
   }));
   rankEmpty.hidden = shown.length > 0;
-
-  const top = shown[0]?.count || 1;
-  bars.replaceChildren(...shown.map((spot) => {
-    const li = document.createElement("li");
-    const label = Object.assign(document.createElement("span"), { textContent: spot.name });
-    const track = document.createElement("div");
-    track.className = "progress";
-    const fill = document.createElement("span");
-    fill.style.transform = `scaleX(${spot.count / top})`;
-    track.append(fill);
-    const value = Object.assign(document.createElement("strong"), { className: "num", textContent: String(spot.count) });
-    li.append(label, track, value);
-    return li;
-  }));
 };
 
 // Trend: reports in this period against the same length of time before it
 const drawTrend = () => {
-  const inPeriod = points.filter((p) => now - p.at <= days * DAY && (category.value === "all" || String(p.categoryId) === category.value)).length;
-  const before = points.filter((p) => now - p.at > days * DAY && now - p.at <= 2 * days * DAY && (category.value === "all" || String(p.categoryId) === category.value)).length;
+  const inPeriod = points.filter((p) => now - p.at <= days * DAY && (kind === "all" || String(p.categoryId) === kind)).length;
+  const before = points.filter((p) => now - p.at > days * DAY && now - p.at <= 2 * days * DAY && (kind === "all" || String(p.categoryId) === kind)).length;
   const change = document.querySelector("#fc-change");
-  document.querySelector("#fc-period").textContent = `Last ${days} days`;
+  document.querySelector("#fc-period").textContent = `last ${days} days`;
   const canCompare = 2 * days <= 90 && before > 0;
   change.textContent = canCompare ? `${inPeriod >= before ? "+" : ""}${Math.round(((inPeriod - before) / before) * 100)}%` : String(inPeriod);
   document.querySelector("#fc-text").textContent = canCompare ? "reports compared with the period before" : "reports in this period";
@@ -167,42 +151,38 @@ const refresh = () => {
   drawTrend();
   const shown = visibleSpots();
   const total = shown.reduce((n, s) => n + s.count, 0);
-  sub.textContent = `Last ${days} days · ${plural(total, "report")} mapped in ${plural(shown.length, "area")}`;
+  sub.textContent = `Last ${days} days, ${plural(total, "report")} in ${plural(shown.length, "area")}`;
   if (!shown.some((s) => s.id === activeId)) activeId = shown[0]?.id ?? null;
+  // The layer buttons decide what is on the map; the names of the areas are always there.
+  document.querySelectorAll("[data-layer]").forEach((button) => showLayer(button.dataset.layer, button.getAttribute("aria-pressed") === "true"));
+  if (map) groups.names.addTo(map);
   highlight(activeId);
-  // The layer checkboxes decide what is on the map
-  document.querySelectorAll("[data-layer]").forEach((input) => { if (map && groups[input.dataset.layer]) (input.checked ? groups[input.dataset.layer].addTo(map) : groups[input.dataset.layer].remove()); });
 };
 
-document.querySelectorAll("[data-layer]").forEach((input) => {
-  input.addEventListener("change", () => {
-    container.toggleAttribute("data-show-" + input.dataset.layer, input.checked);
-    const group = groups[input.dataset.layer];
-    if (map && group) (input.checked ? group.addTo(map) : group.remove());
-  });
-  container.toggleAttribute("data-show-" + input.dataset.layer, input.checked);
-});
+const showLayer = (name, on) => { if (map) on ? groups[name].addTo(map) : groups[name].remove(); };
+document.querySelectorAll("[data-layer]").forEach((button) => button.addEventListener("click", () => {
+  const on = button.getAttribute("aria-pressed") !== "true";
+  button.setAttribute("aria-pressed", String(on));
+  showLayer(button.dataset.layer, on);
+}));
 
-period.querySelectorAll("button").forEach((button) => {
-  button.addEventListener("click", () => {
-    period.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-    days = Number(button.dataset.days);
-    refresh();
-  });
+// One choice out of a row of buttons
+const choose = (box, pick) => box.addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  box.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+  pick(button.dataset);
+  refresh();
 });
-category.addEventListener("change", refresh);
+choose(period, (d) => { days = Number(d.days); });
+choose(category, (d) => { kind = d.category; });
 district.addEventListener("change", refresh);
-map?.on("move zoom", positionTip);
-window.addEventListener("resize", positionTip);
 
-const fitAll = () => { const all = data.areas.filter((a) => points.some((p) => p.areaId === a.id)).map((a) => [a.lat, a.lng]); if (all.length) M?.fit(map, all, 30, 14); };
-document.querySelectorAll("[data-zoom]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const action = button.dataset.zoom;
-    if (action === "in") map?.zoomIn();
-    else if (action === "out") map?.zoomOut();
-    else fitAll();
-  });
-});
+// The room the panels take on a wide screen: no area is hidden behind them.
+const sidePad = () => (window.matchMedia("(max-width: 980px)").matches ? null : { paddingTopLeft: [90, 150], paddingBottomRight: [460, 100] });
+const fitAll = () => M?.fit(map, data.areas.filter((a) => points.some((p) => p.areaId === a.id)).map((a) => [a.lat, a.lng]), sidePad() ?? 46, 14);
+M?.zoom(map, document.querySelector("#map-zoom"), fitAll);
+map?.on("zoomend", placeNames);
 refresh();
+map?.invalidateSize({ animate: false });
 fitAll();

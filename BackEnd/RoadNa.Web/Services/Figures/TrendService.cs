@@ -69,12 +69,12 @@ public sealed record ReportTimes(IReadOnlyList<TimeSlot> Slots)
 }
 
 /// <summary>
-/// A crew today. <see cref="Status"/> is the job it is out on (on_way, arrived, in_progress), or null when it is free.
+/// A crew today. <see cref="Status"/> is the job it is out on (on_way, arrived, in_progress), or null when it is not out.
 /// <see cref="Title"/> is that job, or the next one in its queue. <see cref="Done"/> counts the jobs it handed in today.
 /// </summary>
 public sealed record CrewToday(
     int TeamId, string Name, string Leader, string Department, string? Status,
-    string? Title, string? Area, DateTime? DueAt, int Done, int Left, int Checking);
+    string? Title, string? Area, DateTime? DueAt, int Done, int Left, int Checking, bool Emergency = false);
 
 /// <summary>The five numbers of the dashboard's trends, for the city of the signed-in person.</summary>
 public sealed record CityTrends(
@@ -141,6 +141,8 @@ public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : 
                        select new TimeSlot(day, hour, counts.GetValueOrDefault((day, hour)))]);
     }
 
+    private static bool IsEmergency(CrewJobRow job) => job is { Status: Statuses.WorkOrderStatus.Assigned, Priority: Statuses.ReportPriority.Critical };
+
     // Crews that are out come first (the most urgent job on top), then the free ones by name.
     private async Task<List<CrewToday>> CrewsAsync(DateTime now)
     {
@@ -148,11 +150,14 @@ public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : 
         var done = (await trends.ListCrewDoneAsync(AmmanTime.DayStart(now))).ToDictionary(d => d.TeamId);
         return (await trends.ListCrewsAsync()).Select(c =>
         {
+            // The job it is out on, else the emergency it must go to, else the next one in its queue.
             var job = jobs[c.TeamId].FirstOrDefault();
+            if (job is not null && !Statuses.BusyWorkOrderStatuses.Contains(job.Status)) job = jobs[c.TeamId].FirstOrDefault(IsEmergency) ?? job;
             var handed = done.GetValueOrDefault(c.TeamId);
             var status = job is not null && Statuses.BusyWorkOrderStatuses.Contains(job.Status) ? job.Status : null;
             return new CrewToday(c.TeamId, c.Name, c.Leader, c.Department, status, job?.Title, job?.Area, job?.DueAt,
-                handed?.Done ?? 0, jobs[c.TeamId].Count(), handed?.Checking ?? 0);
+                handed?.Done ?? 0, jobs[c.TeamId].Count(), handed?.Checking ?? 0,
+                Emergency: job is not null && IsEmergency(job));
         }).OrderBy(c => c.Status is null).ThenBy(c => c.Status is null ? DateTime.MaxValue : c.DueAt).ThenBy(c => c.Name).ToList();
     }
 }

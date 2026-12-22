@@ -63,7 +63,7 @@ public sealed class ReviewService(
         if (teamId is int chosen)
         {
             team = free.FirstOrDefault(t => t.Id == chosen);
-            if (team is null) return Result<AssignResult>.Fail("That team is busy or does not belong to the right department.");
+            if (team is null) return Result<AssignResult>.Fail("That crew is busy, is going to an emergency, or does not belong to the right department.");
         }
         else
         {

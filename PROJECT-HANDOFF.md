@@ -786,3 +786,26 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **For phase 9:** the resident's "takes longer" message has a tick icon; a clock fits better.
 - **No migration, no new table.** Pictures: `../RoadNa-after/phase-5/fixes`.
 - **Next:** phase 6 (maps), after the owner's OK.
+
+### Session 2026-12-22 - emergency crews, and new design phase 6 (City view, Operations map, Live map, Heat map)
+- **Rule change, emergency crews:** a crew with a critical job it has not started is not free. It shows "Going to an emergency", is not offered or picked for another job, and the server refuses it too. Its leader can still start the emergency. The rule has one home, `Repositories/CrewRules.cs`, used by the review page, the maps, the dashboard and the figures. This closes the "Known" point of the previous entry.
+- **One pin for every map:** `js/map-pins.js`, `css/map-pins.css`, `Views/Shared/_PinLegend.cshtml`. The icon is the kind of problem, the color is the state (to review, waiting for a crew, being fixed, to check, fixed), the "!" means late, a square label is a crew.
+- **Landing:** a report this browser has not shown before lands once, then rests. The newest number seen is kept in the browser for each city. On the very first visit nothing counts as new. With reduced motion nothing moves.
+- **City view:** the 3D city, its buildings and drawers are unchanged. Added: small building labels that open on hover or focus ("All names" opens them all), the new pins, the "Needs someone" card with Next, light (Now, Day, Sunset, Night), a green glow where something was fixed today, and a Key.
+- **Operations map:** Leaflet fills the page, with state filters that show counts, one side panel, "Needs attention", and a link to the page where the report is handled. `/admin/review-assign?q=RN-...` now opens the tab that holds that report.
+- **Heat map:** the real heat layer and all filters stay. Area names show their count. "Reports by district" and the bars of the AI card became one list, "Busiest areas", with the same numbers.
+- **Live map:** same 3D map and vans. New: buttons with counts that go to the next one (escalated, late, to check, on the way, on the job, free), "Who can go" inside the report with one send button, zoom buttons, a new replay bar, crew labels that no longer cover each other. The heat layer was hidden under the buildings and is now drawn over them. The page stays dark in every theme, as before.
+- **"Late" on the Live map** now follows the job's deadline or the city's own time to respond, as on the other maps. It was a fixed 90 minutes.
+- **Escalations on the Live map:** only the manager sees the "Escalated" button and can decide. The super admin looks.
+- **Shared files:** `css/map-window.css`, `Views/Shared/_MapZoom.cshtml`, new helpers in `js/map.js`. Old styles are in `BackEnd/archive/flat-map-styles-2026-12`.
+- **No migration and no new table.**
+- **Endless effects removed:** pulsing rings and dots on all four maps, the moving dashes in `map.css`, the blinking van light on the Live map (steady now). Kept: a van on a job moves its arm, because it is part of the 3D scene; it is still with reduced motion.
+- **Left out, because there is no data or action:** travel minutes and distance, closing a street, asking for a photo, faces of the crew, crew tools, a mini map.
+- **Pressed to the end on a test copy:** "More time" in City view (the resident's message has no date), sending a crew and deciding an escalation from the Live map.
+- **Checked:** manager in dark, light and glass at 1440, and dark at 768 and 390; reviewer, supervisor and super admin in dark at 1440 on the maps they may open. The supervisor is sent away from the City view, Live map and Heat map, as before. No contrast failure for the manager at 1440 in three themes, no sideways scroll, no script error. The other pages with a map still load.
+- **3D city speed, before and after:** desktop 55 and 55 frames a second, tablet 47 and 55, phone size 38 and 41, on this computer.
+- **Not checked:** crew labels on the Operations and Heat map (they need a van position from GPS, and there is none), the crew's task page with an open job, Firefox, Safari, a real phone, a real screen reader. Ollama was off, so the AI card showed its plain version.
+- **Tests:** 323 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **Pictures:** `../RoadNa-before/phase-6` and `../RoadNa-after/phase-6`.
+- **Tools/patterns:** one shared pin module, one rule in one place, partial views, Three.js, MapLibre, Leaflet. Not added: Docker, RabbitMQ, Nginx, CI/CD.
+- **Next:** phase 7 (votes, volunteers, budget, cities, accounts, AI documents), after the owner's OK.

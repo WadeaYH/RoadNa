@@ -66,11 +66,15 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
          orderby due.DueAt
          select new OverdueItem(w.Id, w.Code, w.ReportId, w.TeamId, due.DueAt, due.ReworkCount)).ToListAsync();
 
-    public Task<List<TeamStatusItem>> ListTeamStatusAsync() =>
-        (from t in db.Teams
-         join s in db.TeamStatus on t.Id equals s.TeamId
-         orderby t.Name
-         select new TeamStatusItem(t.Id, t.Name, s.Status)).ToListAsync();
+    // The database view knows only the crews that are out; a crew with an emergency ahead is not free either.
+    public Task<List<TeamStatusItem>> ListTeamStatusAsync()
+    {
+        var emergencies = db.WorkOrders.Where(CrewRules.IsEmergencyAhead);
+        return (from t in db.Teams
+                join s in db.TeamStatus on t.Id equals s.TeamId
+                orderby t.Name
+                select new TeamStatusItem(t.Id, t.Name, emergencies.Any(w => w.TeamId == t.Id) ? "busy" : s.Status)).ToListAsync();
+    }
 
     public async Task<(int Total, int OnTime)> CountApprovedOnTimeAsync(DateTime since)
     {

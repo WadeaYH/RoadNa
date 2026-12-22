@@ -68,6 +68,7 @@ public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string
             { Status: Statuses.WorkOrderStatus.OnWay } => (late ? "On the way, late" : "On the way", late ? "critical" : "validated"),
             { Status: Statuses.WorkOrderStatus.Arrived } => (late ? "On site, late" : "On site", late ? "critical" : "progress"),
             { Status: not null } => (late ? "Working, late" : "Working", late ? "critical" : "progress"),
+            { Emergency: true } => (CrewRules.EmergencyLabel, "critical"),
             { Left: > 0 } => ("Not started", "submitted"),
             { Checking: > 0 } => ("Waiting for a check", "check"),
             _ => ("Free", "resolved"),

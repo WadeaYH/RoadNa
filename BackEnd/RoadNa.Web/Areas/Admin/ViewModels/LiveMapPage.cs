@@ -5,12 +5,15 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 
 /// <summary>
 /// The live map and City mode read the same real data: crews with their open jobs, report pins and escalations.
-/// <see cref="CanAssign"/> is true for the reviewer, who gives reports to crews. The manager (and the super admin in
-/// the manager's place) decides escalations and only watches the crews.
+/// <see cref="CanAssign"/> is true for the reviewer, who gives reports to crews. The manager decides escalations and
+/// only watches the crews; the super admin looks.
 /// </summary>
 public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName, bool CanAssign)
 {
     public string ClassicHome => CanAssign ? "/admin/review-assign" : "/admin/dashboard";
+
+    /// <summary>Only the city's manager decides escalations; the super admin looks.</summary>
+    public bool CanDecide => Role == Statuses.AppUserRole.Manager;
 
     public string RoleLabel => Role switch
     {
@@ -29,7 +32,7 @@ public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName
         municipalityId = Map.MunicipalityId,
         role = Role,
         canAssign = CanAssign,
-        canDecide = !CanAssign,
+        canDecide = CanDecide,
         now = Map.Now,
         crews = Map.Crews,
         reports = Map.Reports,
