@@ -7,7 +7,9 @@
 .rd-back { margin-inline-end: auto; }
 .rd-bar .rs-btn { min-height: 56px; border-radius: 18px; }
 .rd-bar .rs-btn[aria-pressed="true"] { background: var(--teal); color: #fff; }
-.rd-title { grid-area: title; margin-bottom: 6px; }
+.rd-title { grid-area: title; display: flex; align-items: flex-start; gap: 16px; margin-bottom: 6px; }
+.rd-title > div { min-width: 0; }
+.rd-title__kind { width: 58px; height: 58px; border-radius: 19px; }
 .rd-title p { margin-top: 8px; font-size: 17px; line-height: 25px; overflow-wrap: anywhere; }
 
 .rd-photo { grid-area: photo; position: relative; height: 400px; border-radius: 34px; overflow: hidden; background: var(--surface-3); }
@@ -105,6 +107,8 @@
   .rd-photo + .rd-main { margin-top: 0; }
   .rd:has(.rd-photo) .rd-title { margin-top: -68px; padding-top: 24px; border-radius: 34px 34px 0 0; background: var(--page); }
   .rd-title h1 { font-size: 27px; line-height: 33px; }
+  .rd-title { gap: 12px; }
+  .rd-title__kind { width: 48px; height: 48px; border-radius: 16px; }
   .rd-title p { margin-top: 4px; font-size: 16px; line-height: 23px; }
   .rd-main, .rd-side { gap: 12px; }
   .rd-main > .rs-card, .rd-side > .rs-card { padding: 18px; border-radius: 28px; }

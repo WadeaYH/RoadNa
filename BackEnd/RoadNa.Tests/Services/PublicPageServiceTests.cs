@@ -199,9 +199,11 @@ public class PublicPageServiceTests : ServiceTest
         Assert.Equal(("submitted", "Received"), PublicText.Status(Statuses.ReportStage.Waiting));
         Assert.Equal(("progress", "In progress"), PublicText.Status(Statuses.ReportStage.Checking));
         Assert.Equal("green", PublicText.Tone(Statuses.ReportStage.Closed));
-        Assert.Equal("i-lightbulb", PublicText.Look("Lights & Signals").Icon);
-        Assert.Equal("i-water-drop", PublicText.Look("Water & Drains").Icon);
-        Assert.Equal("i-construction", PublicText.Look("Roads & Potholes").Icon);
+        Assert.Equal("teal", PublicText.Tone(Statuses.ReportStage.Waiting));
+        Assert.Equal("amber", PublicText.Tone(Statuses.ReportStage.Checking));
+        Assert.Equal("lights", PublicText.Example("Lights & Signals").Picture);
+        Assert.Equal("drains", PublicText.Example("Water & Drains").Picture);
+        Assert.Equal("roads", PublicText.Example("Roads & Potholes").Picture);
         var now = new DateTime(2098, 3, 10, 12, 0, 0);
         Assert.Equal("Yesterday", PublicText.Ago(now.AddHours(-30), now));
         Assert.Equal("1 hr ago", PublicText.Ago(now.AddMinutes(-70), now));

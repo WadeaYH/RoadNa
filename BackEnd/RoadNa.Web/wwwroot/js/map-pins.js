@@ -12,14 +12,14 @@ window.RoadNaPins = (() => {
     fixed: "Fixed",
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const icon = (id, size) => `<svg class="icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#${esc(id)}"/></svg>`;
+  const icon = (id, size) => `<svg class="${String(id).startsWith("i-report-") ? "icon ri" : "icon"}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#${esc(id)}"/></svg>`;
 
   // What a pin says in words: "Waiting for a crew, late".
   const stateText = (r) => `${STATES[r.status] ?? STATES.review}${r.late ? ", late" : ""}`;
 
   // The pin itself. `stem` stands it on the street of the 3D city.
   const html = (r, { stem = false } = {}) =>
-    `<span class="mpin${r.late ? " is-late" : ""}${stem ? " mpin--stem" : ""}" data-state="${esc(r.status)}"><span class="mpin__head">${icon(r.status === "fixed" ? "i-done" : r.icon || "i-pin-road", 20)}</span><span class="mpin__late" aria-hidden="true">!</span></span>`;
+    `<span class="mpin${r.late ? " is-late" : ""}${stem ? " mpin--stem" : ""}" data-state="${esc(r.status)}"><span class="mpin__head${r.status === "fixed" ? " is-fixed" : ""}">${icon(r.icon || "i-report-road", 24)}</span><span class="mpin__late" aria-hidden="true">!</span></span>`;
 
   // "Roads Crew 4" is "Roads 4" on a map.
   const shortName = (name) => String(name ?? "").replace(/\s*\b(crew|team)\b\s*/i, " ").trim();

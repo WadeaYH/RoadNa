@@ -22,9 +22,13 @@
 .mpin[data-state="progress"] { --pin: var(--pin-progress); }
 .mpin[data-state="check"] { --pin: var(--pin-check); }
 .mpin[data-state="fixed"] { --pin: var(--pin-fixed); }
-/* A fixed problem steps back: smaller, with a tick. */
-.mpin[data-state="fixed"] .mpin__head { width: 28px; height: 28px; border-width: 2px; }
-.mpin[data-state="fixed"] .icon { width: 15px; height: 15px; }
+/* The report icon takes the pin's ink, so it reads on every pin colour. The review pin is dark in light and light in dark. */
+.mpin { --ri-ink: var(--pin-ink, var(--on-status)); --ri-broken: #fff; --ri-water: #fff; --ri-back: var(--pin, var(--pin-review)); }
+.mpin[data-state="review"] { --ri-broken: light-dark(#ffc95c, #d9822b); --ri-water: light-dark(#bfe3ff, #3e8fe0); }
+.mpin .icon { width: 24px; height: 24px; }
+/* A fixed problem steps back: smaller, with the broken part gone. */
+.mpin[data-state="fixed"] .mpin__head { width: 30px; height: 30px; border-width: 2px; }
+.mpin[data-state="fixed"] .icon { width: 19px; height: 19px; }
 
 .mpin__late { position: absolute; top: -3px; right: -3px; display: none; place-items: center; width: 19px; height: 19px; border: 2px solid var(--pin-waiting); border-radius: 50%; background: #0b0e0f; color: #ffffff; font: 800 12px/1 var(--font-body); }
 .mpin.is-late .mpin__late { display: grid; }
@@ -65,7 +69,7 @@
 .pin-legend small { display: block; font-size: 13px; line-height: 17px; color: var(--muted); }
 .pin-legend .mpin { width: 34px; height: 34px; }
 .pin-legend .mpin__head { width: 30px; height: 30px; border-width: 2px; box-shadow: 0 0 0 2px var(--pin-halo); }
-.pin-legend .icon { width: 16px; height: 16px; }
+.pin-legend .icon { width: 19px; height: 19px; }
 .pin-legend .mpin__late { position: static; }
 .pin-legend .mcrew { width: 32px; padding: 0; justify-content: center; box-shadow: none; }
 .pin-dots { display: flex; gap: 6px; }

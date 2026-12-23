@@ -84,6 +84,7 @@
       </select>
     </div>
     <p class="pm__count" id="result-count" role="status" data-fixed="Fixed ones stay here for @PublicPageService.FixedDaysOnMap days."></p>
+    <p class="pm__empty" id="empty-state" hidden="@(Model.Reports.Count > 0)">@(Model.Reports.Count == 0 ? $"No reports in {city} yet. When a resident reports a problem, it shows here." : "No report matches. Try another word or filter.")</p>
     <ul class="pm__list" id="reports">
       @foreach (var r in Model.Reports)
       {
@@ -98,17 +99,16 @@
         var me = !resident ? guest ? "guest" : "staff" : mine ? "mine" : Model.Viewer.Voted.Contains(r.Id) ? "voted" : "free";
         <li>
           <a class="pm__row" href="/public/public-map?report=@r.Id" aria-current="@(picked == r.Id ? "true" : null)"
-             data-id="@r.Id" data-status="@key" data-category="@r.Category" data-votes="@r.Votes" data-lat="@Num(r.Lat)" data-lng="@Num(r.Lng)" data-icon="@CategoryLook.Pin(r.Category)"
+             data-id="@r.Id" data-status="@key" data-tone="@PublicText.Tone(r.Stage)" data-category="@r.Category" data-votes="@r.Votes" data-lat="@Num(r.Lat)" data-lng="@Num(r.Lng)" data-icon="@CategoryLook.Icon(r.Category)"
              data-title="@r.Title" data-place="@PlaceText.Of(r.Address, r.Area ?? "")" data-when="@when" data-label="@label" data-me="@me"
              data-more="@(resident ? $"/resident/report-details/{r.Id}" : guest ? LoginTo($"/resident/report-details/{r.Id}") : "")"
              data-login="@(guest ? LoginTo($"/public/public-map?report={r.Id}") : "")">
-            <i class="pm__dot" aria-hidden="true"></i>
+            <i class="pm__tile@(key == "resolved" ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Category), 28)</i>
             <span><b>@r.Title</b>@when<span class="sr-only">, @PlaceText.Of(r.Address, r.Area ?? "")</span></span>
           </a>
         </li>
       }
     </ul>
-    <p class="pm__empty" id="empty-state" hidden="@(Model.Reports.Count > 0)">@(Model.Reports.Count == 0 ? $"No reports in {city} yet. When a resident reports a problem, it shows here." : "No report matches. Try another word or filter.")</p>
   </section>
 
   <section class="pm__card" id="picked" aria-labelledby="picked-title" hidden>

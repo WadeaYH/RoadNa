@@ -18,7 +18,7 @@
     var canReport = guest || resident;
     var action = canReport ? (Href: "/resident/create-report", Text: "Report an issue") : (Href: home!, Text: "Open my home");
     var photos = Model.Photos;
-    var kinds = Model.Kinds.Where(k => PublicText.Example(k.Name) is not null).ToList();
+    var kinds = Model.Kinds;
     var live = Model.Cities.Count(c => c.Live);
     var soon = Model.Cities.Count - live;
 
@@ -210,14 +210,14 @@
         <legend class="sr-only">Kind of problem</legend>
         @for (var i = 0; i < kinds.Count; i++)
         {
-          <label><input type="radio" name="kind" value="@i" checked="@(i == 0)"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#@PublicText.Look(kinds[i].Name).Icon"/></svg></i>@kinds[i].Name</label>
+          <label><input type="radio" name="kind" value="@i" checked="@(i == 0)"><i>@Ui.Icon(CategoryLook.Icon(kinds[i].Name), 28)</i>@kinds[i].Name</label>
         }
       </fieldset>
       <div class="broken__stage" aria-live="polite">
         @for (var i = 0; i < kinds.Count; i++)
         {
           var k = kinds[i];
-          var (title, picture) = PublicText.Example(k.Name)!.Value;
+          var (title, picture) = PublicText.Example(k.Name);
           <figure class="broken__one@(i == 0 ? " is-on" : "")" data-kind="@i">
             <img src="/images/public/home/@(picture).webp" width="1200" height="800" alt="" loading="lazy">
             <figcaption><span><b>@title</b>@(k.Department ?? $"{city} has not chosen the team yet")</span>@if (k.Vehicle is not null) {<span>Comes with<b>@k.Vehicle</b></span>}</figcaption>
@@ -287,10 +287,11 @@
           <ul class="near__list near__list--@g.Key" data-group="@g.Key" hidden="@(i > 0)">
             @foreach (var r in g.Reports)
             {
-              var icon = CategoryLook.Pin(r.Category);
+              var icon = CategoryLook.Icon(r.Category);
+              var tone = PublicText.Tone(r.Stage);
               <li>
-                <a href="/public/public-map?report=@r.Id" data-lat="@Coord(r.Lat)" data-lng="@Coord(r.Lng)" data-tone="@PublicText.Tone(r.Stage)" data-icon="@icon" data-label="@r.Title">
-                  <i><svg class="icon" width="23" height="23" aria-hidden="true"><use href="#@icon"/></svg></i>
+                <a href="/public/public-map?report=@r.Id" data-lat="@Coord(r.Lat)" data-lng="@Coord(r.Lng)" data-tone="@tone" data-icon="@icon" data-label="@r.Title">
+                  <i class="@(tone == "green" ? "is-fixed" : null)">@Ui.Icon(icon, 30)</i>
                   <span><b>@r.Title</b>@PlaceText.Of(r.Address, r.Area ?? "")</span>
                   <small>@PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now)</small>
                 </a>

@@ -60,8 +60,17 @@ a.rs-person:hover { background: color-mix(in srgb, var(--now) 88%, #fff); text-d
 .rs-card { box-sizing: border-box; min-width: 0; padding: 22px; border: 1px solid var(--rs-line); border-radius: 28px; background: var(--surface); }
 .rs-card__title { font: 600 20px/26px var(--font-head); letter-spacing: -.015em; }
 .rs-muted { color: var(--muted); }
-.rs-tile { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 17px; background: var(--rs-soft); color: var(--rs-soft-ink); }
-.rs-tile--plain { background: var(--rs-well); color: var(--text); }
+.rs-tile { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 17px; background: var(--rs-soft); color: var(--rs-soft-ink); --ri-back: var(--rs-soft); }
+.rs-tile--plain { background: var(--rs-well); color: var(--text); --ri-back: var(--rs-well); }
+
+/* A message's picture: the report's icon with a small mark on its corner (Views/Shared/_NoteIcon). */
+.note-icon { position: relative; }
+.note-icon__mark { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--surface); border-radius: 50%; color: #fff; --ri-mark-back: #8a4b00; background: var(--ri-mark-back); }
+.note-icon__mark--late { --ri-mark-back: #4e3cb8; }
+.note-icon__mark--ok { --ri-mark-back: #17693a; }
+.note-icon__mark--no { --ri-mark-back: #a82418; }
+.note-icon__mark--more { --ri-mark-back: #0e7c86; }
+.note-icon__mark--talk { --ri-mark-back: #1a5c9e; }
 
 /* ---------- Buttons ---------- */
 .rs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; min-height: 48px; padding: 0 22px; border: 0; border-radius: 17px; background: var(--rs-soft); color: var(--rs-soft-ink); font: 600 15px/20px var(--font-body); text-align: center; white-space: nowrap; cursor: pointer; transition: background-color .16s ease, transform .12s ease; }

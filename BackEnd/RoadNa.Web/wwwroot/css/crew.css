@@ -145,7 +145,7 @@
 .focus { overflow: hidden; border-radius: 28px; background: var(--lane); color: var(--on-now); }
 .focus__photo { position: relative; height: 206px; background: #26302f; }
 .focus__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.focus__photo--none { display: grid; place-items: center; height: 132px; color: #fff; }
+.focus__photo--none { display: grid; place-items: center; height: 132px; color: #fff; --ri-ink: #fff; --ri-broken: #f2a541; --ri-back: #26302f; }
 .focus__state { position: absolute; top: 12px; inset-inline-start: 12px; padding: 7px 14px; border-radius: 15px; background: #0b0e0f; color: #fff; font-size: 14px; line-height: 20px; font-weight: 500; }
 .focus__state--urgent { background: var(--red-solid); font-weight: 600; }
 .focus__body { display: grid; gap: 4px; padding: 16px 16px 12px; }
@@ -176,10 +176,10 @@
 .jobs { display: grid; gap: 10px; }
 .job { position: relative; display: flex; align-items: center; gap: 13px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
 .job:hover { border-color: var(--line-strong); }
-.job__icon { display: grid; place-items: center; flex: none; align-self: flex-start; width: 48px; height: 48px; border-radius: 16px; background: var(--blue-tint); color: var(--blue-ink); }
+.job__icon { display: grid; place-items: center; flex: none; align-self: flex-start; width: 48px; height: 48px; border-radius: 16px; background: var(--blue-tint); color: var(--blue-ink); --ri-back: var(--blue-tint); }
 .job__icon--red { background: var(--red-tint); color: var(--red-ink); }
 .job__icon--violet { background: var(--violet-tint); color: var(--violet-ink); }
-.job__icon--green { background: var(--green-tint); color: var(--green-ink); }
+.job__icon--green { background: var(--green-tint); color: var(--green-ink); --ri-back: var(--green-tint); }
 .job__text { flex: 1; min-width: 0; }
 .job__title { font-size: 16px; line-height: 1.3; font-weight: 600; }
 .job__title a { color: var(--text); }

@@ -76,6 +76,10 @@
   --slate-ink: light-dark(#3c4c4a, #c3cdcd);
   --slate-wash: light-dark(#e6eceb, #232b2c);
   --slate-line: light-dark(#c3cecc, #3a4547);
+  --ri-ink: light-dark(#0a5960, #f1f5f4);           /* report icons, see .ri below */
+  --ri-broken: light-dark(#d9822b, #f2a541);
+  --ri-water: #3e8fe0;
+  --ri-back: var(--surface);
   --on-status: #0b1718;                             /* text straight on a base status colour */
 
   /* The one "do it now" button, and the active item of a menu or a set of choices */
@@ -143,6 +147,7 @@
 /* Glass: an extra choice for staff. Cards are see-through over one still picture; there is no blur per card, so it stays fast. */
 :root[data-theme="glass"] {
   --page: #0d1516; --bg: transparent;
+  --ri-back: #16201f;
   --surface: rgb(13 21 22 / 72%); --surface-2: rgb(255 255 255 / 7.5%); --surface-3: rgb(255 255 255 / 14%);
   --card-top: rgb(32 46 48 / 70%); --shine: rgb(255 255 255 / 20%); --line: rgb(255 255 255 / 14%); --line-strong: rgb(255 255 255 / 46%);
   --muted: #d3dddc; --focus-gap: #0d1516;
@@ -215,6 +220,19 @@ rn-number { white-space: nowrap; }                    /* a report or job number,
 
 /* Icons: inline SVG sprite, coloured through currentColor */
 .icon { flex: none; fill: currentColor; }
+
+/* Report icons (i-report-* and the marks i-mark-*). The colour is the thing, --ri-broken is what is wrong with it,
+   --ri-water is water, --ri-back is the surface behind the icon (it cuts the gaps). A tile or a pin sets these to
+   match its own colours. The properties are inherited into <use>, so set them on the tile, never on a symbol. */
+.ri { color: var(--ri-ink); }
+/* Glass tiles are see-through, so the gaps of an icon on one are cut with a solid colour. */
+:root[data-theme="glass"] :is(.sq, .job__icon, .live-detail__icon) { --ri-back: #1d2a2b; }
+.ri-tilt { transform: rotate(var(--ri-tilt, 14deg)); transform-origin: 13px 25px; }
+.ri-lift { transform: translateY(var(--ri-lift, 0)); }
+/* A fixed report keeps its icon and the broken part goes away. */
+.is-fixed { --ri-bad: 0; --ri-ok: 1; --ri-tilt: 0deg; --ri-lift: -7px; }
+.ri-bad { opacity: var(--ri-bad, 1); }
+.ri-ok { opacity: var(--ri-ok, 0); }
 
 /* Type scale: page title 34, section 24, card title 17, body 15, small 13 */
 .t-display { font-family: var(--font-head); font-size: clamp(2.125rem, 1.2rem + 2.6vw, 2.75rem); line-height: 1.15; font-weight: 600; letter-spacing: -.03em; }

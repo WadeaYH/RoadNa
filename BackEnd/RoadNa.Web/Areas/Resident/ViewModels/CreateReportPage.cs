@@ -9,7 +9,7 @@ public sealed record CreateReportPage(IReadOnlyList<CategoryTile> Categories);
 /// <summary>One tile of the type picker. The icon is chosen from the name; unknown names get a plain one.</summary>
 public sealed record CategoryTile(int Id, string Name, string Keywords, string Icon, string Hint)
 {
-    public static CategoryTile From(Category c) => new(c.Id, c.Name, c.Keywords ?? "", CategoryLook.Pin(c.Name), HintFor(c.Name));
+    public static CategoryTile From(Category c) => new(c.Id, c.Name, c.Keywords ?? "", CategoryLook.Icon(c.Name), HintFor(c.Name));
 
     private static string HintFor(string name) => name switch
     {

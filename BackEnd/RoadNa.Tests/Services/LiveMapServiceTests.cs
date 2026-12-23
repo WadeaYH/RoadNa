@@ -91,13 +91,14 @@ public class LiveMapServiceTests : ServiceTest
     }
 
     [Theory]
-    [InlineData("Roads & Potholes", "i-pin-road")]
-    [InlineData("Lights & Signals", "i-pin-lamp")]
-    [InlineData("Rubbish & Debris", "i-pin-bin")]
-    [InlineData("Parks & Trees", "i-pin-tree")]
-    [InlineData("Water & Drains", "i-pin-drop")]
-    [InlineData("Sidewalks & Signs", "i-walk")]
-    public void Every_kind_of_problem_has_its_own_picture(string category, string icon) => Assert.Equal(icon, CategoryLook.Pin(category));
+    [InlineData("Roads & Potholes", "i-report-road")]
+    [InlineData("Lights & Signals", "i-report-lamp")]
+    [InlineData("Rubbish & Debris", "i-report-bag")]
+    [InlineData("Parks & Trees", "i-report-tree")]
+    [InlineData("Water & Drains", "i-report-drain")]
+    [InlineData("Sidewalks & Signs", "i-report-sign")]
+    [InlineData("Something new", "i-report-road")]
+    public void Every_kind_of_problem_has_its_own_picture(string category, string icon) => Assert.Equal(icon, CategoryLook.Icon(category));
 
     [Theory]
     [InlineData("Street Lighting", "lighting", "bucket")]

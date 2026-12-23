@@ -66,7 +66,7 @@
 .live-detail { position: absolute; top: var(--hud-top); right: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); z-index: 25; display: grid; grid-template-rows: auto 1fr auto; width: min(400px, calc(100% - var(--gutter) * 2)); height: fit-content; max-height: calc(100% - var(--hud-top) - var(--gutter) - 56px - var(--gap)); border-radius: var(--r-panel); overflow: hidden; }
 .live-detail__head { display: flex; align-items: flex-start; gap: 14px; padding: var(--sheet-pad) 14px 14px var(--sheet-pad); }
 .live-detail__head > div { flex: 1; min-width: 0; }
-.live-detail__icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--surface-3); color: var(--text); }
+.live-detail__icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--surface-3); color: var(--text); --ri-back: var(--surface-3); }
 .live-detail__eyebrow { font-size: 13px; line-height: 18px; color: var(--muted); }
 .live-detail h2, .live-modal h2 { font: 600 20px/25px var(--font-head); letter-spacing: -.015em; outline: none; text-wrap: balance; overflow-wrap: anywhere; }
 .live-detail__body { display: grid; align-content: start; gap: 16px; padding: 0 var(--sheet-pad) var(--sheet-pad); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

@@ -51,7 +51,7 @@
         @if (Model.News.Count == 0) {<li><p class="rs-muted">No messages yet. We write to you when a report changes.</p></li>}
         @foreach (var n in Model.News)
         {
-          <li><span class="rs-tile">@Ui.Icon(n.Icon, 20)</span><div><strong><a href="@(n.Link ?? "/resident/notifications")">@n.Title</a></strong><p>@n.Body</p><time datetime="@n.At.ToString("o")">@AmmanTime.Since(n.At, Model.Now)</time></div></li>
+          <li>@await Html.PartialAsync("_NoteIcon", n)<div><strong><a href="@(n.Link ?? "/resident/notifications")">@n.Title</a></strong><p>@n.Body</p><time datetime="@n.At.ToString("o")">@AmmanTime.Since(n.At, Model.Now)</time></div></li>
         }
       </ul>
     </section>
@@ -65,7 +65,7 @@
         @foreach (var r in Model.Others)
         {
           <li class="rs-card">
-            <div><span class="rs-tile rs-tile--plain">@Ui.Icon(r.Icon, 23)</span><div><h3><a href="/resident/report-details/@r.Id">@r.Title</a></h3><p>@(r.Place ?? r.Reference)</p></div></div>
+            <div><span class="rs-tile rs-tile--plain@(r.Status == ReportStatus.Fixed ? " is-fixed" : "")">@Ui.Icon(r.Icon, 30)</span><div><h3><a href="/resident/report-details/@r.Id">@r.Title</a></h3><p>@(r.Place ?? r.Reference)</p></div></div>
             @if (r.Status.OnRoad) {@await Html.PartialAsync("_Road", r.Status)} else {<span class="st st--@r.Status.Key">@r.Status.Label</span>}
             <p class="home-others__line">@Model.Line(r)</p>
           </li>

@@ -48,8 +48,11 @@
   </div>
 
   <header class="rd-title">
-    <h1 class="rs-h1" id="report-title">@r.Title</h1>
-    <p class="rs-muted">@r.Reference, @(r.Address ?? r.Area?.Name ?? "place saved by phone"). @(Model.IsMine ? "You reported it" : "Reported") @AmmanTime.When(r.CreatedAt, now).Replace("Today,", "today at").Replace("Yesterday,", "yesterday at").Replace(",", " at").</p>
+    <span class="rs-tile rd-title__kind@(status == ReportStatus.Fixed ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Category.Name), 34)</span>
+    <div>
+      <h1 class="rs-h1" id="report-title">@r.Title</h1>
+      <p class="rs-muted">@r.Reference, @(r.Address ?? r.Area?.Name ?? "place saved by phone"). @(Model.IsMine ? "You reported it" : "Reported") @AmmanTime.When(r.CreatedAt, now).Replace("Today,", "today at").Replace("Yesterday,", "yesterday at").Replace(",", " at").</p>
+    </div>
   </header>
 
   @if (photos.Count > 0)
@@ -161,7 +164,7 @@
 
   <aside class="rd-side" aria-label="Place, votes and comments">
     <div class="rd-map" role="img" aria-label="Map showing where the problem is">
-      <div class="rn-map" data-rn-map="still" data-zoom="16"><span data-pin data-lat="@r.Lat.ToString(CultureInfo.InvariantCulture)" data-lng="@r.Lng.ToString(CultureInfo.InvariantCulture)" data-tone="amber" data-label="@r.Reference"></span></div>
+      <div class="rn-map" data-rn-map="still" data-zoom="16"><span data-pin data-lat="@r.Lat.ToString(CultureInfo.InvariantCulture)" data-lng="@r.Lng.ToString(CultureInfo.InvariantCulture)" data-tone="@PublicText.Tone(r.Stage)" data-icon="@CategoryLook.Icon(r.Category.Name)" data-label="@r.Reference"></span></div>
     </div>
 
     <section class="rs-card rd-votes" aria-label="Votes">

@@ -34,6 +34,27 @@ public class NotificationRepositoryTests : RepositoryTest
     }
 
     [Fact]
+    public async Task ListForUser_brings_the_report_with_its_category_for_the_message_picture()
+    {
+        var city = await AddCityAsync("TA");
+        var me = await AddUserAsync(city);
+        var category = await AddCategoryAsync();
+        var report = await AddReportAsync(city, me, category);
+        await using (var seed = As())
+        {
+            var message = Message(me.Id, false, DateTime.UtcNow);
+            message.ReportId = report.Id;
+            seed.Notifications.Add(message);
+            await seed.SaveChangesAsync();
+        }
+
+        await using var db = As();
+        var list = await new NotificationRepository(db).ListForUserAsync(me.Id);
+
+        Assert.Equal(category.Name, Assert.Single(list).Report?.Category.Name);
+    }
+
+    [Fact]
     public async Task ListForUser_is_newest_first_and_respects_take()
     {
         var city = await AddCityAsync("TA");

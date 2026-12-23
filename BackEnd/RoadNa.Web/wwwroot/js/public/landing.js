@@ -57,7 +57,7 @@
       pins.forEach((p) => p.remove());
       const links = $$(`[data-group="${key}"] a`);
       pins = links.map((a) => {
-        const pin = window.RoadNaMap.pin(map, { lat: Number(a.dataset.lat), lng: Number(a.dataset.lng), tone: a.dataset.tone, icon: a.dataset.icon, label: a.dataset.label });
+        const pin = window.RoadNaMap.pin(map, { lat: Number(a.dataset.lat), lng: Number(a.dataset.lng), tone: a.dataset.tone, icon: a.dataset.icon, label: a.dataset.label, className: a.dataset.tone === "green" ? "status-pin is-fixed" : "status-pin" });
         pin.on("click", () => { location.href = a.href; });
         return pin;
       });

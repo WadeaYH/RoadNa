@@ -5,9 +5,9 @@ namespace RoadNa.Web.Infrastructure;
 /// <summary>Small helpers for views.</summary>
 public static class Ui
 {
-    /// <summary>An icon from the sprite in _Icons, e.g. <c>@Ui.Icon("i-star")</c>.</summary>
+    /// <summary>An icon from the sprite in _Icons, e.g. <c>@Ui.Icon("i-star")</c>. A report icon also gets the class that colours it.</summary>
     public static IHtmlContent Icon(string name, int size = 16) =>
-        new HtmlString($"<svg class=\"icon\" width=\"{size}\" height=\"{size}\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#{name}\"/></svg>");
+        new HtmlString($"<svg class=\"{(name.StartsWith("i-report-", StringComparison.Ordinal) ? "icon ri" : "icon")}\" width=\"{size}\" height=\"{size}\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#{name}\"/></svg>");
 
     /// <summary>An SVG &lt;text&gt; (Razor treats a literal text tag inside code as its own directive, so charts use this).</summary>
     public static IHtmlContent SvgText(double x, double y, string text) =>

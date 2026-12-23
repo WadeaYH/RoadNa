@@ -77,7 +77,7 @@ public sealed class LiveMapService(
             var late = lateJobs.Contains(p.Id) || (status is "review" or "waiting"
                 && p.CreatedAt.AddHours(respond.GetValueOrDefault((p.MunicipalityId, p.Priority), SlaService.DefaultRespondHours)) < now);
             return new MapPin(p.Id, p.Reference, p.MunicipalityId, p.Title, p.Area ?? p.Address ?? "", p.Department, p.Lat, p.Lng,
-                status, p.Priority, p.Category, CategoryLook.Pin(p.Category), late, FixedToday: p.ClosedAt >= today, p.CreatedAt,
+                status, p.Priority, p.Category, CategoryLook.Icon(p.Category), late, FixedToday: p.ClosedAt >= today, p.CreatedAt,
                 esc is null ? null : new MapEscalation(esc.Id, esc.Code, esc.RaisedByName, esc.Reason, (int)Math.Max(0, (now - esc.RaisedAt).TotalMinutes),
                     due.GetValueOrDefault(esc.Code, now)));
         }).ToList();

@@ -22,7 +22,7 @@ public sealed record StaffNote(string Title, string Body, DateTime At, bool Unre
         NotificationKinds.EscalationDecided => ("i-gavel", "teal"),
         NotificationKinds.ProposalDecided => ("i-votes", "teal"),
         NotificationKinds.NewTask => ("i-truck", "teal"),
-        NotificationKinds.NewReport => ("i-pin-drop", "teal"),
+        NotificationKinds.NewReport => ("i-spot", "teal"),
         _ => ("i-bell", "teal"),
     };
 

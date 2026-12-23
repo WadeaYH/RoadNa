@@ -80,11 +80,14 @@
             }
           </div>
         </div>
-        <table class="sr-only">
-          <caption>Reports received and fixed each day, last @data.Days days</caption>
-          <thead><tr><th scope="col">Day</th><th scope="col">Received</th><th scope="col">Fixed</th></tr></thead>
-          <tbody>@foreach (var day in chart.Days) { <tr><th scope="row">@day.Name</th><td>@day.Received</td><td>@day.Fixed</td></tr> }</tbody>
-        </table>
+        @* The table is wrapped: a table itself cannot be made 1px wide, and it pushed a narrow phone sideways. *@
+        <div class="sr-only">
+          <table>
+            <caption>Reports received and fixed each day, last @data.Days days</caption>
+            <thead><tr><th scope="col">Day</th><th scope="col">Received</th><th scope="col">Fixed</th></tr></thead>
+            <tbody>@foreach (var day in chart.Days) { <tr><th scope="row">@day.Name</th><td>@day.Received</td><td>@day.Fixed</td></tr> }</tbody>
+          </table>
+        </div>
       </figure>
     </section>
 
@@ -260,7 +263,7 @@
       <header class="tile__head"><h2 id="cat-title">What people report</h2><span class="tile__sub">Last @data.Days days</span></header>
       @if (data.Categories.Count == 0) { <div class="tile__empty"><p>No reports in this period.</p></div> }
       <ul class="bars">
-        @foreach (var c in data.Categories) { <li><span>@c.Name</span><strong>@c.Reports.ToString("N0")</strong><span class="progress"><span data-w="@DashboardView.Share(c.Reports, data.Categories.Select(x => x.Reports))"></span></span></li> }
+        @foreach (var c in data.Categories) { <li><span class="bars__kind">@Ui.Icon(CategoryLook.Icon(c.Name), 22)@c.Name</span><strong>@c.Reports.ToString("N0")</strong><span class="progress"><span data-w="@DashboardView.Share(c.Reports, data.Categories.Select(x => x.Reports))"></span></span></li> }
       </ul>
     </section>
 

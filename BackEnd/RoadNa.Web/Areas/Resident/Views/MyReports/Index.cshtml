@@ -35,7 +35,7 @@
     @foreach (var r in Model.Reports)
     {
       <li class="rs-card mr" data-group="@r.Status.Group" data-at="@(((DateTimeOffset)DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc)).ToUnixTimeSeconds())">
-        <span class="rs-tile rs-tile--plain">@Ui.Icon(r.Icon, 22)</span>
+        <span class="rs-tile@(r.Status == ReportStatus.Fixed ? " is-fixed" : "")">@Ui.Icon(r.Icon, 30)</span>
         <div><h2><a href="/resident/report-details/@r.Id">@r.Title</a></h2><p class="mr__line">@r.Line</p></div>
         <span class="st st--@r.Status.Key">@r.Status.Label</span>
         <p class="mr__ref">@r.Reference, sent on @AmmanTime.Day(r.CreatedAt)</p>

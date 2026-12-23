@@ -15,7 +15,7 @@
 .q-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px; border: 1px solid transparent; border-radius: 17px; background: none; color: var(--text); text-align: start; cursor: pointer; transition: background-color .16s ease; }
 .q-item:hover { background: var(--surface-2); }
 .q-item.is-selected { border-color: var(--line); background: var(--surface-3); }
-.q-item.is-selected .sq { background: var(--card); }
+.q-item.is-selected .sq { background: var(--card); --ri-back: var(--surface); }
 .q-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .q-item__main { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 .q-item__main strong { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }

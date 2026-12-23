@@ -253,7 +253,7 @@
 .fig { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card); font-size: 14px; line-height: 20px; color: var(--muted); }
 .fig strong { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 /* The square with the icon of a problem, or a crew's letters. */
-.sq { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 600; }
+.sq { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 600; --ri-back: var(--surface-2); }
 .sq--crew { background: var(--teal-tint); color: var(--teal-ink); }
 /* How urgent: a dot of its colour, always beside the word. */
 .urgency { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -337,6 +337,7 @@
 .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; font-size: 14px; line-height: 20px; }
 .bars li:empty, .bars:empty { display: none; }
 .bars strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars__kind { display: flex; align-items: center; gap: 9px; }
 .bars .progress { grid-column: 1 / -1; height: 14px; border-radius: 6px; }
 
 /* A card with [data-draws] draws its bars once, when it first comes into view (ui.js adds .is-seen). Only the marks move. */

@@ -79,7 +79,7 @@
   function pin(map, { lat, lng, tone = "teal", icon = "", label = "", size = "md", interactive = true, className = "" }) {
     if (!map) return null;
     const small = size === "sm";
-    const glyph = icon ? `<svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#${icon}"/></svg>` : "";
+    const glyph = icon ? `<svg class="${icon.startsWith("i-report-") ? "icon ri" : "icon"}" width="15" height="15" aria-hidden="true" focusable="false"><use href="#${icon}"/></svg>` : "";
     const html = small ? `<span class="rn-dot rn-dot--${tone}"></span>` : `<span class="rn-pin rn-pin--${tone}">${glyph}</span>`;
     const marker = L.marker([lat, lng], {
       icon: L.divIcon({ className: `rn-marker ${className}`.trim(), html, iconSize: small ? [18, 18] : [36, 36], iconAnchor: small ? [9, 9] : [18, 18] }),
@@ -142,17 +142,18 @@
   }
 
   // Declarative maps: <div class="rn-map" data-rn-map="still" data-zoom="15">
-  //   <span data-pin data-lat=".." data-lng=".." data-tone="amber" data-label=".."></span></div>
+  //   <span data-pin data-lat=".." data-lng=".." data-tone="amber" data-label=".." data-icon="i-report-road"></span></div>
   function auto() {
     document.querySelectorAll("[data-rn-map]").forEach((el) => {
       const pins = [...el.querySelectorAll("[data-pin]")].map((node) => ({
-        lat: Number(node.dataset.lat), lng: Number(node.dataset.lng), tone: node.dataset.tone || "teal", label: node.dataset.label || "",
+        lat: Number(node.dataset.lat), lng: Number(node.dataset.lng), tone: node.dataset.tone || "teal", label: node.dataset.label || "", icon: node.dataset.icon || "",
       }));
       el.replaceChildren();
       const still = el.dataset.rnMap === "still";
       const zoom = Number(el.dataset.zoom) || 15;
       const map = create(el, { still, zoom, center: pins[0] ? [pins[0].lat, pins[0].lng] : CITY });
-      pins.forEach((p) => pin(map, { ...p, size: "sm", interactive: !still }));
+      // A pin with a report icon is the public screens' status pin; without one it is a small dot.
+      pins.forEach((p) => pin(map, { ...p, size: p.icon ? "md" : "sm", interactive: !still, className: p.icon ? `status-pin${p.tone === "green" ? " is-fixed" : ""}` : "" }));
       if (pins.length > 1) fit(map, pins.map((p) => [p.lat, p.lng]), 26, zoom);
     });
   }

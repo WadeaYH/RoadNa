@@ -43,6 +43,11 @@
 .week__tip { position: absolute; top: 30%; left: calc(50% + 20px); z-index: 2; display: grid; gap: 4px; padding: 11px 14px; border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
 .week__day--end .week__tip { left: auto; right: calc(50% + 20px); }
 .week__tip b { font-weight: 600; }
+/* On a very narrow phone the day's box wraps, so it never hangs past the chart and pushes the page sideways. */
+@media (max-width: 400px) {
+  .week__tip { left: calc(50% + 8px); width: max-content; max-width: 112px; white-space: normal; }
+  .week__day--end .week__tip { left: auto; right: calc(50% + 8px); }
+}
 .week__tip span { display: flex; justify-content: space-between; gap: 20px; }
 .week__day:not(:hover, :focus-visible, [aria-pressed="true"]) :is(.week__dot, .week__tip), .week__day:not(:hover, :focus-visible, [aria-pressed="true"]) .week__col::before { opacity: 0; }
 .week__days:has(.week__day:is(:hover, :focus-visible)) .week__day:not(:hover, :focus-visible) .week__tip { opacity: 0; }

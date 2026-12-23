@@ -5,21 +5,33 @@ using RoadNa.Web.Services.Notifications;
 namespace RoadNa.Web.Areas.Resident.ViewModels;
 
 /// <summary>One message in the list, with what its icon and its link should be.</summary>
-public sealed record NoteRow(string Kind, string Title, string Body, DateTime At, bool Unread, int? ReportId)
+public sealed record NoteRow(string Kind, string Title, string Body, DateTime At, bool Unread, int? ReportId, string? Category = null)
 {
-    public static NoteRow From(Notification n) => new(n.Kind, TitleFor(n.Kind), WithoutDate(n), n.CreatedAt, !n.IsRead, n.ReportId);
+    public static NoteRow From(Notification n) => new(n.Kind, TitleFor(n.Kind), WithoutDate(n), n.CreatedAt, !n.IsRead, n.ReportId, n.Report?.Category?.Name);
 
-    public string Icon => Kind switch
+    /// <summary>A message about a report shows that report's icon; the others show their subject.</summary>
+    public string Icon => Category is not null ? CategoryLook.Icon(Category) : Kind switch
     {
-        NotificationKinds.Fixed => "i-check-circle-fill",
-        NotificationKinds.InProgress => "i-construction",
-        NotificationKinds.DeadlineMoved => "i-clock",
-        NotificationKinds.Rejected or NotificationKinds.Merged => "i-info",
-        NotificationKinds.Comment => "i-chat",
-        NotificationKinds.ProposalDecided => "i-votes",
-        NotificationKinds.PolicyChanged or NotificationKinds.VolunteerAnswer or NotificationKinds.VolunteerInvite => "i-hand",
-        _ => "i-done",
+        NotificationKinds.ProposalDecided => "i-report-vote",
+        NotificationKinds.VolunteerInvite => "i-report-hand",
+        NotificationKinds.VolunteerAnswer => "i-report-talk",
+        NotificationKinds.PolicyChanged => "i-report-paper",
+        _ => "i-bell",
     };
+
+    /// <summary>The small mark on a report's icon that says what happened, with its colour. Null when nothing is added.</summary>
+    public (string Icon, string Tone)? Mark => Category is null ? null : Kind switch
+    {
+        NotificationKinds.InProgress => ("i-mark-work", "work"),
+        NotificationKinds.DeadlineMoved => ("i-mark-late", "late"),
+        NotificationKinds.Fixed => ("i-mark-ok", "ok"),
+        NotificationKinds.Rejected => ("i-mark-no", "no"),
+        NotificationKinds.Merged => ("i-mark-more", "more"),
+        NotificationKinds.Comment => ("i-mark-talk", "talk"),
+        _ => null,
+    };
+
+    public bool IsFixed => Kind == NotificationKinds.Fixed;
 
     /// <summary>Where the message leads: the report, the votes, volunteer work, or nowhere.</summary>
     public string? Link => ReportId is { } id ? $"/resident/report-details/{id}" : Kind switch

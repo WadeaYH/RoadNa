@@ -77,7 +77,7 @@
                 data-photo="@item.PhotoUrl" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
                 data-dup-id="@item.EarlierDuplicate?.Id" data-dup="@(item.EarlierDuplicate is null ? "" : $"{item.EarlierDuplicate.Reference} is the same kind of problem within 100 m, sent {TimeAgo.Since(item.EarlierDuplicate.CreatedAt, now)}.")"
                 data-returned="@item.ReturnedNote">
-              <span class="sq">@Ui.Icon(CategoryLook.Icon(item.CategoryName), 21)</span>
+              <span class="sq">@Ui.Icon(CategoryLook.Icon(item.CategoryName), 30)</span>
               <span class="q-item__main">
                 <strong>@r.Title</strong>
                 <span>@(item.AreaName.Length == 0 ? "No area" : item.AreaName), @TimeAgo.Since(r.CreatedAt, now)</span>

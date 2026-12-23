@@ -29,10 +29,10 @@
 .pm__row[aria-current] { background: var(--rs-soft); color: light-dark(#435250, #b9c6c6); }
 .pm__row span { min-width: 0; overflow-wrap: anywhere; }
 .pm__row b { display: block; font-size: 16px; font-weight: 600; color: var(--text); }
-.pm__dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--teal); }
-[data-status="progress"] > .pm__dot { background: var(--amber); }
-[data-status="resolved"] > .pm__dot { background: #2e9e5b; }
-.pm__empty { padding: 14px 8px 24px; color: var(--muted); }
+.pm__tile { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--teal); --ri-ink: #fff; --ri-broken: #ffc95c; --ri-water: #bfe3ff; --ri-back: var(--teal); }
+[data-status="progress"] > .pm__tile { background: var(--amber); --ri-ink: #241400; --ri-broken: #fff; --ri-water: #fff; --ri-back: var(--amber); }
+[data-status="resolved"] > .pm__tile { background: #2e9e5b; --ri-back: #2e9e5b; }
+.pm__empty { padding: 4px 8px 16px; color: var(--muted); }
 
 .pm__card { right: var(--gap); top: 112px; width: 384px; padding: 24px; border-radius: 32px; }
 .pm__card h2 { padding-inline-end: 44px; font: 600 23px/1.2 var(--font-head); letter-spacing: -.025em; overflow-wrap: anywhere; }
@@ -57,12 +57,8 @@
 .pm__zoom button:hover { background: var(--rs-well); }
 .page-map :is(.pm, .res-top) :is(a, button, select):focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* Square pins, coloured by status; the picked one is bigger */
-.pm-pin .rn-pin { width: 46px; height: 46px; margin: -5px; border-width: 4px; border-radius: 16px; }
-.pm-pin .rn-pin .icon { width: 22px; height: 22px; }
-.pm-pin .rn-pin--amber { color: #241400; }
-.pm-pin .rn-pin--green { background: #1f7a45; }
-.pm-pin.is-active .rn-pin { transform: scale(1.34); }
+/* The pins are the shared status pins (css/map.css); the picked one is bigger */
+.status-pin.is-active .rn-pin { transform: scale(1.34); }
 .pm .rn-map__offline { inset-inline: 432px 432px; top: 112px; }
 .pm .leaflet-control-attribution { font-size: 12px; }
 

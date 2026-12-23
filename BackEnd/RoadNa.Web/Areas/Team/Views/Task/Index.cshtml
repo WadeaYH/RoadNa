@@ -76,7 +76,7 @@
   <p class="sr-only" id="steps-text">@(approved ? "All five steps are done" : $"Step {at + 1} of {CrewStep.Names.Length}: {StepName(at)}")</p>
 </div>
 
-<div class="task-layout@(onSite || !open ? " task-layout--site" : "")" id="task" data-order="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place">
+<div class="task-layout@(onSite || !open ? " task-layout--site" : "")" id="task" data-order="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place" data-icon="@CategoryLook.Icon(d.Category)">
   <div class="task-layout__work">
     @if (reworked && open)
     {

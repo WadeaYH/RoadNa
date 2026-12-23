@@ -9,15 +9,15 @@
     {
         Statuses.WorkOrderStatus.SentBack => ("red", "i-refresh"),
         Statuses.WorkOrderStatus.Checking => ("violet", "i-hourglass"),
-        Statuses.WorkOrderStatus.Approved => ("green", "i-check"),
-        _ => r.Priority == Statuses.ReportPriority.Critical ? ("red", "i-alert") : ("blue", CategoryLook.Pin(c.Category)),
+        Statuses.WorkOrderStatus.Approved => ("green", CategoryLook.Icon(c.Category)),
+        _ => r.Priority == Statuses.ReportPriority.Critical ? ("red", "i-alert") : ("blue", CategoryLook.Icon(c.Category)),
     };
     var loud = o.Status == Statuses.WorkOrderStatus.SentBack ? "Sent back"
         : o.Status == Statuses.WorkOrderStatus.Assigned && r.Priority == Statuses.ReportPriority.Critical ? "Emergency"
         : o.Status == Statuses.WorkOrderStatus.Assigned && r.Priority == Statuses.ReportPriority.High ? "High" : null;
 }
 <li class="job">
-  <span class="job__icon job__icon--@tone" aria-hidden="true">@Ui.Icon(icon, 24)</span>
+  <span class="job__icon job__icon--@tone@(o.Status == Statuses.WorkOrderStatus.Approved ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(icon, icon.StartsWith("i-report-") ? 32 : 24)</span>
   <div class="job__text">
     <h3 class="job__title"><a href="/team/task/@o.Id">@r.Title</a></h3>
     <p class="job__place">@if (loud is not null) {<strong class="job__loud job__loud--@(loud == "High" ? "high" : "red")">@loud</strong>}@PlaceText.Of(r.Address, c.AreaName)</p>

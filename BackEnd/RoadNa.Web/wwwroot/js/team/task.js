@@ -23,7 +23,7 @@
 
   // Place: a still map with the pin; directions are a plain link to the maps app.
   const map = window.RoadNaMap?.create($("t-map"), { still: true, zoom: 16, center: [lat, lng] });
-  window.RoadNaMap?.pin(map, { lat, lng, tone: "amber", icon: "i-construction", label: place, interactive: false });
+  window.RoadNaMap?.pin(map, { lat, lng, tone: "amber", icon: box.dataset.icon, label: place, interactive: false });
   $("copy-place")?.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(place); say("Address copied."); }
     catch { say("Select the address and copy it by hand."); }

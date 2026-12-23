@@ -4,15 +4,16 @@ using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Controllers;
 
-// The site's front door, the screen directory and the page-not-found screen.
-public class HomeController(IPublicPageService pages, ICurrentUser user) : Controller
+// The site's front door, the screen directory (Development only) and the page-not-found screen.
+public class HomeController(IPublicPageService pages, ICurrentUser user, IWebHostEnvironment environment) : Controller
 {
     // The home page of the site is the landing page.
     [HttpGet("/")]
     public async Task<IActionResult> Index() => View("~/Views/Public/Landing.cshtml", await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId));
 
+    // The list of screens is a developer's page: anywhere else the address does not exist.
     [HttpGet("directory")]
-    public IActionResult Directory() => View();
+    public IActionResult Directory() => environment.IsDevelopment() ? View() : NotFound();
 
     [Route("not-found")]
     [Route("error")]

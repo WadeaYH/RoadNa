@@ -10,7 +10,6 @@
   const byId = new Map(rows.map((row) => [row.dataset.id, row]));
   const phone = matchMedia("(max-width: 859.98px)");
   const place = (row) => ({ lat: Number(row.dataset.lat), lng: Number(row.dataset.lng) });
-  const COLOR = { submitted: "teal", progress: "amber", resolved: "green" };
   let status = "all", picked = null;
 
   // ---- the map ----
@@ -20,7 +19,7 @@
     label: "Map of the reports. The list has the same reports. Use the arrow keys to move the map, plus and minus to zoom.",
   }) ?? null;
   const pins = new Map(rows.map((row) => {
-    const pin = window.RoadNaMap?.pin(map, { ...place(row), tone: COLOR[row.dataset.status], icon: row.dataset.icon, label: `${row.dataset.label}: ${row.dataset.title}`, className: "pm-pin" });
+    const pin = window.RoadNaMap?.pin(map, { ...place(row), tone: row.dataset.tone, icon: row.dataset.icon, label: `${row.dataset.label}: ${row.dataset.title}`, className: row.dataset.status === "resolved" ? "status-pin is-fixed" : "status-pin" });
     pin?.on("click", () => pick(row.dataset.id));
     return [row.dataset.id, pin];
   }));

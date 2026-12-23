@@ -346,6 +346,15 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ## 13. What remains (prioritised)
 
+### The order now (owner, 2026-12-23; from `../RoadNa-design-pack/RoadNa-phase-11.md`)
+
+1. **Job 1:** report icons and three small fixes. Done 2026-12-23, waits for his OK.
+2. **Job 2, phase 11:** one frame for every page, smooth movement, pages that fit the screen (four stops). Starts only after he approves job 1.
+3. **Phase 12:** crews and vehicles, then new cities (plan in `.claude/HANDOFF.md`).
+4. **Volunteers:** time, things and the AI check. He will send that message.
+5. **Other canvas screens** that he chooses.
+6. **Last check** of every page, role and look (the old "phase 11").
+
 ### Next phase (parked by the owner on 2026-11-23, come back to it): Phase 3, Identity and roles
 Goal: real sign-in replaces the preview role picker. Details are item A3 below; the steps in order:
 1. Decide how Identity relates to the `app_user` table (extend it, or a separate Identity table linked by id). Ask the owner first.
@@ -912,3 +921,17 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **No migration, no new table, no new package.** Old files are in `FrontEnd/archive/` (`home-`, `account-` and `public-before-phase-10`). Pictures: `../RoadNa-before/phase-10` and `../RoadNa-after/phase-10`.
 - **Tools/patterns:** repository and service, one status rule, partial views, progressive loading. Not added: Docker, RabbitMQ, Nginx, CI/CD.
 - **Next:** phase 11, after the owner's OK.
+
+### Session 2026-12-23 - job 1: report icons and three fixes
+- **New order** from the owner: see the top of section 13. "Phase 11" now means job 2.
+- **Fixes:** the public map's "no reports" message sits right under the filters; the home page map uses the public map's square pins and colours (teal Received, amber In progress, green Fixed: one rule, `PublicText.Tone` and `.status-pin` in `css/map.css`); `/directory` shows only in Development and is a 404 elsewhere.
+- **One icon per category:** `CategoryLook.Icon` is the only rule. Symbols are in `_Icons.cshtml`, colours in `base.css` (`.ri`, `--ri-ink`, `--ri-broken`, `--ri-water`, `--ri-back`). A tile or a pin sets these to match itself. `is-fixed` takes the broken part away. Used on every report pin, the public map list, home page, resident home, My reports, report details, report form, News, dashboard kinds, review queue, deadlines, crew cards, the job map and the live map's side panel.
+- **Resident messages** show the report's icon with a small mark (`_NoteIcon.cshtml`); votes, volunteer and policy messages have their own icons. The category is loaded in the same query.
+- **Bug fixed:** two symbols shared the id `i-pin-drop`, so "new report" showed a water drop. The place pin is now `i-spot`; a test stops any id being used twice. Old pin symbols are removed.
+- **Also fixed (not asked):** the dashboard was wider than a 320 px phone (the chart's hidden table, then its day box). It was so before this job.
+- **Checked:** the changed pages at 1440, 1024, 768, 390 and 320 px, light and dark, staff also in glass: no sideways scroll, no script errors, no missing icon. Icons at 20, 28 and 40 px on tiles and pins. `/directory` in Production mode is a 404.
+- **Not checked:** a real phone, Firefox, Safari, a real screen reader.
+- **Tests:** 442 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package, no new route.** Pictures: `../RoadNa-before/job-1` and `../RoadNa-after/job-1`. The test database `RoadNa_Job1` is a copy made for this job and can be dropped.
+- **Tools/patterns:** one rule in one place, partial view, CSS custom properties through `<use>`. Not added: Docker, RabbitMQ, Nginx, CI/CD.
+- **Next:** job 2, after the owner's OK.

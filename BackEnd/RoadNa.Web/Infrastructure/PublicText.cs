@@ -1,6 +1,6 @@
 namespace RoadNa.Web.Infrastructure;
 
-/// <summary>The three steps the public sees (Received, In progress, Fixed) and the look of each category on the public screens.</summary>
+/// <summary>The three steps the public sees (Received, In progress, Fixed) and their colours.</summary>
 public static class PublicText
 {
     /// <summary>The CSS key and the words for a report stage on the public pages. The words are the same as the resident's: <see cref="ReportStatus"/>.</summary>
@@ -10,31 +10,18 @@ public static class PublicText
         return (status.Step switch { 1 => "submitted", 3 => "resolved", _ => "progress" }, status.Label);
     }
 
-    /// <summary>The map pin colour for a stage.</summary>
-    public static string Tone(string stage) => Status(stage).Key switch { "submitted" => "slate", "resolved" => "green", _ => "amber" };
+    /// <summary>The colour of a stage, the same on every public screen: teal Received, amber In progress, green Fixed.</summary>
+    public static string Tone(string stage) => Status(stage).Key switch { "submitted" => "teal", "resolved" => "green", _ => "amber" };
 
-    /// <summary>Icon and thumbnail style for a category, found from words in its name so new categories still get a fitting look.</summary>
-    public static (string Icon, string Thumb) Look(string category)
+    /// <summary>An example of each kind of problem for the home page, and its picture in /images/public/home, chosen like its icon.</summary>
+    public static (string Title, string Picture) Example(string category) => CategoryLook.Icon(category) switch
     {
-        var name = category.ToLowerInvariant();
-        if (name.Contains("light") || name.Contains("signal")) return ("i-lightbulb", "light");
-        if (name.Contains("water") || name.Contains("drain")) return ("i-water-drop", "ramp");
-        if (name.Contains("park") || name.Contains("tree")) return ("i-park", "park");
-        if (name.Contains("rubbish") || name.Contains("debris") || name.Contains("waste")) return ("i-delete", "park");
-        if (name.Contains("sidewalk") || name.Contains("sign")) return ("i-walk", "ramp");
-        return ("i-construction", "road");
-    }
-
-    /// <summary>An example of each kind of problem for the home page, and its picture in /images/public/home. Null for a category the page has no picture of.</summary>
-    public static (string Title, string Picture)? Example(string category) => Look(category).Icon switch
-    {
-        "i-lightbulb" => ("A street lamp that went dark", "lights"),
-        "i-water-drop" => ("A flooded street", "drains"),
-        "i-park" => ("A tree across the road", "trees"),
-        "i-delete" => ("Rubbish left on the street", "rubbish"),
-        "i-walk" => ("A sign about to fall", "signs"),
-        "i-construction" => ("A pothole on a quiet street", "roads"),
-        _ => null,
+        "i-report-lamp" => ("A street lamp that went dark", "lights"),
+        "i-report-drain" => ("A flooded street", "drains"),
+        "i-report-tree" => ("A tree across the road", "trees"),
+        "i-report-bag" => ("Rubbish left on the street", "rubbish"),
+        "i-report-sign" => ("A sign about to fall", "signs"),
+        _ => ("A pothole on a quiet street", "roads"),
     };
 
     /// <summary>"Yesterday", "3 days ago", "2 hrs ago": how long ago, the way residents say it.</summary>

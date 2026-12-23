@@ -623,7 +623,7 @@ function start() {
   function selectReport(r) {
     state.report = r; state.selected = null; state.follow = false;
     state.pick = null;
-    showDetail({ eyebrow: r.id, title: r.title, iconHtml: `<svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#${esc(r.icon)}"/></svg>`, body: reportBody(r), foot: reportFoot(r) });
+    showDetail({ eyebrow: r.id, title: r.title, iconHtml: `<svg class="icon ri${r.status === "fixed" ? " is-fixed" : ""}" width="28" height="28" aria-hidden="true" focusable="false"><use href="#${esc(r.icon)}"/></svg>`, body: reportBody(r), foot: reportFoot(r) });
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
     flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 16), pitch: 58 }, 1400);
     $('#detail-title').focus({ preventScroll: true });

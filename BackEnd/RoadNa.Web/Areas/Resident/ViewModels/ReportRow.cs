@@ -20,7 +20,7 @@ public sealed record ReportRow(int Id, string Title, string Reference, string Ca
 
     public ReportStatus Status => ReportStatus.Of(Stage);
 
-    public string Icon => CategoryLook.Pin(CategoryName);
+    public string Icon => CategoryLook.Icon(CategoryName);
 
     /// <summary>Why the city said no. Only a rejected report has one.</summary>
     public string? Reason { get; init; }

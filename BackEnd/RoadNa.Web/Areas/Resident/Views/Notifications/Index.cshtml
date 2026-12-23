@@ -42,7 +42,7 @@
           @foreach (var n in group)
           {
             <li class="note @(n.Unread ? "is-unread" : "")">
-              <span class="rs-tile">@Ui.Icon(n.Icon, 22)</span>
+              @await Html.PartialAsync("_NoteIcon", n)
               <div>
                 <h3>@if (n.Link is { } link) {<a href="@link">@n.Title</a>} else {@n.Title}@if (n.Unread) {<span class="sr-only note__new">, new</span>}</h3>
                 <p>@n.Body</p>

@@ -37,7 +37,7 @@ public sealed record TaskDetail(
     WorkOrder Order, Report Report, string TeamName, string? SupervisorName, string AreaName, string? ReturnedReason,
     IReadOnlyList<string> ReportPhotos, IReadOnlyList<TaskPhoto> Before, IReadOnlyList<TaskPhoto> After,
     IReadOnlyList<TaskNote> Notes, IReadOnlyList<TaskHistoryLine> History, SendBackInfo? LastSendBack,
-    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null, string? SupervisorPhone = null)
+    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null, string? SupervisorPhone = null, string Category = "")
 {
     /// <summary>The leader's first name, for "Tell Omar it's ready" on a member's screen.</summary>
     public string LeaderFirstName => LeaderName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? "the team leader";
@@ -155,7 +155,8 @@ public sealed class TaskBoardService(
             SubmittedAt: events.LastOrDefault(e => e.Step == Statuses.WorkOrderEventStep.Submitted)?.CreatedAt,
             ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
             LeaderName: people.GetValueOrDefault(team.LeaderId),
-            SupervisorPhone: accounts.FirstOrDefault(u => u.Id == team.SupervisorId)?.PhoneNumber);
+            SupervisorPhone: accounts.FirstOrDefault(u => u.Id == team.SupervisorId)?.PhoneNumber,
+            Category: (await categories.FindAsync(report.CategoryId))?.Name ?? "");
     }
 
     // Cards for a set of jobs, with their reports, areas and the newest send-back reason.

@@ -78,7 +78,7 @@
           <div class="cr-kinds">
             @foreach (var category in Model.Categories)
             {
-              <label class="cr-kind"><input type="radio" name="categoryId" value="@category.Id" data-label="@category.Name" data-keywords="@category.Keywords" aria-describedby="cat-error"><span>@Ui.Icon(category.Icon, 21)<span>@category.Name<small>@category.Hint</small></span></span></label>
+              <label class="cr-kind"><input type="radio" name="categoryId" value="@category.Id" data-label="@category.Name" data-keywords="@category.Keywords" aria-describedby="cat-error"><span>@Ui.Icon(category.Icon, 30)<span>@category.Name<small>@category.Hint</small></span></span></label>
             }
           </div>
           <p class="cr-hint" id="cat-note" role="status"></p>

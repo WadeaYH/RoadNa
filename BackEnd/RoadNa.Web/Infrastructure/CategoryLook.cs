@@ -1,22 +1,17 @@
 namespace RoadNa.Web.Infrastructure;
 
-/// <summary>The icon of a kind of problem on the staff screens (an id in the _Icons sprite).</summary>
+/// <summary>The one icon of a kind of problem, the same on every screen (an id in the _Icons sprite, styled by .ri in base.css).</summary>
 public static class CategoryLook
 {
-    public static string Icon(string category) =>
-        category.Contains("Light") ? "i-lightbulb"
-        : category.Contains("Rubbish") ? "i-delete"
-        : category.Contains("Park") ? "i-park"
-        : category.Contains("Sidewalk") ? "i-walk"
-        : category.Contains("Water") ? "i-water-drop"
-        : "i-construction";
-
-    /// <summary>The picture inside a report's pin on every map: line icons that stay clear at a small size.</summary>
-    public static string Pin(string category) =>
-        category.Contains("Light") ? "i-pin-lamp"
-        : category.Contains("Rubbish") ? "i-pin-bin"
-        : category.Contains("Park") ? "i-pin-tree"
-        : category.Contains("Sidewalk") ? "i-walk"
-        : category.Contains("Water") ? "i-pin-drop"
-        : "i-pin-road";
+    /// <summary>Found from words in the category's name, so a new category still gets a fitting picture. A road when none match.</summary>
+    public static string Icon(string category)
+    {
+        var name = category.ToLowerInvariant();
+        if (name.Contains("light") || name.Contains("signal")) return "i-report-lamp";      // before "sign", which is inside "signal"
+        if (name.Contains("water") || name.Contains("drain")) return "i-report-drain";
+        if (name.Contains("park") || name.Contains("tree")) return "i-report-tree";
+        if (name.Contains("rubbish") || name.Contains("debris") || name.Contains("waste")) return "i-report-bag";
+        if (name.Contains("sidewalk") || name.Contains("sign")) return "i-report-sign";
+        return "i-report-road";
+    }
 }

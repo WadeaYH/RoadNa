@@ -16,6 +16,17 @@
 .rn-pin--green, .rn-dot--green { background: var(--green-solid); }
 .rn-pin--red, .rn-dot--red { background: var(--red); }
 .rn-pin--ink, .rn-dot--ink { background: var(--ink-fill); }
+
+/* A round pin with a report icon (a crew's job map): the icon needs more room than a line glyph. */
+.rn-pin .ri { width: 26px; height: 26px; }
+.rn-pin--amber:has(.ri) { color: #241400; --ri-ink: #241400; --ri-broken: #fff; --ri-water: #fff; --ri-back: var(--amber); }
+
+/* The status pin of the public screens (home page and public map): a square with the report's icon.
+   Teal Received, amber In progress, green Fixed (PublicText.Tone). */
+.status-pin .rn-pin { width: 46px; height: 46px; margin: -5px; border-width: 4px; border-radius: 16px; --ri-ink: #fff; --ri-broken: #ffc95c; --ri-water: #bfe3ff; --ri-back: var(--teal); }
+.status-pin .rn-pin .icon { width: 28px; height: 28px; }
+.status-pin .rn-pin--amber { color: #241400; --ri-ink: #241400; --ri-broken: #fff; --ri-water: #fff; --ri-back: var(--amber); }
+.status-pin .rn-pin--green { background: #2e9e5b; --ri-back: #2e9e5b; }
 .rn-marker.is-hidden { display: none; }
 
 .rn-heat { cursor: pointer; transition: fill-opacity .3s ease; }

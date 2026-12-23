@@ -84,8 +84,9 @@ public sealed class ResidentStatusTests
     [Fact]
     public void A_longer_repair_has_a_clock_and_a_message_leads_to_its_page()
     {
-        var late = NoteRow.From(new Notification { Kind = NotificationKinds.DeadlineMoved, Body = "The repair of RN-2026-0005 needs more time.", ReportId = 5 });
-        Assert.Equal(("i-clock", "/resident/report-details/5"), (late.Icon, late.Link));
+        var report = new Report { Category = new Category { Name = "Water & Drains" } };
+        var late = NoteRow.From(new Notification { Kind = NotificationKinds.DeadlineMoved, Body = "The repair of RN-2026-0005 needs more time.", ReportId = 5, Report = report });
+        Assert.Equal(("i-report-drain", "i-mark-late", "/resident/report-details/5"), (late.Icon, late.Mark?.Icon, late.Link));
         Assert.Equal("/resident/community", NoteRow.From(new Notification { Kind = NotificationKinds.ProposalDecided, Body = "" }).Link);
     }
 

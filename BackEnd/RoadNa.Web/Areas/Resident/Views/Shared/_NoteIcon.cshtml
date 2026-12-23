@@ -1,0 +1,5 @@
+@* The picture of one message: the report's own icon with a small mark for what happened, or the icon of its subject.
+   The title beside it says the same in words. *@
+@using RoadNa.Web.Areas.Resident.ViewModels
+@model NoteRow
+<span class="rs-tile note-icon@(Model.IsFixed ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(Model.Icon, 30)@if (Model.Mark is { } mark) {<span class="note-icon__mark note-icon__mark--@mark.Tone">@Ui.Icon(mark.Icon, 18)</span>}</span>

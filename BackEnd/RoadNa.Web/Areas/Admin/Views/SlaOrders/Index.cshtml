@@ -61,7 +61,7 @@
           var wide = l.Bar > 70;
           <li class="due-row due-row--@l.Level" data-sla="@l.Level" data-order="@o.WorkOrderId" data-title="@o.Title" data-code="@o.Code" data-due="@(DateTime.SpecifyKind(o.DueAt, DateTimeKind.Utc).ToString("O"))">
             <div class="due-row__job">
-              <span class="sq">@Ui.Icon(CategoryLook.Icon(o.Category), 20)</span>
+              <span class="sq">@Ui.Icon(CategoryLook.Icon(o.Category), 30)</span>
               <div><strong>@o.Title</strong><span>@o.Code, @o.Reference</span><span class="due-row__tags"><span class="urgency urgency--@l.Priority">@l.PriorityLabel</span><span>@l.StatusLabel</span></span></div>
             </div>
             <div class="due-row__time">
