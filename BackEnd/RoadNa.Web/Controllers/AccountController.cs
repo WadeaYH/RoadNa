@@ -62,9 +62,9 @@ public class AccountController(
         return Redirect("/account/login?signed-out=1");
     }
 
-    // /account/continue: after a passkey sign-in the browser asks where this person starts.
+    // /account/continue: after a passkey sign-in the browser asks where this person goes, by the same rule as a password sign-in.
     [HttpGet]
-    public IActionResult Continue() => Redirect(current.IsSignedIn ? RoleHome.For(current.Role) : "/account/login");
+    public IActionResult Continue(string? next) => Redirect(current.IsSignedIn ? NextAddress(next, current.Role) : "/account/login");
 
     // /account/access-denied: signed in, but this screen is for another role.
     [HttpGet]
@@ -74,12 +74,12 @@ public class AccountController(
 
     // /account/register
     [HttpGet]
-    public async Task<IActionResult> Register() => View(new RegisterViewModel { Areas = await auth.GetSignUpAreaNamesAsync() });
+    public async Task<IActionResult> Register() => View(await WithPlaceAsync(new RegisterViewModel()));
 
     [HttpPost]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
-        model.Areas = await auth.GetSignUpAreaNamesAsync();
+        await WithPlaceAsync(model);
         if (model.Password != model.ConfirmPassword) model.Errors.Add("Your passwords do not match.");
         if (!model.Certify) model.Errors.Add("Please confirm that you live or run a business in the municipality.");
 
@@ -114,7 +114,8 @@ public class AccountController(
     [HttpGet]
     public IActionResult CheckEmail() => View(new CheckEmailViewModel
     {
-        Email = TempData["ResetEmail"] as string ?? "your email",
+        Email = TempData["ResetEmail"] as string ?? "",
+        EmailOn = smtp.Value.Enabled,
         DevLink = TempData["DevLink"] as string,
     });
 
@@ -153,6 +154,12 @@ public class AccountController(
         var user = await users.GetUserAsync(User);
         if (user is null) return RedirectToAction(nameof(Login));
         return View(new SecurityViewModel { FullName = user.FullName, Email = user.Email ?? "", Passkeys = await passkeys.ListAsync(user) });
+    }
+
+    private async Task<RegisterViewModel> WithPlaceAsync(RegisterViewModel model)
+    {
+        (model.City, model.Areas) = await auth.GetSignUpPlaceAsync();
+        return model;
     }
 
     // Only local addresses are followed, so a link cannot send someone to another site after signing in.

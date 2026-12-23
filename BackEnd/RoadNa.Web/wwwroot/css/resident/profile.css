@@ -11,6 +11,14 @@
 .me-privacy { display: grid; gap: 6px; padding: 12px 18px; }
 .me-privacy label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; cursor: pointer; }
 .me-privacy strong { display: block; font-size: 16px; font-weight: 500; line-height: 22px; }
+.me-look { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.me-look legend { float: left; padding: 0; font-size: 16px; font-weight: 500; line-height: 22px; }
+.me-look__pick { display: inline-flex; margin-inline-start: auto; padding: 4px; border-radius: 16px; background: var(--surface-2); }
+.me-privacy .me-look__pick label { position: relative; min-height: 44px; }
+.me-look__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.me-look__pick span { display: grid; place-items: center; min-width: 68px; min-height: 44px; padding: 0 14px; border-radius: 12px; color: var(--muted); font-size: 15px; font-weight: 500; }
+.me-look__pick input:checked + span { background: var(--accent); color: var(--on-accent); }
+.me-look__pick input:focus-visible + span { box-shadow: var(--focus-ring); }
 .me-privacy small { display: block; color: var(--muted); font-size: 14px; line-height: 20px; }
 .me .switch { width: 64px; height: 38px; }
 .me .switch__track { background: light-dark(#7d9191, #566466); }

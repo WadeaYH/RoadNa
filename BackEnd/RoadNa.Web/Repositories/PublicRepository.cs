@@ -9,14 +9,20 @@ public sealed record PublicReportRow(
     int Id, string Reference, string Title, string Description, int CategoryId, string Category, string? Area, string? Address,
     decimal Lat, decimal Lng, string Stage, DateTime CreatedAt, DateTime? ClosedAt, int Votes, int Followers);
 
+/// <summary>The reports a resident sent, and the ones they said "Me too" to.</summary>
+public sealed record ViewerMarks(IReadOnlySet<int> Sent, IReadOnlySet<int> Voted)
+{
+    public static readonly ViewerMarks None = new(new HashSet<int>(), new HashSet<int>());
+}
+
 /// <summary>The city's figures for the landing page. A null figure means there is nothing to count yet.</summary>
 public sealed record PublicFigures(int FixedThisYear, double? AverageFixDays, int? GoodRatingPercent, int Voters);
 
 /// <summary>A resident's comment on a finished repair. The name is the first name only, or null when they keep it hidden.</summary>
 public sealed record PublicQuote(string Comment, byte Stars, string? FirstName, string? Area);
 
-/// <summary>An open question of the city, with its choices in order.</summary>
-public sealed record PublicProposal(int Id, string Question, string? Details, DateTime ClosesAt, IReadOnlyList<PublicChoice> Choices);
+/// <summary>An open question of the city, with its choices in order, and the choice this resident already made.</summary>
+public sealed record PublicProposal(int Id, string Question, string? Details, DateTime ClosesAt, IReadOnlyList<PublicChoice> Choices, int? MyChoiceId);
 
 public sealed record PublicChoice(int Id, string Label);
 
@@ -31,13 +37,16 @@ public interface IPublicRepository
 {
     /// <summary>Reports the public may see: open ones, and fixed ones closed since a date, newest first. Rejected, merged and withdrawn reports never show.</summary>
     Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take);
+    Task<ViewerMarks> GetViewerMarksAsync(int municipalityId, int userId);
     Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since);
     /// <summary>Comments from reporters who rated a repair 4 or 5 stars, newest first.</summary>
     Task<List<PublicQuote>> ListQuotesAsync(int municipalityId, int take);
     /// <summary>The open question that closes soonest, or null when the city asks nothing right now.</summary>
-    Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now);
+    Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now, int? viewerId);
     /// <summary>The newest fix of the city whose crew took both a before and an after photo, or null when there is none.</summary>
     Task<PublicFixPhotos?> GetLatestFixPhotosAsync(int municipalityId);
+    /// <summary>The name of the department that fixes each category in a city, by category id.</summary>
+    Task<Dictionary<int, string>> ListDepartmentsAsync(int municipalityId);
 }
 
 public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepository
@@ -64,6 +73,10 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         return rows.Select(x => new PublicReportRow(x.Id, x.Reference, x.Title, x.Description, x.CategoryId, x.Category, x.Area, x.Address,
             x.Lat, x.Lng, x.Stage, x.CreatedAt, x.ClosedAt, x.Votes, x.Followers)).ToList();
     }
+
+    public async Task<ViewerMarks> GetViewerMarksAsync(int municipalityId, int userId) => new(
+        await db.Reports.Where(r => r.MunicipalityId == municipalityId && r.ReporterId == userId).Select(r => r.Id).ToHashSetAsync(),
+        await db.ReportVotes.Where(v => v.UserId == userId).Select(v => v.ReportId).ToHashSetAsync());
 
     public async Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since)
     {
@@ -104,14 +117,15 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         return rows.Select(x => new PublicQuote(x.Comment!.Trim(), x.Stars, x.Show ? FirstName(x.FullName) : null, x.Area)).ToList();
     }
 
-    public async Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now)
+    public async Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now, int? viewerId)
     {
         var proposal = await db.Proposals
             .Where(p => p.MunicipalityId == municipalityId && p.ClosesAt > now && !db.ProposalDecisions.Any(d => d.ProposalId == p.Id))
             .OrderBy(p => p.ClosesAt).FirstOrDefaultAsync();
         if (proposal is null) return null;
         var choices = await db.ProposalOptions.Where(o => o.ProposalId == proposal.Id).OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new PublicChoice(o.Id, o.Label)).ToListAsync();
-        return new PublicProposal(proposal.Id, proposal.Question, proposal.Details, proposal.ClosesAt, choices);
+        var mine = await db.ProposalVotes.Where(v => v.ProposalId == proposal.Id && v.UserId == viewerId).Select(v => (int?)v.OptionId).FirstOrDefaultAsync();
+        return new PublicProposal(proposal.Id, proposal.Question, proposal.Details, proposal.ClosesAt, choices, mine);
     }
 
     public async Task<PublicFixPhotos?> GetLatestFixPhotosAsync(int municipalityId)
@@ -136,6 +150,10 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         }
         return null;
     }
+
+    public Task<Dictionary<int, string>> ListDepartmentsAsync(int municipalityId) =>
+        db.DepartmentCategories.Where(x => x.MunicipalityId == municipalityId)
+            .Select(x => new { x.CategoryId, x.Department.Name }).ToDictionaryAsync(x => x.CategoryId, x => x.Name);
 
     private static string? FirstName(string full) => full.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 }

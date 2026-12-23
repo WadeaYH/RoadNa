@@ -12,13 +12,15 @@ public sealed record RegisterRequest(string FullName, string Email, string Passw
 
 public enum SignInStatus { Success, WrongLogin, LockedOut, Disabled }
 
+public sealed record SignUpPlace(string? City, List<string> Areas);
+
 public sealed record SignInOutcome(SignInStatus Status, string? Role);
 
 /// <summary>Create an account, sign in and out, and reset a forgotten password. The controllers only call this.</summary>
 public interface IAuthService
 {
-    /// <summary>The districts a new resident can pick as their home area.</summary>
-    Task<List<string>> GetSignUpAreaNamesAsync();
+    /// <summary>The city a new resident joins, and the areas they can pick as their home.</summary>
+    Task<SignUpPlace> GetSignUpPlaceAsync();
     Task<IdentityResult> RegisterResidentAsync(RegisterRequest request);
     Task<SignInOutcome> SignInAsync(string email, string password, bool remember);
     Task SignOutAsync();
@@ -39,12 +41,13 @@ public sealed class AuthService(
 {
     // The sign-up form is for Greater Irbid today. Other cities will choose theirs when they go live.
     private const string DefaultCityCode = "IR";
+    private static readonly IdentityError LinkTooOld = new() { Code = nameof(IdentityErrorDescriber.InvalidToken), Description = "This link does not work any more. Ask for a new one." };
 
-    public async Task<List<string>> GetSignUpAreaNamesAsync()
+    public async Task<SignUpPlace> GetSignUpPlaceAsync()
     {
         var city = await municipalities.FindByCodeAsync(DefaultCityCode);
-        if (city is null) return [];
-        return (await areas.ListForMunicipalityAsync(city.Id)).Select(a => a.Name).ToList();
+        if (city is null) return new SignUpPlace(null, []);
+        return new SignUpPlace(city.Name, (await areas.ListForMunicipalityAsync(city.Id)).Select(a => a.Name).ToList());
     }
 
     public async Task<IdentityResult> RegisterResidentAsync(RegisterRequest request)
@@ -109,7 +112,9 @@ public sealed class AuthService(
     {
         var user = await users.FindByEmailAsync(emailAddress.Trim());
         if (user is null)
-            return IdentityResult.Failed(new IdentityError { Description = "This link is not valid any more. Ask for a new one." });
-        return await users.ResetPasswordAsync(user, token, newPassword);
+            return IdentityResult.Failed(LinkTooOld);
+        var result = await users.ResetPasswordAsync(user, token, newPassword);
+        // A used or old link: say what to do instead of Identity's "Invalid token."
+        return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)) ? IdentityResult.Failed(LinkTooOld) : result;
     }
 }

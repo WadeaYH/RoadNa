@@ -9,12 +9,12 @@ public class HomeController(IPublicPageService pages, ICurrentUser user) : Contr
 {
     // The home page of the site is the landing page.
     [HttpGet("/")]
-    public async Task<IActionResult> Index() => View("~/Views/Public/Landing.cshtml", await pages.GetLandingAsync(user.MunicipalityId));
+    public async Task<IActionResult> Index() => View("~/Views/Public/Landing.cshtml", await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId));
 
     [HttpGet("directory")]
     public IActionResult Directory() => View();
 
     [Route("not-found")]
     [Route("error")]
-    public IActionResult NotFound404() { Response.StatusCode = 404; return View("NotFound"); }
+    public IActionResult NotFound404() { Response.StatusCode = 404; ViewData["Home"] = RoleHome.For(user.Role); return View("NotFound"); }
 }

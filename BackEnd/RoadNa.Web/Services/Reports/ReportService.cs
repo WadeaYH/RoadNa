@@ -32,6 +32,8 @@ public interface IReportService
 
     /// <summary>The reason the city gave for each rejected report in the list.</summary>
     Task<IReadOnlyDictionary<int, string>> RejectReasonsAsync(IReadOnlyCollection<int> reportIds);
+    /// <summary>Which of these reports already have their resident's rating.</summary>
+    Task<IReadOnlySet<int>> RatedAsync(IReadOnlyCollection<int> reportIds);
     Task<Report?> GetAsync(int reportId);
     /// <summary>The types of problem a resident can choose from.</summary>
     Task<List<Category>> ListCategoriesAsync();
@@ -61,7 +63,7 @@ public sealed class ReportService(
     private const int MaxPhotos = 5;
     private const int MaxAccuracyMeters = 100;      // a GPS fix worse than this is a guess, not a place
     private static readonly TimeSpan MaxLocationAge = TimeSpan.FromMinutes(3);
-    private const int ReopenDays = 30;
+    public const int ReopenDays = 30;
     private const int MaxNumberTries = 3;
     private const string ReferenceIndex = "UQ_report_reference";
 
@@ -71,6 +73,9 @@ public sealed class ReportService(
         var rows = await reportEvents.ListAsync(e => reportIds.Contains(e.ReportId) && e.EventType == Statuses.ReportEventEventType.Rejected);
         return rows.Where(e => !string.IsNullOrWhiteSpace(e.Note)).GroupBy(e => e.ReportId).ToDictionary(g => g.Key, g => g.MaxBy(e => e.Id)!.Note!);
     }
+
+    public async Task<IReadOnlySet<int>> RatedAsync(IReadOnlyCollection<int> reportIds) =>
+        reportIds.Count == 0 ? new HashSet<int>() : (await ratings.ListAsync(r => reportIds.Contains(r.ReportId))).Select(r => r.ReportId).ToHashSet();
 
     public async Task<Result<Report>> CreateAsync(int reporterId, NewReport request)
     {

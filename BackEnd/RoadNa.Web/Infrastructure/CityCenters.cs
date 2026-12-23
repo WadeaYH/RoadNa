@@ -19,4 +19,7 @@ public static class CityCenters
         var (lat, lng) = code is not null && ByCode.TryGetValue(code, out var at) ? at : ByCode["IR"];
         return FormattableString.Invariant($"{lat},{lng}");
     }
+
+    /// <summary>How far north a city is, to list cities from north to south. A city that is not listed comes last.</summary>
+    public static double Latitude(string code) => ByCode.TryGetValue(code, out var at) ? at.Lat : 0;
 }

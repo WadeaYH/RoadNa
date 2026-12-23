@@ -1,66 +1,38 @@
 @model RoadNa.Web.ViewModels.Account.LoginViewModel
 @{
-    ViewData["ThemeColor"] = "#0d353a";
     ViewData["Title"] = "Log in | RoadNa JO";
-    ViewData["Description"] = "Log in to RoadNa JO to follow your reports, take part in community decisions or reach your municipal work.";
-    ViewData["BodyClass"] = "acct-page acct-page--login";
+    ViewData["Description"] = "Log in to RoadNa JO to follow your reports, vote in your city or reach your municipal work.";
+    ViewData["BodyClass"] = "acct-page";
     ViewData["SkipTo"] = "#email";
     ViewData["SkipText"] = "Skip to log in";
-    ViewData["Icons"] = false;
-}
-@section Styles {
-    <link rel="stylesheet" href="/css/account/login.css">
+    ViewData["Headline"] = "Your street, on the record.";
+    ViewData["Lead"] = "Report a problem in your city, follow every step, and see it fixed.";
 }
 @section Scripts {
     <script src="/js/account/passkey.js" defer></script>
     <script src="/js/account/login.js" defer></script>
 }
 
-  <div class="acct-shell">
-    <section class="acct-scene" aria-labelledby="scene-title">
-      <div class="acct-scene__copy">
-        <a class="acct-scene__brand brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name">@await Html.PartialAsync("_Logo")</span></a>
-        <h2 class="acct-scene__title" id="scene-title">Your street, on the record.</h2>
-        <p class="acct-scene__sub">Report a problem in your city, follow the crew that takes it, and see the photo when it is fixed.</p>
-      </div>
-      <ol class="acct-beats" aria-label="How a report gets fixed">
-        <li><span>1</span>A neighbour photographs the pothole</li>
-        <li><span>2</span>The pin reaches the municipality</li>
-        <li><span>3</span>A crew patches it and sends the photo</li>
-      </ol>
-      <div class="acct-scene__art" aria-hidden="true"></div>
-    </section>
-
-    <main class="acct-main" id="main">
-      <div class="acct-top"><a class="acct-back" href="/public/landing"><span aria-hidden="true">←</span> Back to the city</a></div>
-      <section class="acct-card" aria-labelledby="login-heading">
-        <header class="acct-heading">
-          <h1 id="login-heading">Welcome back</h1>
-          <p class="acct-lead">Log in to follow your reports and reach your municipal services.</p>
-        </header>
-        @if (Model.Notice is not null)
-        {
-          <p class="acct-notice" role="status">@Model.Notice</p>
-        }
-        <form class="acct-form login-form" method="post" action="/account/login" data-account-form data-server>
-          @Html.AntiForgeryToken()
-          <input type="hidden" name="next" value="@Model.Next">
-          <p class="account-summary" data-error-summary role="alert" @(Model.Error is null ? "hidden" : null)>@Model.Error</p>
-          <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" value="@Model.Email" autocomplete="username webauthn" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
-          <div class="field">
-            <div class="acct-label-row"><label for="password">Password</label><a class="acct-forgot" href="/account/forgot-password">Forgot password?</a></div>
-            <div class="input-wrap"><input class="input input--pw" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-error"><button class="pw-toggle" type="button" data-toggle-password="#password" aria-pressed="false" aria-label="Show password">Show</button></div>
-            <p class="account-error" id="password-error" hidden></p>
-          </div>
-          <button class="acct-submit" type="submit" disabled>Log in <span class="acct-arrow" aria-hidden="true">→</span></button>
-          <div class="acct-passkey" id="passkey-area" hidden>
-            <p class="acct-passkey__or"><span>or</span></p>
-            <button class="acct-ghost acct-passkey__btn" type="button" id="passkey-login">Log in with Face ID, fingerprint or a passkey</button>
-            <p class="account-error" id="passkey-error" role="alert" hidden></p>
-          </div>
-        </form>
-        <p class="acct-switch">New to RoadNa?<a href="/account/register">Create an account</a></p>
-      </section>
-      <footer class="acct-foot"><p>RoadNa JO · Jordan’s municipalities</p><nav aria-label="Legal information"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav></footer>
-    </main>
+<header>
+  <h1>Welcome back</h1>
+  <p>Residents and city staff log in here.</p>
+</header>
+@if (Model.Notice is not null) {<p class="acct-notice" role="status">@Model.Notice</p>}
+<form class="acct-form" method="post" action="/account/login" data-account-form data-server>
+  @Html.AntiForgeryToken()
+  <input type="hidden" name="next" value="@Model.Next">
+  <div class="acct-face" id="passkey-area" hidden>
+    <button class="acct-submit" type="button" id="passkey-login"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-face"/></svg>Log in with Face ID or fingerprint</button>
+    <p class="account-error" id="passkey-error" role="alert" hidden></p>
+    <p class="acct-or">or use your password</p>
   </div>
+  <p class="account-summary" data-error-summary role="alert" @(Model.Error is null ? "hidden" : null)>@Model.Error</p>
+  <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" value="@Model.Email" placeholder="name@example.com" autocomplete="username webauthn" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
+  <div class="field">
+    <div class="acct-row"><label for="password">Password</label><a href="/account/forgot-password">Forgot it?</a></div>
+    <div class="input-wrap"><input class="input input--pw" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-error"><button class="pw-toggle" type="button" data-toggle-password="#password" aria-pressed="false" aria-label="Show password">Show</button></div>
+    <p class="account-error" id="password-error" hidden></p>
+  </div>
+  <button class="acct-submit acct-submit--ink" type="submit" disabled>Log in</button>
+</form>
+<p class="acct-switch">New to RoadNa? <a href="/account/register">Create an account</a></p>

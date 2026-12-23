@@ -1,0 +1,20 @@
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Page not found | RoadNa JO";
+    ViewData["SkipLink"] = false;
+    ViewData["Icons"] = false;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/not-found.css">
+}
+
+  <main class="nf" id="main">
+    <a class="brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name">@await Html.PartialAsync("_Logo")</span></a>
+    <p class="nf__code" aria-hidden="true">404</p>
+    <h1>This road leads nowhere</h1>
+    <p>The page you wanted does not exist or has moved. Pick a place to start from.</p>
+    <div class="nf__actions">
+      <a class="btn btn--primary" href="/public/landing">Go to the home page</a>
+      <a class="btn btn--outline" href="/resident/home">My dashboard</a>
+    </div>
+  </main>

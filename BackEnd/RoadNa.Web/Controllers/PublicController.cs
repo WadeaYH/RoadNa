@@ -11,12 +11,12 @@ public class PublicController(IPublicPageService pages, ICurrentUser user) : Con
     public IActionResult Help() => View();
 
     // /public/landing
-    public async Task<IActionResult> Landing() => View(await pages.GetLandingAsync(user.MunicipalityId));
+    public async Task<IActionResult> Landing() => View(await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId));
 
     // /public/public-map   (?report=12 opens with that report picked)
     public async Task<IActionResult> PublicMap(int? report)
     {
         ViewData["Picked"] = report;
-        return View(await pages.GetMapAsync(user.MunicipalityId));
+        return View(await pages.GetMapAsync(user.MunicipalityId, user.ResidentId));
     }
 }

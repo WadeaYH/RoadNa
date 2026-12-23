@@ -1,10 +1,13 @@
-@* Sign-in, register and password-recovery screens (the street-scene pages). *@
+@* Log in, register, password recovery and passkeys: the dark city behind, one big sentence, and a card with the form.
+   A page gives ViewData: Headline, Lead, and Step (1 to 3, or 4 when all is done) for the password recovery road. The view itself is only the card. *@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["ThemeColor"] = "#0b1112";
+    var step = ViewData["Step"] as int? ?? 0;
+    string[] steps = ["Ask for a link", "Open the email", "Choose a new password"];
 }
 @section Styles {
   <link rel="stylesheet" href="/css/account.css">
-  @await RenderSectionAsync("Styles", required: false)
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
@@ -12,8 +15,32 @@
   @await RenderSectionAsync("Scripts", required: false)
   <script src="/js/access.js"></script>
 }
+<div class="acct">
+  <div class="acct__city" aria-hidden="true">
+    <img src="/images/maps/city-dark.webp" width="2880" height="1800" alt="" fetchpriority="high">
+    @await Html.PartialAsync("_CityLamps")
+  </div>
+  <div class="acct__side">
+    <div class="acct__bar"><a href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>@await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")</div>
+    <div>
+      <p class="acct__headline">@ViewData["Headline"]</p>
+      @if (ViewData["Lead"] is string lead) {<p class="acct__lead">@lead</p>}
+    </div>
+    @if (step > 0)
+    {
+      <ol class="acct__road" aria-label="Getting back into your account">
+        @for (var i = 1; i <= steps.Length; i++)
+        {
+          <li class="@(i < step ? "is-done" : null)" aria-current="@(i == step ? "step" : null)"><i>@if (i < step) {<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-check"/></svg><span class="sr-only">Done:</span>} else {@i}</i>@steps[i - 1]</li>
+        }
+      </ol>
+    }
+    <p class="acct__legal"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a><span>Map: Overture Maps, OpenStreetMap contributors</span></p>
+  </div>
+  <main class="acct__card" id="main">
+    @RenderBody()
+  </main>
+</div>
 @section AfterShell {
   @await RenderSectionAsync("AfterShell", required: false)
 }
-@await Html.PartialAsync("_ThemeButton", "theme-btn--float")
-@RenderBody()

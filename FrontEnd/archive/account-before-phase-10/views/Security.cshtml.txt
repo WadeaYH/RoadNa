@@ -1,0 +1,56 @@
+@model RoadNa.Web.ViewModels.Account.SecurityViewModel
+@{
+    ViewData["ThemeColor"] = "#0d353a";
+    ViewData["Title"] = "Face ID and passkeys | RoadNa JO";
+    ViewData["Description"] = "Log in to RoadNa JO with Face ID, a fingerprint or Windows Hello.";
+    ViewData["BodyClass"] = "acct-page";
+    ViewData["Icons"] = false;
+}
+@section Scripts {
+    <script src="/js/account/passkey.js" defer></script>
+    <script src="/js/account/security.js" defer></script>
+}
+
+  <div class="acct-shell">
+    <section class="acct-scene" aria-labelledby="scene-title">
+      <div class="acct-scene__copy">
+        <a class="acct-scene__brand brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name">@await Html.PartialAsync("_Logo")</span></a>
+        <h2 class="acct-scene__title" id="scene-title">Log in with your face or finger.</h2>
+        <p class="acct-scene__sub">A passkey stays on your phone or laptop. RoadNa never receives a picture of you, only a key that opens this one account.</p>
+      </div>
+      <div class="acct-scene__art" aria-hidden="true"></div>
+    </section>
+
+    <main class="acct-main" id="main">
+      <div class="acct-top"><a class="acct-back" href="/account/continue"><span aria-hidden="true">←</span> Back to my work</a></div>
+      <section class="acct-card" aria-labelledby="security-heading">
+        <header class="acct-heading">
+          <h1 id="security-heading">Face ID and passkeys</h1>
+          <p class="acct-lead">Signed in as <strong>@Model.FullName</strong> (@Model.Email). Each passkey opens this account only.</p>
+        </header>
+        @Html.AntiForgeryToken()
+
+        @if (Model.Passkeys.Count == 0)
+        {
+          <p class="acct-notice">You have no passkeys yet. Add one on each device you use.</p>
+        }
+        else
+        {
+          <ul class="acct-facts">
+            @foreach (var key in Model.Passkeys)
+            {
+              <li><strong>@key.Name</strong>, added @key.CreatedAt.ToString("d MMM yyyy")
+                <button class="acct-ghost acct-ghost--sm" type="button" data-remove-passkey="@key.Id">Remove</button></li>
+            }
+          </ul>
+        }
+
+        <div class="acct-form">
+          <div class="field"><label for="passkey-name">Name this device</label><input class="input" id="passkey-name" type="text" maxlength="60" placeholder="For example: My phone"></div>
+          <button class="acct-submit" type="button" id="passkey-add">Add a passkey <span class="acct-arrow" aria-hidden="true">→</span></button>
+          <p id="passkey-message" role="status" hidden></p>
+        </div>
+      </section>
+      <footer class="acct-foot"><p>RoadNa JO</p><nav aria-label="Legal information"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a></nav></footer>
+    </main>
+  </div>

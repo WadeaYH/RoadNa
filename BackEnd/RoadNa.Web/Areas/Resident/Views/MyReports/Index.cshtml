@@ -40,7 +40,7 @@
         <span class="st st--@r.Status.Key">@r.Status.Label</span>
         <p class="mr__ref">@r.Reference, sent on @AmmanTime.Day(r.CreatedAt)</p>
         @if (r.Status.OnRoad) {<div class="road road--thin road--@r.Status.Key" aria-hidden="true"><div class="road__track"><i class="road__fill"></i></div></div>}
-        @if (r.Status == ReportStatus.Fixed) {<a class="rs-link mr__again" href="/resident/report-details/@r.Id#rate">Rate the repair</a>}
+        @if (r.CanRate) {<a class="rs-link mr__again" href="/resident/report-details/@r.Id#rate">Rate the repair</a>}
         @if (r.Status == ReportStatus.Rejected) {<a class="rs-link mr__again" href="/resident/create-report?from=@r.Reference">Send a new report</a>}
       </li>
     }

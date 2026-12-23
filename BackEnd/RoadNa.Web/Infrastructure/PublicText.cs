@@ -25,6 +25,18 @@ public static class PublicText
         return ("i-construction", "road");
     }
 
+    /// <summary>An example of each kind of problem for the home page, and its picture in /images/public/home. Null for a category the page has no picture of.</summary>
+    public static (string Title, string Picture)? Example(string category) => Look(category).Icon switch
+    {
+        "i-lightbulb" => ("A street lamp that went dark", "lights"),
+        "i-water-drop" => ("A flooded street", "drains"),
+        "i-park" => ("A tree across the road", "trees"),
+        "i-delete" => ("Rubbish left on the street", "rubbish"),
+        "i-walk" => ("A sign about to fall", "signs"),
+        "i-construction" => ("A pothole on a quiet street", "roads"),
+        _ => null,
+    };
+
     /// <summary>"Yesterday", "3 days ago", "2 hrs ago": how long ago, the way residents say it.</summary>
     public static string Ago(DateTime then, DateTime now)
     {

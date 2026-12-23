@@ -1,0 +1,40 @@
+@model RoadNa.Web.ViewModels.Account.CheckEmailViewModel
+@{
+    ViewData["ThemeColor"] = "#0d353a";
+    ViewData["Title"] = "Check your email | RoadNa JO";
+    ViewData["Description"] = "A password reset link has been sent. Check your inbox to continue.";
+    ViewData["BodyClass"] = "acct-page acct-page--recover page-check-email";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/account/check-email.css">
+}
+@section Scripts {
+    <script src="/js/account/check-email.js" defer></script>
+}
+
+  <div class="acct-shell">
+    <section class="acct-scene" aria-labelledby="scene-title">
+      <div class="acct-scene__copy">
+        <a class="acct-scene__brand brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name">@await Html.PartialAsync("_Logo")</span></a>
+        <h2 class="acct-scene__title" id="scene-title">The link is on its way.</h2>
+        <p class="acct-scene__sub">Open it on any device to choose a new password.</p>
+      </div>
+      <ol class="acct-beats acct-beats--steps" aria-label="Getting back into your account"><li class="is-done"><span>1</span>Ask for a reset link</li><li aria-current="step"><span>2</span>Open the email we send</li><li><span>3</span>Choose a new password</li></ol>
+      <div class="acct-scene__art" aria-hidden="true"></div>
+    </section>
+
+    <main class="acct-main" id="main">
+      <div class="acct-top"><a class="acct-back" href="/account/login"><span aria-hidden="true">←</span> Back to log in</a></div>
+      <section class="acct-card" aria-labelledby="card-title">
+        <header class="acct-heading"><span class="acct-badge" aria-hidden="true"><svg class="icon" width="24" height="24" focusable="false"><use href="#i-mail"/></svg></span><h1 id="card-title">Check your email</h1><p class="acct-lead">We sent a reset link to <strong class="acct-chip">@Model.Email</strong>. Open it to choose a new password.</p></header>
+        <ul class="acct-facts"><li>The link expires in <strong>30 minutes</strong>.</li><li>Nothing there? Check your spam folder, or send a new link below.</li></ul>
+        @if (Model.DevLink is not null)
+        {
+          <a class="acct-submit" href="@Model.DevLink">Open the reset link (development only) <span class="acct-arrow" aria-hidden="true">→</span></a>
+        }
+        <div class="acct-resend"><button class="acct-ghost acct-ghost--sm" type="button" id="resend-btn" disabled><span id="resend-label">Resend link (47s)</span></button><p class="sr-only" id="resend-status" role="status" aria-live="polite"></p></div>
+        <p class="acct-preview">No email is sent yet while RoadNa is being built. In development the link above stands in for it.</p>
+      </section>
+      <footer class="acct-foot"><p>RoadNa JO · Jordan’s municipalities</p><nav aria-label="Legal information"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav></footer>
+    </main>
+  </div>

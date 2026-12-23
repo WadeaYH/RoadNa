@@ -16,4 +16,13 @@ public static class RoleHome
         Statuses.AppUserRole.Admin => "/admin/municipalities",
         _ => "/public/landing",
     };
+
+    /// <summary>Where "Back" goes on the face or fingerprint page: to the profile it was opened from. The super admin has no profile page.</summary>
+    public static (string Href, string Text) BackFromSecurity(string? role) => role switch
+    {
+        Statuses.AppUserRole.Resident => ("/resident/profile", "Back to my profile"),
+        Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader => ("/team/profile", "Back to my profile"),
+        Statuses.AppUserRole.Admin => (For(role), "Back to cities"),
+        _ => ("/admin/profile", "Back to my profile"),
+    };
 }

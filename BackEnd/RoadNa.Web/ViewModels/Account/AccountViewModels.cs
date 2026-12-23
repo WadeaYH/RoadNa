@@ -21,6 +21,7 @@ public class RegisterViewModel
     public string Phone { get; set; } = "";
     public string Area { get; set; } = "";
     public bool Certify { get; set; }
+    public string? City { get; set; }
     public List<string> Areas { get; set; } = [];
     public List<string> Errors { get; set; } = [];
 }
@@ -33,7 +34,9 @@ public class ForgotPasswordViewModel
 public class CheckEmailViewModel
 {
     public string Email { get; set; } = "";
-    /// <summary>The reset link, shown only while developing (no email is sent yet).</summary>
+    /// <summary>False when this site cannot send emails; the page then says so.</summary>
+    public bool EmailOn { get; set; }
+    /// <summary>The reset link, shown only while developing and only when no email can arrive.</summary>
     public string? DevLink { get; set; }
 }
 

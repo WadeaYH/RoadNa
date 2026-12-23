@@ -8,7 +8,7 @@ namespace RoadNa.Web.Areas.Resident.ViewModels;
 
 /// <summary>The resident's home: the report being worked on, their other reports, their newest messages, what was fixed in the city this week, an open vote and a volunteer ad.</summary>
 public sealed record HomePage(ProfileView Me, ReportRow? Lead, string? LeadPhoto, IReadOnlyList<ReportRow> Others, IReadOnlyList<ArchiveRow> Archive,
-    ProposalCard? FirstVote, AdCard? FirstAd, IReadOnlyList<NoteRow> News, DateTime Now)
+    ProposalCard? FirstVote, AdCard? FirstAd, IReadOnlyList<NoteRow> News, int Unread, DateTime Now)
 {
     public string Greeting => AmmanTime.Greeting(Now);
 

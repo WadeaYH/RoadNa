@@ -7,6 +7,9 @@
   const supported = () => Boolean(window.PublicKeyCredential
     && PublicKeyCredential.parseCreationOptionsFromJSON && PublicKeyCredential.parseRequestOptionsFromJSON);
 
+  // This device itself can check a face, a finger or Windows Hello.
+  const ready = async () => supported() && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+
   // Every POST carries the anti-forgery token the page was given.
   const post = (url, body) => fetch(url, {
     method: "POST",
@@ -49,5 +52,5 @@
   }
 
   const busy = (work) => (...args) => window.RoadNa.sending(work(...args));     // the pressed button shows it (ui.js)
-  window.RoadNaPasskey = { supported, register: busy(register), signIn: busy(signIn), remove: busy(remove), friendly };
+  window.RoadNaPasskey = { supported, ready, register: busy(register), signIn: busy(signIn), remove: busy(remove), friendly };
 })();

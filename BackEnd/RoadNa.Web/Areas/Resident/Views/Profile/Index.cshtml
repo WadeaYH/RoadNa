@@ -26,6 +26,13 @@
     <section class="rs-card me-privacy" aria-label="Privacy">
       <label><span><strong>Show my first name</strong><small>Next to my public ratings</small></span><span class="switch"><input type="checkbox" checked="@Model.ShowFirstName" id="show-name" data-privacy><span class="switch__track"></span></span></label>
       <label><span><strong>The city may contact me</strong><small>When a report needs more details</small></span><span class="switch"><input type="checkbox" checked="@Model.AllowContact" id="allow-contact" data-privacy><span class="switch__track"></span></span></label>
+      <fieldset class="me-look">
+        <legend>Look</legend>
+        <span class="me-look__pick">
+          <label><input type="radio" name="look" value="light" data-look><span>Light</span></label>
+          <label><input type="radio" name="look" value="dark" data-look><span>Dark</span></label>
+        </span>
+      </fieldset>
       @* Hidden until Arabic is ready: the buttons and their code in profile.js stay. *@
       <div hidden role="group" aria-label="Language"><button type="button" aria-pressed="true" data-lang="en">English</button><button type="button" aria-pressed="false" data-lang="ar" lang="ar">العربية</button></div>
     </section>

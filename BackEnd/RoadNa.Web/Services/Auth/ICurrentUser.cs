@@ -21,6 +21,9 @@ public interface ICurrentUser
 
     /// <summary>The city this person works in, even on a platform-wide screen where <see cref="MunicipalityId"/> is null (the sidebar switcher shows it).</summary>
     int? WorkingCityId => MunicipalityId;
+
+    /// <summary>The signed-in resident, or null for a guest and for staff. Public pages use it to show a person their own votes and reports.</summary>
+    int? ResidentId => Role == Statuses.AppUserRole.Resident ? UserId : null;
 }
 
 /// <summary>The names of the extra claims RoadNa puts in the sign-in cookie.</summary>

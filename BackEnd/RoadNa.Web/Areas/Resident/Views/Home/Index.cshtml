@@ -7,7 +7,6 @@
     ViewData["Description"] = "Your reports, what is happening to them, and fixes near you.";
     ViewData["BodyClass"] = "page-home";
     ViewData["Active"] = "/resident/home";
-    var unread = Model.News.Any(n => n.Unread);
 }
 @section Styles {
   <link rel="stylesheet" href="/css/resident/home.css">
@@ -20,7 +19,7 @@
       <h1 class="rs-h1">@Model.Greeting, @Model.Me.FirstName</h1>
       @if (Model.Me.HomeArea is { } area) {<p>@area</p>}
     </div>
-    <a class="rs-square" href="/resident/notifications" aria-label="Notifications">@Ui.Icon("i-bell", 21)@if (unread){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
+    <a class="rs-square" href="/resident/notifications" aria-label="@(Model.Unread == 0 ? "Notifications" : $"Notifications, {Model.Unread} unread")">@Ui.Icon("i-bell", 21)@if (Model.Unread > 0){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
   </header>
 
   <div class="home-top">

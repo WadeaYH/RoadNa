@@ -14,7 +14,8 @@ public sealed record ReportRow(int Id, string Title, string Reference, string Ca
     {
         var mine = (await reports.ListMineAsync(residentId)).Select(From).ToList();
         var reasons = await reports.RejectReasonsAsync(mine.Where(r => r.Status == ReportStatus.Rejected).Select(r => r.Id).ToList());
-        return mine.Select(r => reasons.TryGetValue(r.Id, out var why) ? r with { Reason = why } : r).ToList();
+        var rated = await reports.RatedAsync(mine.Where(r => r.Status == ReportStatus.Fixed).Select(r => r.Id).ToList());
+        return mine.Select(r => r with { Reason = reasons.GetValueOrDefault(r.Id), Rated = rated.Contains(r.Id) }).ToList();
     }
 
     public ReportStatus Status => ReportStatus.Of(Stage);
@@ -23,6 +24,11 @@ public sealed record ReportRow(int Id, string Title, string Reference, string Ca
 
     /// <summary>Why the city said no. Only a rejected report has one.</summary>
     public string? Reason { get; init; }
+
+    public bool Rated { get; init; }
+
+    /// <summary>True for a fixed report that still waits for the resident's stars.</summary>
+    public bool CanRate => Status == ReportStatus.Fixed && !Rated;
 
     /// <summary>One short sentence for a list: the reason of a rejected report, or what is happening.</summary>
     public string Line => Status == ReportStatus.Rejected && !string.IsNullOrWhiteSpace(Reason) ? Reason : Status.Headline;

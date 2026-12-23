@@ -11,7 +11,7 @@ public sealed record ReportStatus(string Key, string Label, int Step, string Gro
 {
     public static readonly ReportStatus Received = new("received", "Received", 1, "open", "The city has your report", "We will tell you when work starts.");
     public static readonly ReportStatus InProgress = new("progress", "In progress", 2, "open", "A crew is working on it", "We will tell you when it is fixed.");
-    public static readonly ReportStatus Fixed = new("fixed", "Fixed", 3, "fixed", "Your street is fixed", "The city checked the repair.");
+    public static readonly ReportStatus Fixed = new("fixed", "Fixed", 3, "fixed", "The problem is fixed", "The city checked the repair.");
     public static readonly ReportStatus Rejected = new("rejected", "Rejected", 0, "closed", "The city did not accept this report", "The reason is on the report.");
     public static readonly ReportStatus Merged = new("ended", "Joined another report", 0, "closed", "This report joined another one", "Someone reported the same problem first. Your report counts with it.");
     public static readonly ReportStatus Withdrawn = new("ended", "Withdrawn", 0, "closed", "You withdrew this report", "The city will not work on it.");

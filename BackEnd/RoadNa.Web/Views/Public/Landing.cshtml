@@ -3,576 +3,453 @@
 @using RoadNa.Web.Services.Auth
 @inject ICurrentUser Me
 @{
-    var cityName = Model.City?.Name ?? "your municipality";
+    // The home page: the film of one day in the city, then what RoadNa does, with this city's own numbers, reports and vote.
+    // A part with no data is left out. Nothing here is a sample, except the pictures marked as examples.
+    ViewData["ThemeColor"] = "#0b1420";
+    ViewData["Title"] = "RoadNa JO | See it. Report it. Get it fixed.";
+    ViewData["Description"] = "RoadNa JO connects residents with the teams that fix their streets. Report potholes, street lamps, drains and other problems, and follow every fix.";
+    ViewData["BodyClass"] = "page-landing";
+
     var city = Model.City?.ShortName ?? "your city";
     var f = Model.Figures;
-    var role = !Me.IsSignedIn ? "" : Me.Role == Statuses.AppUserRole.Resident ? "resident" : "staff";
-    string Inv(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
-    string Short(string text, int max) => text.Length <= max ? text : text[..text.LastIndexOf(' ', max)].TrimEnd(',', '.') + "...";
-    string[] tones = ["", " qav--amber", " qav--green"];
-    var home = Me.IsSignedIn ? RoleHome.For(Me.Role) : null;
-    var canReport = role != "staff";
+    var guest = !Me.IsSignedIn;
+    var resident = Me.Role == Statuses.AppUserRole.Resident;
+    var home = guest ? null : RoleHome.For(Me.Role);
+    var canReport = guest || resident;
+    var action = canReport ? (Href: "/resident/create-report", Text: "Report an issue") : (Href: home!, Text: "Open my home");
     var photos = Model.Photos;
-    var latest = Model.Recent.FirstOrDefault();
-}
-@{
-    ViewData["ThemeColor"] = "#e6ecec";
-    ViewData["Title"] = "RoadNa JO | See it. Report it. Get it fixed.";
-    ViewData["Description"] = "RoadNa JO connects residents with municipal public works. Report potholes, streetlights, drainage and other infrastructure problems and track every fix.";
-    ViewData["BodyClass"] = "page-landing page-story";
+    var kinds = Model.Kinds.Where(k => PublicText.Example(k.Name) is not null).ToList();
+    var live = Model.Cities.Count(c => c.Live);
+    var soon = Model.Cities.Count - live;
+
+    string Num(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+    string AverageTime(double days)
+    {
+        var hours = Math.Max(1, (int)Math.Round(days * 24));
+        return hours < 24 ? $"{hours} {(hours == 1 ? "hour" : "hours")}" : $"{Num(days)} {(Num(days) == "1" ? "day" : "days")}";
+    }
+    string Coord(decimal v) => v.ToString(CultureInfo.InvariantCulture);
+    string Short(string text, int max) => text.Length <= max ? text : text[..text.LastIndexOf(' ', max)].TrimEnd(',', '.') + "...";
+    string[] words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+    string Word(int n) => n < words.Length ? words[n] : n.ToString(CultureInfo.InvariantCulture);
+
+    // The road through Jordan: one wave, and a stop for each city on it.
+    const int step = 114;
+    var roadWidth = 120 + step * Model.Cities.Count;
+    double RoadY(double x) => 173 + 77 * Math.Sin(x / 91.0);
+    var road = "M" + string.Join("L", Enumerable.Range(-60, roadWidth / 20 + 120).Select(i => $"{i * 20} {Num(RoadY(i * 20))}"));   // longer than the stops, so it runs off both sides of a wide screen
 }
 @section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/public/landing.css">
 }
 @section Scripts {
-    <script type="module" src="/js/public/landing.js"></script>
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/public/story-track.js" defer></script>
+    <script src="/js/public/story.js" defer></script>
+    <script src="/js/public/landing.js" defer></script>
 }
 
-  <header class="site-header">
-    <div class="container site-header__inner">
-      <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
-        <span class="brand__text">
-          <span class="brand__name">@await Html.PartialAsync("_Logo")</span>
-          <span class="brand__tag">Municipal portal</span>
-        </span>
-      </a>
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu" aria-label="Toggle navigation menu"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
-      <nav class="site-nav" id="site-menu" aria-label="Primary">
-        <a href="#about" data-spy="about">Why RoadNa</a>
-        <a href="#how-it-works" data-spy="how-it-works">How it works</a>
-        <a href="#voices" data-spy="voices">Community</a>
-        <a href="/public/public-map">Public reports</a>
-        <span class="site-nav__lane" aria-hidden="true"></span>
+<div class="film" id="story">
+  <div class="film__stage" data-chapter="0">
+    <div class="film__scene" aria-hidden="true" data-scene>
+      @for (var i = 0; i < 5; i++)
+      {
+        <picture><source media="(max-width: 700px), (max-aspect-ratio: 4/5)" srcset="/images/public/story/phone-@(i).webp"><img class="film__still@(i == 0 ? " is-on" : "")" src="/images/public/story/computer-@(i).webp" alt="" loading="@(i == 0 ? "eager" : "lazy")" fetchpriority="@(i == 0 ? "high" : "low")"></picture>
+      }
+    </div>
+    <div class="film__veil" aria-hidden="true"></div>
+    <div class="film__scene film__scene--tags" aria-hidden="true">
+      <span class="film__tag" data-track="hole"><b class="film__pill film__pill--red" data-cars></b></span>
+      <span class="film__tag" data-track="person"><b class="film__pill"><svg class="icon" width="18" height="18"><use href="#i-photo-camera"/></svg>A neighbor takes a photo</b></span>
+    </div>
+
+    <header class="top">
+      <a class="top__logo" href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
+      <nav class="top__nav" aria-label="Main">
+        <a href="#about">Why RoadNa</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#recent-fixes">Near you</a>
+        <a href="#voices">Votes</a>
+        <a href="/public/public-map">Map</a>
       </nav>
-      <div class="site-actions">
-        @await Html.PartialAsync("_ThemeButton", "")
+      <div class="top__side">
+        @await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")
         @if (home is null)
         {
-          <a class="btn btn--ghost" href="/account/login">Log in</a>
+          <a class="top__link" href="/account/login">Log in</a>
+          <a class="top__join" href="/account/register">Create an account</a>
         }
         else
         {
-          <a class="btn btn--ghost" href="@home">My home</a>
+          <a class="top__link" href="@home">My home</a>
         }
-        @if (canReport)
+      </div>
+    </header>
+
+    <section class="film__copy" aria-label="The RoadNa story, from a pothole to a fixed street">
+      <p class="film__clock" aria-hidden="true" data-clock>6:10 am</p>
+      <div class="film__chapters">
+        <article class="film__chapter is-on">
+          <h1>Every city has a story.</h1>
+          <p>Every street, every neighborhood, every voice matters.</p>
+          <div class="film__actions"><a class="btn-now" href="@action.Href">@action.Text</a><a class="btn-clear" href="/public/public-map">See the map</a></div>
+        </article>
+        <article class="film__chapter">
+          <h2>One small problem can affect an entire community.</h2>
+          <p>A pothole on a busy street. One car stops. Then the next. Then the next.</p>
+        </article>
+        <article class="film__chapter">
+          <h2>See it. Report it.</h2>
+          <p>A neighbor takes a photo. RoadNa pins the place and sends it to the team that can fix it.</p>
+        </article>
+        <article class="film__chapter">
+          <h2>Get it fixed.</h2>
+          <p>A crew rolls out from the depot, patches the road, and everyone can follow every step.</p>
+        </article>
+        <article class="film__chapter">
+          <h2>Together, we make our city better.</h2>
+          <p>Report a problem, follow every step, and see it fixed.</p>
+          <div class="film__actions"><a class="btn-now" href="@action.Href">@action.Text</a><a class="btn-clear" href="/public/public-map">See the map</a></div>
+        </article>
+      </div>
+    </section>
+
+    <aside class="film__card" aria-hidden="true" data-card>
+      <p class="film__card-top">@await Html.PartialAsync("_LogoMark")<b>One report</b><span class="film__status" data-status>Received</span></p>
+      <div class="film__photo"><img src="/images/samples/road-pothole.svg" alt="" loading="lazy"><img class="film__after" src="/images/samples/road-patched.svg" alt="" loading="lazy"></div>
+      <ol class="film__ticks">
+        @foreach (var line in new[] { "Photo added", "Place found by the phone", "Kind of problem chosen", "Sent to the city" })
         {
-          <a class="btn btn--primary" href="/resident/create-report"><img class="figma-icon" src="/images/public/landing/icon-19.svg" alt="">Report an issue</a>
+          <li><i><svg class="icon" width="12" height="12"><use href="#i-check"/></svg></i>@line</li>
+        }
+      </ol>
+      <p class="film__crew"><i><svg class="icon" width="24" height="24"><use href="#i-groups"/></svg></i><span data-crew>A crew is working on it</span></p>
+    </aside>
+
+    <nav class="film__scene film__places" aria-label="Places in the city">
+      <a href="#how-it-works"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-build"/></svg>How it works</a>
+      <a href="#voices"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-votes"/></svg>Votes</a>
+      <a href="/public/public-map"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-map"/></svg>Public map</a>
+      <a href="@(home ?? "/account/login")"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-hall"/></svg>City staff</a>
+    </nav>
+
+    <div class="film__bar">
+      <button class="film__play" type="button" aria-label="Play the story" data-play>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path class="film__play-go" d="M8 5v14l11-7z"/><path class="film__play-stop" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>
+      </button>
+      <div class="film__road">
+        <span class="film__done" aria-hidden="true"></span>
+        @foreach (var name in new[] { "Welcome", "The problem", "Report", "The fix", "Explore" })
+        {
+          <button class="film__stop" type="button" data-stop><i></i><span>@name</span></button>
+        }
+        <span class="film__truck" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-truck"/></svg></span>
+        <input class="film__drag" type="range" min="0" max="1000" step="10" value="0" aria-label="Move through the story" data-drag>
+      </div>
+      <a class="film__skip" href="#main">Skip the story</a>
+    </div>
+  </div>
+</div>
+
+<main id="main" tabindex="-1">
+  <details class="words wrap" id="story-transcript">
+    <summary>The story in words<span class="plus" aria-hidden="true"></span></summary>
+    <ol>
+      <li><b>6:10 am.</b> The lamps are on and the streets are empty.</li>
+      <li><b>8:06 am.</b> There is a pothole on a busy street. One car stops, then the next, then the next.</li>
+      <li><b>8:14 am.</b> A neighbor takes a photo. RoadNa pins the place and sends the report to the city.</li>
+      <li><b>2:45 pm.</b> A crew leaves the depot, closes the lane and patches the road. The report now says Fixed.</li>
+      <li><b>5:22 pm.</b> The lamps come on again and the street is open. Everyone could follow every step.</li>
+    </ol>
+  </details>
+
+  @if (f.FixedThisYear > 0 || f.AverageFixDays is not null || f.GoodRatingPercent is not null || f.Voters > 0)
+  {
+  <section class="wrap" id="impact" aria-label="@city in @Model.Year">
+    <dl class="figures">
+      @if (f.FixedThisYear > 0) {<div><dt>@(f.FixedThisYear == 1 ? "report" : "reports") fixed in @city this year</dt><dd data-count="@f.FixedThisYear">@f.FixedThisYear.ToString("N0", CultureInfo.InvariantCulture)</dd></div>}
+      @if (f.AverageFixDays is double days) {<div><dt>from a report to a repair, on average</dt><dd>@AverageTime(days)</dd></div>}
+      @if (f.GoodRatingPercent is int good) {<div><dt>of repairs rated 4 stars or more</dt><dd data-count="@good" data-after="%">@good%</dd></div>}
+      @if (f.Voters > 0) {<div><dt>@(f.Voters == 1 ? "neighbor" : "neighbors") voted</dt><dd data-count="@f.Voters">@f.Voters.ToString("N0", CultureInfo.InvariantCulture)</dd></div>}
+    </dl>
+  </section>
+  }
+
+  <section class="why" id="about">
+    <div class="wrap">
+      <h2>From lost messages to one clear road.</h2>
+      <p class="lead">Today a broken street lamp is a phone call, a WhatsApp group or a Facebook post. Nobody owns it, and nobody hears back.</p>
+    </div>
+    <div class="why__scene">
+      <svg class="why__draw" aria-hidden="true" focusable="false" viewBox="0 0 1440 330" preserveAspectRatio="xMinYMid slice">
+        <path class="why__mess" pathLength="100" d="M-30 92C70 40 150 52 176 118S96 214 62 160S122 66 222 92S330 214 262 236S150 190 214 138S372 60 412 128S352 236 304 190S372 96 452 128C520 156 520 176 590 176"/>
+        <path class="why__road" d="M590 176H3000"/><path class="why__dash" d="M606 176H3000"/>
+      </svg>
+      <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>Phone call</span>
+      <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp group</span>
+      <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-thumb-up"/></svg>Facebook post</span>
+      <ol class="why__stops">
+        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-photo-camera"/></svg></i><span><b>One report</b>A photo, where you stand</span></li>
+        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-groups"/></svg></i><span><b>A crew</b>The city sends one</span></li>
+        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-clock"/></svg></i><span><b>One clear status</b>Received, in progress, fixed</span></li>
+        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-done"/></svg></i><span><b>Proof</b>Before and after photos</span></li>
+      </ol>
+    </div>
+  </section>
+
+  @if (kinds.Count > 0)
+  {
+  <section class="wrap broken" id="report">
+    <h2>What is broken?</h2>
+    <p class="lead">Pick one. See which team comes, and in which truck.</p>
+    <div class="broken__grid">
+      <fieldset class="broken__kinds">
+        <legend class="sr-only">Kind of problem</legend>
+        @for (var i = 0; i < kinds.Count; i++)
+        {
+          <label><input type="radio" name="kind" value="@i" checked="@(i == 0)"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#@PublicText.Look(kinds[i].Name).Icon"/></svg></i>@kinds[i].Name</label>
+        }
+      </fieldset>
+      <div class="broken__stage" aria-live="polite">
+        @for (var i = 0; i < kinds.Count; i++)
+        {
+          var k = kinds[i];
+          var (title, picture) = PublicText.Example(k.Name)!.Value;
+          <figure class="broken__one@(i == 0 ? " is-on" : "")" data-kind="@i">
+            <img src="/images/public/home/@(picture).webp" width="1200" height="800" alt="" loading="lazy">
+            <figcaption><span><b>@title</b>@(k.Department ?? $"{city} has not chosen the team yet")</span>@if (k.Vehicle is not null) {<span>Comes with<b>@k.Vehicle</b></span>}</figcaption>
+          </figure>
         }
       </div>
     </div>
-    <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress"></span></div>
-  </header>
-  <main id="main">
-    <section class="story" id="story" aria-label="The RoadNa story, from a pothole to a repaired street">
-      <div class="story__stage" id="story-stage" data-chapter="0">
-        <canvas class="story__canvas" id="story-canvas" aria-hidden="true"></canvas>
-        <div class="story__layer" id="story-layer"></div>
-        <div class="story__veil" aria-hidden="true"></div>
-        <div class="story__bars" aria-hidden="true"><span></span><span></span></div>
-        <div class="story__fallback" id="story-fallback">
-          <img src="/images/public/landing/city/cityworld-overview.jpg" alt="The RoadNa miniature city: limestone buildings, roads, a park and municipal landmarks." width="1200" height="900">
-          <p id="story-status" role="status" hidden>Preparing the miniature city…</p>
-          <noscript><p>The animated city needs JavaScript. The full story and every destination are below.</p></noscript>
-        </div>
+    <div class="broken__foot">
+      <p>These are examples. A reviewer reads every report and decides how urgent it is.</p>
+      <p class="danger"><b>911</b>Someone in danger? Call first, then report.</p>
+    </div>
+  </section>
+  }
 
-        <div class="story__copy" id="story-copy">
-          <article class="chapter" data-chapter="0" id="chapter-1">
-            <p class="chapter__eyebrow">A place we share</p>
-            <h1 class="chapter__title" data-split>Every city has a story.</h1>
-            <p class="chapter__text" data-split>Every street, every neighbourhood, every voice matters.</p>
-            <div class="chapter__actions">
-              <a class="btn btn--primary btn--lg" href="/resident/create-report">Report an issue <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
-              <a class="chapter__link" href="#explore" data-skip>Skip the story</a>
-            </div>
-          </article>
-          <article class="chapter" data-chapter="1" id="chapter-2">
-            <p class="chapter__eyebrow">The unexpected</p>
-            <h2 class="chapter__title" data-split>One small problem can affect an entire community.</h2>
-            <p class="chapter__text" data-split>A pothole on a busy street. One car stops. Then the next. Then the next.</p>
-          </article>
-          <article class="chapter" data-chapter="2" id="chapter-3">
-            <p class="chapter__eyebrow">Make it visible</p>
-            <h2 class="chapter__title" data-split>See it. Report it.</h2>
-            <p class="chapter__text" data-split>A neighbour takes a photo. RoadNa pins the place and sends it to the team that can fix it.</p>
-          </article>
-          <article class="chapter" data-chapter="3" id="chapter-4">
-            <p class="chapter__eyebrow">Close the loop</p>
-            <h2 class="chapter__title" data-split>Get it fixed.</h2>
-            <p class="chapter__text" data-split>A crew rolls out from the depot, patches the road, and everyone can follow every step.</p>
-          </article>
-          <article class="chapter" data-chapter="4" id="chapter-5">
-            <p class="chapter__eyebrow">A city we care for</p>
-            <h2 class="chapter__title" data-split>Together, we make our city better.</h2>
-            <p class="chapter__text" data-split>Report a problem, follow every step, and see it fixed.</p>
-            <div class="chapter__actions">
-              <a class="btn btn--primary btn--lg" href="/resident/create-report">Report an issue <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
-              <a class="btn btn--ghost" href="/public/public-map">Public reports</a>
-            </div>
-            <p class="chapter__hint">Or choose a landmark in the city.</p>
-          </article>
-        </div>
-
-        <aside class="report" id="story-report" aria-hidden="true">
-          <header class="report__head"><span class="report__app">@await Html.PartialAsync("_Logo")</span><span class="report__status" id="report-status" data-step="0">Received</span></header>
-          <div class="report__photo"><svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice"><rect width="220" height="96" fill="#3d474c"/><path d="M0 70h220" stroke="#efe9d8" stroke-width="3" stroke-dasharray="16 12"/><path d="M58 40c-6-14 22-24 52-21 26 3 50 6 58 18 8 13-2 27-26 30-24 3-52-2-68-8-8-3-12-10-16-19z" fill="#1d2428"/><path d="M76 42c-3-9 15-15 34-13 18 2 33 5 38 13 4 8-2 16-18 18-17 2-36-1-46-6-5-2-7-7-8-12z" fill="#11171a"/><circle cx="196" cy="18" r="10" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M190 18h12M196 12v12" stroke="#fff" stroke-width="2.5"/></svg><span>Photo</span></div>
-          <ol class="report__lines">
-            <li data-at="0.455"><span class="report__tick"></span>Photo attached</li>
-            <li data-at="0.475"><span class="report__tick"></span>Location pinned on the map</li>
-            <li data-at="0.495"><span class="report__tick"></span>Pothole · road damage</li>
-            <li data-at="0.52"><span class="report__tick"></span>Sent to the municipality</li>
-          </ol>
-          <ol class="report__track" aria-hidden="true"><li>Received</li><li>In progress</li><li>Fixed</li></ol>
-          <small>How every report moves, from photo to fix</small>
-        </aside>
-
-        <nav class="story__labels" id="story-labels" aria-label="City landmarks" hidden>
-          <a class="story-label" href="/resident/create-report" data-landmark="kiosk"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
-          <a class="story-label" href="/public/public-map" data-landmark="map"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-map--alt"/></svg>Explore reports</a>
-          <a class="story-label" href="/resident/home" data-landmark="home"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-apartment"/></svg>Resident area</a>
-          <a class="story-label" href="/account/login" data-landmark="hall"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-account-balance"/></svg>Municipality</a>
-          <a class="story-label" href="/resident/report-details" data-landmark="community"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-campaign"/></svg>Community report</a>
-          <a class="story-label" href="#how-it-works" data-landmark="pavilion"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-build"/></svg>How RoadNa works</a>
-        </nav>
-
-        <nav class="story__rail" id="story-rail" aria-label="Story chapters">
-          <span class="story__rail-track" aria-hidden="true"><span id="story-rail-fill"></span></span>
-          <a href="#chapter-1" data-goto="0"><i></i><span>Welcome</span></a>
-          <a href="#chapter-2" data-goto="0.3"><i></i><span>The problem</span></a>
-          <a href="#chapter-3" data-goto="0.5"><i></i><span>Report</span></a>
-          <a href="#chapter-4" data-goto="0.68"><i></i><span>The fix</span></a>
-          <a href="#chapter-5" data-goto="1"><i></i><span>Explore</span></a>
-        </nav>
-        <a class="story__skip" href="#explore" data-skip>Skip intro <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
-        <div class="story__transition" id="story-transition" aria-hidden="true"><span>Taking you there…</span></div>
-      </div>
-    </section>
-
-    <section class="explore" id="explore" tabindex="-1" aria-labelledby="explore-title">
-      <div class="container">
-        <header class="explore__head" data-reveal>
-          <h2 id="explore-title">Where would you like to go?</h2>
-          <p>Pick a sign. Report a problem, follow it, or see what is happening near you.</p>
-        </header>
-        <nav class="deck" id="dest-deck" aria-label="Choose a RoadNa location">
-          <a class="sign sign--hero" href="/resident/create-report">
-            <span class="sign__tab">Start here</span>
-            <span class="sign__icon"><svg class="icon" width="26" height="26" aria-hidden="true"><use href="#i-add-circle--alt"/></svg></span>
-            <span class="sign__text"><strong>Report an issue</strong><small>Photo, pin, type, send. Four short steps from your phone.</small></span>
-            <span class="sign__art" aria-hidden="true">
-              <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMax meet" focusable="false">
-                <rect y="92" width="320" height="58" rx="4" fill="#0b4a50"/>
-                <path class="sign__dash" d="M-20 121H340" stroke="#f2a33a" stroke-width="4" stroke-dasharray="22 16"/>
-                <ellipse cx="168" cy="118" rx="40" ry="12" fill="#06363b"/>
-                <ellipse cx="170" cy="119" rx="26" ry="7" fill="#03272b"/>
-                <g class="sign__frame" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"><path d="M112 96v-10h12M224 96v-10h-12M112 136v10h12M224 136v10h-12"/></g>
-                <g class="sign__pin"><path d="M168 20c-11 0-20 8.8-20 19.8C148 55 168 74 168 74s20-19 20-34.2C188 28.8 179 20 168 20z" fill="#ffffff"/><circle cx="168" cy="39" r="7" fill="#f2a33a"/></g>
-              </svg>
-            </span>
-            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
-          </a>
-          <a class="sign sign--map" href="/public/public-map">
-            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-map--alt"/></svg></span>
-            <span class="sign__text"><strong>Explore reports</strong><small>See what neighbours reported across Irbid.</small></span>
-            <span class="sign__art" aria-hidden="true">
-              <svg viewBox="0 0 220 120" preserveAspectRatio="xMaxYMid meet" focusable="false">
-                <g stroke="#ffffff" stroke-opacity=".22" stroke-width="6" fill="none" stroke-linecap="round"><path d="M10 34H210M10 86H210M58 6V114M150 6V114"/><path d="M96 6l60 108" stroke-width="4"/></g>
-                <g class="sign__pins"><g><path d="M58 18c-6 0-11 4.8-11 10.9C47 37 58 48 58 48s11-11 11-19.1C69 22.8 64 18 58 18z" fill="#f2a33a"/><circle cx="58" cy="29" r="4" fill="#0b4a50"/></g><g><path d="M150 54c-6 0-11 4.8-11 10.9C139 73 150 84 150 84s11-11 11-19.1C161 58.8 156 54 150 54z" fill="#ffffff"/><circle cx="150" cy="65" r="4" fill="#0b4a50"/></g><g><path d="M112 2c-6 0-11 4.8-11 10.9C101 21 112 32 112 32s11-11 11-19.1C123 6.8 118 2 112 2z" fill="#ffb4a8"/><circle cx="112" cy="13" r="4" fill="#0b4a50"/></g></g>
-              </svg>
-            </span>
-            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
-          </a>
-          <a class="sign sign--teal" href="/resident/home">
-            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-apartment"/></svg></span>
-            <span class="sign__text"><strong>Resident area</strong><small>Your reports, updates and votes.</small></span>
-            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-apartment"/></svg>
-            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
-          </a>
-          <a class="sign sign--ink" href="/admin/dashboard">
-            <span class="sign__tab">Staff</span>
-            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-account-balance"/></svg></span>
-            <span class="sign__text"><strong>Municipality</strong><small>The operations console for staff.</small></span>
-            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-account-balance"/></svg>
-            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
-          </a>
-          <a class="sign sign--info" href="@(latest is null ? "/public/public-map" : $"/public/public-map?report={latest.Id}")">
-            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-campaign"/></svg></span>
-            <span class="sign__text"><strong>Newest report</strong><small>@(latest is null ? $"See every report in {city} on the map." : Short(latest.Title, 48))</small></span>
-            <span class="sign__steps" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
-          </a>
-          <a class="sign sign--info" href="#how-it-works" data-info>
-            <span class="sign__icon"><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-build"/></svg></span>
-            <span class="sign__text"><strong>How RoadNa works</strong><small>Who checks, who fixes, and how you hear back.</small></span>
-            <svg class="sign__mark" aria-hidden="true" focusable="false"><use href="#i-build"/></svg>
-            <span class="sign__go" aria-hidden="true"><svg class="icon" width="16" height="16"><use href="#i-arrow-forward"/></svg></span>
-          </a>
-        </nav>
-        <details class="story-transcript" id="story-transcript" data-reveal><summary>The city story in words</summary><ol><li><strong>Every city has a story.</strong> Every street, every neighbourhood, every voice matters.</li><li><strong>One small problem can affect an entire community.</strong> A teal car stops safely before a pothole on a busy street, and the cars behind it queue up.</li><li><strong>See it. Report it.</strong> A neighbour photographs the pothole. A sample report attaches the photo, pins the location, names the category and sends it to the municipality.</li><li><strong>Get it fixed.</strong> A crew van leaves the depot, the road is patched and the report moves from Assigned to Resolved. Traffic flows again.</li><li><strong>Together, we make our city better.</strong> Explore RoadNa JO through the city landmarks, CityWorld, or the links above.</li></ol></details>
-      </div>
-    </section>
-
-    <section class="about" id="about" aria-labelledby="about-title">
-      <div class="container">
-        <header class="about__head" data-reveal>
-          <h2 class="t-h1" id="about-title">Why RoadNa exists</h2>
-          <p class="about__lead">In Irbid, a broken streetlight is reported by phone call, a WhatsApp group or a Facebook post. Nobody owns it, and nobody hears back. RoadNa gives every problem an owner, a deadline and a public record.</p>
-        </header>
-        <div class="about__road" data-reveal>
-          <div class="about__lane about__lane--before">
-            <h3 class="about__lane-title">Today</h3>
-            <ul>
-              <li>Calls and group chats that get lost</li>
-              <li>No one knows who is on it</li>
-              <li>You never hear if it was fixed</li>
-            </ul>
-          </div>
-          <span class="about__divider" aria-hidden="true"></span>
-          <div class="about__lane about__lane--after">
-            <h3 class="about__lane-title">With RoadNa</h3>
-            <ul>
-              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>One report with a photo and a pin</li>
-              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>A named team and a deadline</li>
-              <li><svg class="icon" width="13" height="10" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Before and after photos when it is done</li>
-            </ul>
-          </div>
-        </div>
-        <p class="about__note" data-reveal>Built with Greater Irbid Municipality in mind. Every report comes from a resident account, so the team can follow up and you always get an answer.</p>
-      </div>
-    </section>
-
-    <dialog class="city-info" id="city-info" aria-labelledby="city-info-title"><div class="city-info__head"><h2 id="city-info-title">A direct line to a safer street.</h2><form method="dialog"><button class="icon-btn" aria-label="Close explanation">×</button></form></div><ol><li><span>01</span><div><h3>Spot a problem.</h3><p>A pothole, a broken streetlight, or a hazard that needs attention.</p></div></li><li><span>02</span><div><h3>Report its location.</h3><p>Add a photo and a short note. RoadNa pins the place and sends it to the right team.</p></div></li><li><span>03</span><div><h3>Follow the repair progress.</h3><p>See each step on the report, and get a message when the crew has fixed it.</p></div></li></ol><a class="btn btn--primary" href="/resident/create-report">Report an issue</a><p class="city-info__note">Every report on RoadNa is real and comes from residents of @city.</p></dialog>
-    <section class="how" id="how-it-works" aria-labelledby="how-title">
-      <div class="container">
-        <div class="how__grid">
-          <header class="how__head" data-reveal>
-            
-            <h2 class="t-h1" id="how-title">How RoadNa JO Works</h2>
-            <p class="how__sub">A direct line from what residents see on the street to the crew that fixes it, with every step on the record.</p>
-          </header>
-
-          <ol class="steps">
-            <li class="step" data-reveal>
-              <span class="step__num" aria-hidden="true">01</span>
-              <span class="step__icon"><img class="figma-icon" src="/images/public/landing/icon-0.svg" alt=""></span>
-              <div><h3 class="t-h3">Report in seconds</h3><p>Take a photo, pin the place on the map and pick a category.</p></div>
-            </li>
-            <li class="step" data-reveal data-reveal-delay="90">
-              <span class="step__num" aria-hidden="true">02</span>
-              <span class="step__icon"><img class="figma-icon" src="/images/public/landing/icon-1.svg" alt=""></span>
-              <div><h3 class="t-h3">Sent to the right team</h3><p>RoadNa suggests the category and priority, and your municipality sends a maintenance team.</p></div>
-            </li>
-            <li class="step" data-reveal data-reveal-delay="180">
-              <span class="step__num" aria-hidden="true">03</span>
-              <span class="step__icon"><img class="figma-icon" src="/images/public/landing/icon-2.svg" alt=""></span>
-              <div><h3 class="t-h3">Follow it until it is fixed</h3><p>See every update. A supervisor checks the before and after photos before a report is marked Fixed.</p></div>
-            </li>
-          </ol>
-        </div>
-
-        <div class="lifecycle-bar" data-reveal>
-          <h3 class="lifecycle-bar__title">What you will see</h3>
-          <ol class="lifecycle">
-            <li><span class="lifecycle__num lifecycle__num--1">1</span><span><strong>Received</strong><small>Photo, place and category</small></span></li>
-            <li><span class="lifecycle__num lifecycle__num--3">2</span><span><strong>In progress</strong><small>A team is on it</small></span></li>
-            <li><span class="lifecycle__num lifecycle__num--4">3</span><span><strong>Fixed</strong><small>Checked by a supervisor</small></span></li>
-          </ol>
-        </div>
-      </div>
-    </section>
-
-    <section class="impact" id="impact" aria-labelledby="impact-title">
-      <div class="container">
-        <header class="impact__head" data-reveal>
-          <p class="t-eyebrow">@city in @Model.Year</p>
-          <h2 class="t-h1" id="impact-title">Streets are getting fixed</h2>
-          <p class="impact__sub">Live figures from @cityName, counted from 1 January.</p>
-        </header>
-        <ul class="impact__stats">
-          <li class="impact__stat" data-reveal>
-            <p class="impact__num"><span data-count="@f.FixedThisYear">@f.FixedThisYear.ToString("N0")</span></p>
-            <p class="impact__label">Reports fixed this year</p>
-          </li>
-          <li class="impact__stat" data-reveal data-reveal-delay="80">
-            @if (f.AverageFixDays is double days)
-            {
-              <p class="impact__num"><span data-count="@Inv(days)" data-decimals="1">@Inv(days)</span> <small>days</small></p>
-              <p class="impact__label">Average time to fix</p>
-            }
-            else
-            {
-              <p class="impact__num">-</p>
-              <p class="impact__label">Average time to fix, once the first report is fixed</p>
-            }
-          </li>
-          <li class="impact__stat" data-reveal data-reveal-delay="160">
-            @if (f.GoodRatingPercent is int good)
-            {
-              <p class="impact__num"><span data-count="@good">@good</span><small>%</small></p>
-              <p class="impact__label">Of fixes rated 4 stars or more</p>
-            }
-            else
-            {
-              <p class="impact__num">-</p>
-              <p class="impact__label">Of fixes rated 4 stars or more, once residents rate a repair</p>
-            }
-          </li>
-          <li class="impact__stat" data-reveal data-reveal-delay="240">
-            <p class="impact__num"><span data-count="@f.Voters">@f.Voters.ToString("N0")</span></p>
-            <p class="impact__label">Neighbours who voted</p>
-          </li>
-        </ul>
-      </div>
-      @if (Model.Fixed.Count > 0)
-      {
-      <div class="ticker" role="region" aria-label="Recently fixed in @city">
-        <ul class="ticker__track">
-          @foreach (var copy in new[] { false, true })
-          {
-            foreach (var r in Model.Fixed)
-            {
-              <li aria-hidden="@(copy ? "true" : null)"><span class="chip chip--bordered chip--resolved">Fixed</span>@r.Title@(r.Area is null ? "" : $", {r.Area}") · @PublicText.Ago(r.ClosedAt!.Value, Model.Now)</li>
-            }
-          }
-        </ul>
-      </div>
-      }
-    </section>
-
-    <section class="ba" id="before-after" aria-labelledby="ba-title">
-      <div class="container ba__grid">
-        <header class="ba__copy" data-reveal>
-          
-          <h2 class="t-h1" id="ba-title">See the difference</h2>
-          <p class="ba__sub">The maintenance team uploads before and after photos, and a supervisor checks them before a report is marked Fixed. Drag the line to compare.</p>
-          <ul class="ba__points">
-            <li>Photos taken at the same spot</li>
-            <li>Checked by a supervisor</li>
-            <li>You are told when it is fixed</li>
-          </ul>
-        </header>
-        <figure class="ba__frame u-pos-50" id="ba" data-reveal>
-          @if (photos is not null)
-          {
-            <img class="ba__img" src="@photos.BeforeUrl" alt="Before: @photos.Title" draggable="false">
-            <div class="ba__after">
-              <img class="ba__img" src="@photos.AfterUrl" alt="After: the crew's photo of the finished repair" draggable="false">
-            </div>
-          }
-          else
-          {
-          <svg class="ba__img" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Before: a deep pothole in the road next to a pedestrian crossing">
-            <rect width="640" height="360" fill="#4b4f55"/>
-            <g opacity=".5" fill="#5d6269"><circle cx="70" cy="60" r="3"/><circle cx="210" cy="300" r="4"/><circle cx="480" cy="90" r="3"/><circle cx="560" cy="270" r="4"/><circle cx="330" cy="40" r="2"/><circle cx="130" cy="210" r="3"/></g>
-            <path d="M0 250H640" stroke="#e9e5d2" stroke-width="10" stroke-dasharray="46 30" opacity=".85"/>
-            <g fill="#e9e5d2" opacity=".9"><rect x="500" y="0" width="22" height="360"/><rect x="540" y="0" width="22" height="360"/><rect x="580" y="0" width="22" height="360"/></g>
-            <path d="M150 200c-12-40 38-76 96-70 52 5 110 12 140 44 28 30 10 78-36 94-52 18-116 6-160-14-26-12-34-34-40-54z" fill="#24272b"/>
-            <path d="M170 204c-6-26 30-52 78-48 46 4 96 10 120 36 20 22 6 56-28 68-44 14-96 4-132-12-20-9-32-26-38-44z" fill="#15171a"/>
-            <path d="M120 160l40 30M410 140l-50 26M300 300l10-40M440 250l46 18" stroke="#2f3338" stroke-width="3" fill="none" stroke-linecap="round"/>
-          </svg>
-          <div class="ba__after">
-            <svg class="ba__img" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="After: the pothole cut out square and filled with fresh asphalt, the joint sealed, and the lane line and crossing repainted">
-              <defs>
-                <linearGradient id="ba-fresh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f3237"/><stop offset=".55" stop-color="#26292d"/><stop offset="1" stop-color="#2c2f34"/></linearGradient>
-                <clipPath id="ba-patch-clip"><rect x="124" y="116" width="312" height="232" rx="3"/></clipPath>
-              </defs>
-              <rect width="640" height="360" fill="#4b4f55"/>
-              <g opacity=".5" fill="#5d6269"><circle cx="70" cy="60" r="3"/><circle cx="210" cy="300" r="4"/><circle cx="480" cy="90" r="3"/><circle cx="560" cy="270" r="4"/><circle cx="330" cy="40" r="2"/><circle cx="130" cy="210" r="3"/></g>
-              <path d="M0 250H640" stroke="#e9e5d2" stroke-width="10" stroke-dasharray="46 30" opacity=".85"/>
-              <g fill="#f7f4e8"><rect x="500" y="0" width="22" height="360"/><rect x="540" y="0" width="22" height="360"/><rect x="580" y="0" width="22" height="360"/></g>
-              <rect x="124" y="116" width="312" height="232" rx="3" fill="url(#ba-fresh)"/>
-              <g clip-path="url(#ba-patch-clip)">
-                <g fill="#3d4147" opacity=".75"><circle cx="330" cy="141" r="0.8"/><circle cx="160" cy="216" r="1.7"/><circle cx="140" cy="136" r="1.5"/><circle cx="259" cy="176" r="0.8"/><circle cx="347" cy="301" r="1.8"/><circle cx="138" cy="199" r="1.8"/><circle cx="153" cy="227" r="1.7"/><circle cx="416" cy="282" r="1.0"/><circle cx="246" cy="263" r="1.7"/><circle cx="171" cy="257" r="0.9"/><circle cx="196" cy="318" r="1.0"/><circle cx="300" cy="171" r="1.9"/><circle cx="284" cy="226" r="0.8"/><circle cx="246" cy="248" r="0.9"/><circle cx="357" cy="302" r="1.0"/><circle cx="427" cy="202" r="1.9"/><circle cx="370" cy="194" r="0.8"/><circle cx="372" cy="132" r="1.7"/><circle cx="133" cy="148" r="1.9"/><circle cx="415" cy="175" r="1.2"/><circle cx="178" cy="309" r="1.4"/><circle cx="290" cy="333" r="2.0"/><circle cx="148" cy="146" r="0.9"/><circle cx="336" cy="301" r="1.7"/><circle cx="425" cy="240" r="1.1"/><circle cx="288" cy="198" r="1.7"/><circle cx="279" cy="281" r="1.3"/><circle cx="167" cy="300" r="1.8"/><circle cx="262" cy="214" r="0.7"/><circle cx="428" cy="146" r="1.7"/><circle cx="252" cy="168" r="0.9"/><circle cx="344" cy="278" r="1.2"/><circle cx="410" cy="215" r="1.7"/><circle cx="282" cy="169" r="1.7"/><circle cx="142" cy="230" r="0.9"/><circle cx="219" cy="187" r="1.3"/><circle cx="203" cy="192" r="1.7"/><circle cx="239" cy="196" r="2.0"/><circle cx="156" cy="140" r="0.9"/><circle cx="144" cy="234" r="1.3"/><circle cx="234" cy="211" r="1.7"/><circle cx="405" cy="281" r="1.3"/><circle cx="387" cy="164" r="1.5"/><circle cx="255" cy="280" r="0.7"/><circle cx="314" cy="124" r="1.7"/><circle cx="322" cy="342" r="2.0"/><circle cx="196" cy="192" r="1.4"/><circle cx="264" cy="204" r="1.3"/><circle cx="245" cy="141" r="0.8"/><circle cx="416" cy="212" r="1.2"/><circle cx="186" cy="287" r="1.8"/><circle cx="380" cy="269" r="1.3"/><circle cx="391" cy="263" r="0.8"/><circle cx="265" cy="245" r="1.0"/><circle cx="176" cy="315" r="1.6"/><circle cx="414" cy="139" r="1.1"/><circle cx="429" cy="238" r="0.8"/><circle cx="375" cy="316" r="1.0"/><circle cx="338" cy="188" r="0.8"/><circle cx="291" cy="251" r="1.1"/><circle cx="341" cy="266" r="2.0"/><circle cx="176" cy="139" r="1.7"/><circle cx="302" cy="160" r="1.0"/><circle cx="217" cy="177" r="1.7"/><circle cx="272" cy="184" r="2.0"/><circle cx="169" cy="223" r="1.5"/><circle cx="131" cy="257" r="1.0"/><circle cx="292" cy="216" r="0.8"/><circle cx="312" cy="328" r="0.8"/><circle cx="321" cy="157" r="1.1"/><circle cx="369" cy="310" r="1.2"/><circle cx="172" cy="273" r="1.9"/><circle cx="240" cy="303" r="1.5"/><circle cx="413" cy="282" r="1.3"/><circle cx="146" cy="166" r="1.7"/><circle cx="347" cy="251" r="1.3"/><circle cx="269" cy="206" r="1.4"/><circle cx="347" cy="278" r="1.3"/><circle cx="160" cy="291" r="1.8"/><circle cx="368" cy="276" r="0.7"/><circle cx="293" cy="232" r="1.2"/></g><g fill="#1f2125" opacity=".8"><circle cx="163" cy="264" r="0.8"/><circle cx="388" cy="194" r="1.2"/><circle cx="334" cy="298" r="1.3"/><circle cx="303" cy="221" r="1.8"/><circle cx="283" cy="129" r="0.8"/><circle cx="201" cy="176" r="1.6"/><circle cx="215" cy="245" r="1.3"/><circle cx="320" cy="158" r="1.5"/><circle cx="425" cy="159" r="2.0"/><circle cx="413" cy="253" r="0.8"/><circle cx="422" cy="191" r="1.8"/><circle cx="313" cy="237" r="1.1"/><circle cx="347" cy="282" r="1.8"/><circle cx="417" cy="333" r="0.8"/><circle cx="238" cy="258" r="1.8"/><circle cx="339" cy="227" r="1.3"/><circle cx="224" cy="241" r="1.2"/><circle cx="237" cy="262" r="1.3"/><circle cx="412" cy="282" r="0.7"/><circle cx="227" cy="294" r="1.5"/><circle cx="140" cy="268" r="0.8"/><circle cx="428" cy="221" r="1.7"/><circle cx="336" cy="152" r="1.9"/><circle cx="231" cy="145" r="1.5"/><circle cx="260" cy="318" r="0.8"/><circle cx="310" cy="145" r="0.7"/><circle cx="286" cy="335" r="1.0"/><circle cx="403" cy="326" r="1.8"/><circle cx="217" cy="188" r="1.2"/><circle cx="250" cy="146" r="1.5"/><circle cx="344" cy="219" r="1.5"/><circle cx="251" cy="307" r="1.1"/><circle cx="323" cy="287" r="1.1"/><circle cx="272" cy="307" r="1.2"/><circle cx="234" cy="272" r="1.0"/><circle cx="420" cy="146" r="1.1"/><circle cx="186" cy="239" r="1.0"/><circle cx="147" cy="322" r="1.2"/><circle cx="382" cy="230" r="1.1"/><circle cx="190" cy="126" r="1.8"/><circle cx="248" cy="241" r="0.9"/><circle cx="382" cy="309" r="1.1"/><circle cx="146" cy="302" r="0.9"/><circle cx="299" cy="257" r="1.5"/><circle cx="371" cy="290" r="1.3"/><circle cx="223" cy="215" r="1.0"/><circle cx="320" cy="182" r="1.8"/><circle cx="417" cy="251" r="1.1"/><circle cx="228" cy="233" r="1.1"/><circle cx="189" cy="313" r="0.8"/><circle cx="301" cy="326" r="1.8"/><circle cx="169" cy="188" r="1.8"/><circle cx="383" cy="180" r="1.8"/><circle cx="224" cy="247" r="1.5"/><circle cx="263" cy="123" r="1.7"/><circle cx="183" cy="186" r="1.6"/><circle cx="312" cy="321" r="1.3"/><circle cx="362" cy="304" r="0.7"/><circle cx="288" cy="268" r="1.9"/><circle cx="312" cy="220" r="1.8"/><circle cx="411" cy="212" r="1.2"/><circle cx="321" cy="334" r="1.4"/><circle cx="305" cy="231" r="1.9"/><circle cx="326" cy="215" r="1.9"/><circle cx="209" cy="269" r="1.8"/><circle cx="150" cy="321" r="0.8"/><circle cx="414" cy="323" r="0.8"/><circle cx="258" cy="305" r="1.3"/><circle cx="420" cy="267" r="1.7"/></g>
-                <path d="M152 250H198M228 250H274M304 250H350M380 250H426" stroke="#faf7ea" stroke-width="10"/>
-              </g>
-              <rect x="124" y="116" width="312" height="232" rx="3" fill="none" stroke="#1b1d20" stroke-width="6"/>
-              <rect x="121" y="113" width="318" height="238" rx="5" fill="none" stroke="#5a5f66" stroke-width="1.5" opacity=".7"/>
-            </svg>
-          </div>
-          }
-          <span class="ba__tag ba__tag--before">Before</span>
-          <span class="ba__tag ba__tag--after">After</span>
-          <span class="ba__handle" aria-hidden="true"><i></i></span>
-          <label class="sr-only" for="ba-range">Compare before and after</label>
-          <input class="ba__range" id="ba-range" type="range" min="0" max="100" value="50">
-          @if (photos is not null)
-          {
-            <figcaption class="ba__cap">@photos.Title@(photos.Area is null ? "" : ", " + photos.Area). Fixed @AmmanTime.ToLocal(photos.ClosedAt).ToString("d MMM", CultureInfo.InvariantCulture).</figcaption>
-          }
-          else
-          {
-            <figcaption class="ba__cap">A drawing until the first fix in @city has its photos.</figcaption>
-          }
-        </figure>
-      </div>
-    </section>
-
-    <section class="recent" id="recent-fixes" aria-labelledby="recent-title">
-      <div class="container">
-        <header class="recent__head" data-reveal>
-          <div>
-            <h2 class="t-h1" id="recent-title">Recent community reports</h2>
-          </div>
-          <p class="recent__sub">The newest problems residents of @city reported, and where each one stands.</p>
-        </header>
-        @if (Model.Recent.Count == 0)
+  <section class="wrap" id="how-it-works">
+    <h2 class="how__title">Three steps, and you can watch every one.</h2>
+    <div class="how">
+      <article class="how__card how__card--photo">
+        <img src="/images/public/home/roads.webp" width="1200" height="800" alt="A pothole with cones around it, seen through a phone camera" loading="lazy">
+        <span class="how__finder" aria-hidden="true"></span>
+        <div><h3>Show us</h3><p>One photo, from where you stand. It takes about a minute.</p></div>
+      </article>
+      <article class="how__card how__card--teal">
+        <img src="/images/vehicles/patch.webp" width="1000" height="600" alt="" loading="lazy">
+        <div><h3>Follow it</h3><p>You see each step: received, in progress, fixed. No phone calls, no waiting in an office.</p><p class="how__now"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-groups"/></svg></i>A crew is working on it</p></div>
+      </article>
+      <article class="how__card" id="before-after">
+        @if (photos is not null)
         {
-          <p class="recent__empty" data-reveal>No reports in @city yet. The first one a resident sends will show here.</p>
+          <div class="ba" data-ba>
+            <img src="@photos.AfterUrl" alt="After: @photos.Title" loading="lazy" draggable="false">
+            <img class="ba__before" src="@photos.BeforeUrl" alt="Before: the same place" loading="lazy" draggable="false">
+            <span class="ba__line" aria-hidden="true"></span>
+            <input type="range" min="0" max="100" value="46" aria-label="Slide between before and after">
+          </div>
+          <div><h3>See it fixed</h3><p>Drag the photo. Then rate the repair, or tell us if it did not hold.</p><p class="how__cap">@photos.Title@(photos.Area is null ? "" : $", {photos.Area}"). Fixed on @AmmanTime.ToLocal(photos.ClosedAt).ToString("d MMMM", CultureInfo.InvariantCulture).</p></div>
         }
         else
         {
-        <div class="recent__grid">
-          @for (var i = 0; i < Model.Recent.Count; i++)
-          {
-            var r = Model.Recent[i];
-            var (key, label) = PublicText.Status(r.Stage);
-            var step = key == "submitted" ? 1 : key == "progress" ? 2 : 3;
-            var place = PlaceText.Of(r.Address, r.Area ?? "");
-            <a class="mini-report@(i == 0 ? " mini-report--feature" : "")" href="/public/public-map?report=@r.Id" data-reveal data-reveal-delay="@(i * 90)">
-              <div class="mini-report__top"><span class="chip chip--bordered chip--@key">@label</span><span class="t-caption">@PublicText.Ago(r.CreatedAt, Model.Now)</span></div>
-              <h3>@r.Title</h3>
-              <p>@Short(r.Description, i == 0 ? 180 : 110)</p>
-              @if (i == 0)
-              {
-                <ol class="mini-steps mini-report__steps" aria-label="Progress: step @step of 3"><li class="@(step > 1 ? "is-done" : "is-current")">Received</li><li class="@(step > 2 ? "is-done" : step == 2 ? "is-current" : "")">In progress</li><li class="@(step == 3 ? "is-current" : "")">Fixed</li></ol>
-              }
-              <div class="mini-report__foot"><span><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>@place</span><span class="@(i == 0 ? "is-strong" : "")"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>@r.Votes @(r.Votes == 1 ? "vote" : "votes")</span></div>
-            </a>
-          }
-        </div>
+          <div class="how__proof" aria-hidden="true"><svg class="icon" width="96" height="96"><use href="#i-check-circle"/></svg></div>
+          <div><h3>See it fixed</h3><p>You get before and after photos. Then rate the repair, or tell us if it did not hold.</p></div>
         }
-      </div>
-    </section>
+      </article>
+    </div>
+  </section>
 
-    <section class="voices" id="voices" aria-labelledby="voices-title">
-      <div class="container">
-        <header class="voices__head" data-reveal>
-          <h2 class="t-h1" id="voices-title">Neighbours report. Neighbours decide.</h2>
-        </header>
-        <div class="voices__grid@(Model.Quotes.Count == 0 ? " voices__grid--single" : "")">
-          @if (Model.Quotes.Count > 0)
-          {
-          <ul class="quotes">
-            @for (var i = 0; i < Model.Quotes.Count; i++)
+  <section class="wrap near" id="recent-fixes">
+    <div class="near__head">
+      <h2>@(resident ? "Near you" : $"Happening in {city}")</h2>
+      @if (Model.Near.Count > 1)
+      {
+        <div class="near__tabs" role="group" aria-label="Show">
+          @for (var i = 0; i < Model.Near.Count; i++) {<button type="button" data-near="@Model.Near[i].Key" aria-pressed="@(i == 0 ? "true" : "false")">@Model.Near[i].Label</button>}
+        </div>
+      }
+    </div>
+    <div class="near__grid">
+      <div class="near__map"><div class="rn-map" id="near-map" data-center="@(Model.City is null ? "" : CityCenters.For(Model.City.Code))"></div></div>
+      <div>
+        @if (Model.Near.Count == 0)
+        {
+          <p class="near__empty">No reports in @city yet. The first one a resident sends will show here.</p>
+        }
+        @for (var i = 0; i < Model.Near.Count; i++)
+        {
+          var g = Model.Near[i];
+          <ul class="near__list near__list--@g.Key" data-group="@g.Key" hidden="@(i > 0)">
+            @foreach (var r in g.Reports)
             {
-              var q = Model.Quotes[i];
-              var who = q.FirstName ?? "A resident";
-              <li class="quote" data-reveal data-reveal-delay="@(i * 90)">
-                <p>@Short(q.Comment, 160)</p>
-                <p class="quote__who"><span class="qav@(tones[i % tones.Length])" aria-hidden="true">@who[0]</span>@who@(q.Area is null ? "" : $", {q.Area}") <small>Rated the repair @q.Stars of 5</small></p>
+              var icon = CategoryLook.Pin(r.Category);
+              <li>
+                <a href="/public/public-map?report=@r.Id" data-lat="@Coord(r.Lat)" data-lng="@Coord(r.Lng)" data-tone="@PublicText.Tone(r.Stage)" data-icon="@icon" data-label="@r.Title">
+                  <i><svg class="icon" width="23" height="23" aria-hidden="true"><use href="#@icon"/></svg></i>
+                  <span><b>@r.Title</b>@PlaceText.Of(r.Address, r.Area ?? "")</span>
+                  <small>@PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now)</small>
+                </a>
               </li>
             }
           </ul>
-          }
+        }
+        <a class="more" href="/public/public-map">See all on the map<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+      </div>
+    </div>
+  </section>
 
-          @if (Model.Proposal is { } p)
+  <section class="band" id="voices">
+    <div class="wrap band__grid">
+      <div>
+        <h2>Your street, your vote.</h2>
+        <p class="lead">The city asks before it builds. One vote each, and you can change it until the vote closes.</p>
+        @if (Model.Quotes.Count > 0)
+        {
+          <ul class="quotes">
+            @foreach (var q in Model.Quotes)
+            {
+              var who = q.FirstName ?? "A resident";
+              <li><i aria-hidden="true">@who[0]</i><span><b>@Short(q.Comment, 160)</b>@who@(q.Area is null ? "" : $", {q.Area}"). Rated the repair @q.Stars of 5</span></li>
+            }
+          </ul>
+        }
+      </div>
+      @if (Model.Proposal is { } p)
+      {
+        var closes = AmmanTime.ToLocal(p.ClosesAt).ToString("d MMMM", CultureInfo.InvariantCulture);
+        <form class="vote" id="proposal" data-proposal="@p.Id" data-end="@closes">
+          @{ var mine = resident ? p.Choices.FirstOrDefault(c => c.Id == p.MyChoiceId) : null; }
+          <p id="proposal-meta">@(mine is null ? $"Closes on {closes}" : $"You voted: {mine.Label}. You can change it until {closes}.")</p>
+          <h3>@p.Question</h3>
+          @if (p.Details is not null) {<p>@Short(p.Details, 180)</p>}
+          @if (resident)
           {
-          <form class="proposal" id="proposal" data-reveal data-reveal-delay="120" data-role="@role" data-proposal="@p.Id" data-end="@AmmanTime.ToLocal(p.ClosesAt).ToString("MMM d", CultureInfo.InvariantCulture)">
-            <p class="proposal__tag"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>Community vote</p>
-            <h3>@p.Question</h3>
-            @if (p.Details is not null) {<p class="proposal__text">@p.Details</p>}
-            <fieldset class="proposal__options">
-              <legend class="sr-only">Your choice</legend>
-              @for (var i = 0; i < p.Choices.Count; i++)
-              {
-                <label><input type="radio" name="vote" value="@p.Choices[i].Id" required="@(i == 0 ? "required" : null)"><span>@p.Choices[i].Label</span></label>
-              }
+            <fieldset disabled="@(mine is not null)">
+              <legend class="sr-only">Your vote</legend>
+              @foreach (var c in p.Choices) {<label><input type="radio" name="vote" value="@c.Id" checked="@(c == mine)" required><span>@c.Label</span></label>}
             </fieldset>
-            <div class="proposal__foot">
-              <button class="btn btn--primary" type="submit">Cast my vote</button>
-              @{ var left = Math.Max(1, (int)Math.Ceiling((p.ClosesAt - Model.Now).TotalDays)); }
-              <p class="proposal__meta" id="proposal-meta">Closes @AmmanTime.ToLocal(p.ClosesAt).ToString("MMM d", CultureInfo.InvariantCulture) · @left @(left == 1 ? "day" : "days") left</p>
-            </div>
-            <div class="proposal__gate" id="proposal-gate" role="status" hidden>
-              <p class="proposal__gate-title" id="gate-title">Create a free account to vote</p>
-              <p class="proposal__gate-text" id="gate-text">One vote per resident, so every vote belongs to an account.</p>
-              <div class="proposal__gate-actions" id="gate-actions">
-                <a class="btn btn--primary" href="/account/register">Create an account</a>
-                <a class="btn proposal__login" href="/account/login?returnUrl=%2Fresident%2Fcommunity">Log in</a>
-              </div>
-            </div>
-          </form>
+            <button class="vote__go" type="submit">@(mine is null ? "Cast my vote" : "Change my vote")</button>
+            <p class="vote__note">Results show after the vote closes.</p>
           }
           else
           {
-          <div class="proposal proposal--empty" data-reveal data-reveal-delay="120">
-            <p class="proposal__tag"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-thumb-up"/></svg>Community vote</p>
-            <h3>No open question right now</h3>
-            <p class="proposal__text">When @cityName asks residents to decide something, the question shows here. Every resident account gets one vote.</p>
-            @if (role == "resident") {<a class="btn proposal__login" href="/resident/community">See past votes</a>}
-          </div>
-          }
-        </div>
-      </div>
-    </section>
-
-    @if (canReport)
-    {
-    <section class="cta" aria-labelledby="cta-title">
-      <div class="container cta__inner" data-reveal>
-        <span class="cta__icon"><img class="figma-icon" src="/images/public/landing/icon-6.svg" alt=""></span>
-        <div class="cta__copy">
-          <h2 class="t-h1" id="cta-title">Ready to make your neighbourhood better?</h2>
-          <p class="cta__sub">Connect what you see on the street with the teams that can help.</p>
-        </div>
-        @if (home is null)
-        {
-          <a class="btn btn--primary btn--lg" href="/account/register">Create an account <img class="figma-icon" src="/images/public/landing/icon-7.svg" alt=""></a>
-        }
-        else
-        {
-          <a class="btn btn--primary btn--lg" href="/resident/create-report">Report an issue <img class="figma-icon" src="/images/public/landing/icon-7.svg" alt=""></a>
-        }
-      </div>
-    </section>
-    }
-
-  </main>
-  <a class="guide" id="guide" href="@(canReport ? "/resident/create-report" : home)" aria-label="@(canReport ? "Report an issue" : "Back to my home")" hidden>
-    <span class="guide__bubble" id="guide-bubble" role="status">@(canReport ? "Ready? Tap to report an issue." : "Tap to go back to your home.")</span>
-    <span class="guide__pin" aria-hidden="true"><svg class="icon" width="26" height="26" focusable="false"><use href="#i-pin-drop"/></svg></span>
-  </a>
-  <footer class="site-footer">
-    <div class="container">
-      <div class="site-footer__grid">
-        <div class="site-footer__brand">
-          <a class="brand" href="/public/landing" aria-label="RoadNa JO home">
-            <span class="brand__name">@await Html.PartialAsync("_Logo")</span>
-          </a>
-          <p class="site-footer__blurb">A direct line between the residents of @city and the teams that fix their streets.</p>
-        </div>
-        <nav aria-label="Issue categories" data-reveal>
-          <h2>Issue categories</h2>
-          <ul>
-            @foreach (var kind in Model.Categories)
+            <ul>@foreach (var c in p.Choices) {<li>@c.Label</li>}</ul>
+            @if (guest)
             {
-              <li><a href="/public/public-map?category=@Uri.EscapeDataString(kind)">@kind</a></li>
+              <a class="vote__go" href="/account/login?returnUrl=%2Fresident%2Fcommunity">Log in and vote</a>
+              <p class="vote__note">One vote for each resident account. Results show after the vote closes.</p>
             }
-          </ul>
-        </nav>
-        <nav aria-label="Civic resources" data-reveal>
-          <h2>Civic resources</h2>
-          <ul>
-            <li><a href="/public/public-map">Public reports map</a></li>
-            <li><a href="/public/help">Help and questions</a></li>
-            <li><a href="/public/help#council">City council calendars</a></li>
-            <li><a href="/public/help#emergency">Emergency contacts</a></li>
-            <li><a href="/public/help#audit">Annual infrastructure audit</a></li>
-          </ul>
-        </nav>
-        <nav aria-label="Transparency and legal" data-reveal>
-          <h2>Transparency</h2>
-          <ul>
-            <li><a href="/public/help#privacy">Privacy policy</a></li>
-            <li><a href="/public/help#terms">Terms of service</a></li>
-            <li><a href="/public/help#accessibility">Accessibility (WCAG)</a></li>
-            <li><a href="/public/help#records">Open records compliance</a></li>
-            <li><a href="/public/help#support">Support &amp; Feedback</a></li>
-          </ul>
-        </nav>
-      </div>
-      <div class="site-footer__bottom">
-        <p>© @Model.Year RoadNa JO. Built for Jordanian municipalities.</p>
-        
-      </div>
+            else
+            {
+              <p class="vote__note">Only residents vote, so staff cannot change the result.</p>
+            }
+          }
+        </form>
+      }
+      else
+      {
+        <div class="vote">
+          <h3>No open question right now</h3>
+          <p>When @(Model.City?.Name ?? "your city") asks residents to decide something, the question shows here. Every resident account gets one vote.</p>
+          @if (resident) {<a class="vote__go" href="/resident/community">See past votes</a>}
+        </div>
+      }
     </div>
-  </footer>
+  </section>
+
+  <section class="wrap help" id="volunteer">
+    <h2>Two free hours fix a lot.</h2>
+    <p class="lead">Cities post small jobs, and residents of any city can join. You read and sign the volunteer policy first.</p>
+    <ul class="help__list">
+      <li><i><svg class="icon" width="30" height="30" aria-hidden="true"><use href="#i-hand"/></svg></i><h3>Give your time</h3><p>Planting, painting, cleaning, or a skill like electrics.</p></li>
+      <li><i><svg class="icon" width="30" height="30" aria-hidden="true"><use href="#i-truck"/></svg></i><h3>Lend something</h3><p>A pickup truck, tools, materials, or a space.</p></li>
+      <li><i><svg class="icon" width="30" height="30" aria-hidden="true"><use href="#i-check-circle"/></svg></i><h3>It is always free</h3><p>You never pay, and you are never paid.</p></li>
+    </ul>
+    @if (canReport) {<a class="btn-teal" href="/resident/volunteer">See volunteer work</a>}
+  </section>
+
+  <section class="team" id="team">
+    <div class="wrap">
+      <div class="team__copy">
+        <h2>On the other side, a team with a plan.</h2>
+        <p class="lead">The same report you send opens on the city’s screen, with a crew, a truck and a deadline.</p>
+        <ul>
+          <li><i><svg class="icon" width="21" height="21" aria-hidden="true"><use href="#i-clock"/></svg></i>Late jobs come first</li>
+          <li><i><svg class="icon" width="21" height="21" aria-hidden="true"><use href="#i-check-circle"/></svg></i>A supervisor checks every repair</li>
+          <li><i><svg class="icon" width="21" height="21" aria-hidden="true"><use href="#i-sparkle"/></svg></i>The AI (artificial intelligence) advises, people decide</li>
+        </ul>
+        @if (guest) {<a class="btn-white" href="/account/login">Staff log in</a>}
+      </div>
+      <figure class="team__screen">
+        <img src="/images/public/home/dashboard-example.webp" width="1440" height="900" alt="The manager's dashboard: today's advice, the reports of the week and the decisions that wait" loading="lazy">
+        <figcaption>Example. The names and numbers are not real.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  @if (Model.Cities.Count > 1)
+  {
+  <section class="cities" id="cities">
+    <div class="wrap">
+      <h2>@Model.Cities[0].Name to @Model.Cities[^1].Name, one road.</h2>
+      <p class="lead">@Word(live) @(live == 1 ? "city is" : "cities are") live.@(soon > 0 ? $" {Word(soon)} more {(soon == 1 ? "is" : "are")} getting ready." : "")</p>
+    </div>
+    <ul class="sr-only">@foreach (var c in Model.Cities) {<li>@c.Name: @(c.Live ? "live" : "soon")</li>}</ul>
+    <div class="cities__scroll" tabindex="0" role="group" aria-label="The road through the cities. Scroll sideways to see them all.">
+      <svg aria-hidden="true" focusable="false" height="340" width="@roadWidth"><svg x="50%" overflow="visible"><g transform="translate(@(-roadWidth / 2) 0)">
+        <path class="cities__road" d="@road"/><path class="cities__dash" d="@road"/>
+        @for (var i = 0; i < Model.Cities.Count; i++)
+        {
+          var c = Model.Cities[i];
+          var x = (roadWidth - step * (Model.Cities.Count - 1)) / 2.0 + i * step;
+          var y = RoadY(x);
+          var up = y < 173;
+          var away = 28 * Math.Abs(Math.Cos(x / 91.0));      // where the road is steep, the name needs more room
+          <g class="cities__stop@(c.Live ? " is-live" : "")">
+            <circle cx="@Num(x)" cy="@Num(y)" r="13"/>
+            <text class="cities__name" x="@Num(x)" y="@Num(up ? y - 58 - away : y + 58 + away)">@c.Name</text>
+            <text class="cities__state" x="@Num(x)" y="@Num(up ? y - 37 - away : y + 79 + away)">@(c.Live ? "Live" : "Soon")</text>
+          </g>
+        }
+      </g></svg></svg>
+    </div>
+  </section>
+  }
+
+  <section class="wrap faq" id="faq">
+    <div>
+      <h2>Good questions</h2>
+      <a class="more" href="/public/help">All help<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+    </div>
+    <div>
+      <details><summary>Is it free?<span class="plus" aria-hidden="true"></span></summary><p>Yes, for every resident.</p></details>
+      <details open><summary>Do I need an account?<span class="plus" aria-hidden="true"></span></summary><p>Yes. Reports are never anonymous, so the city can follow up and you always get an answer.</p></details>
+      <details><summary>Who can see my name?<span class="plus" aria-hidden="true"></span></summary><p>Only the city sees who sent a report. Your first name can show next to a rating, and you can turn that off in your profile.</p></details>
+      <details><summary>How long does a repair take?<span class="plus" aria-hidden="true"></span></summary><p>It depends on how urgent it is. You see each step on your report, and we tell you when it is fixed.</p></details>
+      <details><summary>What if it breaks again?<span class="plus" aria-hidden="true"></span></summary><p>Open the same report again within 30 days. The city checks it and can send a crew back.</p></details>
+      <details><summary>Can I report for another city?<span class="plus" aria-hidden="true"></span></summary><p>Not yet. Your report goes to the city on your account. You can volunteer in any city.</p></details>
+    </div>
+  </section>
+
+  @if (canReport)
+  {
+  <section class="last">
+    <div class="wrap"><h2>What is broken on your street?</h2><a class="btn-now" href="/resident/create-report">Report an issue</a></div>
+  </section>
+  }
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__grid">
+    <div><p class="foot__logo">@await Html.PartialAsync("_Logo")</p><p>One place to report, follow and decide, for every city in Jordan.</p></div>
+    <nav aria-label="Residents"><h2>Residents</h2><a href="/resident/create-report">Report an issue</a><a href="/public/public-map">City map</a><a href="/resident/community">Votes</a><a href="/resident/volunteer">Volunteer</a>@if (guest) {<a href="/account/register">Create an account</a>}</nav>
+    <nav aria-label="City teams"><h2>City teams</h2><a href="@(home ?? "/account/login")">@(guest ? "Staff log in" : "My home")</a></nav>
+    <nav aria-label="Help"><h2>Help</h2><a href="/public/help">All help</a><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav>
+  </div>
+  <p class="wrap foot__end">© @Model.Year RoadNa JO</p>
+</footer>

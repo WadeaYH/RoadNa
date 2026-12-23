@@ -37,7 +37,7 @@ public sealed class ReportDetailsService(
     IReportHelpService help,
     TimeProvider clock) : IReportDetailsService
 {
-    private const int ReopenDays = 30;
+    private const int ReopenDays = ReportService.ReopenDays;
 
     public async Task<ReportDetails?> GetAsync(int reportId, int viewerId)
     {

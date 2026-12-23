@@ -77,7 +77,7 @@ public sealed class ResidentStatusTests
     [Theory]
     [InlineData(NotificationKinds.Received, "The city has your report")]
     [InlineData(NotificationKinds.InProgress, "A crew is working on it")]
-    [InlineData(NotificationKinds.Fixed, "Your street is fixed")]
+    [InlineData(NotificationKinds.Fixed, "The problem is fixed")]
     public void Messages_use_the_same_words_as_the_report(string kind, string title) =>
         Assert.Equal(title, NoteRow.From(new Notification { Kind = kind, Body = "" }).Title);
 
@@ -160,6 +160,20 @@ public sealed class ResidentReportPageTests : ServiceTest
         Assert.True((await Get<IReviewService>().RejectAsync(report.Id, w.Reviewer.Id, "The city does not collect furniture here.")).Succeeded);
         var row = Assert.Single(await ReportRow.ListAsync(reports, w.Resident.Id));
         Assert.Equal(("Rejected", "The city does not collect furniture here."), (row.Status.Label, row.Line));
+    }
+
+    [Fact]
+    public async Task The_list_asks_for_stars_only_until_the_resident_has_rated()
+    {
+        var w = await SetUpWorldAsync();
+        var (reportId, orderId) = await AssignedJobAsync(w);
+        var reports = Get<IReportService>();
+        Assert.False(Assert.Single(await ReportRow.ListAsync(reports, w.Resident.Id)).CanRate);   // not fixed yet
+        await SubmitJobAsync(w, orderId);
+        await ApproveAsync(w, orderId);
+        Assert.True(Assert.Single(await ReportRow.ListAsync(Get<IReportService>(), w.Resident.Id)).CanRate);
+        await ChangeAsync(db => db.Ratings.Add(new Rating { ReportId = reportId, Stars = 4 }));
+        Assert.False(Assert.Single(await ReportRow.ListAsync(Get<IReportService>(), w.Resident.Id)).CanRate);
     }
 
     private async Task ApproveAsync(World w, int orderId) =>

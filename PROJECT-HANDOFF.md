@@ -133,9 +133,9 @@ Notes:
 
 | Route (MVC) | Page | Notes |
 |---|---|---|
-| `/` , `/public/landing` | Landing | Scroll story, nav (Why RoadNa, How it works, Community, Public reports), destination cards |
+| `/` , `/public/landing` | Landing | Film story (`js/public/story.js`, `images/public/story`), real numbers, reports near you, the open vote, cities, questions |
 | `/public/public-map` | Public reports map | Leaflet map of Jordan, no names |
-| `/public/help` | Help and policies | Target of footer/legal links |
+| `/public/help` | Help | Questions with a search; the old #links still open the right answer |
 | `/account/login` | Login | Resident / Municipal staff, demo roles; `?registered=1`, `?next=vote`, `?signed-out`, `?switch` |
 | `/account/register` | Register | Two short steps |
 | `/account/forgot-password`, `check-email`, `reset-password`, `password-updated` | Recovery flow | Shared `account.css`/`account.js` |
@@ -186,7 +186,7 @@ Also: `/directory` (the screen index, `FrontEnd/index.html`) and `/not-found` (`
 | `live-data.js` | `RoadNaLiveData` | 12 municipalities with governorate boundaries, 11 crews, 24 reports, each with `municipality_id` |
 | `live-routes.js` | `RoadNaLiveRoutes` | Stored OSRM road routes between every pair of stops, per city |
 | `map.js` | `RoadNaMap` | Leaflet helper for all 2D maps |
-| `cityworld/` | | Three.js (r180) 3D city engine used by the landing story and City mode (`engine`, `sim`, `overlay`, `world`…) |
+| `cityworld/` | | Three.js (r180) 3D city engine used by City mode (the home page uses a film since phase 10) (`engine`, `sim`, `overlay`, `world`…) |
 | `buildings/*.geojson` | | Building footprints for the live map (irbid 14 MB, amman 5 MB, zarqa 2.7 MB) |
 | `vendor/` | | Leaflet 1.9.4, MapLibre GL 4.7.1 + RTL text plugin, Three.js (all vendored locally) |
 | `samples/*.svg`, `logo.svg`, `fonts/` | | Sample photos, favicon, Inter |
@@ -895,3 +895,20 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Tools/patterns:** one rule in one place, repository and service, partial views, SVG line drawing in CSS. Not added: Docker, RabbitMQ, Nginx, CI/CD.
 - **For phase 10:** the public map (08-06) and Face or fingerprint (`/account/security`) still have the old look; Help still says "This is a frontend preview".
 - **Next:** phase 10 (home page, account pages, help, public map, 404), after the owner's OK.
+
+### Session 2026-12-23 - five small fixes, and new design phase 10 (home, account pages, help, public map, 404)
+- **Fixes A to E:** a Look row in the resident Profile; messages stay above the phone tabs on every resident page; "Rate the repair" shows only until the resident has rated; the bell dot on the phone Home uses the real unread count; "The problem is fixed" replaces "Your street is fixed".
+- **Home:** a film story (first still at once, film after it; scroll, Play, drag and stops; five stills with reduced motion or data saving; own files for phones), the four real figures, real categories with department and vehicle, reports near you, the real open question or an empty text, real quotes, the before and after slider, volunteers as text and a link, a picture of the dashboard marked "Example", cities from the database. Code: `Views/Public/Landing.cshtml`, `js/public/story.js`, `story-track.js`, `landing.js`, `PublicPageService`, `PublicRepository`.
+- **Account pages:** one dark city frame (`_AccountLayout`, `_CityLamps`). Passkeys, return address, two register steps, field errors, password rules, resend timer and the 30 minute link are kept. "Back" on `/account/security` goes to the right place for each role (`RoleHome.BackFromSecurity`).
+- **Help texts changed:** removed "faces and plates are blurred" (now asks people not to show them), "This is a frontend preview", "we use your contact details to send updates", and the fixed "Greater Irbid Municipality". Says plainly that there are no monthly summaries, council dates or audit yet, and who can see a name.
+- **Public map:** residents get their own top bar and tabs, guests get Log in and Sign up. "Me too" works for residents and sends a guest to log in. Phones have a Map or List switch. **404:** the unfinished road; "Take me home" follows the role.
+- **Bugs found and fixed while testing:** "Send it again" did nothing (its form had no `data-server`, so `ui.js` stopped it); removing a passkey did nothing; a used reset link said "Invalid token."; the home page forgot a resident's vote after a reload; the guest bar was cut at 320 px.
+- **Rule to remember:** a form that really posts needs `data-server`, or `ui.js` stops it.
+- **Pressed to the end on a test copy:** register, log in, wrong password, forgot to new password, used link, add, use and remove a passkey (simulated device), vote as guest and resident, map filters, "Me too" three times fast (one vote), help search and all links, wrong address for every role. Email on was tested against an unused local port, so no email was sent.
+- **Checked:** 1545, 1024, 768, 390 and 320 px, light and dark, reduced motion, a slow line (first picture and words before the film), Amman without reports. No sideways scroll, no script error, no endless animation.
+- **Not checked:** a real email arriving, a real phone, Firefox, Safari, a real screen reader.
+- **Known leftover:** `/directory` (an old developer list of screens) still has the old look and says "Frontend preview".
+- **Tests:** 408 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package.** Old files are in `FrontEnd/archive/` (`home-`, `account-` and `public-before-phase-10`). Pictures: `../RoadNa-before/phase-10` and `../RoadNa-after/phase-10`.
+- **Tools/patterns:** repository and service, one status rule, partial views, progressive loading. Not added: Docker, RabbitMQ, Nginx, CI/CD.
+- **Next:** phase 11, after the owner's OK.

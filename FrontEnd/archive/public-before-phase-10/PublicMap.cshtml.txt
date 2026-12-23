@@ -1,0 +1,144 @@
+@model RoadNa.Web.Services.Reports.PublicMapPage
+@using RoadNa.Web.Services.Auth
+@inject ICurrentUser Me
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Public reports map | RoadNa JO";
+    ViewData["Description"] = "Browse public infrastructure reports and their status on the RoadNa JO map before signing in.";
+    ViewData["BodyClass"] = "page-guest";
+    ViewData["SkipTo"] = "#reports";
+    ViewData["SkipText"] = "Skip to report list";
+    var picked = ViewData["Picked"] as int?;
+    var city = Model.City?.ShortName ?? "your city";
+    var guest = !Me.IsSignedIn;
+    var resident = Me.Role == Statuses.AppUserRole.Resident;
+    string? Link(int id) => resident ? $"/resident/report-details/{id}" : guest ? $"/account/login?returnUrl=%2Fresident%2Freport-details%2F{id}" : null;
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/public/public-map.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/public/public-map.js" defer></script>
+}
+
+  <header class="guest-header">
+    <a class="guest-brand" href="/public/landing" aria-label="RoadNa JO home">
+      <span class="guest-brand__text">
+        <span class="guest-brand__row"><span class="guest-brand__name">@await Html.PartialAsync("_Logo")</span><span class="guest-brand__badge">Public view</span></span>
+        <span class="guest-brand__tag">@(Model.City?.Name ?? "Municipal infrastructure portal")</span>
+      </span>
+    </a>
+    <div class="guest-header__actions">
+      @await Html.PartialAsync("_ThemeButton", "")
+      @if (guest)
+      {
+        <a class="btn btn--ghost guest-login" href="/account/login">Log in</a>
+        <a class="btn btn--primary" href="/account/register"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-person-add"/></svg>Sign up</a>
+      }
+      else
+      {
+        <a class="btn btn--primary" href="@RoleHome.For(Me.Role)"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-arrow-back"/></svg>Back to my home</a>
+      }
+    </div>
+  </header>
+
+  @if (guest)
+  {
+  <div class="guest-banner" id="guest-banner" role="status">
+    <p><svg class="icon" width="17" height="17" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span>You're browsing as a guest. <a href="/account/login">Log in</a> to vote or submit a report.</span></p>
+    <button class="guest-banner__close" type="button" aria-label="Dismiss guest notice" data-dismiss="#guest-banner"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-close-thin"/></svg></button>
+  </div>
+  }
+
+  <main class="split" id="main">
+    <section class="panel" aria-labelledby="panel-title">
+      <h1 class="sr-only" id="panel-title">Public reports in @city</h1>
+      <div class="panel__filters">
+        <div class="panel__search-row">
+          <label class="field-search">
+            <span class="sr-only">Search reports</span>
+            <svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+            <input type="search" id="report-search" placeholder="Search reports or places" autocomplete="off">
+          </label>
+          <label class="field-select">
+            <span class="sr-only">Filter by category</span>
+            <select id="category-filter">
+              <option value="all">All categories</option>
+              @foreach (var c in Model.Categories) {<option value="@c">@c</option>}
+            </select>
+            <svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-expand-more"/></svg>
+          </label>
+        </div>
+
+        <div class="status-pills" role="group" aria-label="Filter by status">
+          <button class="pill pill--all is-active" type="button" data-status="all" aria-pressed="true">All <span class="pill__count">@Model.Reports.Count</span></button>
+          <button class="pill pill--submitted" type="button" data-status="submitted" aria-pressed="false">Received</button>
+          <button class="pill pill--progress" type="button" data-status="progress" aria-pressed="false">In progress</button>
+          <button class="pill pill--resolved" type="button" data-status="resolved" aria-pressed="false">Fixed</button>
+        </div>
+
+        <div class="panel__sort-row">
+          <p id="result-count" aria-live="polite" data-city="@city">Showing @Model.Reports.Count @(Model.Reports.Count == 1 ? "report" : "reports") in @city</p>
+          <button class="sort-btn" type="button" id="sort-btn" data-sort="newest">Sort: Newest <svg class="icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="#i-swap-vert"/></svg></button>
+        </div>
+      </div>
+
+      <ul class="report-list" id="reports">
+        @foreach (var r in Model.Reports)
+        {
+          var (key, label) = PublicText.Status(r.Stage);
+          var (icon, thumb) = PublicText.Look(r.Category);
+          var place = PlaceText.Of(r.Address, r.Area ?? "");
+          var href = Link(r.Id);
+          <li>
+            <article class="report-card@(picked == r.Id ? " is-active" : "")" id="r-@r.Id" data-id="@r.Id" data-status="@key" data-category="@r.Category" data-votes="@r.Votes" data-age="@((int)(Model.Now - r.CreatedAt).TotalMinutes)"
+                     data-lat="@r.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-lng="@r.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-tone="@PublicText.Tone(r.Stage)" data-icon="@icon" data-label="@label: @r.Title">
+              <div class="report-card__main">
+                <span class="thumb thumb--@thumb" aria-hidden="true"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#@icon"/></svg></span>
+                <div class="report-card__body">
+                  <div class="report-card__row"><span class="chip chip--@key">@label</span><span class="report-card__time">@PublicText.Ago(r.CreatedAt, Model.Now)</span></div>
+                  <h2>@if (href is null) {@r.Title} else {<a href="@href">@r.Title</a>}</h2>
+                  <p class="report-card__place"><svg class="icon" width="9" height="9" aria-hidden="true" focusable="false"><use href="#i-pin-drop"/></svg>@place</p>
+                </div>
+              </div>
+              <div class="report-card__foot"><span class="tag">@r.Category</span><span class="votes"><svg class="icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-upward"/></svg>@r.Votes @(r.Votes == 1 ? "vote" : "votes")</span></div>
+            </article>
+          </li>
+        }
+      </ul>
+      <p class="report-list__empty" id="empty-state" @(Model.Reports.Count == 0 ? "" : "hidden")>@(Model.Reports.Count == 0 ? $"No reports in {city} yet. When a resident reports a problem, it shows here." : "No reports match these filters.")</p>
+    </section>
+
+    <section class="map" aria-label="Map of reported issues">
+      <div class="map__viewport" id="map-viewport">
+        <div class="rn-map" id="guest-map" data-picked="@picked"></div>
+      </div>
+
+      <div class="map-legend" role="group" aria-label="Report status legend">
+        <p>Report status legend</p>
+        <ul>
+          <li><span class="dot dot--submitted"></span>Received</li>
+          <li><span class="dot dot--progress"></span>In progress</li>
+          <li><span class="dot dot--resolved"></span>Fixed in the last @RoadNa.Web.Services.Reports.PublicPageService.FixedDaysOnMap days</li>
+        </ul>
+      </div>
+
+      <div class="map-zoom" role="group" aria-label="Map controls">
+        <button type="button" data-zoom="in" aria-label="Zoom in"><svg class="icon" width="36" height="36" aria-hidden="true" focusable="false"><use href="#i-add"/></svg></button>
+        <button type="button" data-zoom="out" aria-label="Zoom out"><svg class="icon" width="36" height="36" aria-hidden="true" focusable="false"><use href="#i-remove"/></svg></button>
+        <button type="button" data-zoom="reset" aria-label="Reset map view" class="is-accent"><svg class="icon" width="36" height="36" aria-hidden="true" focusable="false"><use href="#i-my-location"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  @if (guest)
+  {
+  <aside class="guest-cta" aria-label="Sign in prompt">
+    <p><strong>Want to report an issue or vote on one?</strong> <span>Join fellow residents in improving city infrastructure.</span></p>
+    <a class="btn btn--primary" href="/account/login">Log in to get started <svg class="icon" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-arrow-forward"/></svg></a>
+  </aside>
+  }

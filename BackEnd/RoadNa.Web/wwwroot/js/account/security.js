@@ -23,15 +23,12 @@ if (!window.RoadNaPasskey?.supported()) {
   });
 }
 
+// What the "Remove" button of the question does; a problem is said inside the question.
+const removal = (id) => () => window.RoadNaPasskey.remove(id).then(() => ({ ok: true }), (error) => ({ ok: false, error: window.RoadNaPasskey.friendly(error) }));
+
 document.querySelectorAll("[data-remove-passkey]").forEach((button) => {
   button.addEventListener("click", async () => {
-    button.disabled = true;
-    try {
-      await window.RoadNaPasskey.remove(button.dataset.removePasskey);
-      window.location.reload();
-    } catch (error) {
-      show(window.RoadNaPasskey.friendly(error), true);
-      button.disabled = false;
-    }
+    if (!await window.RoadNa.ask({ title: `Remove ${button.dataset.name}?`, text: "You can still log in with your password. You can add this device again later.", yes: "Remove", danger: true, work: removal(button.dataset.removePasskey) })) return;
+    window.RoadNa.reload("Removed");
   });
 });

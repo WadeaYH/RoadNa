@@ -30,6 +30,6 @@ public class HomeController(
         var vote = (await community.GetBoardAsync(me)).FirstOrDefault(p => p.State == ProposalState.Open);
         var ad = (await volunteers.GetResidentBoardAsync(me))?.FirstOpenAd;
         var news = (await notifications.ListAsync(me)).Take(4).Select(NoteRow.From).ToList();
-        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60), vote, ad, news, now));
+        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60), vote, ad, news, await notifications.CountUnreadAsync(me), now));
     }
 }
