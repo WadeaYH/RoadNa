@@ -1,12 +1,16 @@
-@* Bottom tabs on phones. ViewData["ActiveTab"] wins over ViewData["Active"] when the two differ. *@
+@* Bottom tabs on phones and tablets. ViewData["ActiveTab"] wins over ViewData["Active"] when the two differ. *@
+@inject RoadNa.Web.Services.Auth.ICurrentUser Me
 @{
     var active = (ViewData["ActiveTab"] ?? ViewData["Active"]) as string;
-    string? Cur(string href) => active == href ? "page" : null;
+    string? Cur(params string[] hrefs) => hrefs.Contains(active) ? "page" : null;
 }
 <nav class="res-tabs" aria-label="Main">
-    <a class="res-tab" href="/resident/home" aria-current="@Cur("/resident/home")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-home"/></svg>Home</a>
-    <a class="res-tab" href="/public/public-map" aria-current="@Cur("/public/public-map")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Map</a>
-    <a class="res-tab res-tab--report" href="/resident/create-report" aria-current="@Cur("/resident/create-report")"><span class="res-tab__disc"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg></span>Report</a>
-    <a class="res-tab" href="/resident/my-reports" aria-current="@Cur("/resident/my-reports")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg>Reports</a>
-    <a class="res-tab" href="/resident/profile" aria-current="@Cur("/resident/profile")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-account-circle"/></svg>Me</a>
-  </nav>
+  <a class="res-tab" href="/resident/home" aria-current="@Cur("/resident/home")">@Ui.Icon("i-home", 24)Home</a>
+  <a class="res-tab" href="/public/public-map" aria-current="@Cur("/public/public-map")">@Ui.Icon("i-map", 24)Map</a>
+  @if (Me.Role == RoadNa.Web.Infrastructure.Statuses.AppUserRole.Resident)
+  {
+  <a class="res-tab res-tab--report" href="/resident/create-report" aria-label="Report an issue" aria-current="@Cur("/resident/create-report")">@Ui.Icon("i-photo-camera", 26)</a>
+  }
+  <a class="res-tab" href="/resident/community" aria-current="@Cur("/resident/community", "/resident/volunteer")">@Ui.Icon("i-bars", 24)Votes</a>
+  <a class="res-tab" href="/resident/my-reports" aria-current="@Cur("/resident/my-reports")">@Ui.Icon("i-list-alt", 24)Reports</a>
+</nav>

@@ -16,6 +16,6 @@ public class ReportSubmittedController(IReportService reports, ICurrentUser user
         var mine = await reports.ListMineAsync(user.UserId ?? 0);
         var report = mine.FirstOrDefault(r => r.Reference == @ref);
         if (report is null) return RedirectToAction("Index", "MyReports");
-        return View(new ReportSubmittedPage(report.Id, report.Reference, mine.Take(4).Select(ReportRow.From).ToList()));
+        return View(new ReportSubmittedPage(ReportRow.From(report), (User.FindFirst(AppClaims.FullName)?.Value ?? "neighbor").Split(' ')[0]));
     }
 }

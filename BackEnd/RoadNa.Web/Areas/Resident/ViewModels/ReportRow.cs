@@ -1,62 +1,33 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Areas.Resident.ViewModels;
 
-/// <summary>One line in a list of reports: title, reference, category and a chip that says where the report is.</summary>
-public sealed record ReportRow(int Id, string Title, string Reference, string CategoryName, string Stage, string StageLabel, string ChipClass, DateTime CreatedAt)
+/// <summary>One line in a list of the resident's own reports. What it says about the state comes from <see cref="ReportStatus"/>.</summary>
+public sealed record ReportRow(int Id, string Title, string Reference, string CategoryName, string? Place, string Stage, DateTime CreatedAt)
 {
-    public static ReportRow From(Report r) => new(r.Id, r.Title, r.Reference, r.Category?.Name ?? "", r.Stage, Label(r.Stage), Chip(r.Stage), r.CreatedAt);
+    public static ReportRow From(Report r) => new(r.Id, r.Title, r.Reference, r.Category?.Name ?? "", r.Area?.Name, r.Stage, r.CreatedAt);
 
-    /// <summary>The filter tab the report belongs to on My reports.</summary>
-    public string Group => Stage switch
+    /// <summary>All reports of one resident, newest first, with the reason of the rejected ones.</summary>
+    public static async Task<IReadOnlyList<ReportRow>> ListAsync(IReportService reports, int residentId)
     {
-        Statuses.ReportStage.Closed => "fixed",
-        Statuses.ReportStage.Rejected or Statuses.ReportStage.Withdrawn or Statuses.ReportStage.Merged => "rejected",
-        _ => "open",
-    };
+        var mine = (await reports.ListMineAsync(residentId)).Select(From).ToList();
+        var reasons = await reports.RejectReasonsAsync(mine.Where(r => r.Status == ReportStatus.Rejected).Select(r => r.Id).ToList());
+        return mine.Select(r => reasons.TryGetValue(r.Id, out var why) ? r with { Reason = why } : r).ToList();
+    }
 
-    /// <summary>Where the report is on the three-step line: 1 received, 2 in progress, 3 fixed.</summary>
-    public int Step => Stage switch
-    {
-        Statuses.ReportStage.Closed => 3,
-        Statuses.ReportStage.Assigned or Statuses.ReportStage.InProgress or Statuses.ReportStage.Checking => 2,
-        _ => 1,
-    };
+    public ReportStatus Status => ReportStatus.Of(Stage);
 
-    public string Art => Category_Art(CategoryName);
+    public string Icon => CategoryLook.Pin(CategoryName);
 
-    private static string Category_Art(string name) =>
-        name.Contains("Light") ? "light" : name.Contains("Rubbish") || name.Contains("Sanitation") || name.Contains("Park") ? "park"
-        : name.Contains("Sidewalk") ? "walk" : name.Contains("Water") || name.Contains("Drain") ? "drain" : "road";
+    /// <summary>Why the city said no. Only a rejected report has one.</summary>
+    public string? Reason { get; init; }
 
-    public string ArtIcon => Art switch { "light" => "i-lightbulb", "park" => "i-delete", "walk" => "i-walk", "drain" => "i-water-drop", _ => "i-construction" };
-
-    public int AgeDays(DateTime now) => Math.Max(0, (int)(now - CreatedAt).TotalDays);
-
-    public static string Label(string stage) => stage switch
-    {
-        Statuses.ReportStage.Review => "Received",
-        Statuses.ReportStage.Waiting => "Waiting for a crew",
-        Statuses.ReportStage.Assigned => "Crew assigned",
-        Statuses.ReportStage.InProgress => "In progress",
-        Statuses.ReportStage.Checking => "Being checked",
-        Statuses.ReportStage.Closed => "Fixed",
-        Statuses.ReportStage.Rejected => "Not accepted",
-        Statuses.ReportStage.Merged => "Joined another report",
-        Statuses.ReportStage.Withdrawn => "Withdrawn",
-        _ => stage,
-    };
-
-    public static string Chip(string stage) => stage switch
-    {
-        Statuses.ReportStage.Closed => "chip--resolved",
-        Statuses.ReportStage.Assigned or Statuses.ReportStage.InProgress or Statuses.ReportStage.Checking => "chip--progress",
-        Statuses.ReportStage.Rejected or Statuses.ReportStage.Withdrawn or Statuses.ReportStage.Merged => "chip--closed",
-        _ => "chip--submitted",
-    };
+    /// <summary>One short sentence for a list: the reason of a rejected report, or what is happening.</summary>
+    public string Line => Status == ReportStatus.Rejected && !string.IsNullOrWhiteSpace(Reason) ? Reason : Status.Headline;
 }
 
-public sealed record ReportSubmittedPage(int ReportId, string Reference, IReadOnlyList<ReportRow> Recent);
+public sealed record ReportSubmittedPage(ReportRow Report, string FirstName);
 
 public sealed record MyReportsPage(IReadOnlyList<ReportRow> Reports, DateTime Now);

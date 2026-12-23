@@ -11,7 +11,7 @@ public sealed record VolunteerPage(ResidentBoard Board)
         city = Board.CityName,
         cityId = Board.CityId,
         signedVersion = Board.SignedVersion,
-        signedOn = Board.SignedOn is DateTime on ? RoadNa.Web.Infrastructure.AmmanTime.ToLocal(on).ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) : null,
+        signedOn = Board.SignedOn is DateTime on ? RoadNa.Web.Infrastructure.AmmanTime.Day(on) : null,
         signedCurrent = Board.SignedCurrent,
         available = Board.Available,
         policy = Board.Policy is null ? null : new { version = Board.Policy.Version, body = Board.Policy.Body, changes = Board.Policy.Changes, published = Board.Policy.Published },

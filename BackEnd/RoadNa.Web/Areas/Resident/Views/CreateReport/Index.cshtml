@@ -1,212 +1,103 @@
 @using RoadNa.Web.Areas.Resident.ViewModels
 @model CreateReportPage
 @{
-    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["ThemeColor"] = "#eef4f4";
     ViewData["Title"] = "Report an issue | RoadNa JO";
     ViewData["Description"] = "Report a road or infrastructure problem from the spot: a camera photo, your live location and a short description.";
     ViewData["BodyClass"] = "page-create";
     ViewData["ActiveTab"] = "/resident/create-report";
 }
 @section Styles {
-    <link rel="stylesheet" href="/css/resident/create-report.css">
+  <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/map.css">
+  <link rel="stylesheet" href="/css/resident/create-report.css">
 }
 @section Scripts {
-    <script src="/js/resident/create-report.js" defer></script>
+  <script src="/lib/leaflet/leaflet.js" defer></script>
+  <script src="/js/map.js" defer></script>
+  <script src="/js/resident/create-report.js" defer></script>
 }
 
-<main class="app-content" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <h1>Report an issue</h1>
-            <p>It takes about a minute. We will keep you posted.</p>
-            <p class="from-note" id="from-note" hidden></p>
+<main class="app-content cr" id="main">
+  <div class="cr-top">
+    <div class="rs-bar">
+      <a class="rs-square" id="back" href="/resident/home" aria-label="Back to home">@Ui.Icon("i-arrow-back", 21)</a>
+      <h1>Report an issue</h1>
+    </div>
+    <ol class="cr-bars" id="stepper" aria-hidden="true"><li class="is-on">Photo</li><li>Place</li><li>Details</li><li>Send</li></ol>
+    <p class="sr-only" id="step-label" role="status">Step 1 of 4, photo</p>
+    <p class="cr-from" id="from-note" hidden></p>
+  </div>
+
+  <div class="cr-layout">
+    <form class="cr-form" id="report-form" method="post" action="/resident/create-report/submit" enctype="multipart/form-data" novalidate>
+      @Html.AntiForgeryToken()
+
+      <section class="wiz-step" data-step="photo" aria-labelledby="photo-title">
+        <h2 id="photo-title">Take a photo of the problem</h2>
+        <p class="cr-hint">Stand at the problem and show all of it, so the crew knows what to bring.</p>
+        <input class="sr-only" type="file" id="photos" accept="image/png,image/jpeg" capture="environment" multiple aria-describedby="photo-error">
+        <label class="cr-camera" id="camera" for="photos"><span class="cr-camera__tile">@Ui.Icon("i-photo-camera", 44)</span><strong>Open the camera</strong><span>Up to 5 photos</span></label>
+        <div class="cr-shots" id="shots" hidden>
+          <img class="cr-shots__main" id="shot" alt="The photo you took">
+          <ul class="previews" id="previews" aria-label="Your photos"></ul>
+          <label class="rs-btn rs-btn--line cr-add" id="add-photo" for="photos">@Ui.Icon("i-plus", 19)Add another photo</label>
+        </div>
+        <p class="rs-error" id="photo-error" role="alert" hidden></p>
+        <button class="rs-btn rs-btn--teal rs-btn--big cr-next" type="button" data-wiz="next" id="photo-next" disabled>Take a photo first</button>
+      </section>
+
+      <section class="wiz-step cr-place" data-step="place" aria-labelledby="gps-title" hidden>
+        <div class="cr-map" id="cr-map" role="img" aria-label="Map with your place"></div>
+        <div class="cr-sheet">
+          <div class="cr-gps" id="gps-card" data-state="idle">
+            <div role="status"><h2 id="gps-title">Stand at the problem</h2><p class="cr-hint" id="gps-detail">Allow your location when the phone asks. The report uses the place where you stand.</p></div>
+            <button class="rs-square cr-gps__again" type="button" id="locate-btn" aria-label="Find my place again">@Ui.Icon("i-center", 23)</button>
           </div>
-        </header>
-
-        <div class="road-progress" id="road-progress">
-        <div class="road" aria-hidden="true"><span class="road__strip"><span class="road__fill"></span><span class="road__lane"></span></span><span class="road__car"><span class="road__pin"><svg viewBox="0 0 24 24" focusable="false"><use href="#i-place"/></svg></span></span></div>
-        <ol class="stepper" id="stepper" aria-label="Report progress">
-          <li class="stepper__item is-current" data-step="photo"><span class="stepper__dot">1</span>Photo</li>
-          <li class="stepper__item" data-step="place"><span class="stepper__dot">2</span>Place</li>
-          <li class="stepper__item" data-step="details"><span class="stepper__dot">3</span>Details</li>
-          <li class="stepper__item" data-step="send"><span class="stepper__dot">4</span>Send</li>
-        </ol>
+          <div class="rs-field"><label for="landmark">Landmark (optional)</label><input class="rs-input" id="landmark" name="landmark" type="text" maxlength="120" placeholder="For example: in front of the pharmacy" autocomplete="off"></div>
+          <button class="rs-btn rs-btn--teal rs-btn--big cr-next" type="button" data-wiz="next">Next</button>
         </div>
-        <p class="step-label" id="step-label" aria-hidden="true">Step 1 of 4 · Photo</p>
+      </section>
 
-        <div class="cr-layout">
-        <form class="report-form" id="report-form" method="post" action="/resident/create-report/submit" enctype="multipart/form-data" novalidate>
-          @Html.AntiForgeryToken()
+      <section class="wiz-step" data-step="details" aria-labelledby="desc-title" hidden>
+        <h2 id="desc-title"><label for="description">What is wrong?</label></h2>
+        <textarea class="rs-input" id="description" name="description" rows="3" maxlength="500" minlength="10" required aria-describedby="desc-error desc-count" placeholder="A sentence or two. For example: deep hole in the right lane, cars swerve around it."></textarea>
+        <p class="cr-count" id="desc-count"><span id="char-count">0</span> of 500</p>
+        <p class="rs-error" id="desc-error" role="alert" hidden>Write a few more words, at least 10 letters.</p>
+        <fieldset class="cr-set">
+          <legend class="sr-only">Is it dangerous?</legend>
+          <div class="rs-picks">
+            <label class="rs-pick"><input type="checkbox" name="flags" value="traffic"><span>Blocks traffic</span></label>
+            <label class="rs-pick"><input type="checkbox" name="flags" value="pedestrians"><span>Risk to pedestrians</span></label>
+            <label class="rs-pick"><input type="checkbox" name="flags" value="school"><span>Near a school</span></label>
+            <label class="rs-pick"><input type="checkbox" name="flags" value="night"><span>Worse at night</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="cr-set">
+          <legend class="rs-legend">Type of problem</legend>
+          <div class="cr-kinds">
+            @foreach (var category in Model.Categories)
+            {
+              <label class="cr-kind"><input type="radio" name="categoryId" value="@category.Id" data-label="@category.Name" data-keywords="@category.Keywords" aria-describedby="cat-error"><span>@Ui.Icon(category.Icon, 21)<span>@category.Name<small>@category.Hint</small></span></span></label>
+            }
+          </div>
+          <p class="cr-hint" id="cat-note" role="status"></p>
+          <p class="rs-error" id="cat-error" role="alert" hidden>Choose the type of problem.</p>
+        </fieldset>
+        <button class="rs-btn rs-btn--teal rs-btn--big cr-next" type="button" data-wiz="next">Next</button>
+      </section>
 
-          <section class="panel form-section wiz-step" data-step="photo" aria-labelledby="photo-title">
-            <header class="form-section__head">
-              <div><h2 class="panel__title" id="photo-title">Take a photo of the problem</h2><p class="panel__sub">Stand at the problem and take a photo with your camera. A photo is required, so the crew knows what to bring.</p></div>
-            </header>
-            <label class="dropzone" id="dropzone" for="photos">
-              <svg class="icon" width="32" height="32" aria-hidden="true" focusable="false"><use href="#i-upload-cloud"/></svg>
-              <strong>Tap to open the camera</strong>
-              <span>Up to 5 photos, JPG or PNG, 10 MB each</span>
-            </label>
-            <input class="sr-only" type="file" id="photos" accept="image/png,image/jpeg" capture="environment" multiple>
-            <ul class="previews" id="previews" aria-label="Selected photos" hidden></ul>
-            <p class="field__error" id="photo-error" role="alert" hidden></p>
-            <div class="wiz-actions">
-              <a class="btn btn--ghost" href="/resident/home">Cancel</a>
-              <button class="btn btn--primary btn--lg" type="button" data-wiz="next">Next</button>
-            </div>
-          </section>
-
-          <section class="panel form-section wiz-step" data-step="place" aria-labelledby="loc-title" hidden>
-            <header class="form-section__head">
-              <div><h2 class="panel__title" id="loc-title">You must be at the problem</h2><p class="panel__sub">RoadNa uses your phone's live location. You cannot pick a place on a map or report from home.</p></div>
-            </header>
-            <div class="gps-card" id="gps-card" data-state="idle">
-              <span class="gps-card__icon" aria-hidden="true"><svg class="icon" width="26" height="26" focusable="false"><use href="#i-gps"/></svg></span>
-              <div class="gps-card__text">
-                <strong id="gps-title">Location not checked yet</strong>
-                <span id="gps-detail">Allow location access when your phone asks.</span>
-              </div>
-              <button class="btn btn--outline btn--sm" type="button" id="locate-btn">Check my location</button>
-            </div>
-            <div class="field">
-              <label class="field__label" for="landmark">Landmark <span class="field__optional">(optional)</span></label>
-              <input class="input" id="landmark" name="landmark" type="text" maxlength="120" placeholder="e.g. In front of the pharmacy, Al-Nuzha" autocomplete="off">
-              <p class="field__hint">We find the area from your location. A landmark just helps the crew.</p>
-            </div>
-            <div class="wiz-actions">
-              <button class="btn btn--ghost" type="button" data-wiz="back">Back</button>
-              <button class="btn btn--primary btn--lg" type="button" data-wiz="next">Next</button>
-            </div>
-          </section>
-
-          <section class="panel form-section wiz-step" data-step="details" aria-labelledby="desc-title" hidden>
-            <header class="form-section__head">
-              <div><h2 class="panel__title" id="desc-title">What is wrong?</h2><p class="panel__sub">A sentence or two is enough. Mention anything that makes it dangerous.</p></div>
-            </header>
-            <div class="field">
-              <label class="field__label" for="description">Description</label>
-              <textarea class="textarea" id="description" name="description" rows="4" maxlength="500" minlength="10" required placeholder="e.g. Deep pothole in the eastbound lane before the pedestrian crossing. Cars swerve into the bike lane to avoid it."></textarea>
-              <p class="field__hint"><span id="char-count">0</span> / 500 characters</p>
-            </div>
-            <fieldset class="flags">
-              <legend class="field__label">Does it affect any of these?</legend>
-              <label class="flag"><input type="checkbox" name="flags" value="traffic"><span>Blocks traffic</span></label>
-              <label class="flag"><input type="checkbox" name="flags" value="pedestrians"><span>Risk to pedestrians</span></label>
-              <label class="flag"><input type="checkbox" name="flags" value="school"><span>Near a school</span></label>
-              <label class="flag"><input type="checkbox" name="flags" value="night"><span>Worse at night</span></label>
-            </fieldset>
-            <fieldset class="cat-grid">
-              <legend class="field__label cat-legend">Type of problem</legend>
-              @foreach (var category in Model.Categories)
-              {
-                <label class="cat-tile">
-                  <input type="radio" name="categoryId" value="@category.Id" required data-label="@category.Name" data-keywords="@category.Keywords">
-                  <span class="cat-tile__icon"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#@category.Icon"/></svg></span><span class="cat-tile__name">@category.Name</span><span class="cat-tile__hint">@category.Hint</span>
-                </label>
-              }
-            </fieldset>
-            <p class="cat-note" id="cat-note" hidden></p>
-            <div class="wiz-actions">
-              <button class="btn btn--ghost" type="button" data-wiz="back">Back</button>
-              <button class="btn btn--primary btn--lg" type="button" data-wiz="next">Next</button>
-            </div>
-          </section>
-
-          <section class="panel form-section wiz-step" data-step="send" aria-labelledby="send-title" hidden>
-            <header class="form-section__head">
-              <div><h2 class="panel__title" id="send-title">Check and send</h2><p class="panel__sub">Make sure this looks right. You can go back to change anything.</p></div>
-            </header>
-            <dl class="summary" id="summary">
-              <div><dt>Photos</dt><dd id="sum-photos">None</dd></div>
-              <div><dt>Location</dt><dd id="sum-place">-</dd></div>
-              <div><dt>Type</dt><dd id="sum-type">-</dd></div>
-              <div><dt>What is wrong</dt><dd id="sum-desc">-</dd></div>
-            </dl>
-            <p class="sender">
-              <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-account-circle"/></svg>
-              <span><strong>Sent from your account</strong><span class="sender__hint">Every report belongs to a signed-in resident, so the team can ask you for details and tell you when it is fixed. The public map never shows your full name.</span></span>
-            </p>
-            <p class="field__error" id="send-error" role="alert" hidden></p>
-            <div class="wiz-actions">
-              <button class="btn btn--ghost" type="button" data-wiz="back">Back</button>
-              <button class="btn btn--primary btn--lg" type="submit" id="send-btn">Send report <svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></button>
-            </div>
-          </section>
-        </form>
-          <aside class="cr-scene" id="cr-scene" data-step="photo" aria-hidden="true">
-            <div class="cr-scene__stage">
-              <div class="scene scene--photo is-active" data-scene="photo">
-                <svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" focusable="false">
-                  <rect width="360" height="132" fill="#e3f1ee"/>
-                  <g fill="#c9ddd9"><rect x="18" y="36" width="70" height="96" rx="4"/><rect x="100" y="58" width="56" height="74" rx="4"/><rect x="236" y="28" width="84" height="104" rx="4"/></g>
-                  <g fill="#e9f4f2"><rect x="30" y="50" width="14" height="14" rx="2"/><rect x="58" y="50" width="14" height="14" rx="2"/><rect x="30" y="78" width="14" height="14" rx="2"/><rect x="58" y="78" width="14" height="14" rx="2"/><rect x="250" y="44" width="16" height="16" rx="2"/><rect x="284" y="44" width="16" height="16" rx="2"/><rect x="250" y="74" width="16" height="16" rx="2"/><rect x="284" y="74" width="16" height="16" rx="2"/></g>
-                  <rect y="132" width="360" height="20" fill="#cdd7d5"/>
-                  <rect y="152" width="360" height="148" fill="#4b4f55"/>
-                  <path d="M0 226H360" stroke="#e9e5d2" stroke-width="5" stroke-dasharray="26 18" opacity=".8"/>
-                  <ellipse cx="182" cy="224" rx="56" ry="24" fill="#26292d"/>
-                  <ellipse cx="186" cy="226" rx="38" ry="14" fill="#141618"/>
-                  <path d="M112 204l-18-10M250 238l20 8M198 256l4 16" stroke="#33373c" stroke-width="3" stroke-linecap="round"/>
-                  <g class="sc-brackets" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round">
-                    <path class="sc-b sc-b1" d="M104 196v-22h26"/>
-                    <path class="sc-b sc-b2" d="M256 174h26v22"/>
-                    <path class="sc-b sc-b3" d="M282 254v22h-26"/>
-                    <path class="sc-b sc-b4" d="M130 276h-26v-22"/>
-                  </g>
-                  <circle class="sc-focus" cx="182" cy="225" r="9" fill="none" stroke="#f2a33a" stroke-width="3"/>
-                  <rect class="sc-flash" width="360" height="300" fill="#ffffff"/>
-                </svg>
-              </div>
-              <div class="scene scene--place" data-scene="place">
-                <svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" focusable="false">
-                  <rect width="360" height="300" fill="#e6eee9"/>
-                  <g fill="#d6e2dc"><rect x="14" y="14" width="96" height="78" rx="8"/><rect x="134" y="14" width="88" height="78" rx="8"/><rect x="246" y="14" width="100" height="78" rx="8"/><rect x="14" y="116" width="96" height="70" rx="8"/><rect x="246" y="116" width="100" height="70" rx="8"/><rect x="14" y="210" width="96" height="76" rx="8"/><rect x="134" y="210" width="88" height="76" rx="8"/><rect x="246" y="210" width="100" height="76" rx="8"/></g>
-                  <rect x="134" y="116" width="88" height="70" rx="8" fill="#c8e3d0"/>
-                  <g fill="#a9d1b5"><circle cx="156" cy="138" r="9"/><circle cx="196" cy="160" r="11"/><circle cx="168" cy="170" r="7"/></g>
-                  <g stroke="#ffffff" stroke-width="14" stroke-linecap="round"><path d="M0 104H360M0 198H360M122 0V300M234 0V300"/></g>
-                  <path d="M0 198H360" stroke="#f6f0d8" stroke-width="14"/>
-                  <path d="M0 198H360" stroke="#e2c98a" stroke-width="2" stroke-dasharray="10 8"/>
-                  <ellipse class="sc-shadow" cx="182" cy="200" rx="16" ry="5" fill="#1d2a2c" opacity=".25"/>
-                  <circle class="sc-ripple" cx="182" cy="198" r="10" fill="none" stroke="#0e7c86" stroke-width="3"/>
-                  <g class="sc-pin"><use href="#i-place" x="156" y="142" width="52" height="58" fill="#00626a"/></g>
-                </svg>
-              </div>
-              <div class="scene scene--details" data-scene="details">
-                <svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" focusable="false">
-                  <rect width="360" height="300" fill="#fbf3e2"/>
-                  <rect x="64" y="46" width="240" height="214" rx="18" fill="#e9dcc0"/>
-                  <rect x="56" y="38" width="240" height="214" rx="18" fill="#ffffff"/>
-                  <rect x="78" y="60" width="42" height="42" rx="10" fill="#0e7c86"/>
-                  <use href="#i-construction" x="88" y="70" width="22" height="22" fill="#ffffff"/>
-                  <rect class="sc-line sc-l1" x="134" y="66" width="120" height="12" rx="6" fill="#1d2a2c"/>
-                  <rect class="sc-line sc-l2" x="134" y="86" width="74" height="9" rx="4.5" fill="#9aa8a7"/>
-                  <rect class="sc-line sc-l3" x="78" y="122" width="196" height="9" rx="4.5" fill="#c3cecd"/>
-                  <rect class="sc-line sc-l4" x="78" y="140" width="176" height="9" rx="4.5" fill="#c3cecd"/>
-                  <rect class="sc-line sc-l5" x="78" y="158" width="120" height="9" rx="4.5" fill="#c3cecd"/>
-                  <g class="sc-chip sc-c1"><rect x="78" y="190" width="104" height="30" rx="15" fill="#0e7c86"/><text x="130" y="210" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#ffffff">Blocks traffic</text></g>
-                  <g class="sc-chip sc-c2"><rect x="190" y="190" width="84" height="30" rx="15" fill="#fde7c2"/><text x="232" y="210" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">At night</text></g>
-                </svg>
-              </div>
-              <div class="scene scene--send" data-scene="send">
-                <svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" focusable="false">
-                  <rect width="360" height="300" fill="#e7f5ec"/>
-                  <rect y="244" width="360" height="56" fill="#cfe3d6"/>
-                  <g>
-                    <rect x="206" y="128" width="128" height="116" fill="#f7faf8"/>
-                    <path d="M196 132L270 86L344 132Z" fill="#00626a"/>
-                    <rect x="196" y="128" width="148" height="10" fill="#0b4f55"/>
-                    <g fill="#d7e6e2"><rect x="218" y="146" width="12" height="80"/><rect x="242" y="146" width="12" height="80"/><rect x="286" y="146" width="12" height="80"/><rect x="310" y="146" width="12" height="80"/></g>
-                    <rect x="260" y="196" width="20" height="48" rx="10" fill="#00626a"/>
-                    <rect x="200" y="236" width="140" height="10" fill="#b9d2c7"/>
-                    <path d="M270 86V58" stroke="#5b6b6a" stroke-width="3"/>
-                    <path class="sc-flag" d="M271 58h22l-6 7 6 7h-22z" fill="#f2a33a"/>
-                  </g>
-                  <path d="M40 232C90 120 190 96 262 182" fill="none" stroke="#7fb8a6" stroke-width="3" stroke-dasharray="8 8"/>
-                  <g class="sc-letter"><rect x="-17" y="-12" width="34" height="24" rx="4" fill="#ffffff" stroke="#00626a" stroke-width="3"/><path d="M-14 -9l14 11 14-11" fill="none" stroke="#00626a" stroke-width="3" stroke-linejoin="round"/></g>
-                  <g class="sc-check"><circle cx="300" cy="104" r="22" fill="#15803d"/><path d="M289 104l8 8 15-16" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
-                </svg>
-              </div>
-            </div>
-            <p class="cr-scene__cap" id="cr-scene-cap">A photo shows the crew exactly what to bring.</p>
-          </aside>
+      <section class="wiz-step" data-step="send" aria-labelledby="send-title" hidden>
+        <h2 id="send-title">Ready to send?</h2>
+        <div class="rs-card cr-sum">
+          <img id="sum-photo" alt="Your photo">
+          <div><h3 id="sum-type"></h3><p class="rs-muted" id="sum-place"></p><p id="sum-desc"></p><p class="rs-muted" id="sum-more"></p></div>
         </div>
-      </main>
+        <p>Your neighbors can see the problem and the place. Only the city can see your name and number.</p>
+        <div class="cr-failed" id="send-error" role="alert" hidden><strong></strong><span>Your photos and your text are still here. Try again.</span></div>
+        <button class="rs-btn rs-btn--now rs-btn--big cr-next" type="submit" id="send-btn">Send to the city</button>
+      </section>
+    </form>
+    @await Html.PartialAsync("_Scene")
+  </div>
+</main>

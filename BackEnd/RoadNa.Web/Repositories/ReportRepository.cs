@@ -25,7 +25,7 @@ public sealed class ReportRepository(ApplicationDbContext db) : Repository<Repor
         Set.Include(r => r.Category).Include(r => r.Area).Include(r => r.Reporter).FirstOrDefaultAsync(r => r.Id == id);
 
     public Task<List<Report>> ListForReporterAsync(int reporterId) =>
-        Set.Where(r => r.ReporterId == reporterId).OrderByDescending(r => r.CreatedAt).ToListAsync();
+        Set.Include(r => r.Category).Include(r => r.Area).Where(r => r.ReporterId == reporterId).OrderByDescending(r => r.CreatedAt).ToListAsync();
 
     public Task<List<Report>> ListByStageAsync(string stage) =>
         Set.Where(r => r.Stage == stage).OrderBy(r => r.CreatedAt).ToListAsync();

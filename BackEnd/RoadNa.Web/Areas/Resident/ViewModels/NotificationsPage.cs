@@ -1,4 +1,5 @@
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Notifications;
 
 namespace RoadNa.Web.Areas.Resident.ViewModels;
@@ -12,9 +13,21 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     {
         NotificationKinds.Fixed => "i-check-circle-fill",
         NotificationKinds.InProgress => "i-construction",
+        NotificationKinds.DeadlineMoved => "i-clock",
         NotificationKinds.Rejected or NotificationKinds.Merged => "i-info",
-        NotificationKinds.Comment => "i-thumb-up",
+        NotificationKinds.Comment => "i-chat",
+        NotificationKinds.ProposalDecided => "i-votes",
+        NotificationKinds.PolicyChanged or NotificationKinds.VolunteerAnswer or NotificationKinds.VolunteerInvite => "i-hand",
         _ => "i-done",
+    };
+
+    /// <summary>Where the message leads: the report, the votes, volunteer work, or nowhere.</summary>
+    public string? Link => ReportId is { } id ? $"/resident/report-details/{id}" : Kind switch
+    {
+        NotificationKinds.ProposalDecided => "/resident/community",
+        NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite => "/resident/volunteer",
+        NotificationKinds.VolunteerAnswer => "/resident/volunteer?tab=mine",
+        _ => null,
     };
 
     // Messages saved before 22 December 2026 named a date. Residents must not see one, so an old message reads like a new one.
@@ -26,16 +39,20 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
 
     private static string TitleFor(string kind) => kind switch
     {
-        NotificationKinds.Received => "We got your report",
-        NotificationKinds.InProgress => "A team took on your report",
-        NotificationKinds.Fixed => "Your report is fixed",
-        NotificationKinds.Rejected => "Your report was not accepted",
-        NotificationKinds.Merged => "Your report joined another one",
+        NotificationKinds.Received => ReportStatus.Received.Headline,
+        NotificationKinds.InProgress => ReportStatus.InProgress.Headline,
+        NotificationKinds.Fixed => ReportStatus.Fixed.Headline,
+        NotificationKinds.Rejected => ReportStatus.Rejected.Headline,
+        NotificationKinds.Merged => ReportStatus.Merged.Headline,
         NotificationKinds.Reopened => "Report reopened",
         NotificationKinds.Comment => "New comment on a report",
         NotificationKinds.DeadlineMoved => "The repair takes longer",
+        NotificationKinds.ProposalDecided => "The city decided on a vote",
+        NotificationKinds.PolicyChanged => "The volunteer policy changed",
+        NotificationKinds.VolunteerAnswer => "The city answered you",
+        NotificationKinds.VolunteerInvite => "The city asks for your help",
         _ => "Update on your report",
     };
 }
 
-public sealed record NotificationsPage(IReadOnlyList<NoteRow> Today, IReadOnlyList<NoteRow> Earlier, int Unread);
+public sealed record NotificationsPage(IReadOnlyList<NoteRow> Today, IReadOnlyList<NoteRow> Before, int Unread, DateTime Now);

@@ -27,14 +27,16 @@
     return `<defs class="rn-heat-defs">${Object.entries(HEAT).map(([name, list]) => `<radialGradient id="rn-heat-${key}-${name}">${stops(list)}</radialGradient>`).join("")}</defs>`;
   };
 
+  // On the full window maps the title covers the top of the map, so the note joins the title's row.
+  const noteHome = (el) => el.closest(".mapwin")?.querySelector(".mapwin__top") ?? el;
   const showOffline = (el) => {
     el.classList.add("rn-map--offline");
-    if (el.querySelector(".rn-map__offline")) return;
+    if (noteHome(el).querySelector(".rn-map__offline")) return;
     const note = document.createElement("p");
     note.className = "rn-map__offline";
     note.setAttribute("role", "status");
     note.textContent = "The street map needs an internet connection. Pins are still shown.";
-    el.append(note);
+    noteHome(el).append(note);
   };
 
   function create(el, opts = {}) {
@@ -62,7 +64,7 @@
     const tiles = L.tileLayer(TILES, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
     let loaded = 0;
     let failed = 0;
-    tiles.on("tileload", () => { loaded += 1; el.classList.remove("rn-map--offline"); el.querySelector(".rn-map__offline")?.remove(); });
+    tiles.on("tileload", () => { loaded += 1; el.classList.remove("rn-map--offline"); noteHome(el).querySelector(".rn-map__offline")?.remove(); });
     tiles.on("tileerror", () => { failed += 1; if (!loaded && failed >= 3) showOffline(el); });
     if (still) {
       // A still map is a picture: its attribution link stays visible but out of the tab order.

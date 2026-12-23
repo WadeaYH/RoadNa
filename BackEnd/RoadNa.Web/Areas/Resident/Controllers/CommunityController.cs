@@ -4,18 +4,20 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Community;
+using RoadNa.Web.Services.Volunteers;
 
 namespace RoadNa.Web.Areas.Resident.Controllers;
 
 // Address: /resident/community. The city's proposals; one vote each, changeable until voting closes. The vote is a small POST to /resident/community/vote.
 [Area("Resident")]
 [AllowRoles(Statuses.AppUserRole.Resident, Statuses.AppUserRole.Manager)]
-public class CommunityController(IProposalBoardService board, IProposalService proposals, ICurrentUser user, TimeProvider clock) : Controller
+public class CommunityController(IProposalBoardService board, IProposalService proposals, IVolunteerBoardService volunteers, ICurrentUser user, TimeProvider clock) : Controller
 {
     private int Me => user.UserId ?? 0;
 
     public async Task<IActionResult> Index() =>
-        View(new CommunityPage(await board.GetBoardAsync(Me), clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.Resident));
+        View(new CommunityPage(await board.GetBoardAsync(Me), clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.Resident,
+            (await volunteers.GetResidentBoardAsync(Me))?.FirstOpenAd));
 
     [HttpPost]
     public async Task<IActionResult> Vote(int proposalId, int optionId)

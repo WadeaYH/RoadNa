@@ -27,6 +27,11 @@ public interface IReportService
     Task<Result> RateAsync(int reportId, int reporterId, int stars, string? comment);
     Task<Result> ReopenAsync(int reportId, int reporterId, string reason);
     Task<List<Report>> ListMineAsync(int reporterId);
+    /// <summary>The first photo the resident sent with a report, or null.</summary>
+    Task<string?> FirstPhotoAsync(int reportId);
+
+    /// <summary>The reason the city gave for each rejected report in the list.</summary>
+    Task<IReadOnlyDictionary<int, string>> RejectReasonsAsync(IReadOnlyCollection<int> reportIds);
     Task<Report?> GetAsync(int reportId);
     /// <summary>The types of problem a resident can choose from.</summary>
     Task<List<Category>> ListCategoriesAsync();
@@ -59,6 +64,13 @@ public sealed class ReportService(
     private const int ReopenDays = 30;
     private const int MaxNumberTries = 3;
     private const string ReferenceIndex = "UQ_report_reference";
+
+    public async Task<IReadOnlyDictionary<int, string>> RejectReasonsAsync(IReadOnlyCollection<int> reportIds)
+    {
+        if (reportIds.Count == 0) return new Dictionary<int, string>();
+        var rows = await reportEvents.ListAsync(e => reportIds.Contains(e.ReportId) && e.EventType == Statuses.ReportEventEventType.Rejected);
+        return rows.Where(e => !string.IsNullOrWhiteSpace(e.Note)).GroupBy(e => e.ReportId).ToDictionary(g => g.Key, g => g.MaxBy(e => e.Id)!.Note!);
+    }
 
     public async Task<Result<Report>> CreateAsync(int reporterId, NewReport request)
     {
@@ -220,6 +232,8 @@ public sealed class ReportService(
             .OrderBy(a => (a.CenterLat - lat) * (a.CenterLat - lat) + (a.CenterLng - lng) * (a.CenterLng - lng)).FirstOrDefault();
 
     public Task<List<Report>> ListMineAsync(int reporterId) => reports.ListForReporterAsync(reporterId);
+
+    public async Task<string?> FirstPhotoAsync(int reportId) => (await photoRows.ListAsync(p => p.ReportId == reportId)).MinBy(p => p.Id)?.Url;
 
     public Task<Report?> GetAsync(int reportId) => reports.GetWithDetailsAsync(reportId);
 

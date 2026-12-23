@@ -226,7 +226,6 @@
 @keyframes live-slide { from { opacity: 0; transform: translateX(24px); } }
 @keyframes live-rise { from { opacity: 0; transform: translateY(8px); } }
 
-@media (max-width: 1360px) { .live-top__who { display: none; } }
 @media (max-width: 1240px) { .hud { right: var(--gutter); } .live-top .seg { display: none; } .live-dock { left: var(--gutter); right: var(--gutter); translate: none; } .live-dock:not(:has(.live-key[open])) { overflow-x: auto; scrollbar-width: none; } }
 @media (max-width: 1100px) { .has-detail .live-list, .live-feed { display: none; } }
 @media (max-width: 820px) { .live-top__where > span { display: none; } .live-top__where { padding-block: 13px; } .ins-switch__track { display: none; } .ins-switch[aria-checked="true"] { background: var(--accent); color: var(--on-status); } }
@@ -243,4 +242,11 @@
   .is-replay .live-list, .live-insight { display: none; }
   .live-key__panel { position: fixed; left: var(--gutter); right: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); width: auto; }
   .live .maplibregl-ctrl-bottom-right { display: none; }
+}
+
+/* The narrow menu has the look and the person. A phone has no menu, so they stay up here. */
+@media (min-width: 720.02px) { .live-top :is(.theme-btn, .live-top__who) { display: none; } }
+@media (max-width: 720px) {
+  .live-top__who { order: 4; padding: 0; border: 0; background: none; box-shadow: none; }
+  .live-top__who > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

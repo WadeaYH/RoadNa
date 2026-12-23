@@ -1,36 +1,31 @@
 "use strict";
 
-// Community votes (resident). The list is drawn by the server. Voting is a small POST to /resident/community/vote;
-// a vote can be changed until voting closes. The tabs only filter the list.
+// Votes (resident). Choosing an answer shows the Vote button; sending it is a small POST to /resident/community/vote.
+// A vote can be changed until the question closes. The strip only filters the list.
 const { post } = window.RoadNa;
-const props = [...document.querySelectorAll(".prop")];
-const tabs = [...document.querySelectorAll(".tab")];
+const votes = [...document.querySelectorAll(".vote")];
+const filters = [...document.querySelectorAll("[data-filter]")];
 
-tabs.forEach((tab) => {
-  tab.addEventListener("click", () => {
-    const filter = tab.dataset.filter;
-    tabs.forEach((t) => {
-      const on = t === tab;
-      t.classList.toggle("is-active", on);
-      t.setAttribute("aria-pressed", String(on));
-    });
-    props.forEach((prop) => { prop.hidden = filter !== "all" && prop.dataset.state !== filter; });
-  });
-});
+filters.forEach((button) => button.addEventListener("click", () => {
+  filters.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+  votes.forEach((vote) => { vote.hidden = button.dataset.filter !== "all" && vote.dataset.state !== button.dataset.filter; });
+}));
 
-document.querySelectorAll(".prop__vote").forEach((form) => {
-  const button = form.querySelector('button[type="submit"]');
-  const meta = form.querySelector(".prop__meta");
+document.querySelectorAll(".vote__form").forEach((form) => {
+  const button = form.querySelector("button"), note = form.querySelector('[role="status"]');
   if (!button) return;
+  form.addEventListener("change", (event) => {
+    button.hidden = event.target.value === form.dataset.mine;
+    button.textContent = form.dataset.mine ? "Change my vote" : "Vote";
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const choice = form.querySelector("input:checked");
-    if (!choice) { meta.textContent = "Choose one option first."; return; }
+    if (!choice || button.hidden) return;
     const result = await post("/resident/community/vote", { proposalId: form.dataset.proposal, optionId: choice.value });
-    if (!result.ok) { meta.textContent = result.error || "Your vote was not saved."; return; }
-    button.firstChild.textContent = "Change my vote";
-    button.classList.remove("btn--primary");
-    button.classList.add("btn--outline");
-    meta.textContent = `You voted: ${choice.nextElementSibling.textContent}. You can change it until ${form.dataset.end}.`;
+    if (!result.ok) { note.textContent = result.error || "Your vote was not saved. Try again."; return; }
+    form.dataset.mine = choice.value;
+    note.textContent = "Your vote is in. You can still change it.";
+    window.setTimeout(() => { button.hidden = form.querySelector("input:checked").value === form.dataset.mine; }, 900);   // after the tick inside the button
   });
 });

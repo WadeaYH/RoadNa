@@ -1,0 +1,13 @@
+@* The person button: the same on every resident page, it opens the profile. Staff who look at these pages have no resident profile, so they get plain initials. *@
+@{
+    var name = User.FindFirst(RoadNa.Web.Services.Auth.AppClaims.FullName)?.Value ?? "Me";
+    var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+}
+@if (User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Resident))
+{
+  <a class="rs-person" href="/resident/profile" aria-label="@name, your profile" title="Your profile">@initials</a>
+}
+else
+{
+  <span class="rs-person" title="@name">@initials</span>
+}

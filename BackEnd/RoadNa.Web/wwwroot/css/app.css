@@ -25,8 +25,6 @@
 .icon-btn { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--muted); transition: background-color .16s ease, color .16s ease; }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .icon-btn__dot { position: absolute; top: 8px; inset-inline-end: 9px; width: 9px; height: 9px; border: 2px solid var(--popover); border-radius: 50%; background: var(--red); }
-.user-chip { display: inline-flex; align-items: center; gap: 10px; padding-block: 4px; padding-inline: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-size: 13px; line-height: 18px; font-weight: 600; }
-.user-chip:hover { text-decoration: none; background: var(--surface-2); }
 .avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--teal-tint); color: var(--teal-ink); font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: .3px; }
 .avatar--lg { width: 72px; height: 72px; font-size: 24px; line-height: 32px; font-family: var(--font-head); }
 .avatar--sm { width: 28px; height: 28px; font-size: 13px; }
@@ -215,8 +213,7 @@
   .admin-header__brand { gap: 8px; }
   .admin-header__brand .brand__name { font-size: 18px; line-height: 24px; white-space: nowrap; }
   .console-badge { display: none; }
-  .topbar__search, .topbar__crumb, .role-chip, .user-chip span:not(.avatar) { display: none; }
-  .user-chip { padding: 4px; }
+  .topbar__search, .topbar__crumb, .role-chip { display: none; }
   .stats { grid-template-columns: minmax(0, 1fr); }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .page-head__actions { width: 100%; }
@@ -255,8 +252,6 @@
 .acct-btn[aria-expanded="true"] .avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--teal); }
 .acct-btn--team { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; }
 .acct-btn--team:hover { background: var(--surface-2); }
-.user-chip.acct-btn { cursor: pointer; }
-.user-chip.acct-btn:hover { background: var(--surface-2); }
 
 .acct-menu {
   --plate: var(--teal-deep); --face-line: color-mix(in srgb, var(--popover) 92%, transparent); --ink: var(--on-brand); --ink-soft: rgb(255 255 255 / 82%);

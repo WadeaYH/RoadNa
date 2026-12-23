@@ -6,6 +6,7 @@ using RoadNa.Web.Services.Community;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Reports;
+using RoadNa.Web.Services.Volunteers;
 
 namespace RoadNa.Web.Areas.Resident.Controllers;
 
@@ -13,7 +14,7 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [Area("Resident")]
 [AllowRoles(Statuses.AppUserRole.Resident)]
 public class HomeController(
-    IProfileService profile, IReportService reports, IOverviewService overview, IProposalBoardService community, INotificationService notifications,
+    IProfileService profile, IReportService reports, IOverviewService overview, IProposalBoardService community, INotificationService notifications, IVolunteerBoardService volunteers,
     ICurrentUser user, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index()
@@ -23,11 +24,12 @@ public class HomeController(
         var who = await profile.GetAsync(me);
         if (who is null) return Forbid();
 
-        var latest = (await reports.ListMineAsync(me)).Take(3).Select(ReportRow.From).ToList();
-        var fixedThisWeek = (await overview.ListArchiveAsync(60))
-            .Where(r => r.Stage == Statuses.ReportStage.Closed && r.ClosedAt >= now.AddDays(-7)).Take(3).ToList();
-        var open = (await community.GetBoardAsync(me)).Where(p => p.State == ProposalState.Open).ToList();
-        var news = (await notifications.ListAsync(me)).Take(3).Select(NoteRow.From).ToList();
-        return View(new HomePage(who, latest, fixedThisWeek, open.Count, open.FirstOrDefault(), news, now));
+        var mine = await ReportRow.ListAsync(reports, me);
+        var lead = HomePage.PickLead(mine);
+        var photo = lead is null ? null : await reports.FirstPhotoAsync(lead.Id);
+        var vote = (await community.GetBoardAsync(me)).FirstOrDefault(p => p.State == ProposalState.Open);
+        var ad = (await volunteers.GetResidentBoardAsync(me))?.FirstOpenAd;
+        var news = (await notifications.ListAsync(me)).Take(4).Select(NoteRow.From).ToList();
+        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60), vote, ad, news, now));
     }
 }

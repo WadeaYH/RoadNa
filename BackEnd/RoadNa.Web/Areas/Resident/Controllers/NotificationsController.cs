@@ -14,9 +14,10 @@ public class NotificationsController(INotificationService notifications, ICurren
     public async Task<IActionResult> Index()
     {
         var rows = (await notifications.ListAsync(user.UserId ?? 0)).Select(NoteRow.From).ToList();
-        var today = clock.GetUtcNow().UtcDateTime.Date;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = AmmanTime.DayStart(now);
         return View(new NotificationsPage(
-            rows.Where(r => r.At.Date >= today).ToList(), rows.Where(r => r.At.Date < today).ToList(), rows.Count(r => r.Unread)));
+            rows.Where(r => r.At >= today).ToList(), rows.Where(r => r.At < today).ToList(), rows.Count(r => r.Unread), now));
     }
 
     [HttpPost]

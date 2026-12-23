@@ -1,73 +1,63 @@
 @using RoadNa.Web.Areas.Resident.ViewModels
+@using RoadNa.Web.Infrastructure
 @model NotificationsPage
 @{
-    ViewData["ThemeColor"] = "#e6ecec";
-    ViewData["Title"] = "Notifications | RoadNa JO";
-    ViewData["Description"] = "Status updates on your reports and account notices from RoadNa JO.";
+    ViewData["ThemeColor"] = "#eef4f4";
+    ViewData["Title"] = "News for you | RoadNa JO";
+    ViewData["Description"] = "Messages about your reports, votes and volunteer work.";
     ViewData["BodyClass"] = "page-notifications";
+    ViewData["Active"] = "/resident/home";
+    var all = Model.Today.Count + Model.Before.Count;
 }
 @section Styles {
-    <link rel="stylesheet" href="/css/resident/notifications.css">
+  <link rel="stylesheet" href="/css/resident/notifications.css">
 }
 @section Scripts {
-    <script src="/js/resident/notifications.js" defer></script>
+  <script src="/js/resident/notifications.js" defer></script>
 }
 
 <main class="app-content" id="main">
-        <header class="page-head">
-          <div class="page-head__text">
-            <p class="eyebrow">Stay informed</p>
-            <h1>Notifications</h1>
-            <p>You are told at every status change: received, assigned, in progress, fixed.</p>
-          </div>
-          <div class="page-head__actions">
-            @Html.AntiForgeryToken()
-            <button class="btn btn--outline" type="button" id="mark-all"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-done"/></svg>Mark all as read</button>
-          </div>
-        </header>
+  @Html.AntiForgeryToken()
+  <div class="rs-bar">
+    <a class="rs-square" href="/resident/home" aria-label="Back to home">@Ui.Icon("i-arrow-back", 21)</a>
+    <h1>News for you</h1>
+    <a class="rs-square" href="/resident/profile" aria-label="Profile and settings">@Ui.Icon("i-settings", 21)</a>
+  </div>
 
-        <div class="cols">
-          <section class="panel" aria-label="Notification list">
-            <div class="toolbar">
-              <div class="tabs" role="group" aria-label="Filter notifications">
-                <button class="tab is-active" type="button" aria-pressed="true" data-filter="all">All <span class="tab__count" id="count-all">@(Model.Today.Count + Model.Earlier.Count)</span></button>
-                <button class="tab" type="button" aria-pressed="false" data-filter="unread">Unread <span class="tab__count" id="count-unread">@Model.Unread</span></button>
-</div>
-            </div>
+  <div class="news-tools" @(all == 0 ? "hidden" : "")>
+    <div class="rs-strip" role="group" aria-label="Show">
+      <button type="button" aria-pressed="true" data-filter="all">All</button>
+      <button type="button" aria-pressed="false" data-filter="unread">New <span id="count-unread">@(Model.Unread > 0 ? Model.Unread : "")</span></button>
+    </div>
+    <button class="rs-btn" type="button" id="mark-all" @(Model.Unread == 0 ? "hidden" : "")>Mark all as read</button>
+  </div>
 
-            <div id="list">
-              @foreach (var (label, group) in new[] { ("Today", Model.Today), ("Earlier", Model.Earlier) })
-              {
-                if (group.Count == 0) { continue; }
-                <h2 class="group-label">@label</h2>
-                <ul class="notes">
-                  @foreach (var n in group)
-                  {
-                    <li class="note @(n.Unread ? "is-unread" : "")" data-type="reports">
-                      <span class="note__icon"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#@n.Icon"/></svg></span>
-                      <div class="note__body">
-                        <p class="note__title">@n.Title</p>
-                        <p class="note__text">@n.Body</p>
-                        @if (n.ReportId is { } reportId)
-                        {
-                          <div class="note__actions"><a class="link-more" href="/resident/report-details/@reportId">View report <svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></a></div>
-                        }
-                      </div>
-                      <time class="note__time" datetime="@n.At.ToString("o")">@(label == "Today" ? n.At.ToString("h:mm tt") : n.At.ToString("MMM d"))</time>
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
+  <div id="list">
+    @foreach (var (label, group) in new[] { ("Today", Model.Today), ("Before", Model.Before) })
+    {
+      if (group.Count == 0) { continue; }
+      <section aria-label="@label">
+        <h2 class="news-day">@label</h2>
+        <ul class="news">
+          @foreach (var n in group)
+          {
+            <li class="note @(n.Unread ? "is-unread" : "")">
+              <span class="rs-tile">@Ui.Icon(n.Icon, 22)</span>
+              <div>
+                <h3>@if (n.Link is { } link) {<a href="@link">@n.Title</a>} else {@n.Title}@if (n.Unread) {<span class="sr-only note__new">, new</span>}</h3>
+                <p>@n.Body</p>
+                <time datetime="@n.At.ToString("o")">@AmmanTime.Since(n.At, Model.Now)</time>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
 
-            <div class="empty" id="empty" @(Model.Today.Count + Model.Earlier.Count == 0 ? "" : "hidden")>
-              <span class="empty__art"><svg class="icon" width="30" height="30" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></span>
-              <h2>You are all caught up</h2>
-              <p>New updates on your reports will appear here as soon as something changes.</p>
-              <a class="btn btn--primary" href="/resident/create-report">Report an issue</a>
-            </div>
-          </section>
-
-          
-        </div>
-      </main>
+  <div class="rs-card rs-empty" id="empty" @(all == 0 ? "" : "hidden")>
+    <span class="rs-tile">@Ui.Icon("i-bell", 27)</span>
+    <h2 class="rs-card__title">@(all == 0 ? "No messages yet" : "You read everything")</h2>
+    <p>We write to you when one of your reports changes.</p>
+  </div>
+</main>

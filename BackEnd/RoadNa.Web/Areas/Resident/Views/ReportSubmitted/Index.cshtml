@@ -1,90 +1,29 @@
 @using RoadNa.Web.Areas.Resident.ViewModels
 @model ReportSubmittedPage
 @{
-    ViewData["ThemeColor"] = "#e6ecec";
-    ViewData["Title"] = "Report submitted | RoadNa JO";
-    ViewData["Description"] = "Your report was received. Track its progress from your RoadNa JO dashboard.";
+    ViewData["ThemeColor"] = "#eef4f4";
+    ViewData["Title"] = "Report sent | RoadNa JO";
+    ViewData["Description"] = "The city has your report.";
     ViewData["BodyClass"] = "page-submitted";
-    ViewData["SkipLink"] = false;
-    ViewData["Shell"] = false; // this screen draws its own full-page frame
+    ViewData["Active"] = "/resident/my-reports";
 }
 @section Styles {
-    <link rel="stylesheet" href="/css/resident/report-submitted.css">
+  <link rel="stylesheet" href="/css/resident/report-submitted.css">
 }
 @section Scripts {
-    <script src="/js/resident/report-submitted.js" defer></script>
+  <script src="/js/resident/report-submitted.js" defer></script>
 }
 
-    <div class="res-shell" inert aria-hidden="true">
-    <header class="res-top">
-      <a class="brand" href="/resident/home" aria-label="RoadNa JO home">
-        <span class="brand__name">@await Html.PartialAsync("_Logo")</span>
-      </a>
-      <nav class="res-nav" aria-label="Main">
-        <a href="/resident/home">Home</a>
-        <a href="/resident/my-reports" aria-current="page">My reports</a>
-        <a href="/public/public-map">Map</a>
-        <a href="/resident/community">Community</a>
-        <a href="/resident/volunteer">Volunteer</a>
-      </nav>
-      <span class="res-top__spacer"></span>
-      @await Html.PartialAsync("_ThemeButton", "")
-      <a class="btn btn--primary" href="/resident/create-report"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
-      <a class="icon-btn" href="/resident/notifications" aria-label="Notifications"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg></a>
-      <a class="user-chip" href="/resident/profile" aria-label="Your profile"><span class="avatar" aria-hidden="true"></span><span>Me</span></a>
-    </header>
-    <div class="app-main">
-      <div class="app-content">
-        <header class="page-head">
-          <div class="page-head__text"><p class="eyebrow">Your history</p><h1>My reports</h1><p>Every report you have filed, with live status.</p></div>
-        </header>
-        <section class="panel">
-          <ul class="rows bg-rows">
-            @foreach (var row in Model.Recent)
-            {
-              <li class="bg-row"><span class="thumb thumb--road"><svg class="icon" width="26" height="26" aria-hidden="true" focusable="false"><use href="#i-construction"/></svg></span><div><strong>@row.Title</strong><span>@row.Reference · @row.CategoryName</span></div><span class="chip @row.ChipClass">@row.StageLabel</span></li>
-            }
-          </ul>
-        </section>
-      </div>
+<main class="app-content" id="main">
+  <section class="rs-card sent" aria-labelledby="sent-title">
+    <span class="sent__mark"><svg class="draw" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="100" d="M21 3 14 21l-4-7-7-4z"/><path pathLength="100" d="M21 3 10 14"/></svg></span>
+    <h1 class="rs-h1" id="sent-title" tabindex="-1">Thank you, @Model.FirstName. The city has it.</h1>
+    <p>Your report is <strong id="ref-id">@Model.Report.Reference</strong>. We will tell you at every step.</p>
+    <div class="sent__go">
+      <a class="rs-btn rs-btn--teal rs-btn--big" href="/resident/report-details/@Model.Report.Id">Follow my report</a>
+      <button class="rs-btn rs-btn--big" type="button" id="copy-btn"><span>Copy the number</span></button>
     </div>
-  </div>
-
-  <div class="modal" id="submitted-modal">
-    <div class="modal__dialog submitted" role="dialog" aria-modal="true" aria-labelledby="submitted-title" aria-describedby="submitted-desc">
-      <span class="success-mark" aria-hidden="true">
-        <svg viewBox="0 0 52 52" width="52" height="52" fill="none" focusable="false"><circle class="sm-circle" cx="26" cy="26" r="23" stroke="currentColor" stroke-width="3"/><path class="sm-check" d="M15 27l8 8 15-17" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <i class="sm-dot u-angle-0"></i><i class="sm-dot sm-dot--amber u-angle-60"></i><i class="sm-dot u-angle-120"></i><i class="sm-dot sm-dot--amber u-angle-180"></i><i class="sm-dot u-angle-240"></i><i class="sm-dot sm-dot--amber u-angle-300"></i>
-      </span>
-      <h2 class="submitted__title" id="submitted-title" tabindex="-1">Report submitted</h2>
-      <p class="submitted__desc" id="submitted-desc">Thank you. We have your report and will tell you at every step.</p>
-
-      <div class="ref-card">
-        <div>
-          <p class="ref-card__label">Reference number</p>
-          <p class="ref-card__id mono" id="ref-id">@Model.Reference</p>
-        </div>
-        <button class="btn btn--outline btn--sm" type="button" id="copy-btn" data-copy="#ref-id"><svg class="icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><span>Copy</span></button>
-      </div>
-
-      <ol class="next-steps" aria-label="What happens next">
-        <li><span class="next-steps__dot">1</span><div><strong>We check it</strong><span>We confirm the type of problem and how urgent it is, usually within a few hours.</span></div></li>
-        <li><span class="next-steps__dot">2</span><div><strong>A team takes it on</strong><span>The municipality gives it to a maintenance team. You will see In progress.</span></div></li>
-        <li><span class="next-steps__dot">3</span><div><strong>It gets fixed</strong><span>You will get a message and photos when the work is done.</span></div></li>
-      </ol>
-
-      <div class="submitted__actions">
-        <a class="btn btn--primary btn--lg" href="/resident/report-details/@Model.ReportId" id="primary-action">Track this report <svg class="icon" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-arrow-forward"/></svg></a>
-        <a class="btn btn--outline btn--lg" href="/resident/home">Back to Home</a>
-      </div>
-      <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
-    </div>
-  </div>
-
-  <nav class="res-tabs" aria-label="Main" inert aria-hidden="true">
-    <a class="res-tab" href="/resident/home"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-home"/></svg>Home</a>
-    <a class="res-tab" href="/public/public-map"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-map-fill"/></svg>Map</a>
-    <a class="res-tab res-tab--report" href="/resident/create-report"><span class="res-tab__disc"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg></span>Report</a>
-    <a class="res-tab" href="/resident/my-reports" aria-current="page"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg>Reports</a>
-    <a class="res-tab" href="/resident/profile"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-account-circle"/></svg>Me</a>
-  </nav>
+    <a class="rs-link" href="/resident/home">Back to home</a>
+    <p class="sr-only" id="copy-status" role="status"></p>
+  </section>
+</main>

@@ -40,5 +40,22 @@ public static class AmmanTime
         return $"{day}, {at.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant()}";
     }
 
+    /// <summary>"14 December".</summary>
+    public static string Day(DateTime utc) => ToLocal(utc).ToString("d MMMM", CultureInfo.InvariantCulture);
+
+    /// <summary>"Today, 8:14 am", "Yesterday, 4:10 pm" or "14 December, 2:00 pm": when something happened, for residents.</summary>
+    public static string When(DateTime utc, DateTime nowUtc) => $"{DayWord(utc, nowUtc) ?? Day(utc)}, {Clock(utc)}";
+
+    /// <summary>The short form for messages: "Just now", "25 min ago", "9:40 am" today, "Yesterday" or "14 December".</summary>
+    public static string Since(DateTime utc, DateTime nowUtc)
+    {
+        var minutes = (int)(nowUtc - utc).TotalMinutes;
+        if (minutes is >= 0 and < 60) return minutes < 2 ? "Just now" : $"{minutes} min ago";
+        return DayWord(utc, nowUtc) switch { "Today" => Clock(utc), { } word => word, _ => Day(utc) };
+    }
+
+    private static string? DayWord(DateTime utc, DateTime nowUtc) =>
+        (ToLocal(utc).Date - ToLocal(nowUtc).Date).Days switch { 0 => "Today", -1 => "Yesterday", _ => null };
+
     public static string Clock(DateTime utc) => ToLocal(utc).ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
 }

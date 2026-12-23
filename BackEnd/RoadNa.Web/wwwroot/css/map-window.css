@@ -16,6 +16,8 @@
 .mapwin__title { padding: 9px 18px 10px; border-radius: 18px; }
 .mapwin__title h1 { font: 600 21px/26px var(--font-head); letter-spacing: -.02em; white-space: nowrap; }
 .mapwin__title p { font-size: 13px; line-height: 18px; color: var(--muted); }
+/* No street map: the note sits in the title's row, where nothing covers it */
+.mapwin__top > .rn-map__offline { position: static; padding: 12px 16px; border-radius: var(--radius-pill); background: linear-gradient(var(--amber-wash), var(--amber-wash)), var(--popover); }
 
 /* Layers you switch on and off, with their count */
 .map-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -45,6 +47,7 @@
   .mapwin__title { border: 0; padding: 0; background: none; box-shadow: none; flex-basis: 100%; }
   .mapwin__title h1 { font-size: 28px; line-height: 34px; }
   .mapwin__title p { margin-top: 4px; font-size: 15px; line-height: 22px; }
+  .mapwin__top > .rn-map__offline { border-radius: 16px; }
   .mapwin__map { position: relative; inset: auto; flex: none; height: 56vh; height: 56dvh; min-height: 340px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
   .mapwin .leaflet-bottom.leaflet-right { right: 0; }
   .mapwin__key .pin-legend small { display: block; }

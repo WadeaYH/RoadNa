@@ -35,3 +35,7 @@ langButtons.forEach((button) => {
     document.documentElement.dir = button.dataset.lang === "ar" ? "rtl" : "ltr";
   });
 });
+
+// Computers have room for the details, so they stand open there. A link to #password opens that part.
+if (window.matchMedia("(min-width: 1024px)").matches) document.querySelector("#details").open = true;
+document.querySelectorAll(".me-list details").forEach((part) => { if (location.hash === `#${part.id}`) part.open = true; });

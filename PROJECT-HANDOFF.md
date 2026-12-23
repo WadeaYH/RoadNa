@@ -870,3 +870,28 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **No migration, no new table, no new package.** Pictures: `../RoadNa-before/staff-frame` and `../RoadNa-after/staff-frame` (the `compare-` files show design and result side by side).
 - **Tools/patterns:** partial views, one shared helper for names, the browser's Popover API, one read per request. Not added: Docker, RabbitMQ, Nginx, CI/CD.
 - **Next:** phase 9 (residents), after the owner's OK.
+
+### Session 2026-12-23 - two map fixes, and new design phase 9 (residents)
+- **Staff frame:** approved and pushed by the owner.
+- **Fix A:** City view and Live map hide the look button and the person in their own top bar while the narrow menu is visible. Phones keep them. This ends the "look and person twice" difference of the staff frame.
+- **Fix B:** Operations map and Heat map show the "street map needs an internet connection" note in a free place, not behind the title (`noteHome` in `js/map.js`).
+- **One status rule:** `Infrastructure/ReportStatus.cs` turns the stage into Received, In progress, Fixed or Rejected (plus "Withdrawn" and "Joined another report"). Chips, road, timeline, home, lists and notifications all read it.
+- **Timeline:** `Services/Reports/ResidentTimeline.cs` gives one row for each status. Internal notes and crew names never reach a resident; only a rejection shows its reason. The saved history is unchanged and staff still see it.
+- **After photo:** a fixed report shows the approved after photo. Without one, the page does not promise it.
+- **Texts corrected:** the four texts the owner listed. Also "Show my first name" now says "Next to my public ratings", because that is the only place the name is used.
+- **Pages:** Home, Report an issue, Report submitted, My reports, Report details, Votes, Volunteer, Notifications, Profile. Shared parts: `css/resident.css`, `_ResidentTopBar`, `_ResidentPerson`, `_ResidentTabs`, `_Head`, `_Road`, `_AdHero`.
+- **Language switch:** hidden, its code is kept in `profile.js`. 08-12 (Arabic) is not built.
+- **Volunteer:** the policy must be read to the end, then signed by hand or with "Type my name". The old agree checkbox is gone, because the button itself says "I agree".
+- **Motion, once each:** the status road fills, the Send and Fixed icons draw. With reduced motion nothing moves. The old endless effect `.res-lane` in `ui.js` is removed.
+- **Found and fixed while testing:** the map covered the back button in the Place step; a manager, who may only look, had an active "Join them" and saw "Report an issue"; a long typed name was cut in the signature box; pale text on teal cards was 4.31 to 1 and now passes 4.5; long titles, dates and chips were squeezed at 320 px; messages covered the phone tabs.
+- **Pressed to the end on a test copy:** send with a failed send first (photo and text stayed) and a double press (one report), edit, withdraw, vote, change the vote, "Me too", follow, comment, rate, reopen, sign by hand, sign with a typed name, join an ad, offer help, take the offer back, my days, mark all read, profile and switches. There is no vote button on a person's own report, and the server refuses it.
+- **Differences from the drawings that remain:** the tab says "Closed", as asked; My reports has search and sort; Received says "We will tell you when work starts"; types of problem come from the database, so names differ and there is no "Something else"; volunteer places use person icons, not trees; the first ad is big on phones too; "Join" becomes "Waiting for the city" until the city accepts; on computers Volunteer has its four tabs, and city and kind are lists; rating has a Send button; a Share button and a look button are added; Notifications has All and New; the real street map is used; the page icons are the site's own set; vote and volunteer messages that nothing sends yet are left out.
+- **Checked:** 1545, 1024, 768, 390 and 320 px in light and dark: a new resident without reports, a rejected report, long names, and a manager who only looks. No sideways scroll, no script error, no contrast failure on the redesigned pages.
+- **Not checked:** a real phone camera and GPS (both were simulated), Firefox, Safari, a real screen reader.
+- **Before pictures:** the `submitted` files in `RoadNa-before/phase-9` show My reports by mistake. The old page cannot be pictured any more.
+- **Tests:** 24 new (`ResidentStatusTests.cs`). 397 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package.** Pictures: `../RoadNa-before/phase-9` and `../RoadNa-after/phase-9` (`compare-` files show design and result; `motion-` files show the frames).
+- **Old file moved:** `js/resident/home.js` is in `FrontEnd/archive/resident-before-phase-9`.
+- **Tools/patterns:** one rule in one place, repository and service, partial views, SVG line drawing in CSS. Not added: Docker, RabbitMQ, Nginx, CI/CD.
+- **For phase 10:** the public map (08-06) and Face or fingerprint (`/account/security`) still have the old look; Help still says "This is a frontend preview".
+- **Next:** phase 10 (home page, account pages, help, public map, 404), after the owner's OK.

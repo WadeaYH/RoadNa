@@ -1,0 +1,12 @@
+@using RoadNa.Web.Infrastructure
+@* The status road. It fills once to the step the report has reached. Only for a report that is on the road. *@
+@model ReportStatus
+<div class="road road--@Model.Key">
+  <div class="road__track" aria-hidden="true"><i class="road__fill"></i></div>
+  <ol class="road__names" aria-label="Status">
+    @foreach (var s in new[] { ReportStatus.Received, ReportStatus.InProgress, ReportStatus.Fixed })
+    {
+      <li aria-current="@(s == Model ? "step" : null)">@s.Label</li>
+    }
+  </ol>
+</div>

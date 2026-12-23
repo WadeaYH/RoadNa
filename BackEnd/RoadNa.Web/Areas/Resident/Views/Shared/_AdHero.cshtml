@@ -1,0 +1,12 @@
+@using RoadNa.Web.Services.Volunteers
+@* One volunteer ad, big: a small figure for every place, filled for the people who joined. Used on Votes. *@
+@model AdCard
+<section class="ad-hero" aria-labelledby="ad-title">
+  <h2 id="ad-title">@Model.Title</h2>
+  <p>@Model.When, @Model.Place</p>
+  @if (Model.Spots is > 1 and <= 40)
+  {
+    <div class="ad-hero__spots" aria-hidden="true">@for (var i = 0; i < Model.Spots; i++){<span class="@(i < Model.Filled ? "is-in" : "")">@Ui.Icon("i-account-circle", 20)</span>}</div>
+  }
+  <div class="ad-hero__foot"><a class="rs-btn rs-btn--now" href="/resident/volunteer">Join them</a><p>@Model.Filled of @Model.Spots @(Model.Kind == "work" ? "people joined" : "found")</p></div>
+</section>

@@ -6,14 +6,16 @@ using RoadNa.Web.Services.Volunteers;
 
 namespace RoadNa.Web.Services.Reports;
 
-public sealed record TimelineEntry(string EventType, string? Note, DateTime At);
 public sealed record CommentEntry(string Author, bool IsStaff, string Body, DateTime At);
 
-/// <summary>Everything the resident's report page shows, gathered once. <c>Is...</c> and <c>Can...</c> flags are already worked out for the viewer.</summary>
+/// <summary>
+/// Everything the resident's report page shows, gathered once. <c>Is...</c> and <c>Can...</c> flags are already worked out for the viewer.
+/// <c>FixPhotoUrl</c> is the crew's photo of the approved repair; it is null when the report is not fixed or no photo was taken.
+/// </summary>
 public sealed record ReportDetails(
-    Report Report, IReadOnlyList<string> PhotoUrls, IReadOnlyList<string> Flags, IReadOnlyList<TimelineEntry> Timeline,
+    Report Report, IReadOnlyList<string> PhotoUrls, IReadOnlyList<string> Flags, IReadOnlyList<StatusStep> Timeline,
     IReadOnlyList<CommentEntry> Comments, int Votes, int Followers, bool IsMine, bool HasVoted, bool IsFollowing,
-    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped);
+    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped, string? FixPhotoUrl);
 
 public interface IReportDetailsService
 {
@@ -29,6 +31,7 @@ public sealed class ReportDetailsService(
     IRepository<ReportVote> votes,
     IRepository<ReportFollow> follows,
     IRepository<Rating> ratings,
+    IRepository<WorkPhoto> workPhotos,
     IRepository<AppUser> users,
     IReportActivityService activity,
     IReportHelpService help,
@@ -57,7 +60,7 @@ public sealed class ReportDetailsService(
 
         return new ReportDetails(
             report, photoList, flagList,
-            eventList.Select(e => new TimelineEntry(e.EventType, e.Note, e.CreatedAt)).ToList(), comments,
+            ResidentTimeline.Build(report, eventList), comments,
             Votes: await activity.CountUpvotesAsync(reportId),
             Followers: await follows.CountAsync(f => f.ReportId == reportId),
             IsMine: isMine,
@@ -67,8 +70,14 @@ public sealed class ReportDetailsService(
             CanRate: isMine && closed && rating is null,
             CanReopen: isMine && closed && withinReopen,
             CanChange: isMine && report.Stage == Statuses.ReportStage.Review,
-            VolunteersHelped: await help.CountHelpedAsync(reportId));
+            VolunteersHelped: await help.CountHelpedAsync(reportId),
+            FixPhotoUrl: closed ? await FixPhotoAsync(reportId) : null);
     }
+
+    // Only the repair the city approved: photos of a try that was sent back are not shown to residents.
+    private async Task<string?> FixPhotoAsync(int reportId) =>
+        (await workPhotos.ListAsync(p => p.WorkOrder.ReportId == reportId && p.WorkOrder.Status == Statuses.WorkOrderStatus.Approved && p.Kind == Statuses.WorkPhotoKind.After))
+            .OrderByDescending(p => p.WorkOrderId).ThenByDescending(p => p.TakenAt).FirstOrDefault()?.Url;
 
     private static CommentEntry ToEntry(Comment c, AppUser? author)
     {

@@ -1,66 +1,32 @@
 "use strict";
 
-// Filtering acts on the messages the server drew; "Mark all as read" is saved on the server.
-const tabs = [...document.querySelectorAll(".tab")];
+// The strip filters the messages the server drew; "Mark all as read" is saved on the server.
+const strip = [...document.querySelectorAll("[data-filter]")];
 const notes = [...document.querySelectorAll(".note")];
-const list = document.querySelector("#list");
-list.hidden = notes.length === 0;
 const empty = document.querySelector("#empty");
-const unreadCount = document.querySelector("#count-unread");
-const bellDot = document.querySelector(".icon-btn__dot");
+const markAll = document.querySelector("#mark-all");
 let filter = "all";
 
-const syncCounts = () => {
-  const unread = notes.filter((n) => n.classList.contains("is-unread")).length;
-  unreadCount.textContent = String(unread);
-  if (bellDot) bellDot.hidden = unread === 0;
-};
-
 const apply = () => {
-  let shown = 0;
-  notes.forEach((note) => {
-    const show = filter === "all" || (filter === "unread" ? note.classList.contains("is-unread") : note.dataset.type === filter);
-    note.hidden = !show;
-    if (show) shown += 1;
-  });
-  // Hide a group heading when none of its notifications are visible.
-  list.querySelectorAll(".group-label").forEach((label) => {
-    const group = label.nextElementSibling;
-    label.hidden = ![...group.children].some((li) => !li.hidden);
-  });
-  list.hidden = shown === 0;
-  empty.hidden = shown !== 0;
+  const isNew = (note) => note.classList.contains("is-unread");
+  notes.forEach((note) => { note.hidden = filter === "unread" && !isNew(note); });
+  document.querySelectorAll("#list section").forEach((day) => { day.hidden = !day.querySelector(".note:not([hidden])"); });
+  empty.hidden = notes.some((note) => !note.hidden);
+  const left = notes.filter(isNew).length;
+  document.querySelector("#count-unread").textContent = left || "";
+  markAll.hidden = left === 0;
+  document.querySelectorAll(".icon-btn__dot").forEach((dot) => { dot.hidden = left === 0; });
 };
 
-tabs.forEach((tab) => {
-  tab.addEventListener("click", () => {
-    filter = tab.dataset.filter;
-    tabs.forEach((t) => {
-      const on = t === tab;
-      t.classList.toggle("is-active", on);
-      t.setAttribute("aria-pressed", String(on));
-    });
-    apply();
-  });
-});
-
-document.querySelector("#mark-all").addEventListener("click", async () => {
-  const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-  const response = await window.RoadNa.sending(fetch("/resident/notifications/mark-all-read", { method: "POST", body: new URLSearchParams({ __RequestVerificationToken: token }), credentials: "same-origin" }));
-  if (!response.ok) return;
-  notes.forEach((note) => note.classList.remove("is-unread"));
-  syncCounts();
+strip.forEach((button) => button.addEventListener("click", () => {
+  filter = button.dataset.filter;
+  strip.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
   apply();
-});
+}));
 
-// Following a link or pressing a card marks it as read.
-notes.forEach((note) => {
-  note.addEventListener("click", () => {
-    if (!note.classList.contains("is-unread")) return;
-    note.classList.remove("is-unread");
-    syncCounts();
-    apply();
-  });
+markAll.addEventListener("click", async () => {
+  const result = await window.RoadNa.post("/resident/notifications/mark-all-read");
+  if (!result.ok) return;
+  notes.forEach((note) => { note.classList.remove("is-unread"); note.querySelector(".note__new")?.remove(); });
+  window.setTimeout(apply, 900);   // after the tick inside the button
 });
-
-syncCounts();

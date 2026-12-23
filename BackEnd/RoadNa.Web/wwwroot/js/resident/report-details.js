@@ -31,15 +31,17 @@ const request = async (action, data) => {
   }
 };
 
-// Upvote
+// "Me too": only on a neighbour's report
 const voteButton = el("#vote-btn");
-voteButton.addEventListener("click", async () => {
+const wantThis = (n) => (n === 0 ? "No votes yet" : `${n} neighbor${n === 1 ? " wants" : "s want"} this too`);
+voteButton?.addEventListener("click", async () => {
   const on = voteButton.getAttribute("aria-pressed") !== "true";
   if (!(await send("vote", { on }))) return;
   voteButton.setAttribute("aria-pressed", String(on));
-  voteButton.querySelector(".vote-big__label").textContent = on ? "Voted" : "Upvote";
+  voteButton.textContent = on ? "Voted" : "Me too";
   const count = el("#vote-count");
-  count.textContent = String(Math.max(0, Number(count.textContent) + (on ? 1 : -1)));
+  count.dataset.count = String(Math.max(0, Number(count.dataset.count) + (on ? 1 : -1)));
+  count.textContent = wantThis(Number(count.dataset.count));
 });
 
 // Follow
@@ -63,11 +65,11 @@ el("#share-btn").addEventListener("click", async () => {
 
 // Photos: the thumbnails swap the big picture
 const mainPhoto = el("#gallery-img");
-document.querySelectorAll(".gallery__thumb").forEach((thumb, index, all) => {
+document.querySelectorAll("[data-src]").forEach((thumb, _, all) => {
   thumb.addEventListener("click", () => {
-    all.forEach((t) => { t.classList.toggle("is-active", t === thumb); t.setAttribute("aria-pressed", String(t === thumb)); });
+    all.forEach((t) => { t.setAttribute("aria-pressed", String(t === thumb)); });
     mainPhoto.src = thumb.dataset.src;
-    mainPhoto.alt = `Photo ${index + 1} of the report`;
+    mainPhoto.alt = thumb.getAttribute("aria-label");
   });
 });
 

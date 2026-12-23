@@ -3,13 +3,12 @@ namespace RoadNa.Web.Infrastructure;
 /// <summary>The three steps the public sees (Received, In progress, Fixed) and the look of each category on the public screens.</summary>
 public static class PublicText
 {
-    /// <summary>The CSS key and the words for a report stage: review and waiting are "Received", crew work is "In progress", closed is "Fixed".</summary>
-    public static (string Key, string Label) Status(string stage) => stage switch
+    /// <summary>The CSS key and the words for a report stage on the public pages. The words are the same as the resident's: <see cref="ReportStatus"/>.</summary>
+    public static (string Key, string Label) Status(string stage)
     {
-        Statuses.ReportStage.Review or Statuses.ReportStage.Waiting => ("submitted", "Received"),
-        Statuses.ReportStage.Closed => ("resolved", "Fixed"),
-        _ => ("progress", "In progress"),
-    };
+        var status = ReportStatus.Of(stage);
+        return (status.Step switch { 1 => "submitted", 3 => "resolved", _ => "progress" }, status.Label);
+    }
 
     /// <summary>The map pin colour for a stage.</summary>
     public static string Tone(string stage) => Status(stage).Key switch { "submitted" => "slate", "resolved" => "green", _ => "amber" };

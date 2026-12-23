@@ -292,7 +292,6 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 @keyframes city-fade { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 1240px) {
-  .city-top__who { display: none; }
   .hud-stat { min-width: 92px; padding: 0 12px; }
 }
 /* Not enough room beside the card: the dock takes the bottom row and the card stands above it. */
@@ -355,4 +354,11 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 @media (prefers-reduced-motion: reduce) {
   .city-brief, .city-drawer, .feed-item, .city-modal[open], .city-modal[open]::backdrop { animation: none; }
   .city-label .city-label__text { animation: none !important; }
+}
+
+/* The narrow menu has the look and the person. A phone has no menu, so they stay up here. */
+@media (min-width: 720.02px) { .city-top :is(.theme-btn, .city-top__who) { display: none; } }
+@media (max-width: 720px) {
+  .city-top__who { order: 2; padding: 0; border: 0; background: none; box-shadow: none; }
+  .city-top__who > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

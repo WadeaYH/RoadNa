@@ -1,27 +1,36 @@
-/* Community votes (resident) — screen-specific styles. Shared: base.css, app.css, resident.css, community.css */
+/* Votes: the city's questions, and one volunteer ad beside them (under them on phones). */
+.votes { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.votes__main { display: grid; gap: 14px; min-width: 0; }
+.votes__main .rs-strip { justify-self: start; min-width: 320px; }
+.vote { padding: 26px; border-radius: 32px; }
+.vote[hidden] { display: none; }
+.vote h2 { margin-top: 4px; font: 600 23px/29px var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.vote__text { margin-top: 8px; line-height: 24px; overflow-wrap: anywhere; }
+.vote__form { display: grid; gap: 14px; margin-top: 18px; }
+.vote__form fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.vote__form label { position: relative; display: block; }
+.vote__form input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.vote__form input:disabled { cursor: default; }
+.vote__form label span { display: flex; align-items: center; gap: 13px; box-sizing: border-box; min-height: 56px; padding: 10px 16px; border: 1px solid var(--rs-option); border-radius: 18px; font-size: 17px; line-height: 23px; overflow-wrap: anywhere; }
+.vote__form label span::before { content: ""; flex: none; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--rs-option); border-radius: 50%; }
+.vote__form input:checked + span { border: 2px solid var(--accent); padding: 9px 15px; background: var(--rs-soft); font-weight: 600; }
+.vote__form input:checked + span::before { border: 7px solid var(--accent); background: var(--surface); }
+.vote__form input:focus-visible + span { box-shadow: var(--focus-ring); }
+.vote__form [hidden] { display: none; }
 
-.page-community .app-content { max-width: 760px; }
-.page-community .page-head { margin-bottom: 16px; }
-.toolbar { margin-bottom: 16px; }
-.tabs { display: inline-flex; gap: 6px; }
-.tab {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px; border: 1px solid var(--line); border-radius: var(--radius-pill);
-  background: var(--surface); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--muted);
-  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+.results { display: grid; gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; font-size: 16px; line-height: 22px; }
+.result__label { overflow-wrap: anywhere; }
+.result strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.result__bar { grid-column: 1 / -1; grid-row: 2; height: 10px; border-radius: 99px; background: var(--rs-track); overflow: hidden; }
+.result__bar i { display: block; height: 100%; border-radius: 99px; background: light-dark(#7f9b9b, #6f8788); }
+.result.is-top .result__label { font-weight: 600; }
+.result.is-top .result__bar i { background: var(--teal); }
+.vote__decision { margin-top: 20px; padding: 16px 18px; border-radius: 20px; background: var(--rs-well); line-height: 24px; overflow-wrap: anywhere; }
+.vote__decision strong { font-weight: 600; }
+
+@media (max-width: 1023.98px) { .votes { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .votes__main .rs-strip { justify-self: stretch; min-width: 0; }
+  .vote { padding: 20px; }
 }
-.tab:hover { color: var(--text); border-color: var(--line-strong); }
-.tab.is-active { background: var(--teal-deep); border-color: var(--teal-deep); color: var(--on-brand); }
-.tab__count { font-size: 13px; line-height: 18px; font-weight: 700; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .props .prop:not([hidden]) { animation: list-in .4s var(--ease-out) backwards; }
-}
-@keyframes list-in { from { opacity: 0; transform: translateY(10px); } }
-
-/* Sample values that used to sit in style attributes */
-.u-w-11 { width:11%; }
-.u-w-29 { width:29%; }
-.u-w-31 { width:31%; }
-.u-w-58 { width:58%; }
-.u-w-71 { width:71%; }
-.decision__next { margin-top: 8px; font-size: 14px; color: var(--muted); }

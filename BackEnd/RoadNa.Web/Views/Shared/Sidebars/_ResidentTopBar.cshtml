@@ -1,28 +1,27 @@
-@* Top bar of the resident screens. The highlighted link comes from ViewData["Active"], or ViewData["ActiveTab"] when a view sets it. *@
+@* Top bar of the resident screens, from 721px. Phones have the tabs instead, and each page's own heading carries the person.
+   The highlighted link comes from ViewData["Active"], or ViewData["ActiveTab"] when a view sets it. *@
 @inject RoadNa.Web.Services.Notifications.INotificationService Notifications
 @inject RoadNa.Web.Services.Auth.ICurrentUser Me
 @{
     var unread = await Notifications.CountUnreadAsync(Me.UserId ?? 0);
-    var fullName = User.FindFirst(RoadNa.Web.Services.Auth.AppClaims.FullName)?.Value ?? "Me";
-    var firstName = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Me";
-    var initials = string.Concat(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     var active = (ViewData["ActiveTab"] ?? ViewData["Active"]) as string;
     string? Cur(string href) => active == href ? "page" : null;
 }
-    <header class="res-top">
-      <a class="brand" href="/resident/home" aria-label="RoadNa JO home">
-        <span class="brand__name">@await Html.PartialAsync("_Logo")</span>
-      </a>
-      <nav class="res-nav" aria-label="Main">
-        <a href="/resident/home" aria-current="@Cur("/resident/home")">Home</a>
-        <a href="/resident/my-reports" aria-current="@Cur("/resident/my-reports")">My reports</a>
-        <a href="/public/public-map" aria-current="@Cur("/public/public-map")">Map</a>
-        <a href="/resident/community" aria-current="@Cur("/resident/community")">Community</a>
-        <a href="/resident/volunteer" aria-current="@Cur("/resident/volunteer")">Volunteer</a>
-      </nav>
-      <span class="res-top__spacer"></span>
-      <a class="btn btn--primary" href="/resident/create-report" aria-current="@Cur("/resident/create-report")"><svg class="icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="#i-add-circle--alt"/></svg>Report an issue</a>
-      @await Html.PartialAsync("_ThemeButton", "")
-      <a class="icon-btn" href="/resident/notifications" aria-label="@(unread == 0 ? "Notifications" : $"Notifications, {unread} unread")"><svg class="icon" width="22" height="22" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>@if (unread > 0){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
-      <a class="user-chip" href="/resident/profile" aria-current="@Cur("/resident/profile")" aria-label="Your profile"><span class="avatar">@initials</span><span>@firstName</span></a>
-    </header>
+<header class="res-top">
+  <a class="brand" href="/resident/home" aria-label="RoadNa JO home"><span class="brand__name">@await Html.PartialAsync("_Logo")</span></a>
+  <nav class="res-nav" aria-label="Main">
+    <a href="/resident/home" aria-current="@Cur("/resident/home")">Home</a>
+    <a href="/resident/my-reports" aria-current="@Cur("/resident/my-reports")">My reports</a>
+    <a href="/public/public-map" aria-current="@Cur("/public/public-map")">Map</a>
+    <a href="/resident/community" aria-current="@Cur("/resident/community")">Votes</a>
+    <a href="/resident/volunteer" aria-current="@Cur("/resident/volunteer")">Volunteer</a>
+  </nav>
+  <span class="res-top__spacer"></span>
+  @await Html.PartialAsync("_ThemeButton", "rs-square")
+  <a class="rs-square" href="/resident/notifications" aria-label="@(unread == 0 ? "Notifications" : $"Notifications, {unread} unread")">@Ui.Icon("i-bell", 21)@if (unread > 0){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
+  @if (Me.Role == RoadNa.Web.Infrastructure.Statuses.AppUserRole.Resident)
+  {
+  <a class="rs-btn rs-btn--now res-top__report" href="/resident/create-report" aria-current="@Cur("/resident/create-report")">@Ui.Icon("i-photo-camera", 19)Report an issue</a>
+  }
+  @await Html.PartialAsync("Sidebars/_ResidentPerson")
+</header>

@@ -169,7 +169,7 @@ window.RoadNaTenants?.flush();
   });
 })();
 
-// Account menu: the avatar in every console, resident and field-team header opens a small
+// Account menu: the avatar in every console and field-team header opens a small
 // "direction sign" with the person's own links and Sign out. Without JavaScript the header
 // links keep working (profile, or the log-out icon). Disclosure pattern, not an ARIA menu,
 // so the links stay ordinary links in the tab order.
@@ -196,18 +196,9 @@ window.RoadNaTenants?.flush();
   // Which header is on this page decides what the sign says
   let kind = null;
   const triggers = [];
-  const resident = document.querySelector("header .user-chip");
   const consoleChips = document.querySelectorAll(".staff-person .role-chip");   // in the top bar and at the foot of the menu
   const teamOut = document.querySelector('.team-bar a.icon-btn[href*="login"]');
-  if (resident) {
-    kind = "resident";
-    const trigger = document.createElement("button");
-    trigger.className = resident.className;
-    if (resident.getAttribute("aria-current")) trigger.classList.add("is-current");
-    trigger.append(...resident.childNodes);
-    resident.replaceWith(trigger);
-    triggers.push(trigger);
-  } else if (consoleChips.length) {
+  if (consoleChips.length) {
     kind = "console";
     for (const p of consoleChips) {
       // A button holds phrasing content only: the <p> becomes a <span> with the same class
@@ -268,15 +259,7 @@ window.RoadNaTenants?.flush();
     // The person and links are read when the sign opens, so they always match the preview role
     function build() {
       let who, sub, initials, links;
-      if (kind === "resident") {
-        who = "Lina Obeidat"; sub = "Resident account"; initials = trigger.querySelector(".avatar")?.textContent.trim() || "LO";
-        links = [
-          { label: "Profile and settings", href: "/resident/profile", icon: "profile" },
-          { label: "My reports", href: "/resident/my-reports", icon: "list" },
-          { label: "My volunteering", href: "/resident/volunteer?tab=mine", icon: "list" },
-          HELP,
-        ];
-      } else if (kind === "console") {
+      if (kind === "console") {
         const chip = trigger.querySelector(".role-chip");
         who = chip.querySelector("strong")?.textContent.trim() || "Municipal staff";
         sub = [...chip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() || "Operations console";
@@ -341,32 +324,6 @@ window.RoadNaTenants?.flush();
   });
 })();
 
-
-// Resident road pill: three amber lane dashes sit under the current link and glide under the one
-// you point at or tab to, then return. Transform only; still under reduced motion.
-(() => {
-  const nav = document.querySelector(".res-nav");
-  if (!nav) return;
-  const lane = document.createElement("span");
-  lane.className = "res-lane";
-  lane.setAttribute("aria-hidden", "true");
-  nav.append(lane);
-  const here = () => nav.querySelector('a[aria-current="page"]');
-  const place = (link) => {
-    if (!link || !link.offsetParent) { lane.classList.remove("is-on"); return; }
-    const n = nav.getBoundingClientRect(), r = link.getBoundingClientRect();
-    lane.style.transform = `translateX(${r.left - n.left + r.width / 2 - lane.offsetWidth / 2}px)`;
-    lane.classList.add("is-on");
-  };
-  const settle = () => place(here());
-  nav.addEventListener("pointerover", (e) => { const link = e.target.closest("a"); if (link) place(link); });
-  nav.addEventListener("pointerleave", settle);
-  nav.addEventListener("focusin", (e) => { const link = e.target.closest("a"); if (link) place(link); });
-  nav.addEventListener("focusout", (e) => { if (!nav.contains(e.relatedTarget)) settle(); });
-  document.addEventListener("DOMContentLoaded", () => { settle(); window.setTimeout(() => lane.classList.add("is-ready"), 80); });
-  window.addEventListener("load", settle);
-  window.addEventListener("resize", settle);
-})();
 
 // The street scrollbar's car faces the way the page is scrolling (styles in base.css).
 (() => {

@@ -1,0 +1,3 @@
+@* The heading of a main page. On a phone the person button stands beside it, because there is no top bar. *@
+@model string
+<header class="rs-head"><h1>@Model</h1><span class="rs-head__me">@await Html.PartialAsync("Sidebars/_ResidentPerson")</span></header>

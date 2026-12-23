@@ -8,7 +8,11 @@ const steps = [...form.querySelectorAll(".wiz-step")];
 const description = document.querySelector("#description");
 const charCount = document.querySelector("#char-count");
 const landmark = document.querySelector("#landmark");
+const back = document.querySelector("#back");
 const photoError = document.querySelector("#photo-error");
+const photoNext = document.querySelector("#photo-next");
+const descError = document.querySelector("#desc-error");
+const catError = document.querySelector("#cat-error");
 const photos = document.querySelector("#photos");
 const previews = document.querySelector("#previews");
 const gpsCard = document.querySelector("#gps-card");
@@ -26,22 +30,17 @@ let categoryPickedByUser = false;
 
 // Steps
 const stepNames = ["Photo", "Place", "Details", "Send"];
-// The road and the scene beside the form follow the step: the pin drives on, and the scene plays one move
-const road = document.querySelector("#road-progress");
+// The picture beside the form follows the step and plays one move (computers only)
 const scene = document.querySelector("#cr-scene");
 const sceneCaption = document.querySelector("#cr-scene-cap");
 const CAPTIONS = {
   photo: "A photo shows the crew exactly what to bring.",
   place: "Your live location sends the team to the right spot.",
   details: "A few words tell us how urgent it is.",
-  send: "It goes straight to the municipality. We keep you posted.",
+  send: "It goes straight to the city. We tell you when something changes.",
 };
 const showScene = (index) => {
   const name = steps[index].dataset.step;
-  road.style.setProperty("--i", index);
-  road.classList.remove("is-moving");
-  void road.offsetWidth; // restart the pin's hop
-  road.classList.add("is-moving");
   scene.dataset.step = name;
   scene.querySelectorAll(".scene").forEach((el) => el.classList.remove("is-active"));
   void scene.offsetWidth; // restart the scene's one move
@@ -52,72 +51,75 @@ const stepLabel = document.querySelector("#step-label");
 const show = (index) => {
   if (index !== current) showScene(index);
   current = index;
-  stepLabel.textContent = `Step ${index + 1} of ${steps.length} · ${stepNames[index]}`;
+  const name = steps[index].dataset.step;
+  stepLabel.textContent = `Step ${index + 1} of ${steps.length}, ${stepNames[index].toLowerCase()}`;
+  back.setAttribute("aria-label", index ? "Back to the step before" : "Back to home");
   steps.forEach((step, i) => { step.hidden = i !== index; });
-  stepper.querySelectorAll(".stepper__item").forEach((item, i) => {
-    item.classList.toggle("is-current", i === index);
-    item.classList.toggle("is-done", i < index);
-  });
-  if (steps[index].dataset.step === "place" && !fix) locateNow();
-  if (steps[index].dataset.step === "send") fillSummary();
+  [...stepper.children].forEach((item, i) => item.classList.toggle("is-on", i <= index));
+  if (name === "place") { drawPlace(); if (!fix) locateNow(); }
+  if (name === "send") fillSummary();
   const heading = steps[index].querySelector("h2");
   heading.setAttribute("tabindex", "-1");
   heading.focus({ preventScroll: true });
-  window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  window.scrollTo({ top: 0 });
 };
 
+const goodFix = () => fix && fix.accuracy <= MAX_ACCURACY;
 const stepIsValid = () => {
   const step = steps[current].dataset.step;
-  if (step === "photo" && files.length === 0) {
-    photoError.textContent = "Take a photo of the problem first.";
-    photoError.hidden = false;
-    return false;
-  }
-  if (step === "place" && !(fix && fix.accuracy <= MAX_ACCURACY)) {
-    if (!fix) locateNow();
-    return false;
-  }
-  const fields = [...steps[current].querySelectorAll("input[required], textarea[required]")];
-  const radioGroupMissing = steps[current].querySelector('input[name="categoryId"]') && !radios.some((r) => r.checked);
-  const bad = fields.find((field) => field.type !== "radio" && !field.checkValidity());
-  if (bad) { bad.reportValidity(); return false; }
-  if (radioGroupMissing) { radios[0].setCustomValidity("Choose the type of problem."); radios[0].reportValidity(); radios[0].setCustomValidity(""); return false; }
-  return true;
+  if (step === "photo") return files.length > 0;
+  if (step === "place") { if (!goodFix()) locateNow(); return Boolean(goodFix()); }
+  const wordsMissing = description.value.trim().length < 10, typeMissing = !radios.some((r) => r.checked);
+  descError.hidden = !wordsMissing;
+  catError.hidden = !typeMissing;
+  description.setAttribute("aria-invalid", String(wordsMissing));
+  if (wordsMissing) description.focus(); else if (typeMissing) radios[0].focus();
+  return !wordsMissing && !typeMissing;
 };
 
-form.querySelectorAll("[data-wiz]").forEach((button) => {
-  button.addEventListener("click", () => {
-    if (button.dataset.wiz === "back") { show(Math.max(0, current - 1)); return; }
-    if (stepIsValid()) show(Math.min(steps.length - 1, current + 1));
-  });
+form.querySelectorAll('[data-wiz="next"]').forEach((button) => button.addEventListener("click", () => {
+  if (stepIsValid()) show(Math.min(steps.length - 1, current + 1));
+}));
+back.addEventListener("click", (event) => {
+  if (current === 0) return;   // the first step goes home, like any link
+  event.preventDefault();
+  show(current - 1);
 });
 
 // Photos: kept in memory and sent with the report. Previews use object URLs that live only in this tab.
 const previewUrls = new Map();
+const urlOf = (file) => {
+  if (!previewUrls.has(file)) previewUrls.set(file, URL.createObjectURL(file));
+  return previewUrls.get(file);
+};
 const renderPreviews = () => {
-  previews.innerHTML = "";
-  files.forEach((file, index) => {
-    const url = previewUrls.get(file) || URL.createObjectURL(file);
-    previewUrls.set(file, url);
+  const has = files.length > 0;
+  document.querySelector("#camera").hidden = has;
+  document.querySelector("#shots").hidden = !has;
+  document.querySelector("#add-photo").hidden = files.length >= MAX_PHOTOS;
+  photoNext.disabled = !has;
+  photoNext.textContent = has ? "Next" : "Take a photo first";
+  if (has) document.querySelector("#shot").src = urlOf(files.at(-1));
+  previews.replaceChildren(...files.map((file, index) => {
     const item = document.createElement("li");
     item.className = "preview";
-    const img = document.createElement("img");
-    img.src = url;
+    const img = new Image();
+    img.src = urlOf(file);
     img.alt = `Photo ${index + 1}`;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.setAttribute("aria-label", `Remove photo ${index + 1}`);
-    remove.innerHTML = "&times;";
+    remove.innerHTML = '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#i-close"/></svg>';
     remove.addEventListener("click", () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(urlOf(file));
       previewUrls.delete(file);
       files.splice(files.indexOf(file), 1);
       renderPreviews();
+      (previews.querySelector("button") || photos).focus();
     });
     item.append(img, remove);
-    previews.append(item);
-  });
-  previews.hidden = files.length === 0;
+    return item;
+  }));
 };
 const addFiles = (picked) => {
   let rejected = false;
@@ -131,6 +133,8 @@ const addFiles = (picked) => {
   else if (files.length) photoError.hidden = true;
 };
 window.addEventListener("pagehide", () => previewUrls.forEach((url) => URL.revokeObjectURL(url)));
+// Coming back from another page: the browser may keep this page alive with its photos, so draw them again.
+window.addEventListener("pageshow", (event) => { if (event.persisted) { previewUrls.clear(); renderPreviews(); } });
 photos.addEventListener("change", () => { addFiles(photos.files); photos.value = ""; });
 
 // Place: the phone's live position. getFix asks for a brand new, high-accuracy reading every time.
@@ -147,19 +151,33 @@ const showGps = (state, title, detail) => {
   gpsTitle.textContent = title;
   gpsDetail.textContent = detail;
 };
+// The map only shows the place the phone found. It cannot be moved, and nobody can put a pin on it.
+let map = null, marks = [];
+const drawPlace = () => {
+  map ??= window.RoadNaMap?.create(document.querySelector("#cr-map"), { still: true, zoom: 17 });
+  if (!map || !fix) return;
+  marks.forEach((mark) => mark.remove());
+  const at = [fix.lat, fix.lng];
+  marks = [
+    window.L.circle(at, { radius: fix.accuracy, color: "#0e7c86", weight: 2, fillColor: "#0e7c86", fillOpacity: .2, interactive: false }).addTo(map),
+    window.L.circleMarker(at, { radius: 11, color: "#fff", weight: 5, fillColor: "#0e7c86", fillOpacity: 1, interactive: false }).addTo(map),
+  ];
+  map.setView(at, fix.accuracy > 60 ? 16 : 17, { animate: false });
+};
 async function locateNow() {
   locate.disabled = true;
-  showGps("busy", "Checking your location...", "Stay where the problem is.");
+  showGps("busy", "Finding your place", "Stay at the problem.");
   try {
     fix = await getFix();
     if (fix.accuracy > MAX_ACCURACY) {
-      showGps("bad", `Not accurate enough (about ${fix.accuracy} m)`, "Move to open sky, then check again. We need within 100 m.");
+      showGps("bad", "Your place is not exact enough", `Your phone is about ${fix.accuracy} m off. Stand under open sky and find your place again.`);
     } else {
-      showGps("ok", "Location found", `Accurate to about ${fix.accuracy} m. The area is chosen for you.`);
+      showGps("ok", "You are at the problem", `Found by your phone, accurate to about ${fix.accuracy} m`);
     }
+    drawPlace();
   } catch (error) {
     fix = null;
-    showGps("bad", "Location not available", error.message);
+    showGps("bad", "We could not find your place", error.message);
   }
   locate.disabled = false;
 }
@@ -179,26 +197,30 @@ const suggestRadio = (text) => {
 };
 description.addEventListener("input", () => {
   charCount.textContent = String(description.value.length);
+  if (description.value.trim().length >= 10) { descError.hidden = true; description.setAttribute("aria-invalid", "false"); }
   if (categoryPickedByUser) return;
   const radio = suggestRadio(description.value);
   if (radio) {
     radio.checked = true;
-    catNote.textContent = `We picked "${radio.dataset.label}" from your description. Change it if that is not right.`;
-    catNote.hidden = false;
+    catNote.textContent = `We chose this from your words. You can change it.`;
+    catError.hidden = true;
   }
 });
 radios.forEach((radio) => radio.addEventListener("change", (event) => {
-  if (event.isTrusted) { categoryPickedByUser = true; catNote.hidden = true; }
+  catError.hidden = true;
+  if (event.isTrusted) { categoryPickedByUser = true; catNote.textContent = ""; }
 }));
 
 // Send: summary of what the resident entered, then one post with the photos
+const say = (id, text) => { document.querySelector(id).textContent = text; };
 const fillSummary = () => {
-  const chosen = radios.find((r) => r.checked);
-  document.querySelector("#sum-photos").textContent = files.length ? `${files.length} photo${files.length > 1 ? "s" : ""}` : "None";
-  document.querySelector("#sum-place").textContent = fix ? `Live location (about ${fix.accuracy} m)` : "-";
-  document.querySelector("#sum-type").textContent = chosen ? chosen.dataset.label : "-";
-  const text = description.value.trim();
-  document.querySelector("#sum-desc").textContent = text.length > 140 ? `${text.slice(0, 140)}...` : text || "-";
+  const more = [...form.querySelectorAll('input[name="flags"]:checked')].map((box) => box.nextElementSibling.textContent);
+  if (files.length > 1) more.push(`${files.length} photos`);
+  document.querySelector("#sum-photo").src = urlOf(files[0]);
+  say("#sum-type", radios.find((r) => r.checked)?.dataset.label || "");
+  say("#sum-place", landmark.value.trim() || `Where you stand, accurate to about ${fix?.accuracy} m`);
+  say("#sum-desc", description.value.trim());
+  say("#sum-more", more.join(", "));
 };
 
 const sendButton = document.querySelector("#send-btn");
@@ -222,31 +244,22 @@ async function sendReport() {
     body.append("locationAgeSeconds", String(Math.max(0, Math.round((Date.now() - fix.takenAt) / 1000))));
     files.forEach((file) => body.append("photos", file, file.name));
 
-    const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" });
+    const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" }).catch(() => { throw new Error("There is no connection right now."); });
     const result = await response.json().catch(() => ({ ok: false, error: "Something went wrong. Please try again." }));
     if (!result.ok) throw new Error(result.error);
     window.location.href = result.redirect;
     return true;
   } catch (error) {
-    sendError.textContent = error.message;
+    sendError.querySelector("strong").textContent = error.message;
     sendError.hidden = false;
     return false;
   }
-}
-
-// Entrance
-if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  document.querySelectorAll(".stepper__item").forEach((item, i) => {
-    item.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], {
-      duration: 400, delay: 80 * i, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "backwards",
-    });
-  });
 }
 
 // Sending a new report after one was rejected: say which one, so the reviewer sees the link.
 const fromId = new URLSearchParams(window.location.search).get("from");
 if (fromId && /^RN-\d{4}-\d{4}$/.test(fromId)) {
   const note = document.querySelector("#from-note");
-  note.textContent = `New report about the same place as ${fromId}, which was rejected. Add what is different now, so the reviewer can tell.`;
+  note.textContent = `New report about the same place as ${fromId}, which was rejected. Write what is different now.`;
   note.hidden = false;
 }

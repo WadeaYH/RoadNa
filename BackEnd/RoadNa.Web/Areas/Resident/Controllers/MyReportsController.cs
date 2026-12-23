@@ -11,9 +11,6 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [AllowRoles(Statuses.AppUserRole.Resident)]
 public class MyReportsController(IReportService reports, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index()
-    {
-        var mine = await reports.ListMineAsync(user.UserId ?? 0);
-        return View(new MyReportsPage(mine.Select(ReportRow.From).ToList(), clock.GetUtcNow().UtcDateTime));
-    }
+    public async Task<IActionResult> Index() =>
+        View(new MyReportsPage(await ReportRow.ListAsync(reports, user.UserId ?? 0), clock.GetUtcNow().UtcDateTime));
 }
