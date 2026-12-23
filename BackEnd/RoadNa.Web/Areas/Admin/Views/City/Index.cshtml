@@ -6,6 +6,7 @@
     ViewData["Title"] = "City mode | RoadNa JO Admin";
     ViewData["Description"] = "City mode: the live 3D city is the dashboard and the navigation.";
     ViewData["BodyClass"] = "page-city";
+    ViewData["Active"] = "/admin/city";
     ViewData["SkipTo"] = "#city-places";
     ViewData["SkipText"] = "Skip to the list of places";
 }
@@ -50,7 +51,7 @@
         </ul>
       </div>
       @await Html.PartialAsync("_ThemeButton", "")
-      <p class="city-top__who"><span class="avatar" aria-hidden="true">@Model.Initials</span><span><strong>@Model.ViewerName</strong> @Model.RoleLabel</span></p>
+      <p class="city-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span></p>
     </header>
 
     <section class="city-hud" aria-label="Key numbers">

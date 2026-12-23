@@ -104,7 +104,7 @@
 .decide__note { display: grid; gap: 8px; font-size: 14px; line-height: 21px; }
 
 @container (max-width: 1020px) {
-  .checking { grid-template-columns: minmax(230px, 4fr) minmax(0, 7fr); }
+  .checking { grid-template-columns: minmax(272px, 4fr) minmax(0, 7fr); }
   .jobs { grid-row: span 2; }
 }
 @container (max-width: 700px) {

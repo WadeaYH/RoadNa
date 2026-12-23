@@ -1,0 +1,14 @@
+@* The top bar of a staff page from 1024 px: search, the look, the bell and the person. Maps have no top bar: these stand at the foot
+   of their narrow menu. Smaller screens have the bar with the menu button (_AdminSidebar) instead. *@
+@if (ViewData["MapPage"] is not true)
+{
+    <div class="staff-top">
+      <label class="menu-search">
+        <span class="sr-only">Search for a report</span>
+        <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
+        <input type="search" placeholder="Search for a report" autocomplete="off" aria-keyshortcuts="Control+K">
+        <kbd aria-hidden="true">Ctrl K</kbd>
+      </label>
+      @await Html.PartialAsync("Sidebars/_StaffTools")
+    </div>
+}

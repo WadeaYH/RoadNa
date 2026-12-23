@@ -21,12 +21,7 @@ public sealed record CityPage(
     public string FirstName => ViewerName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .FirstOrDefault(p => !p.EndsWith('.')) ?? ViewerName;
 
-    public string Initials => string.Concat(ViewerName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-        .Where(p => !p.EndsWith('.')).Take(2).Select(p => char.ToUpperInvariant(p[0])));
-
     public bool CanAct => !CanAssign;
-
-    public string RoleLabel => CanAssign ? "Reviewer" : "Operations manager";
 
     /// <summary>Where "Classic" goes: the screen this role starts its day on.</summary>
     public string ClassicHome => CanAssign ? "/admin/review-assign" : "/admin/dashboard";

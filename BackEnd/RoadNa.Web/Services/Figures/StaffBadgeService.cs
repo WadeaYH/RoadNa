@@ -28,7 +28,12 @@ public interface IStaffBadgeService
 
 public sealed class StaffBadgeService(IReportRepository reports, IFigureRepository figures, IOverviewRepository overview, IStaffWorkRepository work, INotificationService notes, ICurrentUser user, TimeProvider clock) : IStaffBadgeService
 {
-    public async Task<StaffBadges> GetAsync()
+    private Task<StaffBadges>? _loaded;
+
+    /// <summary>The menu and the top bar both show the counts: they are read once per request.</summary>
+    public Task<StaffBadges> GetAsync() => _loaded ??= LoadAsync();
+
+    private async Task<StaffBadges> LoadAsync()
     {
         var stages = await reports.CountByStageAsync();
         var toReview = stages.GetValueOrDefault(Statuses.ReportStage.Review);

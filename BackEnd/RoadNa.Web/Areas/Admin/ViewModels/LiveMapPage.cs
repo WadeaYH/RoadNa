@@ -16,17 +16,6 @@ public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName
     /// <summary>Only the city's manager decides escalations; the super admin looks.</summary>
     public bool CanDecide => CityManagers.DecidesEscalations(Role);
 
-    public string RoleLabel => Role switch
-    {
-        Statuses.AppUserRole.Manager => "Operations manager",
-        Statuses.AppUserRole.Admin => "Super admin",
-        Statuses.AppUserRole.Reviewer => "Reviewer",
-        _ => Role,
-    };
-
-    public string Initials => string.Concat(ViewerName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-        .Where(w => !w.EndsWith('.')).Take(2).Select(w => char.ToUpperInvariant(w[0])));
-
     /// <summary>What the page script reads (camelCase JSON in a script tag).</summary>
     public object Data => new
     {

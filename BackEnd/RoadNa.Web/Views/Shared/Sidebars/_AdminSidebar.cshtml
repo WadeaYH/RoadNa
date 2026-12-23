@@ -1,25 +1,19 @@
 @* The menu of every staff screen: groups that open and close, or a narrow strip of icons (css/staff.css).
    /js/staff-menu.js keeps only the pages of the signed-in role (the list is NAV in /js/access.js) and runs the strip and the drawer.
-   ViewData["Active"] marks the current page. ViewData["FullScreen"] = true: a page that fills the window (City, 3D map), with its own top bar. *@
+   ViewData["Active"] marks the current page and opens its group. ViewData["MapPage"] = true: a map, with the narrow menu.
+   ViewData["FullScreen"] = true: a map that fills the window (City view, Live map), with its own top bar. *@
 @inject RoadNa.Web.Services.Figures.IStaffBadgeService BadgeService
 @using RoadNa.Web.Infrastructure
 @{
     var active = ViewData["Active"] as string;
     string? Cur(string href) => active == href ? "page" : null;
     var fullScreen = ViewData["FullScreen"] as bool? ?? false;
-    var strip = fullScreen || active is "/admin/ops-map" or "/admin/heatmap";   // maps get the room
+    var strip = ViewData["MapPage"] is true;   // maps get the room
     // Live counts for this city (never typed into the page): a count shows only when there is something to do.
     var badges = await BadgeService.GetAsync();
     var bellText = badges.UnreadNotes == 0 ? "Notifications" : $"{badges.UnreadNotes} unread notification{(badges.UnreadNotes == 1 ? "" : "s")}";
-    var fullName = User.FindFirst(RoadNa.Web.Services.Auth.AppClaims.FullName)?.Value ?? "Signed in";
-    var initials = CrewText.Initials(fullName);   // same rule as the profile and crew screens (titles such as "Eng." skipped)
     var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
     var isAdmin = role == Statuses.AppUserRole.Admin;
-    var roleName = role switch
-    {
-        "reviewer" => "Report reviewer", "supervisor" => "Supervisor", "manager" => "City manager", "admin" => "Super admin", var other => other,
-    };
-    var hasMaps = role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Reviewer or Statuses.AppUserRole.Admin;
 
     var groups = new List<(string Id, string Name, string Icon, List<(string Href, string Text, string Icon, int Count, string What)> Pages)>
     {
@@ -32,13 +26,21 @@
             ("/admin/archive", "Archive", "inbox", 0, ""),
         ]),
         ("crews", "Crews", "crew", [("/team/tasks", "Team tasks", "crew", 0, "")]),
-        ("map", "Map", "map", [("/admin/ops-map", "Operations map", "map", 0, ""), ("/admin/heatmap", "Heat map", "map", 0, "")]),
+        ("map", "Map", "map",
+        [
+            ("/admin/ops-map", "Operations map", "map", 0, ""),
+            ("/admin/live-map", "Live map", "map", 0, ""),
+            ("/admin/city", "City view", "map", 0, ""),
+            ("/admin/heatmap", "Heat map", "map", 0, ""),
+            ("/public/public-map", "Public map", "map", 0, ""),
+        ]),
         ("votes", "Votes and volunteers", "vote", [("/admin/community", "Community votes", "vote", 0, ""), ("/admin/volunteers", "Volunteer work", "vote", 0, "")]),
         ("money", "Budget and costs", "coin", [("/admin/finance", "Budget and costs", "coin", 0, "")]),
-        ("platform", "Platform", "cog", isAdmin
-            ? [("/admin/municipalities", "Cities", "cog", 0, ""), ("/admin/accounts", "Accounts and teams", "cog", 0, ""), ("/admin/ai-documents", "AI documents", "cog", 0, ""), ("/public/public-map", "Public map", "pin", 0, "")]
-            : [("/public/public-map", "Public map", "pin", 0, "")]),
     };
+    if (isAdmin)
+    {
+        groups.Add(("platform", "Platform", "cog", [("/admin/municipalities", "Cities", "cog", 0, ""), ("/admin/accounts", "Accounts and teams", "cog", 0, ""), ("/admin/ai-documents", "AI documents", "cog", 0, "")]));
+    }
 }
 <svg width="0" height="0" class="menu-icons" aria-hidden="true" focusable="false">
   <symbol id="m-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></symbol>
@@ -48,7 +50,7 @@
   <symbol id="m-vote" viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-5"/></symbol>
   <symbol id="m-coin" viewBox="0 0 24 24"><rect x="3.500" y="6" width="17" height="12.500" rx="2.500"/><path d="M3.500 10h17M7 15h3"/></symbol>
   <symbol id="m-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900 18 18M18 6l-2.100 2.100M8.100 15.900 6 18"/></symbol>
-  <symbol id="m-pin" viewBox="0 0 24 24"><path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/></symbol>
+  <symbol id="m-city" viewBox="0 0 24 24"><path d="M4 20V9l6-3v14M10 20V4.500l9 4V20M3 20h18M13 10h3M13 13.500h3M13 17h3"/></symbol>
   <symbol id="m-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/></symbol>
   <symbol id="m-bell" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/></symbol>
   <symbol id="m-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
@@ -62,29 +64,21 @@
       <a class="menu-round menu-bell" href="/admin/notifications" aria-label="@bellText"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
     </div>
 }
-<aside class="staff-menu" id="app-sidebar" aria-label="Staff menu" data-strip="@(strip ? "true" : "false")">
+<aside class="staff-menu" id="app-sidebar" aria-label="Staff menu" data-strip="@(strip ? "true" : "false")" data-full="@(fullScreen ? "true" : "false")">
   <div class="staff-menu__top">
     <a class="staff-menu__brand" href="/" aria-label="RoadNa JO home page"><span class="staff-menu__logo">@await Html.PartialAsync("_Logo")</span><span class="staff-menu__tile">@await Html.PartialAsync("_LogoMark")</span></a>
-    @await Html.PartialAsync("_ThemeButton", "")
     <button class="menu-round" type="button" data-menu-size aria-controls="app-sidebar" aria-label="Make the menu small" title="Make the menu small"><svg class="menu-icon"><use href="#m-right"/></svg></button>
   </div>
+  <label class="menu-search">
+    <span class="sr-only">Search for a report</span>
+    <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
+    <input type="search" placeholder="Search for a report" autocomplete="off" aria-keyshortcuts="Control+K">
+    <kbd aria-hidden="true">Ctrl K</kbd>
+  </label>
   @if (isAdmin)
   {
       @await Html.PartialAsync("Sidebars/_CitySwitcher")
   }
-  @if (hasMaps && !fullScreen)
-  {
-      <nav class="menu-view" aria-label="View">
-        <a href="@(Context.Request.Path + Context.Request.QueryString)" aria-current="page">Classic</a>
-        <a href="/admin/city">City</a>
-        <a href="/admin/live-map">Map</a>
-      </nav>
-  }
-  <label class="menu-search">
-    <span class="sr-only">Search reports and orders</span>
-    <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
-    <input type="search" placeholder="Search reports" autocomplete="off">
-  </label>
   <div class="staff-menu__scroll">
     <nav aria-label="Main">
       <ul class="menu-groups">
@@ -133,10 +127,7 @@
         </section>
     }
   </div>
-  <div class="staff-menu__foot">
-    <div class="staff-menu__account"><p class="role-chip"><strong>@fullName</strong>@roleName</p><span class="avatar" aria-hidden="true">@initials</span></div>
-    <a class="menu-round menu-bell" href="/admin/notifications" aria-label="@bellText" title="@bellText" aria-current="@Cur("/admin/notifications")"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
-  </div>
+  <div class="staff-menu__foot">@await Html.PartialAsync("Sidebars/_StaffTools")</div>
 </aside>
 <button class="menu-scrim" type="button" aria-label="Close the menu" data-menu-close tabindex="-1"></button>
 @* Right after the menu, so the role filter and the strip are in place before the first paint. *@

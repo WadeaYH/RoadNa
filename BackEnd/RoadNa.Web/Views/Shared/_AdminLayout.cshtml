@@ -2,6 +2,7 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewData["Staff"] = true;
+    ViewData["MapPage"] = ViewData["Active"] is "/admin/ops-map" or "/admin/heatmap";   // the map fills the page beside the narrow menu
 }
 @section Styles {
   <link rel="stylesheet" href="/css/app.css">
@@ -21,6 +22,7 @@
 <div class="app-shell app-shell--admin">
   @await Html.PartialAsync("Sidebars/_AdminSidebar")
   <div class="app-main">
+    @await Html.PartialAsync("Sidebars/_StaffTopBar")
     @RenderBody()
   </div>
 </div>

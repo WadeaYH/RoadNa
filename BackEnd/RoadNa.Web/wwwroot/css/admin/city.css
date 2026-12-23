@@ -1,7 +1,7 @@
 /* City mode: the 3D city fills the screen; glass panels float over it.
    One spacing scale for every panel: 16px gutter, 12px between panels, 8px inside bars,
    20px inside sheets. Controls are 36px (40px in the top bar). Type: 12 / 13 / 14 / 16 / 20. */
-.page-city { overflow: hidden; background: var(--surface-3); }
+.page-city { overflow: hidden; }
 .city {
   --gutter: 16px; --gap: 12px; --bar-pad: 8px; --sheet-pad: 20px;
   --ctl: 36px; --top-h: 60px; --hud-h: 60px;

@@ -6,6 +6,7 @@
     ViewData["Title"] = "Live map | RoadNa JO Admin";
     ViewData["Description"] = "Live 3D map: only this municipality's crews and reports, inside its own boundary.";
     ViewData["BodyClass"] = "page-live";
+    ViewData["Active"] = "/admin/live-map";
     ViewData["SkipTo"] = "#crew-list";
     ViewData["SkipText"] = "Skip to the list of crews";
     ViewData["Tenants"] = false;
@@ -45,7 +46,7 @@
         <button type="button" data-fly="streets" aria-pressed="true">Streets</button>
       </div>
       @await Html.PartialAsync("_ThemeButton", "")
-      <p class="live-top__who"><span class="avatar" aria-hidden="true">@Model.Initials</span><span><strong>@Model.ViewerName</strong> @Model.RoleLabel</span></p>
+      <p class="live-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(Model.Role)</span></p>
     </header>
 
     <div class="hud" role="group" aria-label="Go to the next one">

@@ -40,7 +40,7 @@ window.RoadNaTenants?.flush();
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      const staff = Boolean(input.closest(".app-shell--admin"));
+      const staff = Boolean(input.closest(".menu-search"));
       const target = new URL(staff ? "/admin/review-assign" : "/resident/my-reports", window.location.href);
       if (input.value.trim()) target.searchParams.set("q", input.value.trim());
       window.location.assign(target);
@@ -194,39 +194,40 @@ window.RoadNaTenants?.flush();
   const SWITCH = signedIn ? null : { label: "Switch role", href: "/account/login?switch=1", icon: "swap" };
 
   // Which header is on this page decides what the sign says
-  let kind = null, trigger = null;
+  let kind = null;
+  const triggers = [];
   const resident = document.querySelector("header .user-chip");
-  const consoleChip = document.querySelector(".staff-menu .role-chip");
+  const consoleChips = document.querySelectorAll(".staff-person .role-chip");   // in the top bar and at the foot of the menu
   const teamOut = document.querySelector('.team-bar a.icon-btn[href*="login"]');
   if (resident) {
     kind = "resident";
-    trigger = document.createElement("button");
+    const trigger = document.createElement("button");
     trigger.className = resident.className;
     if (resident.getAttribute("aria-current")) trigger.classList.add("is-current");
     trigger.append(...resident.childNodes);
     resident.replaceWith(trigger);
-  } else if (consoleChip) {
+    triggers.push(trigger);
+  } else if (consoleChips.length) {
     kind = "console";
-    const avatar = consoleChip.nextElementSibling?.classList.contains("avatar") ? consoleChip.nextElementSibling : null;
-    // A button holds phrasing content only: the <p> becomes a <span> with the same class (access.js fills it in later)
-    const chip = document.createElement("span");
-    chip.className = consoleChip.className;
-    chip.append(...consoleChip.childNodes);
-    trigger = document.createElement("button");
-    trigger.className = "acct-btn--console";
-    consoleChip.replaceWith(trigger);
-    trigger.append(chip);
-    if (avatar) trigger.append(avatar);
-    // It opens upward from the foot of the sidebar
-    trigger.insertAdjacentHTML("beforeend", svg("arrow", 14, "icon acct-btn__chev"));
+    for (const p of consoleChips) {
+      // A button holds phrasing content only: the <p> becomes a <span> with the same class
+      const chip = document.createElement("span"), avatar = p.nextElementSibling, trigger = document.createElement("button");
+      chip.className = p.className;
+      chip.append(...p.childNodes);
+      trigger.className = "acct-btn--console";
+      p.replaceWith(trigger);
+      trigger.append(chip, avatar);
+      trigger.insertAdjacentHTML("beforeend", '<svg class="menu-icon acct-btn__chev" aria-hidden="true"><use href="#m-right"/></svg>');
+      triggers.push(trigger);
+    }
   } else if (teamOut) {
     kind = "team";
-    trigger = document.createElement("button");
+    const trigger = document.createElement("button");
     trigger.className = "acct-btn--team";
     trigger.innerHTML = '<span class="avatar avatar--slate" data-team-initials></span>';
     teamOut.replaceWith(trigger);
+    triggers.push(trigger);
   }
-  if (!trigger) return;
 
   const teamPerson = () => {
     const W = window.RoadNaWork;
@@ -235,102 +236,109 @@ window.RoadNaTenants?.flush();
     return { ...p, sub: `${member ? "Team member" : "Team leader"}${W?.team?.name ? `, ${W.team.name}` : ""}`, member };
   };
 
-  trigger.type = "button";
-  trigger.classList.add("acct-btn");
-  trigger.id = "acct-btn";
-  trigger.setAttribute("aria-expanded", "false");
-  trigger.setAttribute("aria-controls", "acct-menu");
-  // Keep the visible name as the button's name; screen readers also hear what it opens
-  if (kind === "team") trigger.setAttribute("aria-label", "Your account");
-  else trigger.insertAdjacentHTML("beforeend", '<span class="sr-only">, account menu</span>');
-  const wrap = document.createElement("div");
-  wrap.className = `acct acct--${kind}`;
-  trigger.replaceWith(wrap);
-  wrap.append(trigger);
-  const menu = document.createElement("div");
-  menu.className = "acct-menu";
-  menu.id = "acct-menu";
-  menu.hidden = true;
-  wrap.append(menu);
-  // The team page knows its role only after its own script runs
-  document.addEventListener("DOMContentLoaded", () => {
-    const slot = trigger.querySelector("[data-team-initials]");
-    if (slot) slot.textContent = teamPerson().initials;
-  });
-
-  // The person and links are read when the sign opens, so they always match the preview role
-  function build() {
-    let who, sub, initials, links;
-    if (kind === "resident") {
-      who = "Lina Obeidat"; sub = "Resident account"; initials = trigger.querySelector(".avatar")?.textContent.trim() || "LO";
-      links = [
-        { label: "Profile and settings", href: "/resident/profile", icon: "profile" },
-        { label: "My reports", href: "/resident/my-reports", icon: "list" },
-        { label: "My volunteering", href: "/resident/volunteer?tab=mine", icon: "list" },
-        HELP,
-      ];
-    } else if (kind === "console") {
-      const chip = trigger.querySelector(".role-chip");
-      who = chip.querySelector("strong")?.textContent.trim() || "Municipal staff";
-      sub = [...chip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() || "Operations console";
-      initials = trigger.querySelector(".avatar")?.textContent.trim() || "";
-      // The sidebar already lists the work screens, so the sign keeps only the account lines
-      links = [signedIn ? { label: "Your profile", href: "/admin/profile", icon: "profile" } : null, HELP, SWITCH].filter(Boolean);
-    } else {
-      const p = teamPerson();
-      who = p.name; sub = p.sub; initials = p.initials;
-      links = [{ label: "Today", href: "/team/today", icon: "list" }, HELP, SWITCH].filter(Boolean);
-    }
-    if (signedIn) links.push({ label: "Face ID and passkeys", href: "/account/security", icon: "profile" });
-    const item = (l, extra = "") => {
-      const url = new URL(l.href, window.location.href);
-      const current = url.pathname === window.location.pathname && (!url.search || window.location.search === url.search);
-      return `<a class="acct-menu__item${extra}" href="${esc(l.href)}"${current ? ' aria-current="page"' : ""}>${svg(l.icon)}<span>${esc(l.label)}</span>${svg("arrow", 14, "icon acct-menu__arrow")}</a>`;
-    };
-    menu.innerHTML = `<div class="acct-menu__plate"><div class="acct-menu__face">`
-      + `<div class="acct-menu__head"><span class="acct-menu__avatar" aria-hidden="true">${esc(initials)}</span><span class="acct-menu__who"><strong>${esc(who)}</strong><small>${esc(sub)}</small></span></div>`
-      + `<nav class="acct-menu__links" aria-label="Your account">${links.map((l) => item(l)).join("")}</nav>`
-      + `<span class="acct-menu__lane" aria-hidden="true"></span>`
-      + item({ label: "Sign out", href: "/account/logout", icon: "logout" }, " acct-menu__item--exit")
-      + `</div></div>`;
-    // Each line slides in a beat after the one above it
-    menu.querySelectorAll(".acct-menu__item").forEach((a, i) => a.style.setProperty("--i", i));
-  }
-
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let closing = 0;
-  function open() {
-    window.clearTimeout(closing);
-    build();
-    menu.classList.remove("is-closing");
-    menu.hidden = false;
-    trigger.setAttribute("aria-expanded", "true");
-    menu.querySelector("a")?.focus({ preventScroll: true });
-  }
-  function close(returnFocus = false) {
-    if (menu.hidden || trigger.getAttribute("aria-expanded") === "false") return;
+  triggers.forEach((trigger, n) => {
+    trigger.type = "button";
+    trigger.classList.add("acct-btn");
+    trigger.id = `acct-btn${n || ""}`;
     trigger.setAttribute("aria-expanded", "false");
-    if (returnFocus) trigger.focus({ preventScroll: true });
-    if (reduce.matches) { menu.hidden = true; return; }
-    menu.classList.add("is-closing");
-    closing = window.setTimeout(() => { menu.hidden = true; menu.classList.remove("is-closing"); }, 160);
-  }
-  trigger.addEventListener("click", () => (trigger.getAttribute("aria-expanded") === "true" ? close() : open()));
-  trigger.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" && menu.hidden) { e.preventDefault(); open(); } });
-  menu.addEventListener("keydown", (e) => {
-    const items = [...menu.querySelectorAll("a")];
-    const i = items.indexOf(document.activeElement);
-    const go = (n) => { e.preventDefault(); items[(n + items.length) % items.length].focus(); };
-    if (e.key === "Escape") { e.preventDefault(); close(true); }
-    else if (e.key === "ArrowDown") go(i + 1);
-    else if (e.key === "ArrowUp") go(i - 1);
-    else if (e.key === "Home") go(0);
-    else if (e.key === "End") go(items.length - 1);
+    trigger.setAttribute("aria-controls", `acct-menu${n || ""}`);
+    // Keep the visible name as the button's name; screen readers also hear what it opens
+    if (kind === "team") trigger.setAttribute("aria-label", "Your account");
+    else if (kind === "console") {   // the narrow menu shows only the initials
+      const [name, role] = [...trigger.querySelector(".role-chip").childNodes].map((x) => x.textContent.trim());
+      trigger.setAttribute("aria-label", `${name}, ${role}, account menu`);
+      trigger.title = name;
+    }
+    else trigger.insertAdjacentHTML("beforeend", '<span class="sr-only">, account menu</span>');
+    const wrap = document.createElement("div");
+    wrap.className = `acct acct--${kind}`;
+    trigger.replaceWith(wrap);
+    wrap.append(trigger);
+    const menu = document.createElement("div");
+    menu.className = "acct-menu";
+    menu.id = `acct-menu${n || ""}`;
+    menu.hidden = true;
+    wrap.append(menu);
+    // The team page knows its role only after its own script runs
+    document.addEventListener("DOMContentLoaded", () => {
+      const slot = trigger.querySelector("[data-team-initials]");
+      if (slot) slot.textContent = teamPerson().initials;
+    });
+
+    // The person and links are read when the sign opens, so they always match the preview role
+    function build() {
+      let who, sub, initials, links;
+      if (kind === "resident") {
+        who = "Lina Obeidat"; sub = "Resident account"; initials = trigger.querySelector(".avatar")?.textContent.trim() || "LO";
+        links = [
+          { label: "Profile and settings", href: "/resident/profile", icon: "profile" },
+          { label: "My reports", href: "/resident/my-reports", icon: "list" },
+          { label: "My volunteering", href: "/resident/volunteer?tab=mine", icon: "list" },
+          HELP,
+        ];
+      } else if (kind === "console") {
+        const chip = trigger.querySelector(".role-chip");
+        who = chip.querySelector("strong")?.textContent.trim() || "Municipal staff";
+        sub = [...chip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() || "Operations console";
+        initials = trigger.querySelector(".avatar")?.textContent.trim() || "";
+        // The sidebar already lists the work screens, so the sign keeps only the account lines
+        links = [signedIn ? { label: "Your profile", href: "/admin/profile", icon: "profile" } : null, HELP, SWITCH].filter(Boolean);
+      } else {
+        const p = teamPerson();
+        who = p.name; sub = p.sub; initials = p.initials;
+        links = [{ label: "Today", href: "/team/today", icon: "list" }, HELP, SWITCH].filter(Boolean);
+      }
+      if (signedIn) links.push({ label: "Face ID and passkeys", href: "/account/security", icon: "profile" });
+      const item = (l, extra = "") => {
+        const url = new URL(l.href, window.location.href);
+        const current = url.pathname === window.location.pathname && (!url.search || window.location.search === url.search);
+        return `<a class="acct-menu__item${extra}" href="${esc(l.href)}"${current ? ' aria-current="page"' : ""}>${svg(l.icon)}<span>${esc(l.label)}</span>${svg("arrow", 14, "icon acct-menu__arrow")}</a>`;
+      };
+      menu.innerHTML = `<div class="acct-menu__plate"><div class="acct-menu__face">`
+        + `<div class="acct-menu__head"><span class="acct-menu__avatar" aria-hidden="true">${esc(initials)}</span><span class="acct-menu__who"><strong>${esc(who)}</strong><small>${esc(sub)}</small></span></div>`
+        + `<nav class="acct-menu__links" aria-label="Your account">${links.map((l) => item(l)).join("")}</nav>`
+        + `<span class="acct-menu__lane" aria-hidden="true"></span>`
+        + item({ label: "Sign out", href: "/account/logout", icon: "logout" }, " acct-menu__item--exit")
+        + `</div></div>`;
+      // Each line slides in a beat after the one above it
+      menu.querySelectorAll(".acct-menu__item").forEach((a, i) => a.style.setProperty("--i", i));
+    }
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let closing = 0;
+    function open() {
+      window.clearTimeout(closing);
+      build();
+      menu.classList.remove("is-closing");
+      menu.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      menu.querySelector("a")?.focus({ preventScroll: true });
+    }
+    function close(returnFocus = false) {
+      if (menu.hidden || trigger.getAttribute("aria-expanded") === "false") return;
+      trigger.setAttribute("aria-expanded", "false");
+      if (returnFocus) trigger.focus({ preventScroll: true });
+      if (reduce.matches) { menu.hidden = true; return; }
+      menu.classList.add("is-closing");
+      closing = window.setTimeout(() => { menu.hidden = true; menu.classList.remove("is-closing"); }, 160);
+    }
+    trigger.addEventListener("click", () => (trigger.getAttribute("aria-expanded") === "true" ? close() : open()));
+    trigger.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" && menu.hidden) { e.preventDefault(); open(); } });
+    menu.addEventListener("keydown", (e) => {
+      const items = [...menu.querySelectorAll("a")];
+      const i = items.indexOf(document.activeElement);
+      const go = (n) => { e.preventDefault(); items[(n + items.length) % items.length].focus(); };
+      if (e.key === "Escape") { e.preventDefault(); close(true); }
+      else if (e.key === "ArrowDown") go(i + 1);
+      else if (e.key === "ArrowUp") go(i - 1);
+      else if (e.key === "Home") go(0);
+      else if (e.key === "End") go(items.length - 1);
+    });
+    // Signing out forgets the preview role for this tab
+    menu.addEventListener("click", (e) => { if (e.target.closest(".acct-menu__item--exit")) access()?.clear(); });
+    document.addEventListener("pointerdown", (e) => { if (!wrap.contains(e.target)) close(); });
+    wrap.addEventListener("focusout", (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
   });
-  // Signing out forgets the preview role for this tab
-  menu.addEventListener("click", (e) => { if (e.target.closest(".acct-menu__item--exit")) access()?.clear(); });
-  document.addEventListener("pointerdown", (e) => { if (!wrap.contains(e.target)) close(); });
-  wrap.addEventListener("focusout", (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
 })();
 
 

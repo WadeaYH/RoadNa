@@ -38,6 +38,15 @@ public class StaffBadgeServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task The_menu_and_the_top_bar_share_one_read_of_the_counts()
+    {
+        var w = await SetUpWorldAsync();
+        var badges = BadgesFor(w.Manager.Id, Statuses.AppUserRole.Manager);
+
+        Assert.Same(await badges.GetAsync(), await badges.GetAsync());
+    }
+
+    [Fact]
     public async Task A_job_past_its_deadline_counts_as_late_and_the_reviewer_bell_points_at_their_queue()
     {
         var w = await SetUpWorldAsync(fixHours: 48);

@@ -6,9 +6,9 @@
 @if (info.Current is { } current)
 {
     <div class="muni">
-      <button class="muni__btn" type="button" id="muni-btn" aria-expanded="false" aria-controls="muni-menu">
-        <span class="muni__code">@current.Code</span><span class="muni__text"><small>Working in</small><strong>@current.ShortName</strong></span>
-        <svg class="icon muni__chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+      <button class="muni__btn" type="button" id="muni-btn" aria-expanded="false" aria-controls="muni-menu" title="Working in @current.ShortName">
+        <svg class="menu-icon muni__mark" aria-hidden="true"><use href="#m-city"/></svg><span class="muni__text"><small>Working in</small><strong>@current.ShortName</strong></span>
+        <svg class="menu-icon muni__chev" aria-hidden="true"><use href="#m-right"/></svg>
       </button>
       <div class="muni__menu" id="muni-menu" hidden>
         <p class="muni__head">Cities on RoadNa</p>

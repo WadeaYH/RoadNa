@@ -2,6 +2,9 @@
    On small screens the same parts stack: the title and filters, the map, then the panels. */
 .mapwin.app-content { position: relative; max-width: none; height: 100vh; height: 100dvh; padding: 0; overflow: hidden; --edge: 16px; --side: 340px; }
 .mapwin__map { position: absolute; inset: 0; }
+/* Beside the narrow menu the map is a panel with the same 16px edge as the menu */
+@media (min-width: 1024px) { .mapwin.app-content { width: auto; height: calc(100dvh - 32px); margin: 16px 16px 16px 20px; border: 1px solid var(--line); border-radius: 26px; } }
+@media (max-width: 1023.98px) { .mapwin.app-content { height: calc(100dvh - var(--header-h)); } }
 /* Quieter streets, so the pins are what you see first */
 .mapwin .leaflet-tile-pane { filter: saturate(.3) brightness(1.03); }
 :root:is([data-theme="dark"], [data-theme="glass"]) .mapwin .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.22); }
