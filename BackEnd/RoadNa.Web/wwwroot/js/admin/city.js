@@ -46,7 +46,8 @@ const DB = (() => { try { return JSON.parse($('#city-db')?.textContent || 'null'
 const canAct = DB.canAct === true, canAssign = DB.canAssign === true;
 // The reviewer has the streets, dispatch and the crews: the manager's buildings are not theirs.
 if (DB.role === 'reviewer') Object.keys(PLACES).filter((id) => !['triage', 'depot', 'archive', 'map'].includes(id)).forEach((id) => delete PLACES[id]);
-const post = (url, data) => window.RoadNa?.post(url, data) ?? Promise.resolve({ ok: false, error: 'The page is still loading. Try again.' });
+// Every post here comes from the popup, which shows the error itself.
+const post = (url, data) => window.RoadNa?.post(url, data, { quiet: true }) ?? Promise.resolve({ ok: false, error: 'The page is still loading. Try again.' });
 const JOD = (n) => `${Math.round(n).toLocaleString('en')} JOD`;
 const ago = (min) => (min < 60 ? `${Math.max(1, min)} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} days ago`);
 // The deadline extension reasons the server accepts (Statuses.DeadlineExtensionReason).
@@ -439,7 +440,7 @@ async function start() {
   const fText = (name, label, o = {}) => `<div class="field"><label class="field__label" for="m-${name}">${esc(label)}</label><input class="input" id="m-${name}" name="${name}" type="${o.type || 'text'}" ${o.attrs || ''} value="${esc(o.value ?? '')}" placeholder="${esc(o.ph || '')}" aria-describedby="err-${name}${o.hint ? ` hint-${name}` : ''}">${o.hint ? `<p class="field__hint" id="hint-${name}">${esc(o.hint)}</p>` : ''}${fieldErr(name)}</div>`;
   const fArea = (name, label, o = {}) => `<div class="field"><label class="field__label" for="m-${name}">${esc(label)}</label><textarea class="textarea" id="m-${name}" name="${name}" rows="3" placeholder="${esc(o.ph || '')}" aria-describedby="err-${name}${o.hint ? ` hint-${name}` : ''}"></textarea>${o.hint ? `<p class="field__hint" id="hint-${name}">${esc(o.hint)}</p>` : ''}${fieldErr(name)}</div>`;
   const fSelect = (name, label, options, o = {}) => `<div class="field"><label class="field__label" for="m-${name}">${esc(label)}</label><select class="input select" id="m-${name}" name="${name}" aria-describedby="err-${name}">${o.placeholder ? `<option value="">${esc(o.placeholder)}</option>` : ''}${options.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(o.value) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${fieldErr(name)}</div>`;
-  const fOpts = (name, legend, items, o = {}) => `<fieldset class="opts${o.cols === 2 ? ' opts--2' : ''}" id="opts-${name}" aria-describedby="err-${name}"><legend>${esc(legend)}</legend>${items.map((i) => `<label class="opt"><input type="radio" name="${name}" value="${esc(i.value)}" ${i.checked ? 'checked' : ''} ${i.disabled ? 'disabled' : ''}><span>${esc(i.label)}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></label>`).join('')}</fieldset>${fieldErr(name)}`;
+  const fOpts = (name, legend, items, o = {}) => `<fieldset class="opts${o.cols === 2 ? ' opts--2' : ''}" id="opts-${name}" aria-describedby="err-${name}"><legend>${esc(legend)}</legend>${items.map((i) => `<label class="opt"><input type="radio" name="${name}" value="${esc(i.value)}" ${i.checked ? 'checked' : ''} ${i.disabled ? 'disabled' : ''}><span>${esc(i.label)}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}${i.warn ? `<small class="opt__warn">${esc(i.warn)}</small>` : ''}</span></label>`).join('')}</fieldset>${fieldErr(name)}`;
   const fCheck = (name, label, checked = true) => `<label class="check"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}> ${esc(label)}</label>`;
   const note = (html) => `<p class="m-note">${html}</p>`;
 
@@ -539,7 +540,7 @@ async function start() {
         eyebrow: `Assign · ${issue.code}`, title: `${issue.info.label} · ${issue.street}`, iconId: 'dispatch', submit: firstFree ? 'Send crew' : 'Close',
         body: note(`${esc(issue.dept)} · reported <strong>${waitText(issue)} ago</strong>`)
           + (crews.length
-            ? fOpts('crew', 'Crew', crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, sub: live.crewStatus(c), disabled: isBusy(c), checked: c === firstFree })))
+            ? fOpts('crew', 'Crew', crews.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}`, sub: live.crewStatus(c), warn: c.vehicleNote, disabled: isBusy(c), checked: c === firstFree })))
             : '<p class="d-empty">No crew of this department yet.</p>')
           + (firstFree ? fSelect('priority', 'Priority', PRIORITY_OPTS, { value: issue.priority || 'medium' }) : ''),
         async onSubmit(v) {

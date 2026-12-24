@@ -15,7 +15,7 @@ public sealed record MapEscalation(int Id, string Order, string By, string Quote
 /// </summary>
 public sealed record MapCrew(
     int Id, int MunicipalityId, string Name, string Kind, string Vehicle, string? Plate,
-    string Leader, IReadOnlyList<string> Members, string Supervisor, string Dept, IReadOnlyList<string> Plan, string? Doing, string? Emergency);
+    string Leader, IReadOnlyList<string> Members, string Supervisor, string Dept, IReadOnlyList<string> Plan, string? Doing, string? Emergency, string? VehicleNote);
 
 /// <summary>
 /// A report on the map. <see cref="Status"/> is the map's word: review, waiting, progress, check or fixed.
@@ -66,7 +66,8 @@ public sealed class LiveMapService(
         {
             var trade = KindOf(c.Department);
             return new MapCrew(c.TeamId, c.MunicipalityId, c.Name, trade, c.VehicleKind ?? DefaultVehicle(trade), c.Plate,
-                c.Leader, c.Members, c.Supervisor, c.Department, c.Plan, c.Doing, c.Emergency);
+                c.Leader, c.Members, c.Supervisor, c.Department, c.Plan, c.Doing, c.Emergency,
+                VehicleNote: c.HasWorkingVehicle ? null : CrewRules.NoVehicleLabel);
         }).ToList();
         var pins = await ListPinsAsync(viewerId, kind);
         return new LiveMapData(municipalityId, crews, pins.Items, clock.GetUtcNow().UtcDateTime, pins);

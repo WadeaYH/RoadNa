@@ -9,6 +9,11 @@ public sealed record LiveVehicle(
     int VehicleId, string Plate, string Kind, int? TeamId, string? TeamName,
     decimal Lat, decimal Lng, short? Heading, short? SpeedKmh, DateTime RecordedAt);
 
+/// <summary>A vehicle as the vehicle pages show it, with the open crew that has it (none: free).</summary>
+public sealed record VehicleData(
+    int Id, string Plate, string Kind, int DepartmentId, string Department, DateTime? OutOfWorkAt, string? OutOfWorkReason,
+    int? TeamId, string? Team, int? LeaderId, int? SupervisorId);
+
 public interface IVehicleRepository : IRepository<Vehicle>
 {
     /// <summary>The newest GPS point of every vehicle that has one (the city filter applies through the vehicle's department).</summary>
@@ -16,8 +21,13 @@ public interface IVehicleRepository : IRepository<Vehicle>
     /// <summary>Every point of one vehicle between two moments, oldest first (Replay and Coverage).</summary>
     Task<List<VehiclePosition>> ListTrailAsync(int vehicleId, DateTime from, DateTime to);
     void AddPosition(VehiclePosition position);
-    /// <summary>True when any vehicle of any city has this plate.</summary>
-    Task<bool> AnyPlateAsync(string plate);
+    /// <summary>True when any other vehicle of any city has this plate.</summary>
+    Task<bool> AnyPlateAsync(string plate, int? exceptId = null);
+    /// <summary>The vehicles of one city: the ones out of work first, then by plate.</summary>
+    Task<List<VehicleData>> ListForCityAsync(int cityId);
+    Task<VehicleData?> FindInCityAsync(int cityId, int vehicleId);
+    /// <summary>The department a supervisor works in. One who has none yet: the departments of the crews they check.</summary>
+    Task<List<int>> DepartmentsOfSupervisorAsync(int supervisorId);
 }
 
 public sealed class VehicleRepository(ApplicationDbContext db) : Repository<Vehicle>(db), IVehicleRepository
@@ -37,5 +47,23 @@ public sealed class VehicleRepository(ApplicationDbContext db) : Repository<Vehi
 
     public void AddPosition(VehiclePosition position) => Db.VehiclePositions.Add(position);
 
-    public Task<bool> AnyPlateAsync(string plate) => Set.IgnoreQueryFilters().AnyAsync(v => v.Plate == plate);
+    public Task<bool> AnyPlateAsync(string plate, int? exceptId = null) => Set.IgnoreQueryFilters().AnyAsync(v => v.Plate == plate && v.Id != (exceptId ?? 0));
+
+    public Task<List<VehicleData>> ListForCityAsync(int cityId) => InCity(Set, cityId).ToListAsync();
+
+    public Task<VehicleData?> FindInCityAsync(int cityId, int vehicleId) => InCity(Set.Where(v => v.Id == vehicleId), cityId).FirstOrDefaultAsync();
+
+    private IQueryable<VehicleData> InCity(IQueryable<Vehicle> vehicles, int cityId) =>
+        from v in vehicles
+        where v.Department.MunicipalityId == cityId
+        join t in Db.Teams.Open() on v.Id equals t.VehicleId into crews
+        from t in crews.DefaultIfEmpty()
+        orderby v.OutOfWorkAt == null, v.Plate
+        select new VehicleData(v.Id, v.Plate, v.Kind, v.DepartmentId, v.Department.Name, v.OutOfWorkAt, v.OutOfWorkReason,
+            t == null ? null : t.Id, t == null ? null : t.Name, t == null ? null : t.LeaderId, t == null ? null : t.SupervisorId);
+
+    public async Task<List<int>> DepartmentsOfSupervisorAsync(int supervisorId) =>
+        await Db.StaffMembers.Where(s => s.UserId == supervisorId).Select(s => s.DepartmentId).FirstOrDefaultAsync() is int own
+            ? [own]
+            : await Db.Teams.Open().Where(t => t.SupervisorId == supervisorId).Select(t => t.DepartmentId).Distinct().ToListAsync();
 }

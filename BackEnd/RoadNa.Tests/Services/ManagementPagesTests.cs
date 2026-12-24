@@ -45,6 +45,7 @@ public class ManagementPagesTests
     [InlineData("Team tasks", "team_member,team_leader,supervisor,manager,admin")]
     [InlineData("Crews", "supervisor,manager,admin")]
     [InlineData("People", "supervisor,manager,admin")]
+    [InlineData("Vehicles", "supervisor,manager,admin")]
     [InlineData("Heat map", "manager,admin")]
     [InlineData("Volunteer work", "reviewer,supervisor,manager,admin")]
     [InlineData("Accounts and teams", "admin")]

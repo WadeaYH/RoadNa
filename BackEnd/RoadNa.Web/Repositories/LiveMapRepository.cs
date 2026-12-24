@@ -7,7 +7,7 @@ namespace RoadNa.Web.Repositories;
 /// <summary>A crew as the live map and City mode draw it: its people, its vehicle and the jobs it still has to do, in route order.</summary>
 public sealed record CrewRow(
     int TeamId, int MunicipalityId, string Name, string Department, string? VehicleKind, string? Plate,
-    string Leader, IReadOnlyList<string> Members, string Supervisor, IReadOnlyList<string> Plan, string? Doing, string? Emergency);
+    string Leader, IReadOnlyList<string> Members, string Supervisor, IReadOnlyList<string> Plan, string? Doing, string? Emergency, bool HasWorkingVehicle);
 
 /// <summary>A report pin: where it is, which department fixes it, and its stage.</summary>
 public sealed record PinRow(
@@ -48,7 +48,7 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
                            join v in db.Vehicles on t.VehicleId equals v.Id into vs
                            from v in vs.DefaultIfEmpty()
                            orderby d.Name, t.Name
-                           select new { t.Id, d.MunicipalityId, t.Name, Department = d.Name, Kind = v == null ? null : v.Kind, Plate = v == null ? null : v.Plate, Leader = l.FullName, Supervisor = s.FullName })
+                           select new { t.Id, d.MunicipalityId, t.Name, Department = d.Name, Kind = v == null ? null : v.Kind, Plate = v == null ? null : v.Plate, Works = v != null && v.OutOfWorkAt == null, Leader = l.FullName, Supervisor = s.FullName })
                           .ToListAsync();
         var ids = teams.Select(t => t.Id).ToList();
 
@@ -71,7 +71,8 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
             return new CrewRow(t.Id, t.MunicipalityId, t.Name, t.Department, t.Kind, t.Plate, t.Leader,
                 members.Where(m => m.TeamId == t.Id).Select(m => m.FullName).ToList(), t.Supervisor,
                 mine.Select(p => p.Reference).ToList(), mine.FirstOrDefault()?.Status,
-                Emergency: mine.FirstOrDefault(p => p.Status == Statuses.WorkOrderStatus.Assigned && p.Priority == Statuses.ReportPriority.Critical)?.Reference);
+                Emergency: mine.FirstOrDefault(p => p.Status == Statuses.WorkOrderStatus.Assigned && p.Priority == Statuses.ReportPriority.Critical)?.Reference,
+                HasWorkingVehicle: t.Works);
         }).ToList();
     }
 

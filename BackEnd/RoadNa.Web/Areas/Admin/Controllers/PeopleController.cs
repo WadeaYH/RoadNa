@@ -11,10 +11,8 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 // Accounts are added by the super admin on /admin/accounts, and roles never change here.
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Supervisor)]
-public class PeopleController(ICrewBoardService board, ICrewAdminService crews, ICurrentUser user) : Controller
+public class PeopleController(ICrewBoardService board, ICrewAdminService crews, ICurrentUser user) : CrewReplyController(user)
 {
-    private int Me => user.UserId ?? 0;
-
     // ?q= words, ?who=free the people in no crew, ?person= opens that person's move box.
     public async Task<IActionResult> Index(string? q, string? who, int? person, int page = 1)
     {
@@ -25,10 +23,6 @@ public class PeopleController(ICrewBoardService board, ICrewAdminService crews, 
 
     /// <summary>Adds, moves, takes out or swaps. No crew to go to and nobody to swap with means: out of the crew.</summary>
     [HttpPost]
-    public async Task<IActionResult> Move(int userId, int? toTeamId, int? swapWithId, int fromVersion, int toVersion)
-    {
-        var result = await crews.MoveAsync(Me, new PersonMove(userId, toTeamId, swapWithId, fromVersion, toVersion));
-        if (!result.Succeeded) Response.StatusCode = StatusCodes.Status400BadRequest;
-        return Json(new { ok = result.Succeeded, error = result.Error, stale = result.Error == CrewAdminService.Stale });
-    }
+    public async Task<IActionResult> Move(int userId, int? toTeamId, int? swapWithId, int fromVersion, int toVersion) =>
+        Reply(await crews.MoveAsync(Me, new PersonMove(userId, toTeamId, swapWithId, fromVersion, toVersion)));
 }

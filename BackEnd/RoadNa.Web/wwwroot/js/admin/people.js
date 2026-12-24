@@ -102,7 +102,7 @@
     const [data] = read();
     if (!data) { error.textContent = "Choose what should happen."; error.hidden = false; return; }
     error.hidden = true;
-    const result = await RoadNa.post("/admin/people/move", data);
+    const result = await RoadNa.post("/admin/people/move", data, { quiet: true });
     if (result.ok) RoadNa.reload("Done. The people got a message.");
     else if (result.stale) RoadNa.reload(result.error);
     else { error.textContent = result.error || "That did not work. Please try again."; error.hidden = false; }

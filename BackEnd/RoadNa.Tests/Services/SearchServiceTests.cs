@@ -15,7 +15,7 @@ public class SearchServiceTests : ServiceTest
     {
         var user = new FakeCurrentUser(cityId ?? person.MunicipalityId, person.Role, person.Id);
         var db = As(user);
-        return new SearchService(new SearchRepository(db), new TeamRepository(db), user);
+        return new SearchService(new SearchRepository(db), new TeamRepository(db), new VehicleRepository(db), user);
     }
 
     private async Task<Vehicle> GiveVehicleAsync(World w, string plate)
@@ -68,7 +68,7 @@ public class SearchServiceTests : ServiceTest
         Assert.Equal(SearchResults.None, await As(w.Resident).FindAsync("Zebra"));
         var guest = new FakeCurrentUser(w.City.Id);
         var db = As(guest);
-        Assert.Equal(SearchResults.None, await new SearchService(new SearchRepository(db), new TeamRepository(db), guest).FindAsync("Zebra"));
+        Assert.Equal(SearchResults.None, await new SearchService(new SearchRepository(db), new TeamRepository(db), new VehicleRepository(db), guest).FindAsync("Zebra"));
     }
 
     [Fact]
@@ -129,6 +129,25 @@ public class SearchServiceTests : ServiceTest
         var hit = Assert.Single((await As(w.Manager).FindAsync(typed)).Vehicles);
         Assert.Equal("66-54321", hit.Title);
         Assert.Contains(w.Team.Name, hit.Detail);
+    }
+
+    [Fact]
+    public async Task A_vehicle_opens_its_own_page_for_people_who_may_see_it()
+    {
+        var w = await SetUpWorldAsync("SH");
+        var parks = await AddDepartmentAsync(w.City);
+        var gardener = await AddUserAsync(w.City, Statuses.AppUserRole.Supervisor);
+        await AddTeamAsync(parks, await AddUserAsync(w.City, Statuses.AppUserRole.TeamLeader), gardener, "Parks crew");
+        var vehicle = await GiveVehicleAsync(w, "66-54321");
+        await ChangeAsync(db => db.Vehicles.Single(v => v.Id == vehicle.Id).OutOfWorkAt = Clock.GetUtcNow().UtcDateTime);
+
+        async Task<SearchHit> Hit(AppUser person) => Assert.Single((await As(person).FindAsync("66-54321")).Vehicles);
+
+        Assert.Equal($"/admin/vehicles/details/{vehicle.Id}", (await Hit(w.Manager)).Url);
+        Assert.Equal($"/admin/vehicles/details/{vehicle.Id}", (await Hit(w.Supervisor)).Url);
+        Assert.Equal($"/team/tasks?crew={w.Team.Id}", (await Hit(gardener)).Url);           // another department's vehicle
+        Assert.Equal($"/admin/live-map?crew={w.Team.Id}", (await Hit(w.Reviewer)).Url);     // reviewers have no vehicle pages
+        Assert.EndsWith("out of work", (await Hit(w.Manager)).Detail);
     }
 
     [Fact]

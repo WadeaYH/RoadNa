@@ -57,7 +57,7 @@ for (const form of [$("add-file-form"), $("add-text-form")]) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearError(form);
-    const result = await post(form.getAttribute("action"), new FormData(form));
+    const result = await post(form.getAttribute("action"), new FormData(form), { quiet: true });
     if (result.ok) reload(result.message); else showError(form, result.error);
   });
 }
@@ -97,7 +97,7 @@ document.addEventListener("click", async (e) => {   // the rows are replaced whe
       id: d.id, title: d.title, allCities: cityList(d).length === 0, cities: cityList(d), roles: d.roles.split(","), status: block ? "blocked" : "active",
     });
     const result = block ? await ask({ title: "Block this document?", text: d.title, points: blockPoints, yes: "Block it", danger: true, work: send }) : await send();
-    if (result?.ok) reload(result.message); else if (result) toast(result.error || "That did not work. Please try again.");
+    if (result?.ok) reload(result.message);
   }
 
   if (e.target.closest("[data-delete]")) {
@@ -115,7 +115,7 @@ editForm.addEventListener("submit", async (e) => {
   clearError(editForm);
   const data = new FormData(editForm), was = document.querySelector(`.doc[data-id="${data.get("id")}"]`).dataset;
   if ($("edit-text-field").hidden) data.delete("text");   // an uploaded file's text only changes with a new file
-  const send = () => post("/admin/ai-documents/update", data);
+  const send = () => post("/admin/ai-documents/update", data, { quiet: true });
   if (was.status === "active" && data.get("status") === "blocked") {
     const result = await ask({ title: "Block this document?", text: was.title, points: blockPoints, yes: "Save and block it", danger: true, work: send });
     if (result) reload(result.message);
@@ -132,13 +132,13 @@ $("edit-replace").addEventListener("click", async () => {
   const data = new FormData();
   data.set("id", editForm.elements.id.value);
   data.set("file", file);
-  const result = await post("/admin/ai-documents/replace-file", data);
+  const result = await post("/admin/ai-documents/replace-file", data, { quiet: true });
   if (result.ok) reload(result.message); else showError(editForm, result.error);
 });
 
 $("sync-now").addEventListener("click", async () => {
   const result = await post("/admin/ai-documents/sync-now");
-  if (result.ok) reload(result.message); else toast(result.error || "That did not work. Please try again.");
+  if (result.ok) reload(result.message);
 });
 
 // ---------- Try a question: the staff chat answers it ----------

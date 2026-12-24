@@ -10,7 +10,7 @@ public sealed record CrewsPage(CrewsBoard Board)
 {
     /// <summary>The groups of the board, in the order a day goes. A group with no crew is not drawn.</summary>
     public IEnumerable<(string Key, string Name, IReadOnlyList<CrewCard> Cards)> Groups() =>
-        new[] { (CrewState.OnTheWay, "way", "On the way"), (CrewState.OnTheJob, "job", "On the job"), (CrewState.Checking, "check", "Waiting for check"), (CrewState.Free, "free", "Free") }
+        new[] { (CrewState.Emergency, "urgent", CrewRules.EmergencyLabel), (CrewState.OnTheWay, "way", "On the way"), (CrewState.OnTheJob, "job", "On the job"), (CrewState.Checking, "check", "Waiting for check"), (CrewState.Free, "free", "Free") }
             .Select(g => (Key: g.Item2, Name: g.Item3, Cards: (IReadOnlyList<CrewCard>)Board.Crews.Where(c => c.State == g.Item1).ToList()))
             .Where(g => g.Cards.Count > 0);
 
@@ -44,6 +44,7 @@ public static class CrewWords
 
     public static (string Text, string Chip) State(CrewState state) => state switch
     {
+        CrewState.Emergency => (CrewRules.EmergencyLabel, "chip--critical"),
         CrewState.OnTheWay => ("On the way", "chip--validated"),
         CrewState.OnTheJob => ("On the job", "chip--progress"),
         CrewState.Checking => ("Waiting for check", "chip--check"),
@@ -71,6 +72,10 @@ public static class CrewWords
         Statuses.CrewChange.VehicleTaken => $"Vehicle {line.OldValue} left the crew",
         Statuses.CrewChange.MemberJoined => line.OldValue is null or "No crew" ? $"{line.Person} joined" : $"{line.Person} joined from {line.OldValue}",
         Statuses.CrewChange.MemberLeft => line.NewValue is null or "No crew" ? $"{line.Person} left" : $"{line.Person} moved to {line.NewValue}",
+        Statuses.CrewChange.OutOfWork => $"Vehicle {line.Plate} out of work: {line.NewValue}",
+        Statuses.CrewChange.Fixed => $"Vehicle {line.Plate} fixed",
+        Statuses.CrewChange.PlateChanged => $"Vehicle plate changed from {line.OldValue} to {line.NewValue}",
+        Statuses.CrewChange.KindChanged => $"Vehicle kind changed from {line.OldValue} to {line.NewValue}",
         _ => line.What,
     };
 }

@@ -1,20 +1,13 @@
-"""Builds the two documents in docs from this folder:  python docs\\source\\build.py
-Add "slides" to build only the presentation and leave the PDF as it is.
-
-RoadNa-presentation.html  everything (font, pictures, script) inside one file, so it opens offline
-RoadNa-documentation.pdf  printed by Microsoft Edge from documentation.html
-Needs only Python and Edge. No packages.
+"""Builds docs\\RoadNa-presentation.html from presentation.html:  python docs\\source\\build.py
+Everything (font, pictures, film, script) goes inside the one file, so it opens offline. Needs only Python.
+The project documentation is made by report.py.
 """
 import base64
 import re
-import subprocess
-import sys
-import tempfile
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 OUT = SOURCE.parent
-EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
 # The road R from the site's _LogoMark.cshtml, then "oadNa" and a small JO.
 ROAD = "M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55"
@@ -38,21 +31,9 @@ def fill(template: str) -> str:
 
 
 def main() -> None:
-    (OUT / "RoadNa-presentation.html").write_text(fill("presentation.html"), encoding="utf-8")
-
-    if "slides" in sys.argv:
-        print("RoadNa-presentation.html built")
-        return
-
-    with tempfile.TemporaryDirectory() as work:
-        page = Path(work) / "documentation.html"
-        page.write_text(fill("documentation.html"), encoding="utf-8")
-        pdf = OUT / "RoadNa-documentation.pdf"
-        subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={Path(work) / 'edge'}",
-                        f"--print-to-pdf={pdf}", page.as_uri()], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    for file in (OUT / "RoadNa-presentation.html", OUT / "RoadNa-documentation.pdf"):
-        print(f"{file.name}: {file.stat().st_size // 1024} KB")
+    out = OUT / "RoadNa-presentation.html"
+    out.write_text(fill("presentation.html"), encoding="utf-8")
+    print(f"{out.name}: {out.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

@@ -107,6 +107,7 @@
 .who:disabled .crew-row__mark { background: var(--surface-3); color: var(--muted); }
 .who strong { display: block; font-size: var(--f15); font-weight: 600; }
 .who small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.who small.who__note, .m-note.m-note--short { color: var(--amber-ink); }
 .d-dl { display: grid; margin: 0; padding: 6px 0; }
 .d-dl > div { display: grid; grid-template-columns: 96px 1fr; gap: var(--s12); padding: 7px var(--s14); font-size: 14px; }
 .d-dl dt { color: var(--muted); }

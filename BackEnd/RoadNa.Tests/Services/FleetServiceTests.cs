@@ -13,16 +13,16 @@ public class FleetServiceTests : ServiceTest
     {
         var w = await SetUpWorldAsync("TA");
         var other = await SetUpWorldAsync("TB");
-        var fleet = Get<IFleetService>();
+        var fleet = Get<IVehicleAdminService>();
 
-        Assert.False((await fleet.AddVehicleAsync(w.Reviewer.Id, w.Department.Id, "12-3456", Statuses.VehicleKind.Patch)).Succeeded);
-        Assert.False((await fleet.AddVehicleAsync(other.Manager.Id, w.Department.Id, "12-3456", Statuses.VehicleKind.Patch)).Succeeded); // not their city
-        Assert.False((await fleet.AddVehicleAsync(w.Manager.Id, w.Department.Id, "12-3456", "rocket")).Succeeded);
-        var added = await fleet.AddVehicleAsync(w.Manager.Id, w.Department.Id, " 12-3456 ", Statuses.VehicleKind.Patch);
+        Assert.False((await fleet.CreateAsync(w.Reviewer.Id, "12-3456", Statuses.VehicleKind.Patch, w.Department.Id)).Succeeded);
+        Assert.False((await fleet.CreateAsync(other.Manager.Id, "12-3456", Statuses.VehicleKind.Patch, w.Department.Id)).Succeeded); // not their city
+        Assert.False((await fleet.CreateAsync(w.Manager.Id, "12-3456", "rocket", w.Department.Id)).Succeeded);
+        var added = await fleet.CreateAsync(w.Manager.Id, " 12-3456 ", Statuses.VehicleKind.Patch, w.Department.Id);
 
         Assert.True(added.Succeeded, added.Error);
-        Assert.Equal("12-3456", added.Value.Plate);
-        Assert.False((await fleet.AddVehicleAsync(other.Manager.Id, other.Department.Id, "12-3456", Statuses.VehicleKind.Van)).Succeeded); // the plate is unique everywhere
+        Assert.Equal("12-3456", (await Get<IVehicleRepository>().FindAsync(added.Value))!.Plate);
+        Assert.False((await fleet.CreateAsync(other.Manager.Id, "12-3456", Statuses.VehicleKind.Van, other.Department.Id)).Succeeded); // the plate is unique everywhere
     }
 
     // The crew page sends the number of the crew's newest change with every save.
@@ -36,16 +36,15 @@ public class FleetServiceTests : ServiceTest
         var parks = await AddDepartmentAsync(w.City);
         var leader2 = await AddUserAsync(w.City, Statuses.AppUserRole.TeamLeader);
         var team2 = await AddTeamAsync(w.Department, leader2, w.Supervisor, "Second crew");
-        var fleet = Get<IFleetService>();
-        var truck = (await fleet.AddVehicleAsync(w.Manager.Id, w.Department.Id, "11-1111", Statuses.VehicleKind.Bucket)).Value;
-        var parkTruck = (await fleet.AddVehicleAsync(w.Manager.Id, parks.Id, "22-2222", Statuses.VehicleKind.Van)).Value;
+        var truck = (await Get<IVehicleAdminService>().CreateAsync(w.Manager.Id, "11-1111", Statuses.VehicleKind.Bucket, w.Department.Id)).Value;
+        var parkTruck = (await Get<IVehicleAdminService>().CreateAsync(w.Manager.Id, "22-2222", Statuses.VehicleKind.Van, parks.Id)).Value;
 
-        Assert.False((await GiveAsync(w.Reviewer.Id, w.Team.Id, truck.Id)).Succeeded);
-        Assert.False((await GiveAsync(w.Manager.Id, w.Team.Id, parkTruck.Id)).Succeeded); // another department's vehicle
-        Assert.True((await GiveAsync(w.Manager.Id, w.Team.Id, truck.Id)).Succeeded);
-        Assert.False((await GiveAsync(w.Manager.Id, team2.Id, truck.Id)).Succeeded);       // already with the first crew
+        Assert.False((await GiveAsync(w.Reviewer.Id, w.Team.Id, truck)).Succeeded);
+        Assert.False((await GiveAsync(w.Manager.Id, w.Team.Id, parkTruck)).Succeeded); // another department's vehicle
+        Assert.True((await GiveAsync(w.Manager.Id, w.Team.Id, truck)).Succeeded);
+        Assert.False((await GiveAsync(w.Manager.Id, team2.Id, truck)).Succeeded);       // already with the first crew
         Assert.True((await GiveAsync(w.Manager.Id, w.Team.Id, null)).Succeeded);
-        Assert.True((await GiveAsync(w.Manager.Id, team2.Id, truck.Id)).Succeeded);        // free again
+        Assert.True((await GiveAsync(w.Manager.Id, team2.Id, truck)).Succeeded);        // free again
     }
 
     [Fact]
@@ -53,17 +52,17 @@ public class FleetServiceTests : ServiceTest
     {
         var w = await SetUpWorldAsync();
         var fleet = Get<IFleetService>();
-        var truck = (await fleet.AddVehicleAsync(w.Manager.Id, w.Department.Id, "11-1111", Statuses.VehicleKind.Patch)).Value;
-        var parked = (await fleet.AddVehicleAsync(w.Manager.Id, w.Department.Id, "33-3333", Statuses.VehicleKind.Van)).Value;
-        await GiveAsync(w.Manager.Id, w.Team.Id, truck.Id);
+        var truck = (await Get<IVehicleAdminService>().CreateAsync(w.Manager.Id, "11-1111", Statuses.VehicleKind.Patch, w.Department.Id)).Value;
+        var parked = (await Get<IVehicleAdminService>().CreateAsync(w.Manager.Id, "33-3333", Statuses.VehicleKind.Van, w.Department.Id)).Value;
+        await GiveAsync(w.Manager.Id, w.Team.Id, truck);
 
-        Assert.False((await fleet.RecordPositionAsync(w.Resident.Id, truck.Id, 32.55m, 35.85m)).Succeeded);   // not in the crew
-        Assert.False((await fleet.RecordPositionAsync(w.Member.Id, parked.Id, 32.55m, 35.85m)).Succeeded);    // not the crew's vehicle
-        Assert.False((await fleet.RecordPositionAsync(w.Member.Id, truck.Id, 48.0m, 2.3m)).Succeeded);        // not in Jordan
-        Assert.False((await fleet.RecordPositionAsync(w.Member.Id, truck.Id, 32.55m, 35.85m, heading: 400)).Succeeded);
-        Assert.True((await fleet.RecordPositionAsync(w.Member.Id, truck.Id, 32.5500m, 35.8500m, heading: 90, speedKmh: 30)).Succeeded);
+        Assert.False((await fleet.RecordPositionAsync(w.Resident.Id, truck, 32.55m, 35.85m)).Succeeded);   // not in the crew
+        Assert.False((await fleet.RecordPositionAsync(w.Member.Id, parked, 32.55m, 35.85m)).Succeeded);    // not the crew's vehicle
+        Assert.False((await fleet.RecordPositionAsync(w.Member.Id, truck, 48.0m, 2.3m)).Succeeded);        // not in Jordan
+        Assert.False((await fleet.RecordPositionAsync(w.Member.Id, truck, 32.55m, 35.85m, heading: 400)).Succeeded);
+        Assert.True((await fleet.RecordPositionAsync(w.Member.Id, truck, 32.5500m, 35.8500m, heading: 90, speedKmh: 30)).Succeeded);
         Clock.Advance(TimeSpan.FromSeconds(10));
-        Assert.True((await fleet.RecordPositionAsync(w.Leader.Id, truck.Id, 32.5600m, 35.8600m, heading: 95, speedKmh: 35)).Succeeded);
+        Assert.True((await fleet.RecordPositionAsync(w.Leader.Id, truck, 32.5600m, 35.8600m, heading: 95, speedKmh: 35)).Succeeded);
 
         var live = await fleet.GetLiveAsync();
 
@@ -79,17 +78,17 @@ public class FleetServiceTests : ServiceTest
     {
         var w = await SetUpWorldAsync();
         var fleet = Get<IFleetService>();
-        var truck = (await fleet.AddVehicleAsync(w.Manager.Id, w.Department.Id, "11-1111", Statuses.VehicleKind.Patch)).Value;
-        await GiveAsync(w.Manager.Id, w.Team.Id, truck.Id);
-        await fleet.RecordPositionAsync(w.Member.Id, truck.Id, 32.55m, 35.85m);
+        var truck = (await Get<IVehicleAdminService>().CreateAsync(w.Manager.Id, "11-1111", Statuses.VehicleKind.Patch, w.Department.Id)).Value;
+        await GiveAsync(w.Manager.Id, w.Team.Id, truck);
+        await fleet.RecordPositionAsync(w.Member.Id, truck, 32.55m, 35.85m);
         Clock.Advance(TimeSpan.FromMinutes(5));
-        await fleet.RecordPositionAsync(w.Member.Id, truck.Id, 32.56m, 35.86m);
+        await fleet.RecordPositionAsync(w.Member.Id, truck, 32.56m, 35.86m);
         Clock.Advance(TimeSpan.FromDays(1));
-        await fleet.RecordPositionAsync(w.Member.Id, truck.Id, 32.57m, 35.87m);
+        await fleet.RecordPositionAsync(w.Member.Id, truck, 32.57m, 35.87m);
 
-        var day = await fleet.GetTrailAsync(truck.Id, new DateOnly(2098, 3, 10));
+        var day = await fleet.GetTrailAsync(truck, new DateOnly(2098, 3, 10));
 
         Assert.Equal([32.55m, 32.56m], day.Select(p => p.Lat));
-        Assert.Single(await fleet.GetTrailAsync(truck.Id, new DateOnly(2098, 3, 11)));
+        Assert.Single(await fleet.GetTrailAsync(truck, new DateOnly(2098, 3, 11)));
     }
 }

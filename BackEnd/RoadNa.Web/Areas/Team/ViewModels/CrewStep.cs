@@ -68,5 +68,6 @@ public sealed record FocusJob(RoadNa.Web.Services.Work.TaskCard Card, DateTime N
     private string Since(string word) => Card.StepAt is { } at ? $"{word} since {AmmanTime.Clock(at)}" : word;
 }
 
-/// <summary>The top bar of a job page on the crew's phone: back, the job number and its time, and a call to the supervisor.</summary>
-public sealed record CrewBar(string Title, string Sub, string Back, string BackLabel, string? Phone, string? PhoneName);
+/// <summary>The top bar of a job page on the crew's phone: back, the job number and its time, and a call to the supervisor.
+/// <see cref="IsHeading"/>: the bar is the heading of the page itself ("My vehicle").</summary>
+public sealed record CrewBar(string Title, string Sub, string Back, string BackLabel, string? Phone, string? PhoneName, bool IsHeading = false);

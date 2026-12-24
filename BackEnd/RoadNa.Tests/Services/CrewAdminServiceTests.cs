@@ -212,9 +212,9 @@ public class CrewAdminServiceTests : ServiceTest
 
         var late = await Crews.EditAsync(w.Manager.Id, w.Team.Id, seen, "Second name", w.Leader.Id, w.Supervisor.Id);
 
-        Assert.Equal(CrewAdminService.Stale, late.Error);
+        Assert.Equal(CrewChanges.Stale, late.Error);
         Assert.Equal("First name", (await Fresh().Teams.SingleAsync(t => t.Id == w.Team.Id)).Name);
-        Assert.Equal(CrewAdminService.Stale, (await Crews.CloseAsync(w.Manager.Id, w.Team.Id, seen)).Error);
+        Assert.Equal(CrewChanges.Stale, (await Crews.CloseAsync(w.Manager.Id, w.Team.Id, seen)).Error);
     }
 
     [Fact]
@@ -305,5 +305,18 @@ public class CrewAdminServiceTests : ServiceTest
         Assert.True(reopened.Succeeded, reopened.Error);
         Assert.Equal(Statuses.ReportStage.Waiting, (await Fresh().Reports.SingleAsync(r => r.Id == reportId)).Stage);
         Assert.Equal(1, await Fresh().Notifications.CountAsync(n => n.UserId == w.Reviewer.Id && n.ReportId == reportId && n.Body.Contains("closed")));
+    }
+
+    [Fact]
+    public async Task A_crew_with_an_emergency_it_has_not_set_out_for_is_not_on_the_way()
+    {
+        var (w, _) = await SetUpCrewAsync();
+        var (reportId, orderId) = await AssignedJobAsync(w);
+        await ChangeAsync(db => db.Reports.Single(r => r.Id == reportId).Priority = Statuses.ReportPriority.Critical);
+        async Task<CrewState> StateAsync() => Assert.Single((await Get<ICrewBoardService>().GetListAsync(w.Manager.Id, false, 1))!.Crews).State;
+
+        Assert.Equal(CrewState.Emergency, await StateAsync());
+        Assert.True((await Get<IWorkOrderService>().OnMyWayAsync(orderId, w.Leader.Id)).Succeeded);
+        Assert.Equal(CrewState.OnTheWay, await StateAsync());
     }
 }

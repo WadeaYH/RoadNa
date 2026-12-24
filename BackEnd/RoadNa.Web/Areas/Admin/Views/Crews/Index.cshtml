@@ -24,7 +24,7 @@
       <p>@(board.Closed ? "They take no work. Their old jobs and costs keep their name." : Model.Summary())</p>
     </div>
     <div class="page-head__actions">
-      <nav class="segmented" aria-label="Crews or people"><a href="/admin/crews" aria-current="true">Crews</a><a href="/admin/people">People</a></nav>
+      <nav class="segmented" aria-label="Crews, people or vehicles"><a href="/admin/crews" aria-current="true">Crews</a><a href="/admin/people">People</a><a href="/admin/vehicles">Vehicles</a></nav>
       @if (board.Closed)
       {
           <a class="btn btn--outline" href="/admin/crews">Back to open crews</a>

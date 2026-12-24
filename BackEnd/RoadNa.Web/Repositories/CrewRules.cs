@@ -18,6 +18,9 @@ public static class CrewRules
 
     public const string EmergencyLabel = "Going to an emergency";
 
+    /// <summary>A note wherever a job is given. It never stops the job.</summary>
+    public const string NoVehicleLabel = "No working vehicle";
+
     /// <summary>A crew is a leader and at least this many other people.</summary>
     public const int MinMembers = 2;
 

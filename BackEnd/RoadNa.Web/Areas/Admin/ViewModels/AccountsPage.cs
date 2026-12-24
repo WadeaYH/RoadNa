@@ -35,6 +35,7 @@ public sealed record AccountsPage(AccountsBoard Board, bool EmailOn = false)
         Screen<ArchiveController>("Archive", "/admin/archive"),
         Screen<CrewsController>("Crews", "/admin/crews"),
         Screen<PeopleController>("People", "/admin/people"),
+        Screen<VehiclesController>("Vehicles", "/admin/vehicles"),
         Screen<TasksController>("Team tasks", "/team/tasks"),
         Screen<OpsMapController>("Operations map", "/admin/ops-map"),
         Screen<LiveMapController>("Live map and City view", "/admin/live-map"),

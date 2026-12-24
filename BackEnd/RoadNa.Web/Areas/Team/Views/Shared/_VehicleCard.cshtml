@@ -1,0 +1,26 @@
+@* The vehicle of a crew, on "My crew" and "Today". The crew's own card opens "My vehicle"; for staff who look at a crew it is only a card. *@
+@model (RoadNa.Web.Services.Work.CrewView Crew, bool Mine)
+@{
+    var crew = Model.Crew;
+    var href = Model.Mine ? "/team/vehicle" : null;
+}
+@if (crew.VehicleKind is { } kind)
+{
+    var (name, picture) = CrewText.Vehicle(kind);
+    var css = $"truck{(picture is null ? " truck--plain" : "")}{(crew.OutOfWorkAt is null ? "" : " truck--out")}";
+    @if (Model.Mine)
+    {
+        <a class="@css" href="@href" aria-label="My vehicle: @name @crew.VehiclePlate@(crew.OutOfWorkAt is null ? "" : ", out of work")">@{ Inside(); }</a>
+    }
+    else
+    {
+        <section class="@css" aria-label="Vehicle">@{ Inside(); }</section>
+    }
+    void Inside()
+    {
+        <div><strong>@name</strong><span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span>@if (crew.OutOfWorkAt is not null) {<span class="truck__out">Out of work</span>}</div>
+        @if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">}
+    }
+}
+else if (Model.Mine) {<a class="empty-line empty-line--link" href="@href">No vehicle is given to your crew yet.@Ui.Icon("i-chevron-right", 20)</a>}
+else {<p class="empty-line">No vehicle is given to this crew yet.</p>}

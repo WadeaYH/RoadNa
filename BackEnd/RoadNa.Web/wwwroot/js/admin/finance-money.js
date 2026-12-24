@@ -13,7 +13,7 @@ document.querySelectorAll("[data-money-form]").forEach((form) => {
     event.preventDefault();
     const error = form.querySelector(".form-error");
     error.hidden = true;
-    const result = await window.RoadNa.post(`/admin/finance/${form.dataset.moneyForm}`, Object.fromEntries(new FormData(form)));
+    const result = await window.RoadNa.post(`/admin/finance/${form.dataset.moneyForm}`, Object.fromEntries(new FormData(form)), { quiet: true });
     if (!result.ok) { error.textContent = result.error || "That did not work. Please try again."; error.hidden = false; return; }
     window.RoadNa.reload(form.dataset.moneyForm === "transfer" ? "The money is moved." : "The budget is saved.");
   });

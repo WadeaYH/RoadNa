@@ -1,0 +1,50 @@
+/* Vehicles (manager, supervisor, super admin). Loaded after crews.css, which has the parts it shares with the crew pages. */
+
+/* ---------- The list ---------- */
+.kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: var(--s10); margin: var(--s14) 0 0; padding: 0; list-style: none; }
+.kinds li { display: grid; gap: var(--s10); max-width: 420px; padding: var(--s14); border-radius: var(--radius-md); background: var(--surface-2); font-size: 14px; line-height: 20px; }
+.kinds li.is-none { background: var(--red-tint); color: var(--red-ink); }
+.kinds__line { display: flex; justify-content: space-between; gap: var(--s10); }
+.kinds strong { font-weight: 500; }
+.kinds b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.fleet-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s10) var(--s16); margin: var(--s16) 0 var(--s14); }
+.fleet-tools .people-filter { margin: 0; }
+.fleet-tools .people-filter a:not([aria-current]) { background: var(--surface-3); }
+.fleet-tools .search-field { flex: 0 1 280px; }
+.fleet-tools .search-field label { display: block; }
+
+.fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--s14); margin: 0; padding: 0; list-style: none; }
+.fleet-card.is-out { border-color: var(--red-line); }
+.fleet-card__top, .fleet-card__end { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); }
+.fleet-card__plate { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fleet-card__picture { display: grid; place-items: center; min-height: 150px; margin: var(--s12) calc(-1 * var(--s20)) var(--s10); background: radial-gradient(60% 70% at 50% 50%, var(--teal-tint), transparent); color: var(--teal-ink); }
+.fleet-card.is-out .fleet-card__picture { background-image: radial-gradient(60% 70% at 50% 50%, var(--red-tint), transparent); }
+.fleet-card__picture img { width: 78%; max-width: 280px; height: auto; }
+.fleet-card__why { margin-top: 6px; font-size: 14px; line-height: 20px; color: var(--red-ink); overflow-wrap: anywhere; }
+.fleet-card__end { margin-top: auto; padding-top: var(--s14); font-size: 14px; line-height: 20px; }
+.fleet-card__end > span { min-width: 0; overflow-wrap: anywhere; }
+.fleet-card__end .btn { flex: none; }
+
+/* ---------- One vehicle ---------- */
+.vehicle-show { align-items: center; justify-content: center; gap: var(--s16); min-height: 320px; background: radial-gradient(70% 80% at 50% 45%, var(--teal-tint), transparent), var(--card); color: var(--teal-ink); }
+.vehicle-show.is-out { border-color: var(--red-line); background: radial-gradient(70% 80% at 50% 45%, var(--red-tint), transparent), var(--card); }
+.vehicle-show img { width: 100%; max-width: 420px; height: auto; }
+.vehicle-show img[hidden], .plate[hidden] { display: none; }
+.vehicle-show__name { font: 600 var(--f21)/1.25 var(--font-head); letter-spacing: -.02em; color: var(--text); }
+.vehicle-show--new { min-height: 380px; }
+.plate { max-width: 100%; padding: 6px var(--s18); border: 2px solid var(--text); border-radius: 12px; background: var(--surface); color: var(--text); font-size: var(--f21); line-height: 1.4; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.vehicle-why { margin-top: var(--s10); overflow-wrap: anywhere; }
+.vehicle-fixed { align-self: flex-start; margin-top: var(--s14); }
+.vehicle-crew { margin-top: var(--s10); font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- Add a vehicle ---------- */
+.vehicle-new.crew-form { margin-top: 0; }
+.kind-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.kind-pick legend { margin-bottom: 8px; }
+.kind-pick label { position: relative; display: grid; align-content: end; justify-items: start; gap: 4px; min-height: 112px; padding: var(--s12); border: 2px solid transparent; border-radius: var(--radius-md); background: var(--surface-2); cursor: pointer; font-size: 14px; line-height: 20px; font-weight: 500; }
+.kind-pick label:hover { background: var(--surface-3); }
+.kind-pick label:has(:checked) { border-color: var(--accent); background: var(--teal-tint); color: var(--teal-ink); }
+.kind-pick label:has(:focus-visible) { box-shadow: var(--focus-ring); }
+.kind-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.kind-pick img { width: 100%; max-width: 110px; height: auto; }

@@ -6,10 +6,9 @@ using RoadNa.Web.Services.Common;
 
 namespace RoadNa.Web.Services.Fleet;
 
-/// <summary>Crew vehicles and their GPS points, for the live map and for Replay. Which crew has a vehicle is changed in ICrewAdminService.</summary>
+/// <summary>The GPS points of the crew vehicles, for the live map and for Replay. Vehicles are changed in IVehicleAdminService, and which crew has one in ICrewAdminService.</summary>
 public interface IFleetService
 {
-    Task<Result<Vehicle>> AddVehicleAsync(int managerId, int departmentId, string plate, string kind);
     /// <summary>A crew member sends the position of the crew's own vehicle.</summary>
     Task<Result> RecordPositionAsync(int personId, int vehicleId, decimal lat, decimal lng, int? heading = null, int? speedKmh = null);
     Task<List<LiveVehicle>> GetLiveAsync();
@@ -20,29 +19,9 @@ public interface IFleetService
 public sealed class FleetService(
     IVehicleRepository vehicles,
     ITeamRepository teams,
-    IDepartmentRepository departments,
-    IRepository<AppUser> users,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IFleetService
 {
-    public async Task<Result<Vehicle>> AddVehicleAsync(int managerId, int departmentId, string plate, string kind)
-    {
-        var manager = await users.FindAsync(managerId);
-        var department = await departments.FindAsync(departmentId);
-        if (department is null) return Result<Vehicle>.Fail("Department not found.");
-        if (!CityManagers.Manages(manager, department.MunicipalityId)) return Result<Vehicle>.Fail("Only the manager of this city can add a vehicle.");
-        plate = plate.Trim().ToUpperInvariant();
-        if (plate.Length is < 3 or > 20) return Result<Vehicle>.Fail("The plate must be 3 to 20 characters.");
-        if (!Statuses.VehicleKind.All.Contains(kind)) return Result<Vehicle>.Fail("Unknown vehicle kind.");
-        // The plate is unique in the whole country, so look at every city (the filter would hide other cities' vehicles).
-        if (await vehicles.AnyPlateAsync(plate)) return Result<Vehicle>.Fail("A vehicle with this plate already exists.");
-
-        var vehicle = new Vehicle { DepartmentId = departmentId, Plate = plate, Kind = kind };
-        vehicles.Add(vehicle);
-        await unitOfWork.SaveChangesAsync();
-        return Result<Vehicle>.Ok(vehicle);
-    }
-
     public async Task<Result> RecordPositionAsync(int personId, int vehicleId, decimal lat, decimal lng, int? heading = null, int? speedKmh = null)
     {
         var team = await teams.FindForMemberAsync(personId);

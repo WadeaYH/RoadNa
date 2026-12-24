@@ -16,7 +16,7 @@ document.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = form.querySelector("button"), note = form.querySelector('[role="status"]'), choice = form.querySelector("input:checked");
   if (!button || !choice || button.hidden) return;
-  const result = await post("/resident/community/vote", { proposalId: form.dataset.proposal, optionId: choice.value });
+  const result = await post("/resident/community/vote", { proposalId: form.dataset.proposal, optionId: choice.value }, { quiet: true });
   if (!result.ok) { note.textContent = result.error || "Your vote was not saved. Try again."; return; }
   form.dataset.mine = choice.value;
   note.textContent = "Your vote is in. You can still change it.";

@@ -1,12 +1,11 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
-using RoadNa.Web.Services.Auth;
 
 namespace RoadNa.Web.Services.Work;
 
 /// <summary>What a crew is doing, read from its open jobs.</summary>
-public enum CrewState { OnTheWay, OnTheJob, Checking, Free }
+public enum CrewState { Emergency, OnTheWay, OnTheJob, Checking, Free }
 
 /// <summary>One crew on the board. <see cref="Job"/> is the job that gives the state, or for a free crew the next one.
 /// <see cref="Needs"/> is "Needs 1 more member" for a short crew.</summary>
@@ -25,7 +24,7 @@ public sealed record CrewSheet(
     CrewData Crew, string? Needs, CrewState State, CrewJob? Job, bool Everything, int Version,
     IReadOnlyList<CrewSeat> People, IReadOnlyList<CrewJob> Jobs, Paged<CrewHistoryLine> History,
     IReadOnlyList<CrewStaff> FreeLeaders, IReadOnlyList<CrewStaff> FreeMembers, IReadOnlyList<SupervisorData> Supervisors,
-    IReadOnlyList<VehicleChoice> FreeVehicles);
+    IReadOnlyList<VehicleChoice> FreeVehicles, bool CanOpenVehicle);
 
 public sealed record NewCrewSheet(
     IReadOnlyList<DepartmentChoice> Departments, IReadOnlyList<CrewStaff> Leaders, IReadOnlyList<CrewStaff> Members,
@@ -56,19 +55,16 @@ public sealed class CrewBoardService(
     ICrewAdminRepository data,
     IRepository<TeamMember> teamMembers,
     IRepository<Department> departments,
-    IRepository<Vehicle> vehicles,
-    IRepository<AppUser> users,
-    ICurrentUser current) : ICrewBoardService
+    ICrewChanges changes,
+    IVehicleRepository vehicles) : ICrewBoardService
 {
     private const int HistoryRows = 10;
     private static readonly string[] UnderWay =
         [Statuses.WorkOrderStatus.OnWay, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress, Statuses.WorkOrderStatus.SentBack];
 
-    private sealed record Viewer(int Id, int CityId, bool Everything);
-
     public async Task<CrewsBoard?> GetListAsync(int actorId, bool closed, int page)
     {
-        if (await ViewerAsync(actorId) is not { } me) return null;
+        if (await changes.WhoAsync(actorId) is not { } me) return null;
         var only = me.Everything ? (int?)null : me.Id;
         var open = await data.ListAsync(me.CityId, supervisorId: only);
         var shut = await data.ListAsync(me.CityId, closed: true, supervisorId: only);
@@ -93,14 +89,14 @@ public sealed class CrewBoardService(
     {
         if (jobs.FirstOrDefault(j => j.Status == Statuses.WorkOrderStatus.OnWay) is { } driving) return (CrewState.OnTheWay, driving);
         if (jobs.FirstOrDefault(j => j.Status is Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress) is { } working) return (CrewState.OnTheJob, working);
-        if (jobs.FirstOrDefault(j => j.Status == Statuses.WorkOrderStatus.Assigned && j.Priority == Statuses.ReportPriority.Critical) is { } urgent) return (CrewState.OnTheWay, urgent);
+        if (jobs.FirstOrDefault(j => j.Status == Statuses.WorkOrderStatus.Assigned && j.Priority == Statuses.ReportPriority.Critical) is { } urgent) return (CrewState.Emergency, urgent);
         if (jobs.FirstOrDefault(j => j.Status == Statuses.WorkOrderStatus.Checking) is { } checking) return (CrewState.Checking, checking);
         return (CrewState.Free, jobs.FirstOrDefault());
     }
 
     public async Task<CrewSheet?> GetCrewAsync(int actorId, int teamId, int historyPage)
     {
-        if (await ViewerAsync(actorId) is not { } me) return null;
+        if (await changes.WhoAsync(actorId) is not { } me) return null;
         var crew = await data.FindAsync(me.CityId, teamId);
         if (crew is null || (!me.Everything && crew.SupervisorId != me.Id)) return null;
 
@@ -124,12 +120,13 @@ public sealed class CrewBoardService(
             canChange ? staff.Where(p => p.Role == Statuses.AppUserRole.TeamLeader && p.Active && p.TeamId is null && Fits(p.DepartmentId)).ToList() : [],
             canChange ? staff.Where(p => p.Role == Statuses.AppUserRole.TeamMember && p.Active && p.TeamId is null && Fits(p.DepartmentId)).ToList() : [],
             canChange ? supervisors.Where(s => Fits(s.DepartmentId)).ToList() : [],
-            canChange ? await FreeVehiclesAsync(me.CityId, crew.DepartmentId) : []);
+            canChange ? await FreeVehiclesAsync(me.CityId, crew.DepartmentId) : [],
+            CanOpenVehicle: me.Everything || (await vehicles.DepartmentsOfSupervisorAsync(me.Id)).Contains(crew.DepartmentId));
     }
 
     public async Task<NewCrewSheet?> GetNewAsync(int actorId)
     {
-        if (await ViewerAsync(actorId) is not { Everything: true } me) return null;
+        if (await changes.WhoAsync(actorId) is not { Everything: true } me) return null;
         var staff = (await data.ListStaffAsync(me.CityId)).Where(p => p.Active && p.TeamId is null).ToList();
         var cityDepartments = (await departments.ListAsync(d => d.MunicipalityId == me.CityId)).OrderBy(d => d.Name)
             .Select(d => new DepartmentChoice(d.Id, d.Name)).ToList();
@@ -143,7 +140,7 @@ public sealed class CrewBoardService(
 
     public async Task<PeopleBoard?> GetPeopleAsync(int actorId, string? words, bool free, int page)
     {
-        if (await ViewerAsync(actorId) is not { } me) return null;
+        if (await changes.WhoAsync(actorId) is not { } me) return null;
         var crews = await data.ListAsync(me.CityId, supervisorId: me.Everything ? null : me.Id);
         var byId = crews.ToDictionary(c => c.Id);
         var names = (await departments.ListAsync(d => d.MunicipalityId == me.CityId)).ToDictionary(d => d.Id, d => d.Name);
@@ -167,20 +164,8 @@ public sealed class CrewBoardService(
         return new PeopleBoard(Paging.Of(shown, page, Paging.Rows), everyone, options, me.Everything, everyone.Count, everyone.Count(r => r.Person.TeamId is null));
     }
 
-    private async Task<List<VehicleChoice>> FreeVehiclesAsync(int cityId, int? departmentId)
-    {
-        var inCity = (await departments.ListAsync(d => d.MunicipalityId == cityId)).Select(d => d.Id).ToHashSet();
-        var taken = (await data.ListAsync(cityId)).Where(c => c.VehicleId is not null).Select(c => c.VehicleId!.Value).ToHashSet();
-        return (await vehicles.ListAsync(v => v.OutOfWorkAt == null))
-            .Where(v => inCity.Contains(v.DepartmentId) && !taken.Contains(v.Id) && (departmentId is null || v.DepartmentId == departmentId))
-            .OrderBy(v => v.Plate).Select(v => new VehicleChoice(v.Id, v.Kind, v.Plate, v.DepartmentId)).ToList();
-    }
-
-    private async Task<Viewer?> ViewerAsync(int actorId)
-    {
-        var person = await users.FindAsync(actorId);
-        if (person is null) return null;
-        if (CityManagers.CityOf(person, current.MunicipalityId) is int city) return new Viewer(person.Id, city, true);
-        return person.Role == Statuses.AppUserRole.Supervisor && person.MunicipalityId is int own ? new Viewer(person.Id, own, false) : null;
-    }
+    private async Task<List<VehicleChoice>> FreeVehiclesAsync(int cityId, int? departmentId) =>
+        (await vehicles.ListForCityAsync(cityId))
+            .Where(v => v.TeamId is null && v.OutOfWorkAt is null && (departmentId is null || v.DepartmentId == departmentId))
+            .Select(v => new VehicleChoice(v.Id, v.Kind, v.Plate, v.DepartmentId)).ToList();
 }

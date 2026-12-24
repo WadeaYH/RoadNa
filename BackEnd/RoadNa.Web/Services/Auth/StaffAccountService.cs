@@ -28,7 +28,8 @@ public interface IStaffAccountService
     Task<AccountsBoard> GetBoardAsync(string? words = null, string? who = null, int page = 1, int crewPage = 1);
     /// <summary>Creates the account and emails the person a link to choose their own password.</summary>
     Task<Result<int>> AddAsync(int adminId, NewStaff request);
-    /// <summary>A turned-off person can no longer sign in. A leader or supervisor with teams hands them over first.</summary>
+    /// <summary>A turned-off person can no longer sign in. A leader or supervisor with teams hands them over first, and a supervisor
+    /// first checks the work that waits for them from crews that are closed.</summary>
     Task<Result> SetActiveAsync(int adminId, int userId, bool active);
 }
 
@@ -41,6 +42,7 @@ public sealed class StaffAccountService(
     IRepository<DepartmentCategory> departmentCategories,
     IRepository<Category> categories,
     ITeamRepository teams,
+    IWorkOrderRepository workOrders,
     IRepository<TeamMember> teamMembers,
     IAuthService auth,
     IStaffRepository staffPages,
@@ -132,6 +134,13 @@ public sealed class StaffAccountService(
         if (user.Role == Statuses.AppUserRole.Admin) return Result.Fail("The super admin account cannot be turned off here.");
         if (!active && await teams.AnyOpenAsync(t => t.LeaderId == userId || t.SupervisorId == userId))
             return Result.Fail("This person leads or supervises a team. Give the team to someone else first.");
+        if (!active && await workOrders.ListChecksOfClosedCrewsAsync(userId) is { Count: > 0 } waiting)
+        {
+            // The crew is closed, so it cannot get another supervisor who could check the work instead.
+            const int Named = 5;
+            var names = string.Join(", ", waiting.Take(Named).Select(w => $"{w.Code} {w.Title} ({w.Crew})"));
+            return Result.Fail($"{user.FullName} must check this work first, because the crew is closed and nobody else can: {names}{(waiting.Count > Named ? $", and {waiting.Count - Named} more" : "")}.");
+        }
 
         user.IsActive = active;
         await unitOfWork.SaveChangesAsync();

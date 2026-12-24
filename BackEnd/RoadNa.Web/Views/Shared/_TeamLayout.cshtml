@@ -53,7 +53,8 @@
       @if (bar is not null)
       {
           <a class="round" href="@bar.Back" aria-label="@bar.BackLabel" title="@bar.BackLabel">@Ui.Icon("i-arrow-back", 22)</a>
-          <p class="crew-bar__job"><strong class="ltr nowrap" dir="ltr">@bar.Title</strong><span>@bar.Sub</span></p>
+          @if (bar.IsHeading) {<div class="crew-bar__page"><h1>@bar.Title</h1><p>@bar.Sub</p></div>}
+          else {<p class="crew-bar__job"><strong class="ltr nowrap" dir="ltr">@bar.Title</strong><span>@bar.Sub</span></p>}
           @if (!string.IsNullOrEmpty(bar.Phone)) {<a class="round" href="tel:@bar.Phone" aria-label="Call @bar.PhoneName" title="Call @bar.PhoneName">@Ui.Icon("i-phone", 22)</a>}
       }
       else

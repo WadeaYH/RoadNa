@@ -63,7 +63,7 @@ function fromServer(BASE, DB) {
   }));
   const known = new Set(REPORTS.map((r) => r.id));
   const CREWS = DB.crews.map((c) => ({
-    id: c.id, municipality_id: c.municipalityId, name: c.name, kind: c.kind, vehicle: c.vehicle, plate: c.plate || 'no vehicle yet',
+    id: c.id, municipality_id: c.municipalityId, name: c.name, kind: c.kind, vehicle: c.vehicle, plate: !c.plate ? '' : c.vehicleNote ? `${c.plate}, out of work` : c.plate, vehicleNote: c.vehicleNote,
     leader: c.leader, members: c.members, supervisor: c.supervisor, dept: c.dept, doing: c.doing, emergency: c.emergency, plan: c.plan.filter((ref) => known.has(ref)),
   }));
   return { MUNICIPALITIES: BASE.MUNICIPALITIES, CREWS, REPORTS };
@@ -593,7 +593,7 @@ function start() {
       <div class="d-stats">${stat('Going to', c.phase === 'idle' ? 'Waiting at the depot' : placeOf(c.to), dest ? dest.id : '')}${stat('Status', c.phase === 'drive' ? 'On the way' : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived' : 'Working') : c.plan.length ? 'Not left yet' : 'Free')}${stat('Jobs waiting', String(c.plan.length))}</div>
       ${dest ? `<section class="d-card"><p class="d-card__eyebrow">Destination</p><p class="d-card__title">${esc(dest.title)}</p><p class="d-muted">${esc(dest.id)}, ${esc(dest.place)}</p><div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-report="${esc(dest.id)}">${icon('pin', 16)}Show the report</button></div></section>` : ''}
       <section class="d-section"><div class="d-section__head"><h3 class="d-h">Jobs in order</h3>${canAssign && !busy(c) ? '<button class="btn btn--outline btn--sm" type="button" data-add-stop>+ Give a job</button>' : ''}</div><ol class="stops">${done}${cur}${planned}${back}</ol></section>
-      <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ')}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${esc(VEHICLE[c.vehicle] ?? 'Crew van')}, ${esc(c.plate)}</dd></div><div><dt>City</dt><dd>${esc(c.muni.short)}</dd></div></dl></section>`;
+      <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ')}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${c.plate ? `${esc(VEHICLE[c.vehicle] ?? 'Crew van')}, ${esc(c.plate)}` : 'No vehicle yet'}</dd></div><div><dt>City</dt><dd>${esc(c.muni.short)}</dd></div></dl></section>`;
   }
   const followBtn = () => `<button class="btn btn--primary btn--sm" type="button" id="follow-btn" aria-pressed="${state.follow}">${icon('follow', 16)}<span>${state.follow ? 'Following' : 'Follow'}</span></button><a class="btn btn--outline btn--sm" href="/admin/ops-map">Operations map ${icon('next', 16)}</a>`;
   function updateFollowBtn() { const b = $('#follow-btn'); if (b) { b.setAttribute('aria-pressed', String(state.follow)); b.querySelector('span').textContent = state.follow ? 'Following' : 'Follow'; } }
@@ -612,7 +612,7 @@ function start() {
   function whoBody(r) {
     const list = whoCanGo(r), picked = pickedFor(r);
     if (!list.length) return `<section class="d-section"><h3 class="d-h">Who can go</h3><p class="d-lede">${esc(muniOf(r.municipality_id).short)} has no crew for ${esc(r.dept)} yet.</p></section>`;
-    return `<section class="d-section"><h3 class="d-h">Who can go</h3>${list.map((c) => `<button type="button" class="who" data-pick="${c.id}" data-go="${goOf(c)}" aria-pressed="${c === picked}" ${busy(c) ? 'disabled' : ''}><span class="crew-row__mark">${icon('pin-truck', 20)}</span><span><strong>${esc(c.name)}</strong><small>${esc(statusText(c))}</small></span></button>`).join('')}${picked ? '' : '<p class="d-muted">Every crew of this department is busy now.</p>'}</section>`;
+    return `<section class="d-section"><h3 class="d-h">Who can go</h3>${list.map((c) => `<button type="button" class="who" data-pick="${c.id}" data-go="${goOf(c)}" aria-pressed="${c === picked}" ${busy(c) ? 'disabled' : ''}><span class="crew-row__mark">${icon('pin-truck', 20)}</span><span><strong>${esc(c.name)}</strong><small>${esc(statusText(c))}</small>${c.vehicleNote ? `<small class="who__note">${esc(c.vehicleNote)}</small>` : ''}</span></button>`).join('')}${picked ? '' : '<p class="d-muted">Every crew of this department is busy now.</p>'}</section>`;
   }
   function reportBody(r) {
     const st = reportState(r), c = crewFor(r), pin = pinOf(r);
@@ -658,19 +658,20 @@ function start() {
     else if (b.dataset.showReport) { const r = reportById.get(b.dataset.showReport); if (r) selectReport(r); }
     else if (b.dataset.showCrew) { const x = crewById.get(Number(b.dataset.showCrew)); if (x) selectCrew(x); }
     else if (b.dataset.pick) { state.pick = Number(b.dataset.pick); redraw(); $(`[data-pick="${state.pick}"]`)?.focus(); }
-    else if (b.dataset.sendTo) { const r = state.report, x = crewById.get(Number(b.dataset.sendTo)); if (r && x && await assign(r, x)) selectCrew(x); }
+    else if (b.dataset.sendTo) { const r = state.report, x = crewById.get(Number(b.dataset.sendTo)); if (r && x && (await assign(r, x)).ok) selectCrew(x); }
     else if (b.dataset.decide) decide(reportById.get(b.dataset.decide));
     else if (b.hasAttribute('data-add-stop') && c) addStop(c);
   });
 
   // Gives a report to a crew on the server (the same call as Review and assign). The crew sees it on its task list;
   // its van leaves only when the crew presses "On my way".
-  async function assign(r, c) {
-    const result = await window.RoadNa.post('/admin/review-assign/assign', { id: r.dbId, teamId: c.id });
-    if (!result.ok) return false;
+  // The popup says what went wrong itself (quiet); the list of crews has no place for it, so there the bottom message does.
+  async function assign(r, c, quiet = false) {
+    const result = await window.RoadNa.post('/admin/review-assign/assign', { id: r.dbId, teamId: c.id }, { quiet });
+    if (!result.ok) return result;
     r.status = 'progress'; c.plan.push(r.id);
     note(`${r.id} given to ${c.name}`, `${r.place}. It is on the crew’s task list now.`, 'good');
-    return true;
+    return result;
   }
 
   // --- Glass popup: give a crew a job, decide an escalation -----------------------------------------------
@@ -704,10 +705,11 @@ function start() {
     openModal({
       eyebrow: 'Give a job', title: `Give ${c.name} a job`, submit: 'Give the job',
       body: opts('report', `Waiting ${c.dept} reports`, pool.map((r, i) => opt('report', r.id, r.title, `${r.id}, ${r.place}${r.waitMin ? `, waiting ${span(r.waitMin)}` : ''}`, { checked: i === 0, badge: r.escalation && !r.decided ? 'Escalated' : '' })).join(''))
-        + '<p class="m-note">The crew sees it on its task list.</p>',
+        + `${c.vehicleNote ? `<p class="m-note m-note--short">${esc(c.vehicleNote)}</p>` : ''}<p class="m-note">The crew sees it on its task list.</p>`,
       async onSubmit(data, fail) {
         const r = reportById.get(data.get('report')); if (!r) return fail('Choose a report.', 'report');
-        if (!(await assign(r, c))) return 'fail';
+        const result = await assign(r, c, true);
+        if (!result.ok) return fail(result.error || 'The job was not given. Try again.');
         redraw();
       },
     });
@@ -725,7 +727,7 @@ function start() {
         if (msg.length < 5) return fail('Write a short message for the supervisor.', 'note');
         // "Extend" moves the job's deadline 24 hours on (sent as UTC without a zone, as the server stores it).
         const newDueAt = ch === 'extend' ? new Date(Math.max(Date.parse(`${String(e.dueAt).replace(/Z$/, '')}Z`), Date.now()) + 24 * 3600e3).toISOString().slice(0, 19) : undefined;
-        const result = await window.RoadNa.post('/admin/dashboard/decide', { id: e.id, choice: ch, message: msg, newDueAt });
+        const result = await window.RoadNa.post('/admin/dashboard/decide', { id: e.id, choice: ch, message: msg, newDueAt }, { quiet: true });
         if (!result.ok) return fail(result.error || 'The decision was not saved.');
         const LABEL = { send_crew: 'Send another crew', move_crew: 'Move a crew here', overtime: 'Approve overtime', call_help: 'Call in outside help', extend: 'Extend the deadline by 24 hours' };
         r.decided = { choice: LABEL[ch], note: msg }; note('Decision sent', `${e.by}: ${LABEL[ch]}`, 'good');
@@ -820,6 +822,7 @@ function start() {
     }
     for (const row of data.CREWS) {
       const c = crewById.get(row.id); if (!c) continue;
+      if (c.plate !== row.plate || c.vehicleNote !== row.vehicleNote) { changed = true; c.plate = row.plate; c.vehicle = row.vehicle; c.vehicleNote = row.vehicleNote; }
       const before = `${c.doing}:${c.serverPlan}`, now = `${row.doing}:${row.plan}`;
       if (before === now) continue;
       changed = true;

@@ -43,6 +43,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ICheckBoardService, CheckBoardService>();
         services.AddScoped<ITaskBoardService, TaskBoardService>();
         services.AddScoped<ICrewService, CrewService>();
+        services.AddScoped<ICrewChanges, CrewChanges>();
         services.AddScoped<ICrewAdminService, CrewAdminService>();
         services.AddScoped<ICrewBoardService, CrewBoardService>();
         services.AddScoped<ISearchService, SearchService>();
@@ -66,5 +67,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ITopBarService, TopBarService>();
         services.AddScoped<IPlatformService, PlatformService>();
         services.AddScoped<IFleetService, FleetService>();
+        services.AddScoped<IVehicleAdminService, VehicleAdminService>();
+        services.AddScoped<IVehicleBoardService, VehicleBoardService>();
     }
 }

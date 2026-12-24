@@ -1,0 +1,73 @@
+@using System.Globalization
+@model RoadNa.Web.Services.Fleet.MyVehicle
+@{
+    var crew = Model.Crew;
+    ViewData["Title"] = "My vehicle | RoadNa JO Field Crew";
+    ViewData["Description"] = "The crew's vehicle: whether it works, its department, and who to call about it.";
+    ViewData["CrewTab"] = "crew";
+    ViewData["CrewBar"] = new CrewBar("My vehicle", crew?.TeamName ?? "No crew yet", "/team/crew", "Back to my crew", null, null, IsHeading: true);
+}
+@functions {
+    static string Day(DateTime utc, bool shortThisYear = false)
+    {
+        var (day, now) = (AmmanTime.ToLocal(utc), AmmanTime.ToLocal(DateTime.UtcNow));
+        return day.ToString(shortThisYear && day.Year == now.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture);
+    }
+}
+@if (crew is null)
+{
+    <section class="none" aria-labelledby="empty-h">
+      <span class="none__icon">@Ui.Icon("i-truck", 28)</span>
+      <h2 id="empty-h">No vehicle yet</h2>
+      <p>You are not in a crew yet. Your supervisor adds you to one, then its vehicle shows here.</p>
+    </section>
+    return;
+}
+@{
+    var look = crew.VehicleKind is { } kind ? CrewText.Vehicle(kind) : ("", null);
+    var (name, picture) = look;
+    var works = crew.VehicleKind is not null && crew.OutOfWorkAt is null;
+}
+<div class="my-vehicle">
+  @if (works)
+  {
+      <section class="ride-card" aria-labelledby="ride-h">
+        @if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240">} else {<span class="ride-card__icon">@Ui.Icon("i-truck", 96)</span>}
+        <h2 id="ride-h">@name</h2>
+        <p class="ride-card__plate" dir="ltr">@crew.VehiclePlate</p>
+      </section>
+  }
+  else
+  {
+      <section class="ride-card ride-card--none" aria-labelledby="ride-h">
+        @if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240">} else {<span class="ride-card__icon">@Ui.Icon("i-truck", 72)</span>}
+        <h2 id="ride-h">No vehicle right now</h2>
+        @if (crew.OutOfWorkAt is DateTime since)
+        {
+            <p>The @name.ToLowerInvariant() <span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span> went out of work on @Day(since, shortThisYear: true).</p>
+            <p>Why: @crew.OutOfWorkReason</p>
+        }
+        else {<p>No vehicle is given to your crew yet.</p>}
+      </section>
+  }
+  <div class="my-vehicle__side">
+    @if (works)
+    {
+        <section class="card ride-facts" aria-label="About the vehicle">
+          <dl>
+            <div>@Ui.Icon("i-check-circle", 22)<dt>State</dt><dd class="is-working">Working</dd></div>
+            <div>@Ui.Icon("i-apartment", 22)<dt>Department</dt><dd>@crew.DepartmentName</dd></div>
+            @if (Model.Since is DateTime given) {<div>@Ui.Icon("i-calendar", 22)<dt>With you since</dt><dd>@Day(given)</dd></div>}
+          </dl>
+        </section>
+    }
+    @if (crew.Supervisor is { } boss)
+    {
+        <section class="card person" aria-label="Supervisor">
+          <span class="face face--lg" aria-hidden="true">@boss.Initials</span>
+          <span class="person__text"><strong>@(works ? "Is something wrong?" : "Need a vehicle?")</strong><span>@CrewText.ShortName(boss.Name), supervisor</span></span>
+          @if (!string.IsNullOrEmpty(boss.Phone)) {<a class="round round--call" href="tel:@boss.Phone" aria-label="Call @boss.Name" title="Call @boss.Name">@Ui.Icon("i-phone", 22)</a>}
+        </section>
+    }
+  </div>
+</div>

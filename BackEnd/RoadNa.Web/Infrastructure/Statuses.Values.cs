@@ -35,6 +35,12 @@ public static partial class Statuses
         public const string VehicleTaken = "vehicle_taken";
         public const string MemberJoined = "member_joined";
         public const string MemberLeft = "member_left";
+        public const string VehicleAdded = "vehicle_added";
+        public const string OutOfWork = "vehicle_out_of_work";
+        public const string Fixed = "vehicle_fixed";
+        public const string PlateChanged = "vehicle_plate";
+        public const string KindChanged = "vehicle_kind";
+        public const string DepartmentChanged = "vehicle_department";
     }
 
     public static class VehicleKind

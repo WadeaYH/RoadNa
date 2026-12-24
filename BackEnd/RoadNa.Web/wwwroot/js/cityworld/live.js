@@ -173,7 +173,7 @@ export function createLiveCity(engine, { cityId }) {
       const crew = crewById.get(c.id) ?? addCrew(c);
       if (!crew) continue;
       const before = `${crew.plan[0]}:${crew.doing}`;
-      Object.assign(crew, { name: c.name, dept: c.dept, leader: c.leader, plan: c.plan, doing: c.doing, emergency: c.emergency });
+      Object.assign(crew, { name: c.name, dept: c.dept, leader: c.leader, plan: c.plan, doing: c.doing, emergency: c.emergency, vehicleNote: c.vehicleNote });
       sendVan(crew, byRef.get(c.plan[0]));
       if (loaded && `${c.plan[0]}:${c.doing}` !== before) emit(`${c.name}: ${crewStatus(crew)}`, c.plan[0] ?? '', c.doing === 'in_progress' ? 'good' : '');
     }

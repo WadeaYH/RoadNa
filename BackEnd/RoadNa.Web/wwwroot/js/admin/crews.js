@@ -8,7 +8,7 @@
 
   // Someone else saved first: draw the page again with what is true now, and say so.
   const send = async (url, data) => {
-    const result = await RoadNa.post(url, data);
+    const result = await RoadNa.post(url, data, { quiet: true });
     if (result.stale) RoadNa.reload(result.error);
     return result;
   };
@@ -81,6 +81,9 @@
     department.dispatchEvent(new CustomEvent("select:sync"));
   }
   offer();
+
+  // A message about the form as it was says nothing about the form as it is now.
+  for (const change of ["input", "change"]) form.addEventListener(change, () => say(error, ""));
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

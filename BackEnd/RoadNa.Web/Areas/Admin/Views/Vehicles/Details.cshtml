@@ -1,0 +1,148 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model RoadNa.Web.Services.Fleet.VehicleSheet
+@{
+    var v = Model.Vehicle;
+    var kind = CrewText.Vehicle(v.Kind);
+    var works = v.OutOfWorkAt is null;
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = $"{kind.Name} {v.Plate} | RoadNa JO Admin";
+    ViewData["Description"] = "One vehicle: whether it works, its crew, its details and its history.";
+    ViewData["BodyClass"] = "page-crews";
+    ViewData["Active"] = "/admin/vehicles";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/crews.css">
+    <link rel="stylesheet" href="/css/admin/vehicles.css">
+}
+@section Scripts {
+    <script src="/js/admin/vehicles.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-vehicle="@v.Id" data-version="@Model.Version" data-plate="@v.Plate">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>@kind.Name</h1>
+      <p class="crew-head">
+        <span class="chip @(works ? "chip--resolved" : "chip--critical")">@(works ? "Working" : "Out of work")</span>
+        <span>@v.Department</span>
+      </p>
+    </div>
+    <div class="page-head__actions"><a class="btn btn--outline" href="/admin/vehicles">All vehicles</a></div>
+  </header>
+
+  <p class="form-error" role="alert" id="page-error" hidden></p>
+
+  <div class="cols"><div class="cols__grid">
+    <div class="cols__stack span-7">
+      <section class="tile vehicle-show@(works ? "" : " is-out")" aria-label="@kind.Name @v.Plate">
+        @if (kind.Picture is not null) {<img src="/images/vehicles/@(kind.Picture).webp" alt="" width="420" height="240">} else {@Ui.Icon("i-truck", 120)}
+        <p class="plate" dir="ltr">@v.Plate</p>
+      </section>
+
+      <section class="tile" aria-labelledby="history-title">
+        <div class="tile__head"><h2 id="history-title">History</h2></div>
+        @if (Model.History.Total == 0)
+        {
+            <p class="tile__empty"><strong>Nothing yet</strong>Changes to this vehicle are written here.</p>
+        }
+        else
+        {
+            <ul class="past">
+              @foreach (var line in Model.History.Items)
+              {
+                  <li><span>@VehicleWords.History(line)</span><small>@CrewWords.Moment(line.At), by @line.By</small></li>
+              }
+            </ul>
+            @await Html.PartialAsync("_Pager", new PagerModel(Model.History, "history", "history"))
+        }
+      </section>
+    </div>
+
+    <div class="cols__stack span-5">
+      @if (!works || Model.Everything)
+      {
+          <section class="tile" aria-labelledby="state-title">
+            @if (v.OutOfWorkAt is DateTime since)
+            {
+                <div class="tile__head"><h2 id="state-title">Out of work since @CrewWords.Day(since)</h2></div>
+                <p class="vehicle-why">@v.OutOfWorkReason</p>
+                @if (Model.Everything) {<button class="btn btn--primary vehicle-fixed" type="button" data-fixed>It is fixed</button>}
+            }
+            else
+            {
+                <div class="tile__head"><h2 id="state-title">Is something wrong with it?</h2></div>
+                <p class="tile__line">@(v.Team is null ? "If you mark it, no crew can get it until it is fixed." : $"It stays with {v.Team}, and they get a message.")</p>
+                <form class="crew-form" data-server data-out novalidate>
+                  <div class="field"><label class="field__label" for="out-reason">Why it cannot work</label><input class="input" id="out-reason" name="reason" required maxlength="@RoadNa.Web.Services.Fleet.VehicleAdminService.MaxReason" autocomplete="off"></div>
+                  <button class="btn btn--danger" type="submit">Mark out of work</button>
+                </form>
+            }
+          </section>
+      }
+
+      <section class="tile" aria-labelledby="crew-title">
+        <div class="tile__head"><h2 id="crew-title">Crew</h2>@if (v.TeamId is int team && Model.CanOpenCrew) {<a class="link-more" href="/admin/crews/details/@team">Open crew</a>}</div>
+        @if (v.Team is not null)
+        {
+            <p class="vehicle-crew">@v.Team</p>
+            @if (Model.WithCrewSince is DateTime given) {<p class="tile__line">Has it since @CrewWords.Day(given)</p>}
+        }
+        else
+        {
+            <p class="tile__line">@(works ? $"No crew has it. It is free for {v.Department}." : $"No crew has it. It is free for {v.Department} once it is fixed.")</p>
+            @if (Model.Crews.Count > 0)
+            {
+                <form class="add-row" data-server data-give>
+                  <div class="field">
+                    <label class="field__label" for="give-crew">Give it to a crew</label>
+                    <select class="select" id="give-crew" name="crew" required>
+                      <option value="">Choose a crew</option>
+                      @foreach (var c in Model.Crews) {<option value="@c.Id" data-version="@c.Version">@c.Name, @(c.HasBrokenVehicle ? "vehicle out of work" : "no vehicle")</option>}
+                    </select>
+                  </div>
+                  <button class="btn btn--outline" type="submit">Give vehicle</button>
+                </form>
+            }
+            else if (Model.Everything && works)
+            {
+                <p class="tile__line">No crew in this department is waiting for a vehicle.</p>
+            }
+        }
+      </section>
+
+      @if (Model.Everything)
+      {
+          <section class="tile" aria-labelledby="change-title">
+            <div class="tile__head"><h2 id="change-title">Change the details</h2></div>
+            <form class="crew-form" data-server data-edit novalidate>
+              <div class="field"><label class="field__label" for="vehicle-plate">Plate</label><input class="input ltr" id="vehicle-plate" name="plate" value="@v.Plate" required maxlength="20" autocomplete="off" dir="ltr"></div>
+              <div class="field">
+                <label class="field__label" for="vehicle-kind">Kind</label>
+                <select class="select" id="vehicle-kind" name="kind">
+                  @foreach (var k in Statuses.VehicleKind.All) {<option value="@k" selected="@(k == v.Kind)">@CrewWords.Kind(k)</option>}
+                </select>
+              </div>
+              <div class="field">
+                <label class="field__label" for="vehicle-department">Department</label>
+                @if (v.Team is null)
+                {
+                    <select class="select" id="vehicle-department" name="departmentId">
+                      @foreach (var d in Model.Departments) {<option value="@d.Id" selected="@(d.Id == v.DepartmentId)">@d.Name</option>}
+                    </select>
+                }
+                else
+                {
+                    <input type="hidden" name="departmentId" value="@v.DepartmentId">
+                    <input class="input" id="vehicle-department" value="@v.Department" readonly aria-describedby="department-why">
+                    <p class="field__hint" id="department-why">Take it off the crew first to change its department.</p>
+                }
+              </div>
+              <button class="btn btn--primary" type="submit">Save changes</button>
+            </form>
+          </section>
+      }
+    </div>
+  </div></div>
+</main>

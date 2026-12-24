@@ -14,14 +14,14 @@ public sealed record SearchResults(IReadOnlyList<SearchHit> Reports, IReadOnlyLi
 /// <summary>
 /// The search in the staff and crew top bar. What it finds depends on the signed-in role, and every link goes to a page
 /// that role may open: staff find the city's reports, crews and plates; a crew finds its own jobs only; residents find nothing.
-/// A crew opens its own page. Vehicles have no page of their own yet, so they open the page of the crew that has them.
+/// A crew and a vehicle open their own page. Someone who may not see the vehicle's page gets the page of the crew that has it.
 /// </summary>
 public interface ISearchService
 {
     Task<SearchResults> FindAsync(string? words);
 }
 
-public sealed class SearchService(ISearchRepository search, ITeamRepository teams, ICurrentUser user) : ISearchService
+public sealed class SearchService(ISearchRepository search, ITeamRepository teams, IVehicleRepository vehicles, ICurrentUser user) : ISearchService
 {
     public const int MinLength = 2, MaxLength = 80, PerKind = 5;
 
@@ -50,11 +50,14 @@ public sealed class SearchService(ISearchRepository search, ITeamRepository team
             .Select(c => new SearchHit(c.Name, c.Department, CrewPage(c.TeamId, c.SupervisorId, role))).ToList();
 
         var plate = words.Replace("-", "").Replace(" ", "");
-        var vehicles = plate.Length < MinLength ? [] : (await search.VehiclesAsync(plate, PerKind))
-            .Select(v => new SearchHit(v.Plate, $"{CrewText.Vehicle(v.Kind).Name}, {v.TeamName ?? "no crew has it now"}",
-                v.TeamId is int id ? CrewPage(id, v.SupervisorId, role) : null)).ToList();
+        // The same people as on the vehicle pages (IVehicleBoardService): a supervisor opens only their department's.
+        var mine = role == Statuses.AppUserRole.Supervisor && user.UserId is int boss ? await vehicles.DepartmentsOfSupervisorAsync(boss) : [];
+        var found = plate.Length < MinLength ? [] : (await search.VehiclesAsync(plate, PerKind))
+            .Select(v => new SearchHit(v.Plate, $"{CrewText.Vehicle(v.Kind).Name}, {v.TeamName ?? "no crew has it now"}{(v.Works ? "" : ", out of work")}",
+                role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin || mine.Contains(v.DepartmentId) ? $"/admin/vehicles/details/{v.Id}"
+                : v.TeamId is int id ? CrewPage(id, v.SupervisorId, role) : null)).ToList();
 
-        return new SearchResults(reports, crews, vehicles);
+        return new SearchResults(reports, crews, found);
     }
 
     private static SearchHit Report(FoundReport r, string? url) =>

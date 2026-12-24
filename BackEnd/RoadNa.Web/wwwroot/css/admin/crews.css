@@ -9,6 +9,7 @@
 .board__head { display: flex; align-items: center; gap: var(--s10); margin-bottom: var(--s10); }
 .board__head h2 { font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
 .board__head::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--green); }
+.board__col--urgent .board__head::before { background: var(--red); }
 .board__col--way .board__head::before { background: var(--blue); }
 .board__col--job .board__head::before { background: var(--amber); }
 .board__col--check .board__head::before { background: var(--violet); }

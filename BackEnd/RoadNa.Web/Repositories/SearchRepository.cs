@@ -8,7 +8,7 @@ namespace RoadNa.Web.Repositories;
 /// <summary>A report the search found. <see cref="WorkOrderId"/> is the crew's job on it, for a crew's own search.</summary>
 public sealed record FoundReport(string Reference, string Title, string? Area, string Stage, int? WorkOrderId, int? SupervisorId);
 public sealed record FoundCrew(int TeamId, string Name, string Department, int SupervisorId);
-public sealed record FoundVehicle(string Plate, string Kind, int? TeamId, string? TeamName, int? SupervisorId);
+public sealed record FoundVehicle(int Id, int DepartmentId, string Plate, string Kind, bool Works, int? TeamId, string? TeamName, int? SupervisorId);
 
 /// <summary>
 /// What the staff search reads. Reports, crews and vehicles all carry the city filter, so a person only ever finds
@@ -60,7 +60,7 @@ public sealed class SearchRepository(ApplicationDbContext db) : ISearchRepositor
     {
         var open = db.Teams.Open();
         return db.Vehicles.Where(v => v.Plate.Replace("-", "").Replace(" ", "").Contains(plate)).OrderBy(v => v.Plate)
-            .Select(v => new FoundVehicle(v.Plate, v.Kind,
+            .Select(v => new FoundVehicle(v.Id, v.DepartmentId, v.Plate, v.Kind, v.OutOfWorkAt == null,
                 open.Where(t => t.VehicleId == v.Id).Select(t => (int?)t.Id).FirstOrDefault(),
                 open.Where(t => t.VehicleId == v.Id).Select(t => t.Name).FirstOrDefault(),
                 open.Where(t => t.VehicleId == v.Id).Select(t => (int?)t.SupervisorId).FirstOrDefault()))

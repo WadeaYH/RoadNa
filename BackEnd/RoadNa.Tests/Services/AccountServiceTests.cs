@@ -1,3 +1,5 @@
+using RoadNa.Web.Services.Work;
+using RoadNa.Web.Services.Reports;
 using RoadNa.Web.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -40,6 +42,28 @@ public class AccountServiceTests : ServiceTest
     private static NewStaff Reviewer(World w, string email = "new.reviewer@roadna.test") => new("Hala Bani Yaseen", email, Statuses.AppUserRole.Reviewer, w.City.Id, w.Department.Id);
 
     // ---- staff accounts ----
+
+    [Fact]
+    public async Task A_supervisor_who_must_check_work_of_a_closed_crew_cannot_be_turned_off()
+    {
+        var w = await SetUpWorldAsync();
+        var admin = await SuperAdminAsync();
+        var (reportId, orderId) = await AssignedJobAsync(w);
+        await SubmitJobAsync(w, orderId);
+        Assert.True((await Get<IWorkCheckService>().ApproveAsync(orderId, w.Supervisor.Id)).Succeeded);
+        Assert.True((await Get<ICrewAdminService>().CloseAsync(w.Manager.Id, w.Team.Id, 0)).Succeeded);
+        Assert.True((await Get<IReportService>().ReopenAsync(reportId, w.Resident.Id, "The hole is back again.")).Succeeded);
+        var again = await Fresh().WorkOrders.SingleAsync(o => o.ReportId == reportId && o.ReworkOfId == orderId);
+
+        var refused = await Get<IStaffAccountService>().SetActiveAsync(admin.Id, w.Supervisor.Id, false);
+        Assert.False(refused.Succeeded);
+        Assert.Contains(again.Code, refused.Error);
+        Assert.Contains(w.Team.Name, refused.Error);
+
+        Assert.True((await Get<IWorkCheckService>().ApproveAsync(again.Id, w.Supervisor.Id)).Succeeded);
+        var off = await Get<IStaffAccountService>().SetActiveAsync(admin.Id, w.Supervisor.Id, false);
+        Assert.True(off.Succeeded, off.Error);
+    }
 
     [Fact]
     public async Task Only_the_super_admin_adds_staff_and_the_person_is_emailed_a_link()

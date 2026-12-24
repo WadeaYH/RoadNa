@@ -21,8 +21,9 @@ public sealed record ReviewItem(
 /// <summary>A kind of problem and the department that fixes it (the reviewer changes the category, the department follows).</summary>
 public sealed record BoardCategory(int Id, string Name, int DepartmentId, string DepartmentName);
 
-/// <summary>A crew on the teams board. <see cref="BusyWith"/> is the reference of the report it is on.</summary>
-public sealed record BoardTeam(int Id, string Name, int DepartmentId, string DepartmentName, string? BusyWith, string? BusyLabel, bool CanBePulled)
+/// <summary>A crew on the teams board. <see cref="BusyWith"/> is the reference of the report it is on. A crew without a
+/// working vehicle can still be given a job; the page only says so.</summary>
+public sealed record BoardTeam(int Id, string Name, int DepartmentId, string DepartmentName, string? BusyWith, string? BusyLabel, bool CanBePulled, bool HasWorkingVehicle)
 {
     public bool IsFree => BusyWith is null;
 }
@@ -58,6 +59,7 @@ public sealed class ReviewBoardService(
     IWorkOrderRepository workOrders,
     IRepository<Category> categories,
     IRepository<DepartmentCategory> departmentCategories,
+    IRepository<Vehicle> vehicles,
     IRepository<Department> departments,
     IRepository<Team> teams,
     IRepository<AppUser> users,
@@ -190,6 +192,7 @@ public sealed class ReviewBoardService(
         var busyReportIds = busyOrders.Values.Select(w => w.ReportId).ToList();
         var references = (await reports.ListAsync(r => busyReportIds.Contains(r.Id))).ToDictionary(r => r.Id, r => r.Reference);
         var allTeams = await teams.ListAsync(CrewRules.IsOpen);
+        var working = (await vehicles.ListAsync(v => v.OutOfWorkAt == null)).Select(v => v.Id).ToHashSet();
 
         // A crew that is only on the way (or just arrived) can be pulled for an emergency.
         var pullable = new HashSet<int>();
@@ -209,7 +212,8 @@ public sealed class ReviewBoardService(
                     Statuses.WorkOrderStatus.Assigned => CrewRules.EmergencyLabel,
                     _ => null,
                 },
-                CanBePulled: pullable.Contains(team.Id));
+                CanBePulled: pullable.Contains(team.Id),
+                HasWorkingVehicle: team.VehicleId is int vehicle && working.Contains(vehicle));
         }).ToList();
     }
 

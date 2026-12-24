@@ -12,18 +12,6 @@
     var first = list.PersonName.Split(' ')[0];
     var today = AmmanTime.ToLocal(Model.Now).ToString("dddd d MMMM", System.Globalization.CultureInfo.InvariantCulture);
 }
-@functions {
-    async Task VehicleAsync(RoadNa.Web.Services.Work.CrewView crew)
-    {
-        if (crew.VehicleKind is { } kind)
-        {
-            var (name, picture) = CrewText.Vehicle(kind);
-            <section class="truck@(picture is null ? " truck--plain" : "")" aria-label="Your vehicle"><div><strong>@name</strong><span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span></div>@if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">}</section>
-        }
-        else { <p class="empty-line">No vehicle is given to your crew yet.</p> }
-        await Task.CompletedTask;
-    }
-}
 @section Scripts {
   <script src="/js/crew/crew.js" defer></script>
   <script src="/js/crew/photos.js" defer></script>
@@ -46,7 +34,7 @@ else
       <p>@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : $"When a reviewer gives a job to {list.TeamName}, it appears here with its place and time.")</p>
       <a class="btn btn--secondary" href="/team/today">@Ui.Icon("i-refresh", 20)Look again</a>
     </section>
-    if (mine is not null) { await VehicleAsync(mine); }
+    if (mine is not null) {@await Html.PartialAsync("_VehicleCard", (mine, true))}
     return;
 }
 
@@ -78,6 +66,6 @@ else
     {
         <a class="note-link" href="/team/tasks#wait-h">@Ui.Icon("i-hourglass", 22)<span>@checking @(checking == 1 ? "job waits" : "jobs wait") for @(Model.CanAct ? boss : "a check")</span>@Ui.Icon("i-chevron-right", 20)</a>
     }
-    @if (mine is not null) { await VehicleAsync(mine); }
+    @if (mine is not null) {@await Html.PartialAsync("_VehicleCard", (mine, true))}
   </div>
 </div>

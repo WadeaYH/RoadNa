@@ -8,8 +8,11 @@ namespace RoadNa.Web.Repositories;
 /// <summary>A crew as the crew pages show it. <see cref="Members"/> counts the people besides the leader who can sign in.</summary>
 public sealed record CrewData(
     int Id, string Name, int DepartmentId, string Department, int CityId, int LeaderId, string Leader, int SupervisorId, string Supervisor,
-    int? VehicleId, string? VehicleKind, string? VehiclePlate, DateTime? OutOfWorkAt, DateTime? ClosedAt, int Members,
-    string? LeaderPhone, string? SupervisorPhone, string? ClosedBy);
+    int? VehicleId, string? VehicleKind, string? VehiclePlate, DateTime? OutOfWorkAt, string? OutOfWorkReason, DateTime? ClosedAt, int Members,
+    string? LeaderPhone, string? SupervisorPhone, string? ClosedBy)
+{
+    public bool HasWorkingVehicle => VehicleId is not null && OutOfWorkAt is null;
+}
 
 /// <summary>A team leader or a team member of a city, with the open crew they are in (none: free).</summary>
 public sealed record CrewStaff(
@@ -19,7 +22,8 @@ public sealed record SupervisorData(int Id, string Name, int? DepartmentId, stri
 
 public sealed record CrewJob(int TeamId, int OrderId, string Code, string Title, string? Area, string Status, string Priority, DateTime DueAt);
 
-public sealed record CrewHistoryLine(DateTime At, string By, string What, string? Person, string? OldValue, string? NewValue);
+/// <summary>One change. <see cref="Crew"/> and <see cref="Plate"/> are the crew's name and the vehicle's plate as they are now.</summary>
+public sealed record CrewHistoryLine(DateTime At, string By, string What, string? Person, string? OldValue, string? NewValue, string? Crew, string? Plate);
 
 /// <summary>What the crew pages read, and the history they write. Every question names its city: the server never trusts the page.</summary>
 public interface ICrewAdminRepository
@@ -33,7 +37,12 @@ public interface ICrewAdminRepository
     /// <summary>The number of the newest change of each crew (0 when it has none). A page sends it back, so a second person's
     /// save is refused instead of overwriting the first.</summary>
     Task<Dictionary<int, int>> VersionsAsync(IReadOnlyCollection<int> teamIds);
+    /// <summary>The same for one vehicle. A change to a vehicle that is with a crew counts for both.</summary>
+    Task<int> VehicleVersionAsync(int vehicleId);
     Task<Paged<CrewHistoryLine>> PageHistoryAsync(int teamId, int page, int size);
+    Task<Paged<CrewHistoryLine>> PageVehicleHistoryAsync(int vehicleId, int page, int size);
+    /// <summary>When this crew last got this vehicle, or null when that was before the history began.</summary>
+    Task<DateTime?> VehicleGivenAtAsync(int teamId, int vehicleId);
     /// <summary>Open and closed crews: an old record must never point at two crews with one name.</summary>
     Task<bool?> NameTakenByClosedAsync(int cityId, string name, int? exceptTeamId);
     void AddHistory(CrewHistory row);
@@ -50,7 +59,7 @@ public sealed class CrewAdminRepository(ApplicationDbContext db) : ICrewAdminRep
         from v in vehicles.DefaultIfEmpty()
         where d.MunicipalityId == cityId
         select new CrewData(t.Id, t.Name, d.Id, d.Name, d.MunicipalityId, l.Id, l.FullName, s.Id, s.FullName,
-            t.VehicleId, v == null ? null : v.Kind, v == null ? null : v.Plate, v == null ? null : v.OutOfWorkAt, t.ClosedAt,
+            t.VehicleId, v == null ? null : v.Kind, v == null ? null : v.Plate, v == null ? null : v.OutOfWorkAt, v == null ? null : v.OutOfWorkReason, t.ClosedAt,
             db.TeamMembers.Count(m => m.TeamId == t.Id && m.UserId != t.LeaderId && m.User.IsActive),
             l.PhoneNumber, s.PhoneNumber, db.AppUsers.Where(u => u.Id == t.ClosedById).Select(u => u.FullName).FirstOrDefault());
 
@@ -111,17 +120,31 @@ public sealed class CrewAdminRepository(ApplicationDbContext db) : ICrewAdminRep
         return teamIds.Distinct().ToDictionary(id => id, id => newest.GetValueOrDefault(id));
     }
 
-    public async Task<Paged<CrewHistoryLine>> PageHistoryAsync(int teamId, int page, int size)
+    public async Task<int> VehicleVersionAsync(int vehicleId) =>
+        await db.CrewHistory.Where(h => h.VehicleId == vehicleId).MaxAsync(h => (int?)h.Id) ?? 0;
+
+    public Task<DateTime?> VehicleGivenAtAsync(int teamId, int vehicleId) =>
+        db.CrewHistory.Where(h => h.TeamId == teamId && h.VehicleId == vehicleId && h.What == Statuses.CrewChange.VehicleGiven).MaxAsync(h => (DateTime?)h.ChangedAt);
+
+    public Task<Paged<CrewHistoryLine>> PageHistoryAsync(int teamId, int page, int size) => PageLinesAsync(db.CrewHistory.Where(h => h.TeamId == teamId), page, size);
+
+    public Task<Paged<CrewHistoryLine>> PageVehicleHistoryAsync(int vehicleId, int page, int size) => PageLinesAsync(db.CrewHistory.Where(h => h.VehicleId == vehicleId), page, size);
+
+    private async Task<Paged<CrewHistoryLine>> PageLinesAsync(IQueryable<CrewHistory> lines, int page, int size)
     {
-        var rows = await (from h in db.CrewHistory
-                          where h.TeamId == teamId
+        var rows = await (from h in lines
                           join author in db.AppUsers on h.ChangedById equals author.Id
                           join person in db.AppUsers on h.UserId equals (int?)person.Id into people
                           from person in people.DefaultIfEmpty()
                           orderby h.ChangedAt descending, h.Id descending
-                          select new { h.ChangedAt, By = author.FullName, h.What, Person = person == null ? null : person.FullName, h.OldValue, h.NewValue })
+                          select new
+                          {
+                              h.ChangedAt, By = author.FullName, h.What, Person = person == null ? null : person.FullName, h.OldValue, h.NewValue,
+                              Crew = db.Teams.Where(t => t.Id == h.TeamId).Select(t => t.Name).FirstOrDefault(),
+                              Plate = db.Vehicles.Where(v => v.Id == h.VehicleId).Select(v => v.Plate).FirstOrDefault(),
+                          })
                          .ToPagedAsync(page, size);
-        return rows.With(rows.Items.Select(x => new CrewHistoryLine(x.ChangedAt, x.By, x.What, x.Person, x.OldValue, x.NewValue)).ToList());
+        return rows.With(rows.Items.Select(x => new CrewHistoryLine(x.ChangedAt, x.By, x.What, x.Person, x.OldValue, x.NewValue, x.Crew, x.Plate)).ToList());
     }
 
     public async Task<bool?> NameTakenByClosedAsync(int cityId, string name, int? exceptTeamId)

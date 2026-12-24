@@ -70,6 +70,7 @@
 .crew-opt:has(input:disabled) strong { color: var(--muted); }
 .crew-opt__text small { font-size: 13px; line-height: 18px; color: var(--muted); }
 .crew-opt__text small.is-free { color: var(--green-ink); }
+.crew-opt__text small.is-short { color: var(--amber-ink); }
 #team-options .crew-opt__dept { display: none; }
 .crew-act { display: grid; gap: 8px; }
 .crew-act[hidden], .crew-others[hidden] { display: none; }

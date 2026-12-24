@@ -32,7 +32,7 @@ if (sheet) {
     const result = await post("/admin/community/publish", {
       question: $("p-title").value.trim(), details: $("p-text").value.trim(), closesOn: end.value,
       options: [...box.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean),
-    });
+    }, { quiet: true });
     if (!result.ok) { say(error, result.error || "That did not work. Please try again."); return; }
     reload("Your question is open. Residents can vote now.");
   });

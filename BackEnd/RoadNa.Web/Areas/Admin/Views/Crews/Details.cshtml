@@ -132,14 +132,14 @@
     {
         <div class="cols__stack span-5">
           <section class="tile" aria-labelledby="vehicle-title">
-            <div class="tile__head"><h2 id="vehicle-title">Vehicle</h2></div>
+            <div class="tile__head"><h2 id="vehicle-title">Vehicle</h2>@if (crew.VehicleId is int its && sheet.CanOpenVehicle) {<a class="link-more" href="/admin/vehicles/details/@its">Open vehicle</a>}</div>
             @if (crew.VehicleKind is { } kind)
             {
                 <div class="ride">
                   <div>
                     <strong>@CrewWords.Kind(kind)</strong>
                     <p class="tile__line"><span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span></p>
-                    @if (crew.OutOfWorkAt is DateTime since) {<p class="chip chip--critical">Out of work since @CrewWords.Day(since)</p>}
+                    @if (crew.OutOfWorkAt is DateTime since) {<p class="chip chip--critical">Out of work since @CrewWords.Day(since)</p><p class="tile__line">@crew.OutOfWorkReason</p>}
                   </div>
                   @if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240">}
                 </div>

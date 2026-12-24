@@ -62,7 +62,7 @@
   </div>
   <div class="notice notice--green" id="free-banner" role="status" hidden="@(freeMatch is null)" data-id="@freeMatch?.ReportId" data-href="/admin/review-assign?q=@freeMatch?.Reference">
     @Ui.Icon("i-truck", 20)
-    <p id="free-text">@if (freeMatch is not null) {<text><strong>@freeMatch.Team.Name is free.</strong> A @freeMatch.Team.DepartmentName report is waiting for a crew.</text>}</p>
+    <p id="free-text">@if (freeMatch is not null) {<text><strong>@freeMatch.Team.Name is free.</strong>@(freeMatch.Team.HasWorkingVehicle ? "" : $" {RoadNa.Web.Repositories.CrewRules.NoVehicleLabel}.") A @freeMatch.Team.DepartmentName report is waiting for a crew.</text>}</p>
     <button class="btn btn--outline btn--sm" type="button" id="free-go">Open the report</button>
   </div>
 
@@ -172,7 +172,7 @@
               <label class="crew-opt" data-team-id="@team.Id" data-dept="@team.DepartmentId" data-name="@team.Name" data-busy="@team.BusyWith" data-pull="@(team.CanBePulled ? "true" : "false")">
                 <input type="radio" name="team" value="@team.Id" disabled>
                 <span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(team.Name)</span>
-                <span class="crew-opt__text"><strong>@team.Name</strong><small class="@(team.IsFree ? "is-free" : null)">@(team.IsFree ? "Free now" : $"{team.BusyLabel}, {team.BusyWith}")</small><small class="crew-opt__dept">@team.DepartmentName</small></span>
+                <span class="crew-opt__text"><strong>@team.Name</strong><small class="@(team.IsFree ? "is-free" : null)">@(team.IsFree ? "Free now" : $"{team.BusyLabel}, {team.BusyWith}")</small>@if (!team.HasWorkingVehicle) {<small class="is-short">@RoadNa.Web.Repositories.CrewRules.NoVehicleLabel</small>}<small class="crew-opt__dept">@team.DepartmentName</small></span>
               </label>
             }
             @if (board.Teams.Count == 0) { <p class="crew-note">No crews are set up in this city yet.</p> }

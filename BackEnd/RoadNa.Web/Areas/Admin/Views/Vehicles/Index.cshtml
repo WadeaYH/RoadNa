@@ -1,0 +1,97 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model VehiclesPage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Vehicles | RoadNa JO Admin";
+    ViewData["Description"] = "The city's vehicles: which work, which are out of work, and which crew has each one.";
+    ViewData["BodyClass"] = "page-crews";
+    ViewData["Active"] = "/admin/vehicles";
+    var board = Model.Board;
+    string? On(bool? works) => Model.Works == works ? "true" : null;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/crews.css">
+    <link rel="stylesheet" href="/css/admin/vehicles.css">
+}
+@section Scripts {
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Vehicles</h1>
+      <p>@Model.Summary()</p>
+    </div>
+    <div class="page-head__actions">
+      <nav class="segmented" aria-label="Crews, people or vehicles"><a href="/admin/crews">Crews</a><a href="/admin/people">People</a><a href="/admin/vehicles" aria-current="true">Vehicles</a></nav>
+      @if (board.Everything) {<a class="btn btn--primary" href="/admin/vehicles/new">@Ui.Icon("i-plus", 18) Add a vehicle</a>}
+    </div>
+  </header>
+
+  @if (board.Total == 0)
+  {
+      <div class="tile empty">
+        <strong>No vehicles yet</strong>
+        <p>@(board.Everything ? "Add the vehicles the crews drive, then give each one to a crew." : "Your department has no vehicles. The city manager adds them.")</p>
+        @if (board.Everything) {<a class="btn btn--primary" href="/admin/vehicles/new">Add a vehicle</a>}
+      </div>
+  }
+  else
+  {
+      <section class="tile fleet-kinds" aria-labelledby="kinds-title">
+        <div class="tile__head"><h2 id="kinds-title">Working now</h2></div>
+        <ul class="kinds">
+          @foreach (var k in board.Kinds)
+          {
+              <li class="@(k.Working == 0 ? "is-none" : null)">
+                <span class="kinds__line"><strong>@CrewWords.Kind(k.Kind)</strong><b>@k.Working of @k.Total</b></span>
+                <span class="progress@(k.Working == 0 ? " progress--red" : "")" aria-hidden="true"><span data-w="@(100 * k.Working / k.Total)"></span></span>
+              </li>
+          }
+        </ul>
+      </section>
+
+      <div class="fleet-tools">
+        <nav class="people-filter" data-list="state" aria-label="Show">
+          <a href="@ListLinks.With(Context.Request, "state", null)" aria-current="@On(null)" data-list-link>All</a>
+          <a href="@ListLinks.With(Context.Request, "state", "working")" aria-current="@On(true)" data-list-link>Working</a>
+          <a href="@ListLinks.With(Context.Request, "state", "out")" aria-current="@On(false)" data-list-link>Out of work</a>
+        </nav>
+        <form class="search-field" method="get" action="/admin/vehicles" data-list-form data-server>
+          <input type="hidden" name="state" value="@(Model.Works switch { true => "working", false => "out", _ => "" })">
+          <label><span class="sr-only">Search vehicles</span>@Ui.Icon("i-find", 18)<input type="search" name="q" value="@Model.Words" placeholder="Plate, kind or crew" autocomplete="off" maxlength="80"></label>
+        </form>
+      </div>
+
+      <div data-list="vehicles">
+        <ul class="fleet">
+          @foreach (var v in board.Vehicles.Items)
+          {
+              var picture = CrewText.Vehicle(v.Kind).Picture;
+              var works = v.OutOfWorkAt is null;
+              <li class="tile fleet-card@(works ? "" : " is-out")">
+                <div class="fleet-card__top">
+                  <span class="chip @(works ? "chip--resolved" : "chip--critical")">@(works ? "Working" : "Out of work")</span>
+                  <span class="fleet-card__plate ltr nowrap" dir="ltr">@v.Plate</span>
+                </div>
+                <div class="fleet-card__picture">@if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">} else {@Ui.Icon("i-truck", 72)}</div>
+                <h2 class="crew-card__name">@CrewWords.Kind(v.Kind)</h2>
+                <p class="tile__line">@v.Department</p>
+                @if (v.OutOfWorkAt is DateTime since) {<p class="fleet-card__why">Since @CrewWords.Day(since). @v.OutOfWorkReason</p>}
+                <div class="fleet-card__end">
+                  <span>@(v.Team ?? "No crew")</span>
+                  <a class="btn btn--outline" href="/admin/vehicles/details/@v.Id">Open<span class="sr-only"> @v.Plate</span></a>
+                </div>
+              </li>
+          }
+        </ul>
+        @await Html.PartialAsync("_Pager", new PagerModel(board.Vehicles, "vehicles"))
+        @if (board.Vehicles.Total == 0)
+        {
+            <p class="tile tile__empty"><strong>No vehicle to show</strong>@(Model.Words is not null ? "Try another plate, kind or crew." : Model.Works == false ? "Every vehicle works." : "No vehicle works right now.")</p>
+        }
+      </div>
+  }
+</main>

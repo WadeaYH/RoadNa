@@ -15,7 +15,8 @@ public sealed record CrewPerson(int Id, string Name, string RoleLabel, string? J
 /// <summary>A crew: its people (leader first), its vehicle and the supervisor who checks its work.</summary>
 public sealed record CrewView(
     int TeamId, string TeamName, string DepartmentName, string CityName,
-    IReadOnlyList<CrewPerson> People, CrewPerson? Supervisor, string? VehicleKind, string? VehiclePlate)
+    IReadOnlyList<CrewPerson> People, CrewPerson? Supervisor,
+    int? VehicleId, string? VehicleKind, string? VehiclePlate, DateTime? OutOfWorkAt, string? OutOfWorkReason)
 {
     public CrewPerson? Leader => People.FirstOrDefault(p => p.IsLeader);
 }
@@ -118,7 +119,7 @@ public sealed class CrewService(
             var department = departmentMap.GetValueOrDefault(team.DepartmentId);
             var vehicle = team.VehicleId is int v ? vehicleMap.GetValueOrDefault(v) : null;
             return new CrewView(team.Id, team.Name, department?.Name ?? "", department is null ? "" : cityNames.GetValueOrDefault(department.MunicipalityId, ""),
-                crew, Person(team.SupervisorId, team), vehicle?.Kind, vehicle?.Plate);
+                crew, Person(team.SupervisorId, team), vehicle?.Id, vehicle?.Kind, vehicle?.Plate, vehicle?.OutOfWorkAt, vehicle?.OutOfWorkReason);
         }).ToList();
     }
 }

@@ -20,8 +20,8 @@ async function refresh() {
   document.dispatchEvent(again);
   await again.detail.promise;
 }
-async function act(action, values, message) {
-  const result = await post(`/admin/volunteers/${action}`, values);
+async function act(action, values, message, options) {
+  const result = await post(`/admin/volunteers/${action}`, values, options);
   if (!result.ok) return result;
   await refresh();
   if (message) toast(message);
@@ -157,7 +157,7 @@ const openPost = sheet("post", async () => {
   const result = await act("post", {
     kind: $("p-kind").value, title: $("p-title").value.trim(), place: $("p-place").value.trim(), details: $("p-bring").value.trim(),
     spots: $("p-spots").value, startsAt: $("p-start").value, endsAt: $("p-end").value, reportId: $("p-report").value,
-  }, "Your ad is posted. Residents of every city can apply.");
+  }, "Your ad is posted. Residents of every city can apply.", { quiet: true });
   return result.ok ? null : result.error || "That did not work. Please try again.";
 });
 $("post-open")?.addEventListener("click", () => { showTab($("tab-ads")); openPost(); });
@@ -189,7 +189,7 @@ let refusing = null;
 const openNo = sheet("no", async () => {
   const reason = $("no-reason").value.trim();
   if (!reason) { $("no-reason").focus(); return "Write a short reason, so they know why."; }
-  const result = await act("decline-offer", { offerId: refusing, reason }, "Sent. They are told, with your reason.");
+  const result = await act("decline-offer", { offerId: refusing, reason }, "Sent. They are told, with your reason.", { quiet: true });
   return result.ok ? null : result.error || "That did not work. Please try again.";
 });
 $("offers").addEventListener("click", (e) => {

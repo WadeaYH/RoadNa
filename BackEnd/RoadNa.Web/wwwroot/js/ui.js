@@ -360,6 +360,7 @@ if ("IntersectionObserver" in window) {
 
 // Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST (or a FormData with files) with the anti-forgery
 // token and answers { ok, error, ...extra }. RoadNa.toast(text) shows a short message at the bottom.
+// A failure is said at the bottom too, except where the page says it itself: in an open RoadNa.ask box, or with post(url, data, { quiet: true }).
 // RoadNa.sending(work) shows a promise inside the button that was pressed: a road while it runs, a tick when it worked.
 // It answers what the promise answers; false, null or { ok: false } means it did not work. A second press does nothing meanwhile.
 window.RoadNa = (() => {
@@ -424,8 +425,9 @@ window.RoadNa = (() => {
     toastEl.textContent = text; toastEl.hidden = false;
     clearTimeout(timer); timer = setTimeout(() => { toastEl.hidden = true; }, 4000);
   };
-  const post = (url, data = {}) => sending(request(url, data));
-  const request = async (url, data) => {
+  const post = (url, data = {}, { quiet = false } = {}) => sending(request(url, data, quiet));
+  const request = async (url, data, quiet) => {
+    const failed = (error) => { if (!quiet && !asking?.open) toast(error); };
     try {
       // A FormData (a page that uploads a file) is sent as it is; a plain object becomes a small form.
       let body;
@@ -436,11 +438,12 @@ window.RoadNa = (() => {
       }
       const response = await fetch(url, { method: "POST", credentials: "same-origin", body });
       const result = await response.json();
-      if (!result.ok) toast(result.error || "That did not work. Please try again.");
+      if (!result.ok) failed(result.error || "That did not work. Please try again.");
       return result;
     } catch {
-      toast("We could not reach the server. Please try again.");
-      return { ok: false };
+      const error = "We could not reach the server. Please try again.";
+      failed(error);
+      return { ok: false, error };
     }
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

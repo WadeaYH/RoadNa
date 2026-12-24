@@ -1025,3 +1025,20 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Left out, no data:** shifts, progress, distance, messages. "Give out a job" stays in Review and assign.
 - **Checked:** 508 .NET tests passed, 4 live AI skipped. Headless Edge on the copy, 320 to 1536 px, three looks, keyboard, all roles, no script errors. Not checked: a real phone, Firefox, Safari, a real screen reader. Pictures: `../RoadNa-after/phase-12-crews` (new pages, so no before).
 - **Next:** stop 2, vehicles and "My vehicle", after the owner's OK.
+
+### Session 2026-12-25 - phase 12 part A, stop 2: vehicles and "My vehicle"
+- **Four small fixes:** a supervisor cannot be turned off while a job of a closed crew waits for their check (the job is named); the Crews page says "Going to an emergency" from `CrewRules.EmergencyLabel`; an error in a box or form is not repeated at the bottom (`RoadNa.post(url, data, { quiet: true })`); New crew clears its red message when the form changes.
+- **Pages:** `/admin/vehicles` (search, All / Working / Out of work, "Working now" per kind), `/new`, `/details/{id}` (out of work, fixed, give to a crew, change the details, history) and `/team/vehicle`. "Vehicles" is in the menu group and beside Crews and People. Manager and super admin do everything, a supervisor looks at their department's vehicles, a reviewer has no access, a crew only looks at its own.
+- **Rules:** `Services/Fleet/VehicleAdminService.cs`, checked on the server under the same city lock, with the newest history id as the version. Out of work needs a reason (3 to 200 letters) and the crew keeps the vehicle; another vehicle replaces it; the old one stays out of work and is free for its department once fixed. A vehicle with a crew cannot change department. Every change is in `crew_history`, and the crew and its supervisor get a message.
+- **"No working vehicle"** (`CrewRules.NoVehicleLabel`) is a note only: Review and assign, Live map, City view. It never stops a job.
+- **My vehicle** follows 04-08 and 04-09 and opens from the vehicle card on My crew and Today. "With you since" shows only when the history has the date, the call button only when the supervisor has a phone.
+- **Search** opens the vehicle's page for people who may see it; others go where they went before.
+- **Left out, no data:** fuel, tyres, service dates, AI advice. No migration, package or table.
+- **Checked:** 522 .NET tests passed, 4 live AI skipped. Headless Edge on a copy: all roles, six saves at the same moment, 320 to 1536 px, dark, light and glass, no script errors. Not checked: a real phone, Firefox, Safari, a screen reader. Pictures: `../RoadNa-after/phase-12-vehicles`.
+- **Next:** after his OK, phase 11 parts 7 and 8 (home film, icons).
+
+### Session 2026-12-25 - documents: new presentation and the academy's documentation
+- **Presentation** (`docs/RoadNa-presentation.html`): made again after his review ("cheap AI animation", too much text). His own home film plays behind the first slides, one real report (RN-2026-0111) is the example, and the business model is slides 11 to 13 with its own button and key B. Offline, about 19 MB because the film is inside.
+- **Documentation**: `docs/RoadNa-documentation.docx` and `.pdf`, 29 pages, in the academy's own template, with six diagrams and real screenshots. Yellow blanks are facts only the owner knows. The older files are in `docs/source/archive`.
+- **Business model (his decision):** cities pay a yearly plan by size, residents never pay, and the price is agreed with each city. What each plan includes is still a proposal.
+- **Checked:** every page and slide looked at in Word, PDF and headless Edge; 508 .NET tests passed on 85a40c5 (4 live AI skipped). Not checked: a projector, Firefox, Safari, a phone.

@@ -5,6 +5,8 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
+public sealed record ClosedCrewCheck(string Code, string Title, string Crew);
+
 public interface IWorkOrderRepository : IRepository<WorkOrder>
 {
     /// <summary>The order a team is working on for this report, or null. A report has at most one (the database enforces it).</summary>
@@ -20,6 +22,8 @@ public interface IWorkOrderRepository : IRepository<WorkOrder>
     Task<List<WorkOrder>> ListPullableAsync(int departmentId);
     /// <summary>The orders in one status that belong to a supervisor's crews (the supervisor's "to check" list), oldest first.</summary>
     Task<List<WorkOrder>> ListByStatusForSupervisorAsync(int supervisorId, string status);
+    /// <summary>The jobs of closed crews that wait for this supervisor's check, oldest first. Nobody else can check them: a closed crew gets no new supervisor.</summary>
+    Task<List<ClosedCrewCheck>> ListChecksOfClosedCrewsAsync(int supervisorId);
     /// <summary>
     /// One page of the check screen's jobs in one status, of a supervisor's crews or (no supervisor) of every crew. Approved jobs come
     /// newest approval first, the others oldest first. The words look in the report's number and title.
@@ -72,6 +76,15 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     public Task<List<WorkOrder>> ListByStatusForSupervisorAsync(int supervisorId, string status) =>
         Set.Where(w => w.Status == status && Db.Teams.Any(t => t.Id == w.TeamId && t.SupervisorId == supervisorId))
             .OrderBy(w => w.CreatedAt).ToListAsync();
+
+    public async Task<List<ClosedCrewCheck>> ListChecksOfClosedCrewsAsync(int supervisorId) =>
+        (await (from w in Set
+                join t in Db.Teams on w.TeamId equals t.Id
+                join r in Db.Reports on w.ReportId equals r.Id
+                where w.Status == Statuses.WorkOrderStatus.Checking && t.SupervisorId == supervisorId && t.ClosedAt != null
+                orderby w.CreatedAt, w.Id
+                select new { w.Code, r.Title, t.Name }).ToListAsync())
+        .Select(x => new ClosedCrewCheck(x.Code, x.Title, x.Name)).ToList();
 
     public Task<Paged<WorkOrder>> PageForCheckAsync(int? supervisorId, string status, string? words, int page, int size)
     {
