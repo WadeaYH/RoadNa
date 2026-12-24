@@ -81,7 +81,7 @@
   @if (Model.Lines.Total == 0)
   {
     <div class="empty panel">
-      <span class="empty__art">@Ui.Icon("i-archive", 30)</span>
+      @Ui.RoadIcon(Model.Filtered ? "find" : "place")
       <h2>@(Model.Filtered ? "Nothing matches" : "No closed reports yet")</h2>
       <p>@(Model.Filtered ? "Try another word, or show every closed report." : "A report comes here when its repair is approved, or when it is rejected, merged or withdrawn.")</p>
       @if (Model.Filtered) { <a class="btn btn--outline" href="/admin/archive" data-list-link>Clear filters</a> }

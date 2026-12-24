@@ -68,6 +68,8 @@ public class VehicleServiceTests : ServiceTest
             await Vehicles.EditAsync(w.Manager.Id, id, await VersionAsync(id), plate, kind, department ?? w.Department.Id);
 
         Assert.Equal(CrewChanges.PlateTaken, (await EditAsync("24-90002", Statuses.VehicleKind.Patch)).Error);
+        Assert.Equal(CrewChanges.PlateTaken, (await EditAsync("2490002", Statuses.VehicleKind.Patch)).Error);      // dashes and spaces do not make another plate
+        Assert.Equal(CrewChanges.PlateTaken, (await EditAsync("24 900-02", Statuses.VehicleKind.Patch)).Error);
         Assert.False((await EditAsync("24", Statuses.VehicleKind.Patch)).Succeeded);
         Assert.False((await EditAsync("24-90001", "rocket")).Succeeded);
         Assert.False((await EditAsync("24-90001", Statuses.VehicleKind.Patch, other.Department.Id)).Succeeded);   // another city's department
@@ -78,6 +80,9 @@ public class VehicleServiceTests : ServiceTest
 
         Assert.Equal(("24-90003", Statuses.VehicleKind.Van), ((await RowAsync(id)).Plate, (await RowAsync(id)).Kind));
         Assert.Equal([Statuses.CrewChange.VehicleAdded, Statuses.CrewChange.PlateChanged, Statuses.CrewChange.KindChanged], await HistoryAsync(id));
+
+        Assert.True((await EditAsync("2490003", Statuses.VehicleKind.Van)).Succeeded);   // its own plate, saved the way it is written now
+        Assert.Equal("2490003", (await RowAsync(id)).Plate);
     }
 
     [Fact]

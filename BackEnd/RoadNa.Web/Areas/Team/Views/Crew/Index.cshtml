@@ -9,7 +9,7 @@
 {
     <header class="crew-head"><h1>@(Model.CanAct ? "My crew" : "Crews")</h1></header>
     <section class="none" aria-labelledby="empty-h">
-      <span class="none__icon">@Ui.Icon("i-groups", 28)</span>
+      @Ui.RoadIcon("home")
       <h2 id="empty-h">@(Model.CanAct ? "You’re not in a crew yet" : "No crews to show")</h2>
       <p>@(Model.CanAct ? "Your supervisor adds you to a crew. Until then you won’t get jobs. If this looks wrong, contact your department." : "Crews you supervise appear here once the super admin sets them up.")</p>
       <a class="btn btn--secondary" href="/team/crew">@Ui.Icon("i-refresh", 20)Look again</a>

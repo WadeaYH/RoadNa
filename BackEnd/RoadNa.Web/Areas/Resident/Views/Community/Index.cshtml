@@ -32,7 +32,7 @@
       }
       @if (Model.Current.Count == 0 && Model.Decided.Total == 0)
       {
-        <div class="rs-card rs-empty"><span class="rs-tile">@Ui.Icon("i-votes", 27)</span><h2 class="rs-card__title">No votes yet</h2><p>When your city asks a question, you can answer it here.</p></div>
+        <div class="rs-card rs-empty">@Ui.RoadIcon("place")<h2 class="rs-card__title">No votes yet</h2><p>When your city asks a question, you can answer it here.</p></div>
       }
       @foreach (var p in Model.Show == "open" ? Model.Waiting : Model.Waiting.Concat(Model.Decided.Items))
       {

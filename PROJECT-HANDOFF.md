@@ -348,7 +348,7 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ### The order now (owner, 2026-12-24; same as the table in `../RoadNa-design-pack/RoadNa-next.md`)
 
-Done: job 1 (report icons, three fixes) and phase 11 parts 1 to 4, approved and pushed (1b021d6).
+Done and approved: job 1, phase 11 parts 1 to 6, and steps 1 to 3 below (2234f58). Step 4 is built (2026-12-25) and waits for his OK.
 
 1. **Small fixes and the city at sign up** (city view "-23.3 h", staff notification links, no more `DefaultCityCode`). Stop.
 2. **Phase 11 parts 5 and 6:** pages for long lists, dropdowns. Stop.
@@ -1042,3 +1042,11 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Documentation**: `docs/RoadNa-documentation.docx` and `.pdf`, 29 pages, in the academy's own template, with six diagrams and real screenshots. Yellow blanks are facts only the owner knows. The older files are in `docs/source/archive`.
 - **Business model (his decision):** cities pay a yearly plan by size, residents never pay, and the price is agreed with each city. What each plan includes is still a proposal.
 - **Checked:** every page and slide looked at in Word, PDF and headless Edge; 508 .NET tests passed on 85a40c5 (4 live AI skipped). Not checked: a projector, Firefox, Safari, a phone.
+
+### Session 2026-12-25 - phase 11, parts 7 and 8: the home film and the big icons
+- **Two fixes first:** a plate is compared without dashes and spaces (`VehicleRepository.AnyPlateAsync`), saved as it was written; the Live map no longer lists the leader among the members.
+- **Home film:** his sharp files, copied unchanged to `wwwroot/images/public/home-film-2` and kept by the browser for a year, so **a new film needs a new folder name** (`Film` in `Landing.cshtml`, the path in `Program.cs`). The old film and its script are in `BackEnd/archive/home-film-2026-12`. It plays by itself (20 s, silent, once), is one screen tall, rests on the last picture with "Watch again", and has pause and play all the time. The two buttons stay for the whole film (his choice). It starts after the page has loaded and the splash is gone, and stops while it is off the screen. Reduced motion, data saving or a film that cannot load: still pictures only. The dark layer is only behind the words. The first text now ends a little earlier, so each text has about 4 seconds.
+- **Big icons:** `Ui.RoadIcon("fixed" | "send" | "place" | "home" | "again" | "thanks" | "stop" | "find")`, drawn once (`base.css`). Report sent: send. Job done (crew and resident): fixed. Empty pages: find when nothing matches, else fixed, place, home or send. His three extra moments: thanks after a rating, again when a problem is back, stop on the new error page (`Views/Home/Error.cshtml`, on the `/error` address that existed; it said "page not found" before).
+- **Motion and Loading compared with the code. Added:** the real percent while a resident's report is sent, the road inside the resident buttons, grey shapes when a list needs longer than 0.4 s (`js/list.js`), only the changed digit rolls (`RoadNa.roll`), before and after wipes once on the home page. **Removed:** numbers counting up, the shaking form, the login card sliding up, unused effects. Not built: pull to refresh (his choice, the phone has its own).
+- **Checked:** 522 .NET tests (4 live AI skipped) and 166 Python tests passed (1 skipped). On a copy in headless Edge: the page and the film are equally sharp at 1536 x 734 with 125%, 1920 x 1080 and 2560 x 1440; all roles at six widths from 1536 to 320 with no sideways scroll. Not checked: a real phone, Firefox, Safari, a screen reader. Pictures: `../RoadNa-after/phase-11-film`.
+- **Next:** after his OK, step 5: phase 12 part B, new cities.

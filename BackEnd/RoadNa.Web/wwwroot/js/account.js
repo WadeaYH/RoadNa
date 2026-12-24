@@ -47,9 +47,6 @@
       summary.hidden = ok;
       if (!ok) {
         fields.find((f) => f.getAttribute("aria-invalid") === "true")?.focus();
-        form.classList.remove("is-shake");
-        void form.offsetWidth;
-        form.classList.add("is-shake");
       }
       return ok;
     };

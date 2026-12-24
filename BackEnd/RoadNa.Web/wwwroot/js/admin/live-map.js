@@ -529,7 +529,7 @@ function start() {
   function updateHud() {
     for (const b of nextButtons) {
       const n = NEXT[b.dataset.next][0]().length;
-      $('strong', b).textContent = String(n); b.classList.toggle('is-clear', !n);
+      window.RoadNa.roll($('strong', b), n); b.classList.toggle('is-clear', !n);
     }
   }
   // Each press goes to the next one of that kind.
@@ -593,7 +593,7 @@ function start() {
       <div class="d-stats">${stat('Going to', c.phase === 'idle' ? 'Waiting at the depot' : placeOf(c.to), dest ? dest.id : '')}${stat('Status', c.phase === 'drive' ? 'On the way' : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived' : 'Working') : c.plan.length ? 'Not left yet' : 'Free')}${stat('Jobs waiting', String(c.plan.length))}</div>
       ${dest ? `<section class="d-card"><p class="d-card__eyebrow">Destination</p><p class="d-card__title">${esc(dest.title)}</p><p class="d-muted">${esc(dest.id)}, ${esc(dest.place)}</p><div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-report="${esc(dest.id)}">${icon('pin', 16)}Show the report</button></div></section>` : ''}
       <section class="d-section"><div class="d-section__head"><h3 class="d-h">Jobs in order</h3>${canAssign && !busy(c) ? '<button class="btn btn--outline btn--sm" type="button" data-add-stop>+ Give a job</button>' : ''}</div><ol class="stops">${done}${cur}${planned}${back}</ol></section>
-      <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ')}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${c.plate ? `${esc(VEHICLE[c.vehicle] ?? 'Crew van')}, ${esc(c.plate)}` : 'No vehicle yet'}</dd></div><div><dt>City</dt><dd>${esc(c.muni.short)}</dd></div></dl></section>`;
+      <section class="d-section"><h3 class="d-h">Team</h3><dl class="d-dl"><div><dt>Leader</dt><dd>${esc(c.leader)}</dd></div><div><dt>Members</dt><dd>${c.members.map(esc).join(', ') || 'None yet'}</dd></div><div><dt>Supervisor</dt><dd>${esc(c.supervisor)}</dd></div><div><dt>Vehicle</dt><dd>${c.plate ? `${esc(VEHICLE[c.vehicle] ?? 'Crew van')}, ${esc(c.plate)}` : 'No vehicle yet'}</dd></div><div><dt>City</dt><dd>${esc(c.muni.short)}</dd></div></dl></section>`;
   }
   const followBtn = () => `<button class="btn btn--primary btn--sm" type="button" id="follow-btn" aria-pressed="${state.follow}">${icon('follow', 16)}<span>${state.follow ? 'Following' : 'Follow'}</span></button><a class="btn btn--outline btn--sm" href="/admin/ops-map">Operations map ${icon('next', 16)}</a>`;
   function updateFollowBtn() { const b = $('#follow-btn'); if (b) { b.setAttribute('aria-pressed', String(state.follow)); b.querySelector('span').textContent = state.follow ? 'Following' : 'Follow'; } }

@@ -49,7 +49,7 @@
   @if (Model.Reports.Total == 0)
   {
     <div class="rs-card rs-empty">
-      <span class="rs-tile">@Ui.Icon(none ? "i-photo-camera" : "i-find", 27)</span>
+      @Ui.RoadIcon(none ? "send" : "find")
       <h2 class="rs-card__title">@(none ? "You have not sent a report yet" : "No reports match")</h2>
       <p>@(none ? "Seen something broken on your street? Take a photo and the city will look at it." : "Try another word, or go back to All.")</p>
       @if (none) {<a class="rs-btn rs-btn--now" href="/resident/create-report">Report an issue</a>}

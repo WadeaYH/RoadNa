@@ -76,7 +76,11 @@
       <div class="rd-now">
         @if (status == ReportStatus.Fixed)
         {
-          <span class="rd-now__tick"><svg class="draw" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="100" d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>
+          @Ui.RoadIcon("fixed", 64)
+        }
+        else if (status == ReportStatus.InProgress && Model.Timeline[^1].Again)
+        {
+          @Ui.RoadIcon("again", 64)
         }
         <div>
           <h2 id="status-title">@headline</h2>
@@ -101,7 +105,7 @@
     {
       <section class="rs-card rd-rate" id="rate" aria-labelledby="rate-title">
         <h2 class="rs-card__title" id="rate-title">How is the repair?</h2>
-        @if (Model.MyStars is { } stars) {<p class="rs-muted">You gave it @stars of 5.</p>}
+        @if (Model.MyStars is { } stars) {<div class="rd-thanks">@Ui.RoadIcon("thanks", 64)<p><strong>Thank you</strong>You gave it @stars of 5.</p></div>}
         @if (Model.CanRate)
         {
           <form id="rate-form">

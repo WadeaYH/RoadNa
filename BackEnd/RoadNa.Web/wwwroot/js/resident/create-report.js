@@ -226,6 +226,33 @@ const fillSummary = () => {
 const sendButton = document.querySelector("#send-btn");
 const sendError = document.querySelector("#send-error");
 form.addEventListener("submit", (event) => { event.preventDefault(); window.RoadNa.sending(sendReport(), sendButton); });
+// Sends the form and says how much of the photos is really on its way. Answers what the server said.
+const STALLED = 45000;   // nothing moved for this long: stop waiting and say so
+const way = document.querySelector("#send-way"), track = way.querySelector("[role=progressbar]");
+const upload = (body) => new Promise((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  let timer;
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => xhr.abort(), STALLED); };
+  const show = (part) => {
+    const percent = Math.floor(part * 100);
+    way.style.setProperty("--part", part);
+    track.setAttribute("aria-valuenow", String(percent));
+    say("#send-way-text", part < 1 ? `Sending your ${files.length > 1 ? "photos" : "photo"}, ${percent}%` : "Almost done");
+  };
+  const lost = () => reject(new Error("The internet is too slow or gone."));
+  xhr.upload.addEventListener("progress", (event) => { alive(); if (event.lengthComputable) show(event.loaded / event.total); });
+  xhr.addEventListener("load", () => {
+    try { resolve(JSON.parse(xhr.responseText)); } catch { resolve({ ok: false, error: "Something went wrong. Please try again." }); }
+  });
+  xhr.addEventListener("error", lost);
+  xhr.addEventListener("abort", lost);
+  xhr.addEventListener("loadend", () => { clearTimeout(timer); });
+  show(0);
+  way.hidden = false;
+  xhr.open("POST", form.action);
+  xhr.send(body);
+  alive();
+});
 async function sendReport() {
   sendError.hidden = true;
   try {
@@ -244,12 +271,13 @@ async function sendReport() {
     body.append("locationAgeSeconds", String(Math.max(0, Math.round((Date.now() - fix.takenAt) / 1000))));
     files.forEach((file) => body.append("photos", file, file.name));
 
-    const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" }).catch(() => { throw new Error("There is no connection right now."); });
-    const result = await response.json().catch(() => ({ ok: false, error: "Something went wrong. Please try again." }));
+    if (!navigator.onLine) throw new Error("There is no connection right now.");
+    const result = await upload(body);
     if (!result.ok) throw new Error(result.error);
     window.location.href = result.redirect;
     return true;
   } catch (error) {
+    way.hidden = true;
     sendError.querySelector("strong").textContent = error.message;
     sendError.hidden = false;
     return false;

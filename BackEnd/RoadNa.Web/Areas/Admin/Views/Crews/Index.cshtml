@@ -60,6 +60,7 @@
   else if (board.Crews.Count == 0)
   {
       <div class="tile empty">
+        @Ui.RoadIcon("home")
         <strong>@(board.Everything ? "No crews yet" : "You check no crews yet")</strong>
         <p>@(board.Everything ? "A new crew needs a leader, 2 members and a supervisor." : "The city manager chooses who checks each crew.")</p>
         @if (board.Everything) {<a class="btn btn--primary" href="/admin/crews/new">New crew</a>}

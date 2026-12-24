@@ -17,17 +17,6 @@
   const bar = document.querySelector(".pub-top--home"), film = document.querySelector("#story");
   if (bar && film) new IntersectionObserver(([e]) => bar.classList.toggle("is-solid", !e.isIntersecting), { rootMargin: "-78px 0px 0px 0px" }).observe(film);
 
-  // ---- the numbers count up once ----
-  if (!calm) seen($$("[data-count]"), (el) => {
-    const end = Number(el.dataset.count), after = el.dataset.after ?? "", began = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - began) / 800);
-      el.textContent = Math.round(end * (1 - Math.pow(1 - t, 3))).toLocaleString("en") + after;
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-
   // ---- the tangle and the road draw themselves once ----
   const why = document.querySelector(".why__scene");
   if (why && !calm) { why.classList.add("is-waiting"); seen([why], () => why.classList.remove("is-waiting"), 0.3); }
@@ -44,8 +33,17 @@
       box.style.setProperty("--split", `${range.value}%`);
       range.setAttribute("aria-valuetext", `${range.value}% before, ${100 - range.value}% after`);
     };
-    range.addEventListener("input", show);
+    range.addEventListener("input", () => { box.classList.remove("is-new", "is-wiping"); show(); });
     show();
+    // The repair wipes over the damage once, the first time both photos can be seen.
+    if (!calm) {
+      box.classList.add("is-new");
+      seen([box], async () => {
+        await Promise.allSettled([...box.querySelectorAll("img")].map((photo) => photo.decode()));
+        box.classList.replace("is-new", "is-wiping");
+      });
+    }
+    box.addEventListener("animationend", () => box.classList.remove("is-wiping"));
   });
 
   // ---- near you: the list and its pins ----

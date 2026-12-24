@@ -1,3 +1,4 @@
+using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Figures;
@@ -12,6 +13,11 @@ public class LiveMapServiceTests : ServiceTest
     public async Task A_crew_carries_its_open_jobs_in_order_and_what_it_is_doing_now()
     {
         var w = await SetUpWorldAsync();
+        await ChangeAsync(db =>
+        {
+            db.AppUsers.Single(u => u.Id == w.Leader.Id).FullName = "Lina Leader";
+            db.TeamMembers.Add(new TeamMember { TeamId = w.Team.Id, UserId = w.Leader.Id });   // the leader has a member row too
+        });
         var (firstReport, firstOrder) = await AssignedJobAsync(w, title: "Deep pothole on Al-Nuzha street");
         var (secondReport, _) = await AssignedJobAsync(w, lat: 32.5571m, title: "Second pothole near the school");
         Assert.True((await Get<IWorkOrderService>().OnMyWayAsync(firstOrder, w.Leader.Id)).Succeeded);
@@ -22,8 +28,8 @@ public class LiveMapServiceTests : ServiceTest
         var refs = map.Reports.Where(r => r.Id == firstReport || r.Id == secondReport).ToDictionary(r => r.Id, r => r.Ref);
         Assert.Equal([refs[firstReport], refs[secondReport]], crew.Plan);   // the job it is on the way to comes first
         Assert.Equal(Statuses.WorkOrderStatus.OnWay, crew.Doing);
-        Assert.Equal(w.Leader.FullName, crew.Leader);
-        Assert.Contains(w.Member.FullName, crew.Members);
+        Assert.Equal("Lina Leader", crew.Leader);
+        Assert.Equal([w.Member.FullName], crew.Members);   // the leader is named once, on their own
         Assert.All(map.Reports.Where(r => r.Id == firstReport || r.Id == secondReport), r => Assert.Equal("progress", r.Status));
     }
 

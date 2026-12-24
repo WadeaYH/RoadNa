@@ -14,6 +14,7 @@
     if (done) return;
     done = true;
     root.classList.add("is-splash-out");
+    dispatchEvent(new Event("roadna:splash-gone"));   // the home page film waits for it
     setTimeout(() => root.classList.remove("is-splash", "is-splash-out"), 380);
   };
   setTimeout(leave, matchMedia("(prefers-reduced-motion: reduce)").matches ? 900 : 2300);

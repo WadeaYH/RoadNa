@@ -93,7 +93,7 @@
     @if (total == 0)
     {
       <div class="empty">
-        <span class="empty__art">@Ui.Icon("i-done", 30)</span>
+        @Ui.RoadIcon(none ? "fixed" : "find")
         <h3>@(none ? "No open jobs" : "Nothing matches")</h3>
         <p>@(none ? "A job appears here when a report is given to a crew." : "Show all jobs, or try another word.")</p>
       </div>

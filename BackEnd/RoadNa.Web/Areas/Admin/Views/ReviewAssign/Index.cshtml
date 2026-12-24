@@ -106,6 +106,7 @@
         @if (board.Queue.Total == 0)
         {
           <div class="empty queue__empty">
+            @Ui.RoadIcon(searched ? "find" : "fixed", 68)
             <h3>@emptyTitle</h3>
             <p>@emptyText</p>
           </div>

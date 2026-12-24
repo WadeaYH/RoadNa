@@ -103,7 +103,7 @@
             </div></li>
           }
         </ul>
-        @if (board.Jobs.Total == 0) { <div class="empty jobs__empty"><h3>@emptyTitle</h3><p>@emptyText</p></div> }
+        @if (board.Jobs.Total == 0) { <div class="empty jobs__empty">@Ui.RoadIcon(words.Length > 0 ? "find" : "fixed", 68)<h3>@emptyTitle</h3><p>@emptyText</p></div> }
         @await Html.PartialAsync("_Pager", new PagerModel(board.Jobs, "jobs"))
         </div>
       </section>

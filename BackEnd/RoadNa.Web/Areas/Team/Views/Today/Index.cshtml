@@ -29,7 +29,7 @@ else
 @if (Model.IsEmpty)
 {
     <section class="none" aria-labelledby="empty-h">
-      <span class="none__icon">@Ui.Icon("i-calendar", 28)</span>
+      @Ui.RoadIcon("home")
       <h2 id="empty-h">No jobs yet</h2>
       <p>@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : $"When a reviewer gives a job to {list.TeamName}, it appears here with its place and time.")</p>
       <a class="btn btn--secondary" href="/team/today">@Ui.Icon("i-refresh", 20)Look again</a>
@@ -46,7 +46,7 @@ else
   else
   {
       <section class="none" aria-labelledby="rest-h">
-        <span class="none__icon">@Ui.Icon("i-check", 28)</span>
+        @Ui.RoadIcon("fixed")
         <h2 id="rest-h">Your list is empty</h2>
         <p>A new job appears here as soon as a reviewer gives it to your crew.</p>
       </section>

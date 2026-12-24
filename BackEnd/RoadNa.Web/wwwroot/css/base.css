@@ -392,20 +392,25 @@ button.is-sending > :not(.btn__road) { opacity: 0; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(14px); } }
 
 /* Motion */
-[data-reveal] { transition: opacity .5s ease, transform .7s var(--ease-spring); }
-.reveal-hide { opacity: 0; transform: translateY(14px); }
-.reveal-hide.is-visible { opacity: 1; transform: none; }
-/* Staggered orchestration: ui.js sets --index on the children of [data-stagger] */
-[data-stagger] > * { animation: rise .7s var(--ease-spring) backwards; animation-delay: calc(var(--index, 0) * 70ms); }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-
-/* Skeleton shimmer for async regions (used while AI suggestions refresh) */
-.is-loading { position: relative; pointer-events: none; }
-.is-loading > * { visibility: hidden; }
-.is-loading::before { content: ""; position: absolute; inset: 12px 0; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 50%, var(--surface-3) 100%); background-size: 200% 100%; animation: shimmer-bg 1.2s linear infinite; }
-@keyframes shimmer-bg { to { background-position: -200% 0; } }
-
-@keyframes pulse-ring { 0% { transform: scale(1); opacity: .75; } 75%, 100% { transform: scale(2.2); opacity: 0; } }
+/* A big icon drawn as a road (Ui.RoadIcon). It draws itself once, then its lane lights up. */
+.road-icon { flex: none; overflow: visible; fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.road-icon--fixed { stroke: var(--green); }
+.road-icon--stop { stroke: var(--red); }
+.road-icon__road { stroke-dasharray: 100; }
+.road-icon__lane { stroke: var(--on-accent); stroke-width: 1.8; stroke-dasharray: 4.5 4.5; }
+/* A number that changed on the open page: only the digits that changed roll, once (RoadNa.roll in ui.js) */
+.roll { display: inline-block; clip-path: inset(0); }
+.roll > span { position: relative; display: inline-block; }
+.roll > span::before { content: attr(data-was); position: absolute; bottom: 100%; left: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .road-icon__road { animation: road-draw 1s cubic-bezier(.6, .05, .25, 1) backwards; }
+  .road-icon__lane { animation: road-lane .3s .7s ease-out backwards; }
+  .is-still .road-icon path { animation: none; }
+  .roll > span { animation: roll .45s cubic-bezier(.3, .8, .3, 1) backwards; }
+}
+@keyframes road-draw { from { stroke-dashoffset: 100; } }
+@keyframes road-lane { from { opacity: 0; } }
+@keyframes roll { from { transform: translateY(100%); } }
 
 @media (max-width: 1100px) {
   .site-nav { gap: var(--s20); }
@@ -683,5 +688,10 @@ a.pager__page:hover, a.pager__step:hover { border-color: var(--line-strong); bac
 .pager a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 [data-list] { transition: opacity .18s ease; }
 [data-list][aria-busy="true"] { opacity: .6; transition-delay: .25s; }
+/* A list that needs longer than a moment shows grey shapes in the place of its rows, so nothing jumps (js/list.js) */
+[data-list].is-grey[aria-busy="true"] { opacity: 1; }
+.is-grey :is(:is(ul, ol):not(.pager *, .figs) > li, tbody td, article) { position: relative; pointer-events: none; }
+.is-grey :is(:is(ul, ol):not(.pager *, .figs) > li, tbody td, article) > * { visibility: hidden; }
+.is-grey :is(:is(ul, ol):not(.pager *, .figs) > li, tbody td, article)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--surface-3) 0 0) var(--s16) calc(50% - 13px) / min(42%, 260px) 14px no-repeat, linear-gradient(var(--surface-3) 0 0) var(--s16) calc(50% + 13px) / min(68%, 420px) 10px no-repeat; }
 @media (max-width: 560px) { .pager { justify-content: center; text-align: center; } .pager__page, .pager__step { min-width: 40px; padding: 0 var(--s10); } }
 @media (prefers-reduced-motion: reduce) { [data-list] { transition: none; } }

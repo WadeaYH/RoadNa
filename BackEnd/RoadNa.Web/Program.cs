@@ -96,6 +96,8 @@ app.UseStaticFiles(new StaticFileOptions
     {
         var extension = Path.GetExtension(context.File.Name);
         if (extension is ".js" or ".css") context.Context.Response.Headers.CacheControl = "no-cache";
+        // The home film is large and never changes: a new film gets a new folder (home-film-3), so a browser may keep this one.
+        if (context.Context.Request.Path.StartsWithSegments("/images/public/home-film-2")) context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
 });
 

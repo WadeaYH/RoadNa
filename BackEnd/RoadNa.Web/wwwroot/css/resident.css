@@ -140,14 +140,9 @@ textarea.rs-input { border-radius: 20px; resize: vertical; }
 /* ---------- Nothing here yet ---------- */
 .rs-empty { display: grid; justify-items: center; gap: var(--s10); padding: var(--s44) var(--s22); text-align: center; }
 .rs-empty[hidden] { display: none; }
-.rs-empty .rs-tile { width: 62px; height: 62px; border-radius: 21px; }
+.rs-empty > .road-icon { margin-bottom: 4px; }
 .rs-empty p { max-width: 44ch; color: var(--muted); font-size: var(--f16); line-height: var(--l24); }
 .rs-empty .rs-btn { margin-top: 8px; }
-
-/* Icons that draw themselves once: the tick of a fixed report and the plane of a sent one */
-.draw path { stroke-dasharray: 100; }
-@media (prefers-reduced-motion: no-preference) { .draw path { animation: draw-in .7s .25s var(--ease-out) backwards; } .draw path + path { animation-delay: .6s; } }
-@keyframes draw-in { from { stroke-dashoffset: 100; } }
 
 /* ---------- Tablets: no room for five links and the buttons, so the tabs take over ---------- */
 @media (max-width: 1023.98px) {

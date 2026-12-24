@@ -156,14 +156,12 @@
 .rows > * + * { border-top: 1px solid var(--line); }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: var(--s40) var(--s24); text-align: center; }
 .empty[hidden] { display: none; }
-.empty__art { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 8px; border-radius: 50%; background: var(--surface-2); color: var(--accent); box-shadow: 0 0 0 8px rgb(14 124 134 / 6%); }
+.empty > .road-icon { margin-bottom: 8px; }
 .empty h2, .empty h3 { font-family: var(--font-head); font-size: var(--f18); line-height: var(--l26); font-weight: 700; }
 .empty p { max-width: 42ch; color: var(--muted); }
 .empty .btn { margin-top: 8px; }
 
-.skeleton { position: relative; overflow: hidden; border-radius: 8px; background: var(--surface-3); }
-.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--popover) 70%, transparent), transparent); animation: shimmer 1.4s infinite; }
-@keyframes shimmer { to { transform: translateX(100%); } }
+
 
 .modal { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--s16); background: rgb(8 40 42 / 45%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .modal[hidden] { display: none; }
@@ -225,7 +223,6 @@
   .icon-btn { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton::after { animation: none; }
 }
 
 /* AI suggestion box (team task page, supervisor check) */

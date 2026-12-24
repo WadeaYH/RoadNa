@@ -92,7 +92,7 @@
     @if (!open)
     {
         <section class="card o-reason state state--@(approved ? "done" : "wait")" aria-labelledby="state-h">
-          <span class="state__icon">@Ui.Icon(approved ? "i-check" : status == Statuses.WorkOrderStatus.Checking ? "i-hourglass" : "i-refresh", 26)</span>
+          @if (approved) {@Ui.RoadIcon("fixed", 72)} else {<span class="state__icon">@Ui.Icon(status == Statuses.WorkOrderStatus.Checking ? "i-hourglass" : "i-refresh", 26)</span>}
           <div>
             <h2 id="state-h">@(approved ? "This job is finished" : status == Statuses.WorkOrderStatus.Checking ? $"{boss} is checking it" : "Returned to the reviewer")</h2>
             <p>@(approved ? "The supervisor approved it, and the resident sees it as fixed." : status == Statuses.WorkOrderStatus.Checking ? "Nothing to do here now. If something is missing, it comes back to your list with the reason." : $"{d.ReturnedReason} It leaves the list until it is given to a crew again.")</p>

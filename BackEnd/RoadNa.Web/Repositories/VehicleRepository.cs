@@ -47,7 +47,12 @@ public sealed class VehicleRepository(ApplicationDbContext db) : Repository<Vehi
 
     public void AddPosition(VehiclePosition position) => Db.VehiclePositions.Add(position);
 
-    public Task<bool> AnyPlateAsync(string plate, int? exceptId = null) => Set.IgnoreQueryFilters().AnyAsync(v => v.Plate == plate && v.Id != (exceptId ?? 0));
+    // 24-61873, 24 61873 and 2461873 are one vehicle, so dashes and spaces do not count. The plate itself is saved as it was written.
+    public Task<bool> AnyPlateAsync(string plate, int? exceptId = null)
+    {
+        var bare = plate.Replace("-", "").Replace(" ", "");
+        return Set.IgnoreQueryFilters().AnyAsync(v => v.Plate.Replace("-", "").Replace(" ", "") == bare && v.Id != (exceptId ?? 0));
+    }
 
     public Task<List<VehicleData>> ListForCityAsync(int cityId) => InCity(Set, cityId).ToListAsync();
 

@@ -25,7 +25,7 @@
   <header class="panel__head"><h2 class="panel__title" id="todo-h">Open jobs</h2></header>
   @if (list.Todo.Total == 0)
   {
-    <div class="empty"><span class="empty__art">@Ui.Icon("i-assignment-done", 30)</span><h3>No open jobs</h3><p>A job appears here when the reviewer gives a report to a crew.</p></div>
+    <div class="empty">@Ui.RoadIcon("fixed")<h3>No open jobs</h3><p>A job appears here when the reviewer gives a report to a crew.</p></div>
   }
   else
   {

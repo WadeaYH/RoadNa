@@ -41,7 +41,7 @@ voteButton?.addEventListener("click", async () => {
   voteButton.textContent = on ? "Voted" : "Me too";
   const count = el("#vote-count");
   count.dataset.count = String(Math.max(0, Number(count.dataset.count) + (on ? 1 : -1)));
-  count.textContent = wantThis(Number(count.dataset.count));
+  window.RoadNa.roll(count, wantThis(Number(count.dataset.count)));
 });
 
 // Follow

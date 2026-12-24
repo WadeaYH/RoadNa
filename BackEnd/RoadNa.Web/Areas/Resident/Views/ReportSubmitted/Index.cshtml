@@ -16,7 +16,7 @@
 
 <main class="app-content" id="main">
   <section class="rs-card sent" aria-labelledby="sent-title">
-    <span class="sent__mark"><svg class="draw" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="100" d="M21 3 14 21l-4-7-7-4z"/><path pathLength="100" d="M21 3 10 14"/></svg></span>
+    @Ui.RoadIcon("send", 116)
     <h1 class="rs-h1" id="sent-title" tabindex="-1">Thank you, @Model.FirstName. The city has it.</h1>
     <p>Your report is <strong id="ref-id">@Model.Report.Reference</strong>. We will tell you at every step.</p>
     <div class="sent__go">

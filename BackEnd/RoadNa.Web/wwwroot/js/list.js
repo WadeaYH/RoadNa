@@ -27,6 +27,8 @@
     const mine = running = new AbortController();
     const parts = [...document.querySelectorAll("[data-list]")];
     parts.forEach((part) => part.setAttribute("aria-busy", "true"));
+    // Most answers come at once. Only a slow one shows grey shapes where the rows will be.
+    const slow = setTimeout(() => { if (running === mine) parts.forEach((part) => part.classList.add("is-grey")); }, 400);
     try {
       const response = await fetch(url, { credentials: "same-origin", signal: mine.signal });
       if (!response.ok || new URL(response.url).pathname !== url.pathname) throw new Error("not this list");
@@ -34,7 +36,16 @@
       const held = document.activeElement?.closest("[data-list]") ? document.activeElement.getAttribute("href") || `#${document.activeElement.id}` : null;
       const incoming = parts.map((part) => [part, doc.querySelector(`[data-list="${part.dataset.list}"]`)]);
       if (incoming.some(([, next]) => !next)) throw new Error("the page changed");
-      incoming.forEach(([part, next]) => part.replaceWith(next));
+      incoming.forEach(([part, next]) => {
+        // An empty list that stays empty while someone types does not draw its road again.
+        next.classList.toggle("is-still", Boolean(part.querySelector(".road-icon")));
+        // The totals above a list: the page shows the old number for a moment, then the digits that changed roll.
+        const totals = [...part.querySelectorAll(".fig strong")], fresh = [...next.querySelectorAll(".fig strong")];
+        const values = fresh.map((total) => total.textContent.trim());
+        if (totals.length === fresh.length) fresh.forEach((total, i) => { total.textContent = totals[i].textContent.trim(); });
+        part.replaceWith(next);
+        fresh.forEach((total, i) => window.RoadNa.roll(total, values[i]));
+      });
       history[how](null, "", url);
       shown = url.pathname + url.search;
       fill(url);
@@ -44,7 +55,8 @@
     } catch (error) {
       if (error.name !== "AbortError") location.assign(url);   // the server decides: sign in again, or an error page
     } finally {
-      if (running === mine) document.querySelectorAll("[data-list]").forEach((part) => part.removeAttribute("aria-busy"));
+      clearTimeout(slow);
+      if (running === mine) document.querySelectorAll("[data-list]").forEach((part) => { part.removeAttribute("aria-busy"); part.classList.remove("is-grey"); });
     }
   }
 

@@ -1,0 +1,26 @@
+@using RoadNa.Web.Infrastructure
+@{
+    ViewData["Title"] = "Something went wrong | RoadNa JO";
+    ViewData["SkipLink"] = false;
+    ViewData["Icons"] = false;
+    ViewData["BodyClass"] = "nf-page";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/not-found.css">
+}
+
+<div class="nf">
+  <header class="nf__top">
+    <a href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
+    @await Html.PartialAsync("_ThemeButton", "")
+  </header>
+  <main class="nf__main" id="main">
+    @Ui.RoadIcon("stop", 168)
+    <h1>Something went wrong</h1>
+    <p>This is a problem on our side. Please try again in a moment.</p>
+    <div class="nf__actions">
+      @if (ViewData["Again"] is string again) {<a class="nf__home" href="@again">Try again</a>}
+      <a class="@(ViewData["Again"] is null ? "nf__home" : null)" href="@ViewData["Home"]">Take me home</a>
+    </div>
+  </main>
+</div>

@@ -1,6 +1,7 @@
-// The home page story: a short film of one day in the city. Scrolling moves the day, Play runs it, and the truck on the road can be dragged.
-// The still pictures show first. The film loads after the page, and only when the story is on screen.
-// Reduced motion or data saving: no film and no long scroll, only the five stills with the same buttons.
+// The home page story: a short, silent film of one day in the city. It plays once by itself, then rests on its last picture with "Watch again".
+// The first picture is in the page. The film is added after the page has loaded, starts while it plays, and pauses while it is off the screen.
+// The words, the clock, the tags and the truck follow the time of the film. The stops and the truck move to another moment.
+// Reduced motion or data saving, or a film that cannot load: only the five still pictures, with the same stops.
 (() => {
   const root = document.getElementById("story");
   const track = window.RoadNaStoryTrack;
@@ -8,21 +9,20 @@
 
   const $ = (selector) => root.querySelector(selector);
   const $$ = (selector) => [...root.querySelectorAll(selector)];
-  const stage = $(".film__stage"), scene = $("[data-scene]"), play = $("[data-play]"), drag = $("[data-drag]"), card = $("[data-card]");
+  const stage = $(".film__stage"), scene = $("[data-scene]"), button = $("[data-play]"), drag = $("[data-drag]"), card = $("[data-card]");
   const stills = $$(".film__still"), chapters = $$(".film__chapter"), stops = $$("[data-stop]"), ticks = $$(".film__ticks li");
+  const road = $(".film__road");
   const hole = $('[data-track="hole"]'), person = $('[data-track="person"]');
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const saving = navigator.connection?.saveData || matchMedia("(prefers-reduced-data: reduce)").matches;
-  const still = calm || Boolean(saving);
   const tall = matchMedia("(max-width: 700px), (max-aspect-ratio: 4/5)");
 
   // Five stops on the road, and the moment of the film each one shows.
   const ROAD = [0, 0.25, 0.5, 0.75, 1], FILM = [0, 0.42, 0.53, 0.79, 1];
-  const EDGES = [0.215, 0.43, 0.625, 0.88];                       // where one chapter becomes the next, on the road
+  const EDGES = [0.167, 0.43, 0.625, 0.88];                       // where one chapter becomes the next, on the road
   const CLOCK = [[0, 370], [0.2, 412], [0.34, 468], [0.43, 492], [0.52, 496], [0.56, 698], [0.63, 710], [0.72, 885], [0.8, 900], [0.88, 1000], [1, 1042]];
   const TICKS = [0.452, 0.47, 0.487, 0.515];
-  const LENGTH = 25;                                             // seconds, when the film cannot play by itself
   const names = stops.map((stop) => stop.textContent.trim());
 
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -37,27 +37,30 @@
     return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${hour < 12 ? "am" : "pm"}`;
   };
 
-  let film = null;                                                // the <video>, once it can be shown
-  let at = 0, shown = -1, playing = false, visible = false, frame = 0, last = 0;
+  let still = calm || Boolean(saving);                           // pictures only
+  let film = null;                                               // the <video>, once it can be shown
+  let at = 0;                                                    // the place on the road, 0 to 1
+  let playing = !still;                                          // it plays by itself, unless the reader pauses it first
+  let visible = false, frame = 0;
 
   // ---- drawing one moment ----
   const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
   function draw(x) {
-    if (Math.abs(x - shown) < 0.0002) return;
-    shown = x;
-    const time = map(x, ROAD, FILM);
+    at = x;
     const rows = tall.matches ? track.tall : track.wide;
-    const step = time * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(step));
+    const step = map(x, ROAD, FILM) * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(step));
     const [p, hx, hy, px, py] = rows[i].map((v, k) => v + (rows[i + 1][k] - v) * (step - i));
     const chapter = EDGES.filter((edge) => x >= edge).length;
     const fixed = p >= 0.718, crew = x >= EDGES[2];
     const clock = clockAt(p);
 
-    if (film) seek(time);
+    if (!film) showStill(chapter);
     stage.dataset.chapter = chapter;
-    stills.forEach((el, k) => el.classList.toggle("is-on", k === chapter));
     chapters.forEach((el, k) => { el.classList.toggle("is-on", k === chapter); el.inert = k !== chapter; });
-    stops.forEach((el, k) => { el.classList.toggle("is-done", x >= ROAD[k] - 0.01); el.toggleAttribute("aria-current", k === chapter); });
+    stops.forEach((el, k) => {
+      el.classList.toggle("is-done", x >= ROAD[k] - 0.01);
+      if (k === chapter) el.setAttribute("aria-current", "step"); else el.removeAttribute("aria-current");
+    });
     stage.style.setProperty("--at", x.toFixed(4));
     text($("[data-clock]"), clock);
 
@@ -80,109 +83,109 @@
     drag.setAttribute("aria-valuetext", `${clock}, ${names[chapter]}`);
   }
   function place(el, x, y, on) {
+    on = on && isFree(x, y);
     el.classList.toggle("is-on", on);
     if (on) { el.style.setProperty("--x", x.toFixed(2)); el.style.setProperty("--y", y.toFixed(2)); }
   }
+  // A tag never lies over the words, the top bar or the road at the bottom. x and y are percent of the picture; the tag is about 160 x 40, above that point.
+  function isFree(x, y) {
+    const picture = scene.getBoundingClientRect(), top = stage.getBoundingClientRect().top, words = chapters[stage.dataset.chapter].getBoundingClientRect();
+    const left = picture.left + picture.width * x / 100 - 84, foot = picture.top + picture.height * y / 100 - 30;
+    if (foot - 44 < top + 78 || foot > road.getBoundingClientRect().top - 14) return false;
+    return left > words.right || foot < words.top - 6 || foot - 44 > words.bottom;
+  }
+  // A still is fetched when it is needed, and takes over only when it can be drawn.
+  let wantedStill = 0;
+  async function showStill(k) {
+    if (wantedStill === k) return;
+    wantedStill = k;
+    stills[k].loading = "eager";
+    await stills[k].decode().catch(() => { /* the picture before stays */ });
+    if (wantedStill === k && stills[k].naturalWidth) stills.forEach((el, n) => el.classList.toggle("is-on", n === k));
+  }
 
   // ---- the film ----
-  let wanted = 0;
-  function seek(time) {
-    wanted = time * (film.duration - 0.05);
-    if (!film.paused || film.seeking || Math.abs(film.currentTime - wanted) < 0.02) return;
-    film.currentTime = wanted;
+  const end = () => film.duration - 0.05;
+  let wanted = null;                                             // the moment to seek to, while the film is still seeking to another
+  function seek(x) {
+    if (!film) return;
+    wanted = map(x, ROAD, FILM) * end();
+    if (!film.seeking) { film.currentTime = wanted; wanted = null; }
   }
-  async function loadFilm() {
+  function loadFilm() {
     const video = document.createElement("video");
-    const type = video.canPlayType('video/mp4; codecs="avc1.640028"') ? "mp4" : "webm";
-    // The whole file first: moving back and forth is only smooth when nothing has to be fetched on the way.
-    const answer = await fetch(`/images/public/story/${tall.matches ? "phone" : "computer"}.${type}`);
-    if (!answer.ok) return;
-    video.muted = true; video.playsInline = true; video.preload = "auto"; video.tabIndex = -1; video.playbackRate = 0.8; video.defaultPlaybackRate = 0.8;
+    video.muted = true; video.playsInline = true; video.preload = "auto"; video.tabIndex = -1;
     video.className = "film__video";
-    video.addEventListener("seeked", () => { if (film && film.paused && Math.abs(film.currentTime - wanted) > 0.02) film.currentTime = wanted; });
+    // The size is chosen by the real pixels it covers, so it is never stretched on a sharp screen when a larger one exists.
+    const large = scene.clientWidth * devicePixelRatio > 1920;
+    const name = tall.matches ? "phone" : large ? "computer-large" : "computer";
+    const [av1, avc] = name === "computer-large" ? ["av01.0.12M.08", "avc1.640032"] : ["av01.0.08M.08", name === "phone" ? "avc1.640028" : "avc1.640032"];
+    for (const [kind, codec] of [["webm", av1], ["mp4", avc]]) {
+      const source = document.createElement("source");
+      source.src = `${scene.dataset.scene}/${name}.${kind}`;
+      source.type = `video/${kind}; codecs="${codec}"`;
+      video.append(source);
+    }
+    video.lastElementChild.addEventListener("error", () => { still = true; playing = false; video.remove(); label(); });   // no film: the stills
+    video.addEventListener("seeked", () => { if (wanted !== null) { video.currentTime = wanted; wanted = null; } });
+    video.addEventListener("ended", () => { playing = false; draw(1); label(); });
     video.addEventListener("loadeddata", () => {
+      const ready = () => { film = video; video.classList.add("is-on"); draw(at); run(); };
+      if (at === 0) { ready(); return; }                         // its first picture is the one already shown
+      video.addEventListener("seeked", ready, { once: true });
       video.currentTime = map(at, ROAD, FILM) * (video.duration - 0.05);
-      video.addEventListener("seeked", () => { film = video; shown = -1; draw(at); video.classList.add("is-on"); }, { once: true });
-      if (video.currentTime === 0) { film = video; shown = -1; draw(at); video.classList.add("is-on"); }
     }, { once: true });
-    video.src = URL.createObjectURL(await answer.blob());
     scene.append(video);
   }
-
-  // ---- moving: the scroll position is the time of the story ----
-  const range = () => root.offsetHeight - stage.offsetHeight;
-  const goal = () => clamp(-root.getBoundingClientRect().top / Math.max(1, range()));
-  function go(x) {
-    if (still) { at = x; draw(at); label(); return; }
-    scrollTo({ top: root.getBoundingClientRect().top + scrollY + x * range(), behavior: "instant" });
+  function tick() {
+    if (!film.seeking) draw(map(clamp(film.currentTime / end()), FILM, ROAD));
+    frame = playing && visible ? requestAnimationFrame(tick) : 0;
   }
-
-  function tick(now) {
-    const gone = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    if (playing) {
-      const time = map(at, ROAD, FILM);
-      const next = film && !film.paused ? film.currentTime / (film.duration - 0.05) : time + gone / LENGTH;
-      at = map(clamp(next), FILM, ROAD);
-      go(at);
-      if (at >= 0.999) stop();
-    } else {
-      const to = goal();
-      at += (to - at) * (1 - Math.pow(0.002, gone));              // a soft follow, so a mouse wheel does not jump
-      if (Math.abs(to - at) < 0.0004) at = to;
-    }
-    draw(at);
-    frame = visible ? requestAnimationFrame(tick) : 0;
-  }
-
-  function label() {
-    const verb = still ? "Next part of the story" : playing ? "Pause the story" : "Play the story";
-    play.setAttribute("aria-label", verb);
-    play.classList.toggle("is-playing", playing);
-  }
-  async function start() {
-    if (at > 0.98) { go(0); at = 0; }
-    playing = true;
+  // Makes the film do what it should do now: play while it is wanted and on the screen, else rest.
+  function run() {
     label();
     if (!film) return;
-    film.currentTime = map(at, ROAD, FILM) * (film.duration - 0.05);
-    try { await film.play(); } catch { /* the timer moves the story instead */ }
-  }
-  function stop() {
-    if (!playing) return;
-    playing = false;
-    film?.pause();
-    label();
+    if (!playing || !visible) { film.pause(); return; }
+    if (!frame) frame = requestAnimationFrame(tick);
+    film.play().catch((error) => { if (error.name === "NotAllowedError") { playing = false; label(); } });   // the browser wants a press first
   }
 
-  play.addEventListener("click", () => {
-    if (still) { go(ROAD[(Number(stage.dataset.chapter) + 1) % ROAD.length]); return; }
-    playing ? stop() : start();
-  });
-  drag.addEventListener("input", () => { stop(); go(Number(drag.value) / 1000); });
-  stops.forEach((el, k) => el.addEventListener("click", () => { stop(); go(ROAD[k]); }));
-  // The reader's own scroll always wins over Play.
-  if (!still) {
-    for (const kind of ["wheel", "touchmove"]) addEventListener(kind, stop, { passive: true });
-    addEventListener("keydown", (e) => { if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(e.key) && e.target !== drag) stop(); });
+  // ---- the button, the stops and the truck ----
+  function label() {
+    const over = !still && !playing && at >= 0.999;
+    button.setAttribute("aria-label", still ? "Next part of the story" : playing ? "Pause the story" : over ? "Watch the story again" : "Play the story");
+    button.classList.toggle("is-playing", playing);
+    button.classList.toggle("is-over", over);
   }
-  tall.addEventListener("change", () => { shown = -1; });
+  function go(x) { draw(x); seek(x); label(); }
+
+  button.addEventListener("click", () => {
+    if (still) { go(ROAD[(Number(stage.dataset.chapter) + 1) % ROAD.length]); return; }
+    playing = !playing;
+    if (playing && at >= 0.999) go(0);
+    run();
+  });
+  stops.forEach((el, k) => el.addEventListener("click", () => {
+    if (k === ROAD.length - 1) playing = false;                  // the last stop is the last picture
+    go(ROAD[k]);
+    run();
+  }));
+  let held = false;                                              // it was playing when the truck was taken
+  drag.addEventListener("input", () => { held ||= playing; playing = false; run(); go(Number(drag.value) / 1000); });
+  drag.addEventListener("change", () => { playing = held && at < 0.999; held = false; run(); });
+  tall.addEventListener("change", () => draw(at));
 
   // ---- start ----
+  draw(0);
   label();
-  root.classList.add(still ? "is-still" : "is-live");
-  // The story became taller: a link such as /public/landing#faq must still land on its part.
-  if (!still && location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
-  if (still) { draw(0); return; }
-
+  if (still) return;
+  const loaded = new Promise((done) => (document.readyState === "complete" ? done() : addEventListener("load", done, { once: true })));
+  // The first visit starts with the RoadNa splash (js/splash.js). The film waits until it is gone.
+  const uncovered = new Promise((done) => (document.documentElement.classList.contains("is-splash") ? addEventListener("roadna:splash-gone", done, { once: true }) : done()));
   let asked = false;
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (!visible) { stop(); return; }
-    if (!frame) { last = performance.now(); at = goal(); frame = requestAnimationFrame(tick); }
-    if (asked) return;
-    asked = true;
-    const load = () => loadFilm().catch(() => { /* the stills stay */ });
-    document.readyState === "complete" ? load() : addEventListener("load", load, { once: true });
+    if (visible && !asked) { asked = true; Promise.all([loaded, uncovered]).then(loadFilm); }
+    run();
   }).observe(root);
 })();

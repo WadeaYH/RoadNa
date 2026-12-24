@@ -33,6 +33,8 @@
     string[] words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
     string Word(int n) => n < words.Length ? words[n] : n.ToString(CultureInfo.InvariantCulture);
 
+    const string Film = "/images/public/home-film-2";   // a new film needs a new folder name: browsers keep this one for a year (Program.cs)
+
     // The road through Jordan: one wave, and a stop for each city on it.
     const int step = 114;
     var roadWidth = 120 + step * Model.Cities.Count;
@@ -57,10 +59,10 @@
 
 <div class="film" id="story">
   <div class="film__stage" data-chapter="0">
-    <div class="film__scene" aria-hidden="true" data-scene>
+    <div class="film__scene" aria-hidden="true" data-scene="@Film">
       @for (var i = 0; i < 5; i++)
       {
-        <picture><source media="(max-width: 700px), (max-aspect-ratio: 4/5)" srcset="/images/public/story/phone-@(i).webp"><img class="film__still@(i == 0 ? " is-on" : "")" src="/images/public/story/computer-@(i).webp" alt="" loading="@(i == 0 ? "eager" : "lazy")" fetchpriority="@(i == 0 ? "high" : "low")"></picture>
+        <picture><source media="(max-width: 700px), (max-aspect-ratio: 4/5)" srcset="@Film/phone-@(i).webp"><img class="film__still@(i == 0 ? " is-on" : "")" src="@Film/computer-@(i).webp" alt="" loading="@(i == 0 ? "eager" : "lazy")" fetchpriority="@(i == 0 ? "high" : "low")"></picture>
       }
     </div>
     <div class="film__veil" aria-hidden="true"></div>
@@ -76,7 +78,6 @@
         <article class="film__chapter is-on">
           <h1>Every city has a story.</h1>
           <p>Every street, every neighborhood, every voice matters.</p>
-          <div class="film__actions"><a class="btn-now" href="@action.Href">@action.Text</a><a class="btn-clear" href="/public/public-map">See the map</a></div>
         </article>
         <article class="film__chapter">
           <h2>One small problem can affect an entire community.</h2>
@@ -93,9 +94,9 @@
         <article class="film__chapter">
           <h2>Together, we make our city better.</h2>
           <p>Report a problem, follow every step, and see it fixed.</p>
-          <div class="film__actions"><a class="btn-now" href="@action.Href">@action.Text</a><a class="btn-clear" href="/public/public-map">See the map</a></div>
         </article>
       </div>
+      <div class="film__actions"><a class="btn-now" href="@action.Href">@action.Text</a><a class="btn-clear" href="/public/public-map">See the map</a></div>
     </section>
 
     <aside class="film__card" aria-hidden="true" data-card>
@@ -118,8 +119,8 @@
     </nav>
 
     <div class="film__bar">
-      <button class="film__play" type="button" aria-label="Play the story" data-play>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path class="film__play-go" d="M8 5v14l11-7z"/><path class="film__play-stop" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>
+      <button class="film__play is-playing" type="button" aria-label="Pause the story" data-play>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path class="film__play-go" d="M8 5v14l11-7z"/><path class="film__play-stop" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="film__play-over" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg><span class="film__again">Watch again</span>
       </button>
       <div class="film__road">
         <span class="film__done" aria-hidden="true"></span>
@@ -151,10 +152,10 @@
   {
   <section class="wrap" id="impact" aria-label="@city in @Model.Year">
     <dl class="figures">
-      @if (f.FixedThisYear > 0) {<div><dt>@(f.FixedThisYear == 1 ? "report" : "reports") fixed in @city this year</dt><dd data-count="@f.FixedThisYear">@f.FixedThisYear.ToString("N0", CultureInfo.InvariantCulture)</dd></div>}
+      @if (f.FixedThisYear > 0) {<div><dt>@(f.FixedThisYear == 1 ? "report" : "reports") fixed in @city this year</dt><dd>@f.FixedThisYear.ToString("N0", CultureInfo.InvariantCulture)</dd></div>}
       @if (f.AverageFixDays is double days) {<div><dt>from a report to a repair, on average</dt><dd>@AverageTime(days)</dd></div>}
-      @if (f.GoodRatingPercent is int good) {<div><dt>of repairs rated 4 stars or more</dt><dd data-count="@good" data-after="%">@good%</dd></div>}
-      @if (f.Voters > 0) {<div><dt>@(f.Voters == 1 ? "neighbor" : "neighbors") voted</dt><dd data-count="@f.Voters">@f.Voters.ToString("N0", CultureInfo.InvariantCulture)</dd></div>}
+      @if (f.GoodRatingPercent is int good) {<div><dt>of repairs rated 4 stars or more</dt><dd>@good%</dd></div>}
+      @if (f.Voters > 0) {<div><dt>@(f.Voters == 1 ? "neighbor" : "neighbors") voted</dt><dd>@f.Voters.ToString("N0", CultureInfo.InvariantCulture)</dd></div>}
     </dl>
   </section>
   }

@@ -1,6 +1,6 @@
-/* The page after a report is sent: one card in the middle. The plane draws itself once. */
+/* The page after a report is sent: one card in the middle. The road arrow draws itself once. */
 .sent { display: grid; justify-items: center; gap: var(--s14); max-width: 640px; margin: var(--s24) auto; padding: var(--s44) var(--s40) var(--s30); border-radius: 36px; text-align: center; }
-.sent__mark { display: grid; place-items: center; width: 108px; height: 108px; margin-bottom: 8px; border-radius: 36px; background: var(--now); color: var(--on-now); }
+.sent > .road-icon { margin-bottom: 12px; }
 .sent h1 { font-size: var(--f34); }
 .sent h1:focus { outline: none; box-shadow: none; }
 .sent > p { max-width: 36ch; color: var(--muted); font-size: var(--f17); line-height: var(--l26); }

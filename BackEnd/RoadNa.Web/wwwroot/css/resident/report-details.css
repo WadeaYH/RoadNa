@@ -29,7 +29,6 @@
 .rd-now > div { flex: 1; min-width: 0; }
 .rd-now h2 { font: 600 var(--f27)/33px var(--font-head); letter-spacing: -.03em; }
 .rd-now p { margin-top: 4px; font-size: var(--f16); line-height: var(--l24); overflow-wrap: anywhere; }
-.rd-now__tick { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 19px; background: var(--rs-green-soft); color: var(--green-ink); }
 
 .rd-steps { display: grid; margin: var(--s26) 0 0; padding: 0; list-style: none; }
 .rd-step { position: relative; display: grid; grid-template-columns: 172px 22px minmax(0, 1fr); gap: 0 var(--s14); padding-bottom: var(--s20); }
@@ -46,6 +45,8 @@
 .rd-step div span { display: block; color: var(--muted); font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
 
 .rd-rate form:first-of-type { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s12); margin-top: var(--s14); }
+.rd-thanks { display: flex; align-items: center; gap: var(--s16); margin-top: var(--s14); color: var(--muted); font-size: var(--f16); }
+.rd-thanks strong { display: block; color: var(--text); font-size: var(--f18); font-weight: 600; }
 .rd-stars { display: flex; gap: 9px; margin: 0; padding: 0; border: 0; }
 .rd-stars label { position: relative; display: block; }
 .rd-stars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -113,7 +114,7 @@
   .rd-main, .rd-side { gap: var(--s12); }
   .rd-main > .rs-card, .rd-side > .rs-card { padding: var(--s18); border-radius: 28px; }
   .rd-now h2 { font-size: var(--f21); line-height: var(--l27); letter-spacing: -.02em; }
-  .rd-now__tick { width: 48px; height: 48px; border-radius: 17px; }
+  .rd-now > .road-icon { width: 52px; height: 52px; }
   .rd-steps { margin-top: var(--s20); }
   .rd-step { grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 var(--s12); padding-bottom: var(--s14); }
   .rd-step :is(time, .rd-step__when) { grid-column: 3; grid-row: 1; font-size: 14px; }

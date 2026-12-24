@@ -53,9 +53,11 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
         var ids = teams.Select(t => t.Id).ToList();
 
         // Two small queries instead of one grouped join (EF cannot translate a group over a left join).
+        // The leader has a team_member row too, but is shown on their own.
         var members = await (from m in db.TeamMembers
+                             join t in db.Teams on m.TeamId equals t.Id
                              join u in db.AppUsers on m.UserId equals u.Id
-                             where ids.Contains(m.TeamId)
+                             where ids.Contains(m.TeamId) && m.UserId != t.LeaderId
                              orderby u.FullName
                              select new { m.TeamId, u.FullName }).ToListAsync();
         // The job the crew is on (on the way, arrived, working) comes first, then the queue.

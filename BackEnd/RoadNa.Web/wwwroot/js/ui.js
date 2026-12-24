@@ -1,13 +1,11 @@
 "use strict";
 
-// Presentation-only behaviour shared by every screen: responsive menus, scroll shadow,
-// and reveal-on-scroll. No data, storage, or network access lives here.
+// Presentation-only behaviour shared by every screen: responsive menus and scroll shadow.
+// No data, storage, or network access lives here.
 // Acting as another municipality (super admin): rewrite the parsed page before any page script reads it.
 window.RoadNaTenants?.flush();
 
 (() => {
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   // A common preview dialog gives backend-only controls useful, honest UI feedback.
   const preview = document.createElement("dialog");
   preview.className = "preview-dialog";
@@ -139,32 +137,6 @@ window.RoadNaTenants?.flush();
     form.addEventListener("submit", (event) => event.preventDefault());
   });
 
-  // Staggered entrance: give each child of [data-stagger] an index for the cascade delay.
-  document.querySelectorAll("[data-stagger]").forEach((group) => {
-    [...group.children].forEach((child, index) => child.style.setProperty("--index", String(Math.min(index, 9))));
-  });
-
-  // Reveal-on-scroll. Only content that starts below the fold is hidden, so nothing flashes
-  // and the page stays fully readable if this script never runs.
-  const items = document.querySelectorAll("[data-reveal]");
-  if (reduceMotion || !("IntersectionObserver" in window) || !items.length) return;
-
-  const viewportBottom = window.innerHeight;
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      entry.target.classList.add("is-visible");
-      observer.unobserve(entry.target);
-    });
-  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
-
-  items.forEach((item) => {
-    if (item.getBoundingClientRect().top < viewportBottom) return;
-    const delay = item.getAttribute("data-reveal-delay");
-    if (delay) item.style.transitionDelay = `${delay}ms`;
-    item.classList.add("reveal-hide");
-    observer.observe(item);
-  });
 })();
 
 // Account menu: the avatar in every console and field-team header opens a small
@@ -361,6 +333,7 @@ if ("IntersectionObserver" in window) {
 // Shared by the pages that talk to the server: RoadNa.post(url, data) sends a small form POST (or a FormData with files) with the anti-forgery
 // token and answers { ok, error, ...extra }. RoadNa.toast(text) shows a short message at the bottom.
 // A failure is said at the bottom too, except where the page says it itself: in an open RoadNa.ask box, or with post(url, data, { quiet: true }).
+// RoadNa.roll(el, text) writes a number that changed on the open page: only the digits that changed roll, once.
 // RoadNa.sending(work) shows a promise inside the button that was pressed: a road while it runs, a tick when it worked.
 // It answers what the promise answers; false, null or { ok: false } means it did not work. A second press does nothing meanwhile.
 window.RoadNa = (() => {
@@ -390,7 +363,7 @@ window.RoadNa = (() => {
     state.set(button, now);
     button.setAttribute("aria-busy", "true");
     button.classList.remove("is-sent");
-    if (!button.matches(".btn, .acct-submit") || button.querySelector(".btn__road")) return;
+    if (!button.matches(".btn, .rs-btn, .acct-submit") || button.querySelector(".btn__road")) return;
     button.style.setProperty("--btn-ink", getComputedStyle(button).color);
     button.insertAdjacentHTML("beforeend", `<span class="btn__road" aria-hidden="true"><svg viewBox="3 0 53 64"><path d="${ROAD}"/><path d="${ROAD}" pathLength="100"/></svg><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="100"/></svg></span>`);
     button.classList.add("is-sending");
@@ -446,6 +419,23 @@ window.RoadNa = (() => {
       return { ok: false, error };
     }
   };
+  const roll = (el, text) => {
+    const next = String(text), was = el.textContent.match(/[\d,]+/)?.[0], now = next.match(/[\d,]+/);
+    if (el.textContent.trim() === next) return;
+    el.textContent = next;
+    if (!was || !now || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const old = was.padStart(now[0].length, " ").slice(-now[0].length);
+    const digits = [...now[0]].map((digit, i) => {
+      if (digit === old[i]) return digit;
+      const box = Object.assign(document.createElement("span"), { className: "roll" });
+      const one = Object.assign(document.createElement("span"), { textContent: digit });
+      one.dataset.was = old[i];
+      one.addEventListener("animationend", () => box.replaceWith(digit));
+      box.append(one);
+      return box;
+    });
+    el.replaceChildren(next.slice(0, now.index), ...digits, next.slice(now.index + now[0].length));
+  };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   // Asks before something that cannot simply be undone. The dialog says what will happen, stays open while it is sent, and shows what went wrong.
@@ -481,7 +471,7 @@ window.RoadNa = (() => {
   const reload = (text = "") => { try { sessionStorage.setItem(NEWS, text); } catch { /* the page still reloads */ } location.reload(); };
   try { const text = sessionStorage.getItem(NEWS); sessionStorage.removeItem(NEWS); if (text) setTimeout(() => toast(text)); } catch { /* no storage, no message */ }
 
-  return { post, sending, toast, esc, ask, reload };
+  return { post, sending, toast, esc, ask, reload, roll };
 })();
 
 // A report or job number (RN-2026-0001, WO-2026-0007) never breaks over two lines, wherever it stands in a text. It is wrapped
