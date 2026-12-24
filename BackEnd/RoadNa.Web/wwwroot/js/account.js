@@ -10,6 +10,7 @@
     newPassword: "Enter a new password.",
     confirmPassword: "Enter your password again.",
     phone: "Enter your mobile number.",
+    city: "Choose your city.",
     area: "Choose your area.",
   };
   const message = (form, input) => {

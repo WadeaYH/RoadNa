@@ -1,3 +1,5 @@
+using RoadNa.Web.Services.Auth;
+
 namespace RoadNa.Web.ViewModels.Account;
 
 // What each account screen shows and sends. Field names match the form fields (model binding ignores case).
@@ -19,10 +21,10 @@ public class RegisterViewModel
     public string Password { get; set; } = "";
     public string ConfirmPassword { get; set; } = "";
     public string Phone { get; set; } = "";
-    public string Area { get; set; } = "";
+    public int? City { get; set; }
+    public int? Area { get; set; }
     public bool Certify { get; set; }
-    public string? City { get; set; }
-    public List<string> Areas { get; set; } = [];
+    public SignUpPlaces Places { get; set; } = new([], []);
     public List<string> Errors { get; set; } = [];
 }
 

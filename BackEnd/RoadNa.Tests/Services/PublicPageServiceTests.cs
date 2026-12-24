@@ -77,6 +77,19 @@ public class PublicPageServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task A_report_closed_before_it_was_created_is_left_out_of_the_average_days()
+    {
+        var w = await SetUpWorldAsync();
+        var fixedId = await FixedAndRatedAsync(w, "Good work.");
+        await ChangeAsync(db => db.Reports.Single(r => r.Id == fixedId).CreatedAt = Clock.GetUtcNow().UtcDateTime.AddDays(2));
+
+        var page = await Get<IPublicPageService>().GetLandingAsync(w.City.Id);
+
+        Assert.Equal(1, page.Figures.FixedThisYear);
+        Assert.Null(page.Figures.AverageFixDays);
+    }
+
+    [Fact]
     public async Task The_home_page_names_the_city_department_and_truck_of_each_kind_of_problem()
     {
         var w = await SetUpWorldAsync();

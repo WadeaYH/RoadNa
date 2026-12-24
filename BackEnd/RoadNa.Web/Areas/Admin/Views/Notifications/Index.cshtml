@@ -25,6 +25,14 @@
     @if (Model.Unread > 0) { <button class="btn btn--outline" type="button" id="mark-all">Mark all as read</button> }
   </header>
 
+  @if (TempData["NoteMessage"] is string message)
+  {
+    <p class="notes__message" role="status">@Ui.Icon("i-info", 20)@message</p>
+  }
+
+  @* One form for every message: each title button posts to its own address and covers its whole row. *@
+  <form method="post" action="/admin/notifications/mark-all-read" data-server>
+  @Html.AntiForgeryToken()
   @foreach (var (heading, notes) in new[] { ("Today", Model.Today), ("Earlier", Model.Earlier) })
   {
     if (notes.Count == 0) { continue; }
@@ -35,13 +43,14 @@
         {
           <li class="note@(n.Unread ? " is-unread" : "")">
             <span class="note__icon note__icon--@n.Tone">@Ui.Icon(n.Icon, 23)</span>
-            <div class="note__text"><strong>@n.Title</strong><p>@n.Body</p></div>
+            <div class="note__text"><strong>@if (n.CanOpen) {<button class="note__open" type="submit" formaction="/admin/notifications/open/@n.Id" aria-describedby="note-@n.Id">@n.Title</button>} else {@n.Title}</strong><p id="note-@n.Id">@n.Body</p></div>
             <span class="note__when">@TimeAgo.Since(n.At, DateTime.UtcNow)@if (n.Unread) {<span class="note__dot"><span class="sr-only">Not read</span></span>}</span>
           </li>
         }
       </ul>
     </section>
   }
+  </form>
   @if (Model.Today.Count + Model.Earlier.Count == 0)
   {
     <section class="panel empty">

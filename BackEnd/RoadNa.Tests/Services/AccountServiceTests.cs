@@ -14,7 +14,7 @@ public class AccountServiceTests : ServiceTest
     private sealed class FakeAuth : IAuthService
     {
         public List<string> Reset { get; } = [];
-        public Task<SignUpPlace> GetSignUpPlaceAsync() => Task.FromResult(new SignUpPlace(null, []));
+        public Task<SignUpPlaces> GetSignUpPlacesAsync() => Task.FromResult(new SignUpPlaces([], []));
         public Task<IdentityResult> RegisterResidentAsync(RegisterRequest request) => throw new NotSupportedException();
         public Task<SignInOutcome> SignInAsync(string email, string password, bool remember) => throw new NotSupportedException();
         public Task SignOutAsync() => Task.CompletedTask;

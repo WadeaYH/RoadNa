@@ -85,7 +85,7 @@
           <h2 id="reason-h">@Ui.Icon("i-alert", 20)Sent back by @CrewText.ShortName(back.By)</h2>
           <p class="back__quote">&ldquo;@back.Reason&rdquo;</p>
           <p class="back__when">@When(back.At)</p>
-          @if (!string.IsNullOrWhiteSpace(back.Reassessment)) {<div class="back__idea"><strong>A suggestion from the AI</strong><p>@back.Reassessment</p><p>The supervisor's reason comes first.</p></div>}
+          @if (!string.IsNullOrWhiteSpace(back.Reassessment)) {<div class="back__idea"><strong>Note for the crew</strong><p>@back.Reassessment</p><p>The supervisor's reason comes first.</p></div>}
         </section>
     }
 

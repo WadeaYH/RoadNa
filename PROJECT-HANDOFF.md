@@ -346,14 +346,23 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ## 13. What remains (prioritised)
 
-### The order now (owner, 2026-12-23; from `../RoadNa-design-pack/RoadNa-phase-11.md`)
+### The order now (owner, 2026-12-24; same as the table in `../RoadNa-design-pack/RoadNa-next.md`)
 
-1. **Job 1:** report icons and three small fixes. Done 2026-12-23, approved and pushed.
-2. **Job 2, phase 11:** one frame for every page, smooth movement, pages that fit the screen (four stops). Parts 1 and 2 done 2026-12-24, wait for his OK.
-3. **Phase 12:** crews and vehicles, then new cities (plan in `.claude/HANDOFF.md`).
-4. **Volunteers:** time, things and the AI check. He will send that message.
-5. **Other canvas screens** that he chooses.
-6. **Last check** of every page, role and look (the old "phase 11").
+Done: job 1 (report icons, three fixes) and phase 11 parts 1 to 4, approved and pushed (1b021d6).
+
+1. **Small fixes and the city at sign up** (city view "-23.3 h", staff notification links, no more `DefaultCityCode`). Stop.
+2. **Phase 11 parts 5 and 6:** pages for long lists, dropdowns. Stop.
+3. **Phase 12 part A:** crews and vehicles, plus a "My vehicle" page for the crew (plan in `.claude/HANDOFF.md`). Stop.
+4. **Phase 11 parts 7 and 8:** the new home film, big icons. Stop. Use the new files in `images/story-sharp` (replaced 2026-12-24), with the extra rules in RoadNa-next.md (there under "Step 3").
+5. **Phase 12 part B:** new cities (plan in `.claude/HANDOFF.md`). First: Amman, Zarqa, Aqaba, Salt and Madaba go back to "getting ready" before anyone can add areas, because sign up opens for any live city with one area. One that must stay live (reports, residents or staff) keeps sign up closed until every opening check passes. Stop.
+6. **Phase 13:** saved AI chats, the full AI page, "For you" (one migration approved, show the tables first). Stop after each part.
+7. **Phase 14:** what is on the canvas and not in the project. With the notifications work: team leaders get messages but have no page to read them, so they need one. Stop.
+8. **Volunteers:** time, things and the AI check. He will send that message.
+9. **Last check** of every page, role and look.
+
+**"My vehicle" (phase 12 part A, added 2026-12-24):** for the crew, on phone and computer, drawing `04-04-PhoneVehicle`. Only real data: picture, kind, plate, department, state, and "with you since" from the history table. The crew can only look. With no vehicle, the page says so clearly. The drawing shows a check before leaving (Good/Problem rows, AI advice, "Fixed, start driving"): that part is not built.
+
+Every step: scan first, short plan and questions, then build; test on a database copy with no real email; before and after pictures; log in section 16. Parts 5 to 8 of phase 11 are described in `RoadNa-phase-11.md`.
 
 ### Next phase (parked by the owner on 2026-11-23, come back to it): Phase 3, Identity and roles
 Goal: real sign-in replaces the preview role picker. Details are item A3 below; the steps in order:
@@ -961,3 +970,13 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Tests:** 452 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
 - **No migration, no new table, no new package, no new route.** Pictures: `../RoadNa-before/job-2/parts-3-4` and `../RoadNa-after/job-2/parts-3-4`.
 - **Next:** parts 5 and 6, after the owner's OK.
+
+### Session 2026-12-24 - step 1: city at sign up, fix time, notification links
+- **Sign up:** `DefaultCityCode` is gone. The person picks an open city (live and with areas), then its area; the form sends ids and `AuthService` checks both. "My city is not here" lists every other city. With no open city the page says so and has no form. Works without JavaScript (both steps show, areas grouped by city). A signed-in person who opens /account/register goes to their home page.
+- **Fix time -23.3 h:** test data only. My job 1 script gave five rows in `RoadNa_Job1` a close date before their creation; those rows are fixed. Real reports cannot do it (both times come from the server clock). The average fix time and the public average days now leave such reports out.
+- **Staff notifications:** pressing a message posts to `/admin/notifications/open/{id}` (new route, approved): own message, report of own city, marks it read, opens the page for where the report is now (`Infrastructure/StaffPages.cs`, shared with search). A manager's waiting escalation opens the dashboard decisions. Otherwise the page says "That report cannot be opened any more." and nothing changes.
+- **Icon:** the supervisor's "Suggestion" box uses a pencil, not the AI sparkle; the crew's note says "Note for the crew".
+- **Checked:** 462 .NET tests passed, 4 live AI skipped (Python not run, no Python change). Headless Edge on a copy with a second open city: sign up with and without scripts, no-city page, every message link, keyboard, 1536 dark, light and glass, 390 and 320.
+- **No migration, no new table, no new package.** Pictures: `../RoadNa-before/job-2/step-1` and `../RoadNa-after/job-2/step-1`.
+- **Known, not changed:** team leaders are sent messages but have no notifications page. Moving city (suggestion, not built): change city and area in the profile; "My reports" must then show a person's own reports from any city, because the city filter would hide the old ones.
+- **Next:** phase 11 parts 5 and 6, after the owner's OK.

@@ -45,7 +45,7 @@ public sealed class SearchService(ISearchRepository search, ITeamRepository team
         if (role is not (Statuses.AppUserRole.Reviewer or Statuses.AppUserRole.Supervisor or Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin))
             return SearchResults.None;
 
-        var reports = (await search.ReportsAsync(words, PerKind)).Select(r => Report(r, ReportPage(r, role))).ToList();
+        var reports = (await search.ReportsAsync(words, PerKind)).Select(r => Report(r, StaffPages.ForReport(r.Reference, r.Stage, r.SupervisorId, role, user.UserId))).ToList();
         var crews = (await search.CrewsAsync(words, PerKind))
             .Select(c => new SearchHit(c.Name, c.Department, CrewPage(c.TeamId, role))).ToList();
 
@@ -59,22 +59,6 @@ public sealed class SearchService(ISearchRepository search, ITeamRepository team
 
     private static SearchHit Report(FoundReport r, string? url) =>
         new(r.Title, string.Join(", ", new[] { r.Reference, r.Area, Stage(r.Stage) }.Where(p => !string.IsNullOrEmpty(p))), url);
-
-    // A reviewer has no Check work or Deadlines page, so a job that is under way opens on the map for them.
-    private string ReportPage(FoundReport r, string role)
-    {
-        var number = Uri.EscapeDataString(r.Reference);
-        var reviewer = role == Statuses.AppUserRole.Reviewer;
-        return r.Stage switch
-        {
-            Statuses.ReportStage.Review or Statuses.ReportStage.Waiting => $"/admin/review-assign?q={number}",
-            Statuses.ReportStage.Assigned or Statuses.ReportStage.InProgress or Statuses.ReportStage.Checking when reviewer => $"/admin/ops-map?q={number}",
-            // Check work lists a supervisor's own crews only; any other job is found on Deadlines
-            Statuses.ReportStage.Checking when role != Statuses.AppUserRole.Supervisor || r.SupervisorId == user.UserId => $"/admin/check-work?q={number}",
-            Statuses.ReportStage.Assigned or Statuses.ReportStage.InProgress or Statuses.ReportStage.Checking => $"/admin/sla-orders?q={number}",
-            _ => $"/admin/archive?q={number}",
-        };
-    }
 
     // The crew's jobs; a reviewer cannot open Team tasks and sees the crew on the live map.
     private static string CrewPage(int teamId, string role) =>

@@ -19,6 +19,15 @@ public class NotificationsController(INotificationService notifications, ICurren
             rows.Where(r => AmmanTime.ToLocal(r.At).Date >= today).ToList(), rows.Where(r => AmmanTime.ToLocal(r.At).Date < today).ToList(), rows.Count(r => r.Unread)));
     }
 
+    // Pressing a message: /admin/notifications/open/5. LocalRedirect refuses any address outside this site.
+    [HttpPost]
+    public async Task<IActionResult> Open(int id, [FromServices] INotificationOpenService opener)
+    {
+        if (await opener.OpenAsync(id) is { } page) return LocalRedirect(page);
+        TempData["NoteMessage"] = "That report cannot be opened any more.";
+        return Redirect("/admin/notifications");
+    }
+
     [HttpPost]
     public async Task<IActionResult> MarkAllRead()
     {

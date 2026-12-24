@@ -82,6 +82,27 @@ public class FigureServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task A_report_closed_before_it_was_created_is_not_counted_in_the_fix_time()
+    {
+        var w = await SetUpWorldAsync(fixHours: 48);
+        var (reportId, orderId) = await AssignedJobAsync(w);
+        await SubmitJobAsync(w, orderId, hoursOnSite: 5);
+        await Get<IWorkCheckService>().ApproveAsync(orderId, w.Supervisor.Id);
+        // Bad data, as a hand-written test row can leave it: created two days after it was closed.
+        await ChangeAsync(db => db.Reports.Single(r => r.Id == reportId).CreatedAt = Clock.GetUtcNow().UtcDateTime.AddDays(2));
+
+        var alone = await Get<IDashboardService>().GetFiguresAsync();
+        Assert.Null(alone.AverageFixHours);
+
+        var (_, good) = await AssignedJobAsync(w, 32.58m, "Broken kerb on 5th street");
+        await SubmitJobAsync(w, good, hoursOnSite: 5);
+        await Get<IWorkCheckService>().ApproveAsync(good, w.Supervisor.Id);
+
+        var figures = await Get<IDashboardService>().GetFiguresAsync();
+        Assert.Equal(5.0, figures.AverageFixHours!.Value, 1);
+    }
+
+    [Fact]
     public async Task The_heatmap_and_category_mix_count_reports_by_area_and_category()
     {
         var w = await SetUpWorldAsync();

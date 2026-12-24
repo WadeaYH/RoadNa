@@ -5,22 +5,25 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Infrastructure.Options;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Email;
+using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Services.Auth;
 
-public sealed record RegisterRequest(string FullName, string Email, string Password, string Phone, string AreaName);
+public sealed record RegisterRequest(string FullName, string Email, string Password, string Phone, int? CityId, int? AreaId);
 
 public enum SignInStatus { Success, WrongLogin, LockedOut, Disabled }
 
-public sealed record SignUpPlace(string? City, List<string> Areas);
+public sealed record SignUpArea(int Id, string Name);
+public sealed record SignUpCity(int Id, string Name, List<SignUpArea> Areas);
+/// <summary>The cities a new resident can join (live, with areas), and the ones we cannot take reports from yet.</summary>
+public sealed record SignUpPlaces(List<SignUpCity> Open, List<string> NotYet);
 
 public sealed record SignInOutcome(SignInStatus Status, string? Role);
 
 /// <summary>Create an account, sign in and out, and reset a forgotten password. The controllers only call this.</summary>
 public interface IAuthService
 {
-    /// <summary>The city a new resident joins, and the areas they can pick as their home.</summary>
-    Task<SignUpPlace> GetSignUpPlaceAsync();
+    Task<SignUpPlaces> GetSignUpPlacesAsync();
     Task<IdentityResult> RegisterResidentAsync(RegisterRequest request);
     Task<SignInOutcome> SignInAsync(string email, string password, bool remember);
     Task SignOutAsync();
@@ -39,25 +42,30 @@ public sealed class AuthService(
     IEmailService email,
     IOptions<AppOptions> app) : IAuthService
 {
-    // The sign-up form is for Greater Irbid today. Other cities will choose theirs when they go live.
-    private const string DefaultCityCode = "IR";
     private static readonly IdentityError LinkTooOld = new() { Code = nameof(IdentityErrorDescriber.InvalidToken), Description = "This link does not work any more. Ask for a new one." };
 
-    public async Task<SignUpPlace> GetSignUpPlaceAsync()
+    // A city opens here by itself once it is live and has areas. Nobody is signed in on this page, so every city is seen.
+    public async Task<SignUpPlaces> GetSignUpPlacesAsync()
     {
-        var city = await municipalities.FindByCodeAsync(DefaultCityCode);
-        if (city is null) return new SignUpPlace(null, []);
-        return new SignUpPlace(city.Name, (await areas.ListForMunicipalityAsync(city.Id)).Select(a => a.Name).ToList());
+        var byCity = (await areas.ListAsync()).ToLookup(a => a.MunicipalityId);
+        var cities = (await municipalities.ListAsync())
+            .Select(c => (Id: c.Id, Name: PublicPageService.ShortName(c), Open: c.Status == Statuses.MunicipalityLive && byCity[c.Id].Any()))
+            .OrderBy(c => c.Name)
+            .ToList();
+        return new SignUpPlaces(
+            cities.Where(c => c.Open).Select(c => new SignUpCity(c.Id, c.Name, byCity[c.Id].OrderBy(a => a.Name).Select(a => new SignUpArea(a.Id, a.Name)).ToList())).ToList(),
+            cities.Where(c => !c.Open).Select(c => c.Name).ToList());
     }
 
     public async Task<IdentityResult> RegisterResidentAsync(RegisterRequest request)
     {
-        var city = await municipalities.FindByCodeAsync(DefaultCityCode);
-        if (city is null)
-            return IdentityResult.Failed(new IdentityError { Description = "The city is not set up yet." });
-
-        var cityAreas = await areas.ListForMunicipalityAsync(city.Id);
-        var home = cityAreas.FirstOrDefault(a => a.Name == request.AreaName);
+        // Only ids come from the form, and both are checked here: an open city, and an area of that city.
+        var places = await GetSignUpPlacesAsync();
+        if (places.Open.Count == 0) return Refused("RoadNa is not open in any city yet, so you cannot create an account now.");
+        var city = places.Open.FirstOrDefault(c => c.Id == request.CityId);
+        if (city is null) return Refused("Choose your city. We cannot take reports from the others yet.");
+        var home = city.Areas.FirstOrDefault(a => a.Id == request.AreaId);
+        if (home is null) return Refused($"Choose your area in {city.Name}.");
 
         var user = new AppUser
         {
@@ -66,7 +74,7 @@ public sealed class AuthService(
             FullName = request.FullName.Trim(),
             PhoneNumber = JordanPhone.Normalize(request.Phone),
             MunicipalityId = city.Id,
-            HomeAreaId = home?.Id,
+            HomeAreaId = home.Id,
             Role = Statuses.AppUserRole.Resident,
         };
 
@@ -78,6 +86,8 @@ public sealed class AuthService(
         }
         return result;
     }
+
+    private static IdentityResult Refused(string why) => IdentityResult.Failed(new IdentityError { Description = why });
 
     public async Task<SignInOutcome> SignInAsync(string email, string password, bool remember)
     {

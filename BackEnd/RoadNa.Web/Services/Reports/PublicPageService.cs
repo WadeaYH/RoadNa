@@ -105,6 +105,6 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
     }
 
     // "Greater Irbid Municipality" is "Irbid" in a sentence, and "Aqaba (ASEZA)" is "Aqaba".
-    private static string ShortName(Municipality city) =>
+    public static string ShortName(Municipality city) =>
         city.Name.Split('(')[0].Replace("Greater ", "").Replace(" Municipality", "").Trim();
 }

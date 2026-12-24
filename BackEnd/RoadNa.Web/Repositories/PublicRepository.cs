@@ -94,9 +94,11 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         var proposalVoters = from v in db.ProposalVotes join p in db.Proposals on v.ProposalId equals p.Id where p.MunicipalityId == municipalityId select v.UserId;
         var voters = await reportVoters.Union(proposalVoters).CountAsync();
 
+        // A repair cannot take less than no time: a report closed before it was created is left out of the average.
+        var days = fixes.Where(f => f.ClosedAt >= f.CreatedAt).Select(f => (f.ClosedAt - f.CreatedAt).TotalDays).ToList();
         return new PublicFigures(
             FixedThisYear: fixes.Count,
-            AverageFixDays: fixes.Count == 0 ? null : fixes.Average(f => (f.ClosedAt - f.CreatedAt).TotalDays),
+            AverageFixDays: days.Count == 0 ? null : days.Average(),
             GoodRatingPercent: stars.Count == 0 ? null : (int)Math.Round(100.0 * stars.Count(s => s >= 4) / stars.Count),
             Voters: voters);
     }

@@ -111,6 +111,7 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
         var minutes = await (from r in db.Reports
                              join c in db.ReportClosed on r.Id equals c.ReportId
                              where r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= since
+                                 && c.ClosedAt >= r.CreatedAt // a repair cannot take less than no time (bad data is never counted)
                              select EF.Functions.DateDiffMinute(r.CreatedAt, c.ClosedAt)).ToListAsync();
         return minutes.Count == 0 ? null : minutes.Average() / 60.0;
     }

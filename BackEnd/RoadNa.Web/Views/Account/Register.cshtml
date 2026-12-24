@@ -6,17 +6,28 @@
     ViewData["SkipTo"] = "#full-name";
     ViewData["SkipText"] = "Skip to registration";
     ViewData["Headline"] = "Start from your own front door.";
-    // A few areas are quick to press; many are easier to find in a list.
-    var few = Model.Areas.Count <= 9;
+    var open = Model.Places.Open;
+    var chosen = open.FirstOrDefault(c => c.Id == Model.City);
+    // A few areas are quick to press; many are easier to find in one list, grouped by city.
+    var few = open.All(c => c.Areas.Count <= 9);
 }
 @section Scripts {
-    <script src="/js/account/register.js" defer></script>
+    @if (open.Count > 0)
+    {
+        <script src="/js/account/register.js" defer></script>
+    }
 }
 
 <header>
   <h1>Create your account</h1>
   <p>Free for every resident. It takes a minute.</p>
 </header>
+@if (open.Count == 0)
+{
+    <p class="acct-notice">RoadNa is not open in any city yet, so you cannot create an account now.</p>
+}
+else
+{
 <div class="acct-tabs" role="group" aria-label="Steps">
   <button type="button" data-tab="1" aria-current="step">1. About you</button>
   <button type="button" data-tab="2">2. Where you live</button>
@@ -39,29 +50,64 @@
     <div class="field"><label for="confirm-password">Write it again</label><div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" data-match="#password" required aria-describedby="confirm-password-error"><button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password">Show</button></div><p class="account-error" id="confirm-password-error" hidden></p></div>
     <button class="acct-submit" type="button" data-step-next>Next</button>
   </fieldset>
-  <fieldset class="acct-step" data-step="2" hidden>
+  <fieldset class="acct-step" data-step="2">
     <legend class="sr-only">Step 2 of 2: where you live</legend>
+    <fieldset class="field acct-areas" aria-describedby="city-error">
+      <legend>Your city</legend>
+      <div>
+        @for (var i = 0; i < open.Count; i++)
+        {
+          <label><input type="radio" name="city" id="@(i == 0 ? "city" : $"city-{open[i].Id}")" value="@open[i].Id" data-name="@open[i].Name" required="@(i == 0)" checked="@(open[i].Id == Model.City)"><span>@open[i].Name</span></label>
+        }
+      </div>
+      <p class="account-error" id="city-error" hidden></p>
+    </fieldset>
+    @if (Model.Places.NotYet.Count > 0)
+    {
+      <details class="acct-missing">
+        <summary>My city is not here</summary>
+        <p>We cannot take reports there yet: @string.Join(", ", Model.Places.NotYet).</p>
+      </details>
+    }
     @if (few)
     {
-      <fieldset class="field acct-areas" aria-describedby="area-hint area-error">
-        <legend>Your area</legend>
-        <div>
-          @for (var i = 0; i < Model.Areas.Count; i++)
-          {
-            <label><input type="radio" name="area" id="@(i == 0 ? "area" : $"area-{i}")" value="@Model.Areas[i]" required="@(i == 0)" checked="@(Model.Areas[i] == Model.Area)"><span>@Model.Areas[i]</span></label>
-          }
-        </div>
-        <p class="field__hint" id="area-hint">It is saved in your profile. The city sees it only if you offer to volunteer.</p>
-        <p class="account-error" id="area-error" hidden></p>
-      </fieldset>
+      <div class="acct-homes">
+        @for (var c = 0; c < open.Count; c++)
+        {
+          <fieldset class="field acct-areas" data-city="@open[c].Id">
+            <legend>Your area in @open[c].Name</legend>
+            <div>
+              @for (var i = 0; i < open[c].Areas.Count; i++)
+              {
+                var home = open[c].Areas[i];
+                <label><input type="radio" name="area" id="@(c == 0 && i == 0 ? "area" : $"area-{home.Id}")" value="@home.Id" required="@(c == 0 && i == 0)" checked="@(home.Id == Model.Area)"><span>@home.Name</span></label>
+              }
+            </div>
+          </fieldset>
+        }
+      </div>
     }
     else
     {
-      <div class="field"><label for="area">Your area</label><select class="input" id="area" name="area" required aria-describedby="area-hint area-error"><option value="">Choose your area</option>@foreach (var area in Model.Areas) {<option value="@area" selected="@(area == Model.Area)">@area</option>}</select><p class="field__hint" id="area-hint">It is saved in your profile. The city sees it only if you offer to volunteer.</p><p class="account-error" id="area-error" hidden></p></div>
+      <div class="field">
+        <label for="area">Your area</label>
+        <select class="input" id="area" name="area" required aria-describedby="area-hint area-error">
+          <option value="">Choose your area</option>
+          @foreach (var city in open)
+          {
+            <optgroup label="@city.Name" data-city="@city.Id">
+              @foreach (var home in city.Areas) {<option value="@home.Id" selected="@(home.Id == Model.Area)">@home.Name</option>}
+            </optgroup>
+          }
+        </select>
+      </div>
     }
+    <p class="field__hint" id="area-hint">It is saved in your profile. The city sees it only if you offer to volunteer.</p>
+    <p class="account-error" id="area-error" hidden></p>
     <div class="field"><label for="phone">Mobile number</label><div class="acct-phone input"><span aria-hidden="true">+962</span><input id="phone" name="phone" type="tel" value="@Model.Phone" inputmode="tel" autocomplete="tel-national" placeholder="79 123 4567" required aria-describedby="phone-hint phone-error"></div><p class="field__hint" id="phone-hint">It is saved in your profile. Other residents never see it.</p><p class="account-error" id="phone-error" hidden></p></div>
-    <div class="field"><label class="acct-certify" for="certify"><input id="certify" type="checkbox" name="certify" value="true" required aria-describedby="certify-error"><span>I live in, or run a business in, @(Model.City ?? "this municipality").</span></label><p class="account-error" id="certify-error" hidden></p></div>
-    <button class="acct-submit" type="submit" disabled>Create account</button>
+    <div class="field"><label class="acct-certify" for="certify"><input id="certify" type="checkbox" name="certify" value="true" required aria-describedby="certify-error"><span>I live in, or run a business in, <span data-certify-city>@(chosen?.Name ?? "the city I chose")</span>.</span></label><p class="account-error" id="certify-error" hidden></p></div>
+    <button class="acct-submit" type="submit">Create account</button>
   </fieldset>
 </form>
+}
 <p class="acct-switch">Already have an account? <a href="/account/login">Log in</a></p>

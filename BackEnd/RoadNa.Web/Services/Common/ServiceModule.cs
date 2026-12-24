@@ -23,6 +23,7 @@ public sealed class ServiceModule : IFeatureModule
 
         services.AddSingleton<IPhotoStorage, PhotoStorage>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<INotificationOpenService, NotificationOpenService>();
         services.AddScoped<ISlaService, SlaService>();
         // The AI service is optional: AiReportAnalyzer falls back to the keyword version when it cannot answer.
         // No client-wide limit (the default is 100 s): each call sets its own, and the daily analysis takes minutes.

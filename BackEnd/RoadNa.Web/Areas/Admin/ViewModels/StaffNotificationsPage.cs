@@ -4,12 +4,12 @@ using RoadNa.Web.Services.Notifications;
 namespace RoadNa.Web.Areas.Admin.ViewModels;
 
 /// <summary>One message in a staff member's list. <see cref="Icon"/> and <see cref="Tone"/> (red, amber, violet, green, teal) say what kind of news it is.</summary>
-public sealed record StaffNote(string Title, string Body, DateTime At, bool Unread, string Icon, string Tone)
+public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, DateTime At, bool Unread, string Icon, string Tone)
 {
     public static StaffNote From(Notification n)
     {
         var (icon, tone) = LookOf(n.Kind);
-        return new(TitleFor(n.Kind), n.Body, n.CreatedAt, !n.IsRead, icon, tone);
+        return new(n.Id, n.ReportId is not null, TitleFor(n.Kind), n.Body, n.CreatedAt, !n.IsRead, icon, tone);
     }
 
     private static (string Icon, string Tone) LookOf(string kind) => kind switch

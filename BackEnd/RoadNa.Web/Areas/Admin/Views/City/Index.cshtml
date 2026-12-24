@@ -70,7 +70,7 @@
     </section>
 
     <section class="city-brief" id="city-brief" aria-labelledby="brief-title">
-      <p class="city-brief__eyebrow"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-sparkle"/></svg> Your briefing</p>
+      <p class="city-brief__eyebrow"><svg class="icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-list-alt"/></svg> Your briefing</p>
       <h2 id="brief-title">@Model.Greeting, @Model.FirstName</h2>
       <ul>
         @foreach (var line in Model.Briefing.Take(Model.CanAssign ? 2 : 3))

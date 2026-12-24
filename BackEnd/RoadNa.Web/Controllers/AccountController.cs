@@ -74,18 +74,24 @@ public class AccountController(
 
     // /account/register
     [HttpGet]
-    public async Task<IActionResult> Register() => View(await WithPlaceAsync(new RegisterViewModel()));
+    public async Task<IActionResult> Register()
+    {
+        // Signed in already: there is nothing to sign up for, and their city filter would hide the other cities.
+        if (current.IsSignedIn) return Redirect(RoleHome.For(current.Role));
+        return View(await WithPlacesAsync(new RegisterViewModel()));
+    }
 
     [HttpPost]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
-        await WithPlaceAsync(model);
+        if (current.IsSignedIn) return Redirect(RoleHome.For(current.Role));
+        await WithPlacesAsync(model);
         if (model.Password != model.ConfirmPassword) model.Errors.Add("Your passwords do not match.");
         if (!model.Certify) model.Errors.Add("Please confirm that you live or run a business in the municipality.");
 
         if (model.Errors.Count == 0)
         {
-            var result = await auth.RegisterResidentAsync(new RegisterRequest(model.FullName, model.Email, model.Password, model.Phone, model.Area));
+            var result = await auth.RegisterResidentAsync(new RegisterRequest(model.FullName, model.Email, model.Password, model.Phone, model.City, model.Area));
             if (result.Succeeded) return RedirectToAction(nameof(Login), new { registered = true });
             model.Errors.AddRange(result.Errors.Select(e => e.Description));
         }
@@ -156,9 +162,11 @@ public class AccountController(
         return View(new SecurityViewModel { FullName = user.FullName, Email = user.Email ?? "", Passkeys = await passkeys.ListAsync(user) });
     }
 
-    private async Task<RegisterViewModel> WithPlaceAsync(RegisterViewModel model)
+    private async Task<RegisterViewModel> WithPlacesAsync(RegisterViewModel model)
     {
-        (model.City, model.Areas) = await auth.GetSignUpPlaceAsync();
+        model.Places = await auth.GetSignUpPlacesAsync();
+        // With one open city there is nothing to choose.
+        if (model.Places.Open.Count == 1) model.City = model.Places.Open[0].Id;
         return model;
     }
 

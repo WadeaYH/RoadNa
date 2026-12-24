@@ -87,6 +87,11 @@
 .acct-areas input:hover + span { border-color: var(--accent); }
 .acct-areas input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .acct-areas input:focus-visible + span { box-shadow: var(--focus-ring); }
+.acct-homes { display: grid; gap: var(--s18); }
+.acct-missing summary { display: flex; align-items: center; min-height: var(--h44); width: max-content; max-width: 100%; color: var(--accent-ink); font-weight: 600; cursor: pointer; list-style: none; }
+.acct-missing summary::-webkit-details-marker { display: none; }
+.acct-missing summary:hover { text-decoration: underline; }
+.acct-missing p { color: var(--muted); font-size: var(--f15); line-height: 1.5; }
 
 /* ---------- Buttons ---------- */
 .acct-submit { position: relative; display: flex; align-items: center; justify-content: center; gap: var(--s10); width: 100%; min-height: var(--h58); padding: 8px var(--s20); overflow: hidden; border: 0; border-radius: 17px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--f17); font-weight: 600; text-decoration: none; cursor: pointer; transition: filter .2s, transform .1s; }
@@ -109,6 +114,9 @@
 .acct-tabs [aria-current] { background: var(--text); color: var(--sheet); }
 .acct-step { display: grid; gap: var(--s12); min-width: 0; margin: 0; padding: 0; border: 0; }
 .acct-step[hidden] { display: none; }
+/* Sign up: until register.js is ready, only step 1 shows. Without scripts both steps show and the step buttons go. */
+@media (scripting: enabled) { .register-form:not([data-ready]) [data-step="2"] { display: none; } }
+@media (scripting: none) { .acct-tabs, [data-step-next] { display: none; } }
 .acct-strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .acct-strength i { height: 4px; border-radius: 2px; background: var(--surface-3); }
 .acct-strength[data-score="1"] i:nth-child(-n+1) { background: var(--red-ink); }
