@@ -17,6 +17,9 @@ public class TeamConfiguration : IEntityTypeConfiguration<Team>
         b.Property(x => x.SupervisorId).HasColumnName("supervisor_id");
         b.Property(x => x.VehicleId).HasColumnName("vehicle_id");
         b.Property(x => x.Name).HasColumnName("name").HasMaxLength(80).IsRequired();
+        b.Property(x => x.ClosedAt).HasColumnName("closed_at");
+        b.Property(x => x.ClosedById).HasColumnName("closed_by");
+        b.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ClosedById).HasConstraintName("FK_team_closed_by").OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.VehicleId).IsUnique().HasDatabaseName("UQ_team_vehicle_id");
         b.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).HasConstraintName("FK_team_department_id").OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Leader).WithMany().HasForeignKey(x => x.LeaderId).HasConstraintName("FK_team_leader_id").OnDelete(DeleteBehavior.Restrict);

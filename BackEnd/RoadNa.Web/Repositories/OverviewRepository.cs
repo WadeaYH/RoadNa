@@ -191,7 +191,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
     public async Task<List<DepartmentLoad>> ListDepartmentLoadAsync()
     {
         var emergencies = db.WorkOrders.Where(CrewRules.IsEmergencyAhead);
-        var teams = await (from t in db.Teams
+        var teams = await (from t in db.Teams.Open()
                            join d in db.Departments on t.DepartmentId equals d.Id
                            join s in db.TeamStatus on t.Id equals s.TeamId
                            select new { d.Id, d.Name, Status = emergencies.Any(w => w.TeamId == t.Id) ? "busy" : s.Status }).ToListAsync();

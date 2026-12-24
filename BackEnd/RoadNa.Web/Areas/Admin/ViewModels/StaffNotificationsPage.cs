@@ -24,6 +24,7 @@ public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, 
         NotificationKinds.ProposalDecided => ("i-votes", "teal"),
         NotificationKinds.NewTask => ("i-truck", "teal"),
         NotificationKinds.NewReport => ("i-spot", "teal"),
+        NotificationKinds.CrewChanged => ("i-groups", "teal"),
         _ => ("i-bell", "teal"),
     };
 
@@ -40,6 +41,7 @@ public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, 
         NotificationKinds.Reopened => "A report was reopened",
         NotificationKinds.ProposalDecided => "A community proposal was decided",
         NotificationKinds.DeadlineMoved => "A deadline moved",
+        NotificationKinds.CrewChanged => "A crew changed",
         _ => "Update",
     };
 }

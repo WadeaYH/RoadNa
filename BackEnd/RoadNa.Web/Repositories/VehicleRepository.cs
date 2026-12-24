@@ -26,7 +26,7 @@ public sealed class VehicleRepository(ApplicationDbContext db) : Repository<Vehi
         (from v in Set
          join p in Db.VehiclePositions on v.Id equals p.VehicleId
          where p.RecordedAt == Db.VehiclePositions.Where(q => q.VehicleId == v.Id).Max(q => q.RecordedAt)
-         join t in Db.Teams on v.Id equals t.VehicleId into crews
+         join t in Db.Teams.Open() on v.Id equals t.VehicleId into crews
          from t in crews.DefaultIfEmpty()
          orderby v.Plate
          select new LiveVehicle(v.Id, v.Plate, v.Kind, t == null ? null : t.Id, t == null ? null : t.Name, p.Lat, p.Lng, p.Heading, p.SpeedKmh, p.RecordedAt))

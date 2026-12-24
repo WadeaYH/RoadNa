@@ -189,7 +189,7 @@ public sealed class ReviewBoardService(
             .ToDictionary(g => g.Key, g => g.OrderBy(w => w.Status == Statuses.WorkOrderStatus.Assigned).ThenBy(w => w.QueuePosition).First()); // the job it is out on comes before an emergency ahead
         var busyReportIds = busyOrders.Values.Select(w => w.ReportId).ToList();
         var references = (await reports.ListAsync(r => busyReportIds.Contains(r.Id))).ToDictionary(r => r.Id, r => r.Reference);
-        var allTeams = await teams.ListAsync();
+        var allTeams = await teams.ListAsync(CrewRules.IsOpen);
 
         // A crew that is only on the way (or just arrived) can be pulled for an emergency.
         var pullable = new HashSet<int>();

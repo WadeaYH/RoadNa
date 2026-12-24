@@ -1,4 +1,5 @@
 """Builds the two documents in docs from this folder:  python docs\\source\\build.py
+Add "slides" to build only the presentation and leave the PDF as it is.
 
 RoadNa-presentation.html  everything (font, pictures, script) inside one file, so it opens offline
 RoadNa-documentation.pdf  printed by Microsoft Edge from documentation.html
@@ -7,6 +8,7 @@ Needs only Python and Edge. No packages.
 import base64
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -28,11 +30,19 @@ def data_uri(path: Path, kind: str) -> str:
 def fill(template: str) -> str:
     text = (SOURCE / template).read_text(encoding="utf-8")
     text = text.replace("{{font}}", data_uri(SOURCE / "inter-latin.woff2", "font/woff2")).replace("{{logo}}", LOGO)
+    if "{{glass}}" in text:
+        text = text.replace("{{glass}}", data_uri(SOURCE / "glass.webp", "image/webp"))
+    if "{{film}}" in text:
+        text = text.replace("{{film}}", base64.b64encode((SOURCE / "film.webm").read_bytes()).decode("ascii"))
     return re.sub(r"\{\{img:([a-z-]+)\}\}", lambda m: data_uri(SOURCE / "images" / f"{m[1]}.jpg", "image/jpeg"), text)
 
 
 def main() -> None:
     (OUT / "RoadNa-presentation.html").write_text(fill("presentation.html"), encoding="utf-8")
+
+    if "slides" in sys.argv:
+        print("RoadNa-presentation.html built")
+        return
 
     with tempfile.TemporaryDirectory() as work:
         page = Path(work) / "documentation.html"

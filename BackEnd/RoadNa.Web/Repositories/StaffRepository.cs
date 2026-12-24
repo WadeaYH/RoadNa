@@ -20,13 +20,14 @@ public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
     {
         var people = db.AppUsers.Where(u => u.Role != Statuses.AppUserRole.Resident);
         if (roles is not null) people = people.Where(u => roles.Contains(u.Role));
+        var openCrews = db.Teams.Open();
         if (words is not null)
             people = people.WhereFound(words, u => u.Email != null && u.Email.Contains(words),
                 part => u => NameSearch.Folded(u.FullName).Contains(part)
                     || db.Municipalities.Any(c => c.Id == u.MunicipalityId && NameSearch.Folded(c.Name).Contains(part))
                     || db.StaffMembers.Any(s => s.UserId == u.Id && (NameSearch.Folded(s.JobTitle).Contains(part)
                         || db.Departments.Any(d => d.Id == s.DepartmentId && NameSearch.Folded(d.Name).Contains(part))))
-                    || db.Teams.Any(t => (t.LeaderId == u.Id || db.TeamMembers.Any(m => m.TeamId == t.Id && m.UserId == u.Id))
+                    || openCrews.Any(t => (t.LeaderId == u.Id || db.TeamMembers.Any(m => m.TeamId == t.Id && m.UserId == u.Id))
                         && (NameSearch.Folded(t.Name).Contains(part) || db.Departments.Any(d => d.Id == t.DepartmentId && NameSearch.Folded(d.Name).Contains(part)))));
         return people.OrderBy(u => u.MunicipalityId)
             .ThenBy(u => u.Role == Statuses.AppUserRole.Admin ? 0 : u.Role == Statuses.AppUserRole.Manager ? 1 : u.Role == Statuses.AppUserRole.Reviewer ? 2
@@ -34,5 +35,5 @@ public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
             .ThenBy(u => u.FullName).ThenBy(u => u.Id).ToPagedAsync(page, size);
     }
 
-    public Task<Paged<Team>> PageCrewsAsync(int page, int size) => db.Teams.OrderBy(t => t.Name).ThenBy(t => t.Id).ToPagedAsync(page, size);
+    public Task<Paged<Team>> PageCrewsAsync(int page, int size) => db.Teams.Open().OrderBy(t => t.Name).ThenBy(t => t.Id).ToPagedAsync(page, size);
 }

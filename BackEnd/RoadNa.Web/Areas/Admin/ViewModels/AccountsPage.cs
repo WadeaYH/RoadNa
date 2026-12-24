@@ -33,6 +33,8 @@ public sealed record AccountsPage(AccountsBoard Board, bool EmailOn = false)
         Screen<CheckWorkController>("Check work", "/admin/check-work"),
         Screen<SlaOrdersController>("Deadlines", "/admin/sla-orders"),
         Screen<ArchiveController>("Archive", "/admin/archive"),
+        Screen<CrewsController>("Crews", "/admin/crews"),
+        Screen<PeopleController>("People", "/admin/people"),
         Screen<TasksController>("Team tasks", "/team/tasks"),
         Screen<OpsMapController>("Operations map", "/admin/ops-map"),
         Screen<LiveMapController>("Live map and City view", "/admin/live-map"),

@@ -1,0 +1,214 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model CrewDetailsPage
+@{
+    var sheet = Model.Sheet;
+    var crew = sheet.Crew;
+    var closed = crew.ClosedAt is not null;
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = $"{crew.Name} | RoadNa JO Admin";
+    ViewData["Description"] = "One crew: its people, jobs, vehicle, supervisor and history.";
+    ViewData["BodyClass"] = "page-crews";
+    ViewData["Active"] = "/admin/crews";
+    var state = CrewWords.State(sheet.State);
+    var picture = crew.VehicleKind is { } k ? CrewText.Vehicle(k).Picture : null;
+    var canMoveMembers = !closed;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/crews.css">
+}
+@section Scripts {
+    <script src="/js/admin/crews.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-crew="@crew.Id" data-version="@sheet.Version" data-name="@crew.Name">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>@crew.Name</h1>
+      <p class="crew-head">
+        @if (closed) {<span class="chip chip--closed">Closed</span>} else {<span class="chip @state.Chip">@state.Text</span>}
+        <span>@crew.Department</span>
+        @if (sheet.Needs is not null) {<span class="chip chip--progress">@sheet.Needs</span>}
+      </p>
+    </div>
+    <div class="page-head__actions"><a class="btn btn--outline" href="/admin/crews@(closed ? "?closed=1" : "")">@(closed ? "All closed crews" : "All crews")</a></div>
+  </header>
+
+  <p class="form-error" role="alert" id="page-error" hidden></p>
+
+  <div class="cols"><div class="cols__grid">
+    <div class="cols__stack span-7">
+      @if (closed)
+      {
+          <section class="tile" aria-labelledby="closed-title">
+            <div class="tile__head"><h2 id="closed-title">This crew is closed</h2></div>
+            <p class="tile__line">Closed on @CrewWords.Day(crew.ClosedAt!.Value)@(crew.ClosedBy is null ? "" : $" by {crew.ClosedBy}"). Its old jobs and costs keep its name.</p>
+          </section>
+      }
+      else
+      {
+          <section class="tile" aria-labelledby="people-title">
+            <div class="tile__head"><h2 id="people-title">People</h2><span class="tile__sub">@(sheet.People.Count == 1 ? "1 person" : $"{sheet.People.Count} people")</span></div>
+            <ul class="seats">
+              @foreach (var p in sheet.People)
+              {
+                  <li>
+                    <span class="named">
+                      <span class="sq @(p.IsLeader ? "sq--crew" : "")" aria-hidden="true">@CrewText.Initials(p.Name)</span>
+                      <span><strong>@p.Name</strong><small>@(p.IsLeader ? "Leader" : "Member")@(string.IsNullOrEmpty(p.JobTitle) ? "" : $", {p.JobTitle}")@(p.Active ? "" : ". Account turned off")</small></span>
+                    </span>
+                    <span class="seats__actions">
+                      @if (!string.IsNullOrEmpty(p.Phone)) {<a class="call" href="tel:@p.Phone" aria-label="Call @p.Name" title="Call @p.Name">@Ui.Icon("i-phone", 20)</a>}
+                      @if (canMoveMembers && (sheet.Everything || !p.IsLeader)) {<a class="btn btn--sm btn--outline" href="/admin/people?person=@p.Id">Move<span class="sr-only"> @p.Name</span></a>}
+                    </span>
+                  </li>
+              }
+            </ul>
+            @if (sheet.Everything)
+            {
+                @if (sheet.FreeMembers.Count > 0)
+                {
+                    <form class="add-row" data-server data-add-member>
+                      <div class="field">
+                        <label class="field__label" for="add-member">Add a member</label>
+                        <select class="select" id="add-member" name="userId" required>
+                          <option value="">Choose a free person</option>
+                          @foreach (var p in sheet.FreeMembers) {<option value="@p.Id">@p.Name</option>}
+                        </select>
+                      </div>
+                      <button class="btn btn--outline" type="submit">Add to crew</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="tile__line crew-note">No free team member to add. Move one from another crew on the <a href="/admin/people">people page</a>.</p>
+                }
+            }
+          </section>
+
+          <section class="tile" aria-labelledby="jobs-title">
+            <div class="tile__head"><h2 id="jobs-title">Open jobs</h2><a class="link-more" href="/team/tasks?crew=@crew.Id">Team tasks</a></div>
+            @if (sheet.Jobs.Count == 0)
+            {
+                <p class="tile__empty"><strong>No open jobs</strong>Jobs are given in Review and assign.</p>
+            }
+            else
+            {
+                <ul class="jobs">
+                  @foreach (var job in sheet.Jobs)
+                  {
+                      var due = CrewWords.Due(job);
+                      <li>
+                        <span><strong>@job.Title</strong><small><span class="ltr nowrap" dir="ltr">@job.Code</span>@(job.Area is null ? "" : $", {job.Area}")</small></span>
+                        <span class="jobs__state"><span class="chip chip--@CrewText.Chip(job.Status)">@CrewText.Status(job.Status)</span><small class="@(due.Late ? "is-late" : null)">@due.Text</small></span>
+                      </li>
+                  }
+                </ul>
+            }
+          </section>
+      }
+
+      <section class="tile" aria-labelledby="history-title">
+        <div class="tile__head"><h2 id="history-title">History</h2></div>
+        @if (sheet.History.Total == 0)
+        {
+            <p class="tile__empty"><strong>Nothing yet</strong>Changes to this crew are written here.</p>
+        }
+        else
+        {
+            <ul class="past">
+              @foreach (var line in sheet.History.Items)
+              {
+                  <li><span>@CrewWords.History(line)</span><small>@CrewWords.Moment(line.At), by @line.By</small></li>
+              }
+            </ul>
+            @await Html.PartialAsync("_Pager", new RoadNa.Web.Infrastructure.PagerModel(sheet.History, "history", "history"))
+        }
+      </section>
+    </div>
+
+    @if (!closed)
+    {
+        <div class="cols__stack span-5">
+          <section class="tile" aria-labelledby="vehicle-title">
+            <div class="tile__head"><h2 id="vehicle-title">Vehicle</h2></div>
+            @if (crew.VehicleKind is { } kind)
+            {
+                <div class="ride">
+                  <div>
+                    <strong>@CrewWords.Kind(kind)</strong>
+                    <p class="tile__line"><span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span></p>
+                    @if (crew.OutOfWorkAt is DateTime since) {<p class="chip chip--critical">Out of work since @CrewWords.Day(since)</p>}
+                  </div>
+                  @if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240">}
+                </div>
+            }
+            else
+            {
+                <p class="tile__line">This crew has no vehicle.</p>
+            }
+            @if (sheet.Everything && (sheet.FreeVehicles.Count > 0 || crew.VehicleId is not null))
+            {
+                <form class="add-row" data-server data-vehicle>
+                  <div class="field">
+                    <label class="field__label" for="vehicle">@(crew.VehicleId is null ? "Give a vehicle" : "Change the vehicle")</label>
+                    <select class="select" id="vehicle" name="vehicleId">
+                      <option value="">No vehicle</option>
+                      @if (crew.VehicleId is int current) {<option value="@current" selected>@CrewWords.Kind(crew.VehicleKind!), @crew.VehiclePlate</option>}
+                      @foreach (var v in sheet.FreeVehicles) {<option value="@v.Id">@CrewWords.Kind(v.Kind), @v.Plate</option>}
+                    </select>
+                  </div>
+                  <button class="btn btn--outline" type="submit">Save vehicle</button>
+                </form>
+            }
+            else if (sheet.Everything)
+            {
+                <p class="tile__line">No free vehicle in this department.</p>
+            }
+          </section>
+
+          @if (!sheet.Everything)
+          {
+              <section class="tile" aria-labelledby="boss-title">
+                <div class="tile__head"><h2 id="boss-title">Supervisor</h2></div>
+                <p class="tile__line">You check this crew's work.</p>
+              </section>
+          }
+          else
+          {
+              <section class="tile" aria-labelledby="change-title">
+                <div class="tile__head">
+                  <h2 id="change-title">Change the crew</h2>
+                  @if (!string.IsNullOrEmpty(crew.SupervisorPhone)) {<a class="link-more" href="tel:@crew.SupervisorPhone">Call the supervisor</a>}
+                </div>
+                <form class="crew-form" data-server data-edit novalidate>
+                  <div class="field"><label class="field__label" for="crew-name">Name</label><input class="input" id="crew-name" name="name" value="@crew.Name" required maxlength="100" autocomplete="off"></div>
+                  <div class="field">
+                    <label class="field__label" for="crew-leader">Leader</label>
+                    <select class="select" id="crew-leader" name="leaderId">
+                      <option value="@crew.LeaderId" selected>@crew.Leader</option>
+                      @foreach (var p in sheet.FreeLeaders) {<option value="@p.Id">@p.Name</option>}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="crew-supervisor">Supervisor</label>
+                    <select class="select" id="crew-supervisor" name="supervisorId">
+                      @if (sheet.Supervisors.All(s => s.Id != crew.SupervisorId)) {<option value="@crew.SupervisorId" selected>@crew.Supervisor</option>}
+                      @foreach (var s in sheet.Supervisors) {<option value="@s.Id" selected="@(s.Id == crew.SupervisorId)">@s.Name</option>}
+                    </select>
+                  </div>
+                  <button class="btn btn--primary" type="submit">Save changes</button>
+                </form>
+              </section>
+
+              <section class="tile" aria-labelledby="close-title">
+                <div class="tile__head"><h2 id="close-title">Close this crew</h2></div>
+                <p class="tile__line">Its people and vehicle become free. Old jobs and costs keep its name. A closed crew cannot be opened again.</p>
+                <button class="btn btn--danger crew-close" type="button" data-close>Close crew</button>
+              </section>
+          }
+        </div>
+    }
+  </div></div>
+</main>

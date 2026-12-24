@@ -40,7 +40,7 @@ public sealed class StaffAccountService(
     IRepository<Department> departments,
     IRepository<DepartmentCategory> departmentCategories,
     IRepository<Category> categories,
-    IRepository<Team> teams,
+    ITeamRepository teams,
     IRepository<TeamMember> teamMembers,
     IAuthService auth,
     IStaffRepository staffPages,
@@ -62,7 +62,7 @@ public sealed class StaffAccountService(
         var cityNames = (await cities.ListAsync()).ToDictionary(c => c.Id, c => c.Name);
         var depts = (await departments.ListAsync()).ToList();
         var deptNames = depts.ToDictionary(d => d.Id, d => d.Name);
-        var allTeams = await teams.ListAsync();
+        var allTeams = await teams.ListOpenAsync();
         var members = await teamMembers.ListAsync();
         var found = await staffPages.PagePeopleAsync(words, RolesOf(who), page, Paging.Rows);
         var staff = found.Items;
@@ -130,7 +130,7 @@ public sealed class StaffAccountService(
         if (user is null || user.Role == Statuses.AppUserRole.Resident) return Result.Fail("Staff account not found.");
         if (user.Id == adminId) return Result.Fail("You cannot turn off your own account.");
         if (user.Role == Statuses.AppUserRole.Admin) return Result.Fail("The super admin account cannot be turned off here.");
-        if (!active && await teams.AnyAsync(t => t.LeaderId == userId || t.SupervisorId == userId))
+        if (!active && await teams.AnyOpenAsync(t => t.LeaderId == userId || t.SupervisorId == userId))
             return Result.Fail("This person leads or supervises a team. Give the team to someone else first.");
 
         user.IsActive = active;

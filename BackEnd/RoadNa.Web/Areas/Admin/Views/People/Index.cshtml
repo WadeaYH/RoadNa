@@ -1,0 +1,105 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Repositories
+@model PeoplePage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "People | RoadNa JO Admin";
+    ViewData["Description"] = "Who is in which crew, and moving people between crews.";
+    ViewData["BodyClass"] = "page-crews";
+    ViewData["Active"] = "/admin/people";
+    var board = Model.Board;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/crews.css">
+}
+@section Scripts {
+    <script src="/js/admin/people.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-everything="@(board.Everything ? "true" : "false")" data-person="@Model.Person" data-min="@CrewRules.MinMembers">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>People</h1>
+      <p>@if (board.Everything) {<text>@board.Total crew staff, @board.Free not in a crew.</text>} else {<text>The people in the crews you check. You can move members between your crews.</text>}</p>
+    </div>
+    <div class="page-head__actions">
+      <nav class="segmented" aria-label="Crews or people"><a href="/admin/crews">Crews</a><a href="/admin/people" aria-current="true">People</a></nav>
+    </div>
+  </header>
+
+  <section class="tile" aria-labelledby="people-title">
+    <div class="tile__head people-head">
+      <h2 id="people-title">Crew staff</h2>
+      <form class="search-field" method="get" action="/admin/people" data-list-form data-server>
+        <input type="hidden" name="who" value="@(Model.Free ? "free" : "")">
+        <label><span class="sr-only">Search people</span>@Ui.Icon("i-find", 18)<input type="search" name="q" value="@Model.Words" placeholder="Name, job or crew" autocomplete="off" maxlength="80"></label>
+      </form>
+    </div>
+    @if (board.Everything)
+    {
+        <nav class="people-filter" data-list="who" aria-label="Show">
+          <a href="@ListLinks.With(Context.Request, "who", null, "person")" aria-current="@(Model.Free ? null : "true")" data-list-link>Everyone</a>
+          <a href="@ListLinks.With(Context.Request, "who", "free", "person")" aria-current="@(Model.Free ? "true" : null)" data-list-link>Not in a crew</a>
+        </nav>
+    }
+    <div data-list="people">
+      <ul class="roster">
+        @foreach (var row in board.People.Items)
+        {
+            var p = row.Person;
+            <li>
+              <span class="named">
+                <span class="sq @(row.IsLeader ? "sq--crew" : "")" aria-hidden="true">@CrewText.Initials(p.Name)</span>
+                <span><strong>@p.Name</strong><small>@(string.IsNullOrEmpty(p.JobTitle) ? (row.IsLeader ? "Team leader" : "Team member") : p.JobTitle)@(p.Active ? "" : ". Account turned off")</small></span>
+              </span>
+              <span class="roster__role">@(row.IsLeader ? "Leader" : "Member")<small>@row.Department</small></span>
+              <span class="roster__crew">@if (p.TeamId is int team) {<a href="/admin/crews/details/@team">@row.Crew</a>} else {<span class="chip chip--closed">Not in a crew</span>}</span>
+              <span class="roster__actions">
+                @if (!string.IsNullOrEmpty(p.Phone)) {<a class="call" href="tel:@p.Phone" aria-label="Call @p.Name" title="Call @p.Name">@Ui.Icon("i-phone", 20)</a>}
+                @if (Model.CanMove(row) && (p.TeamId is not null || p.Active))
+                {
+                    <button class="btn btn--sm btn--outline" type="button" data-move="@p.Id">@(p.TeamId is null ? "Add to crew" : "Move")<span class="sr-only">: @p.Name</span></button>
+                }
+              </span>
+            </li>
+        }
+      </ul>
+      @await Html.PartialAsync("_Pager", new PagerModel(board.People, "people"))
+      @if (board.People.Total == 0)
+      {
+          <p class="tile__empty"><strong>Nobody to show</strong>@(Model.Words is not null ? "Try another name, job or crew." : Model.Free ? "Everyone is in a crew." : "There are no crew staff yet.")</p>
+      }
+    </div>
+  </section>
+
+  @* What the move box chooses from. The server checks every rule again. *@
+  <ul id="move-people" hidden>
+    @foreach (var row in board.Everyone)
+    {
+        var p = row.Person;
+        <li data-id="@p.Id" data-name="@p.Name" data-team="@p.TeamId" data-leader="@(row.IsLeader ? "1" : "0")" data-dept="@p.DepartmentId" data-active="@(p.Active ? "1" : "0")"></li>
+    }
+  </ul>
+  <ul id="move-crews" hidden>
+    @foreach (var c in board.Crews)
+    {
+        <li data-id="@c.Id" data-name="@c.Name" data-dept="@c.DepartmentId" data-members="@c.Members" data-version="@c.Version" data-started="@(c.Started ? "1" : "0")"></li>
+    }
+  </ul>
+
+  <dialog class="preview-dialog sheet" id="move-box" aria-labelledby="move-title">
+    <form data-server novalidate>
+      <h2 id="move-title">Move</h2>
+      <p data-now></p>
+      <div class="field">
+        <label class="field__label" for="move-what">What should happen</label>
+        <select class="select" id="move-what"></select>
+      </div>
+      <ul class="move-changes" data-changes aria-live="polite"></ul>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-cancel>Go back</button><button class="btn btn--primary" type="submit">Confirm</button></div>
+    </form>
+  </dialog>
+</main>

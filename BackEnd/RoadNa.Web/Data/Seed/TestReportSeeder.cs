@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Infrastructure.Options;
 
 namespace RoadNa.Web.Data.Seed;
@@ -19,7 +20,7 @@ public sealed class TestReportSeeder(IOptions<SeedOptions> options) : ISeeder
         if (await db.Reports.AnyAsync()) { await AddMissingClosedEventsAsync(db); return; }
 
         var irbid = await db.Municipalities.FirstOrDefaultAsync(m => m.Code == "IR");
-        var team = await db.Teams.FirstOrDefaultAsync();
+        var team = await db.Teams.Open().FirstOrDefaultAsync();
         var resident = await db.Users.FirstOrDefaultAsync(u => u.Email == "resident@roadna.test");
         var reviewer = await db.Users.FirstOrDefaultAsync(u => u.Email == "reviewer@roadna.test");
         var member = await db.Users.FirstOrDefaultAsync(u => u.Email == "member@roadna.test");

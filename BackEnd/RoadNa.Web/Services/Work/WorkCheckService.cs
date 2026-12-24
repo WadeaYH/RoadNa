@@ -19,6 +19,7 @@ public interface IWorkCheckService
 public sealed class WorkCheckService(
     IWorkOrderRepository workOrders,
     ITeamRepository teams,
+    IRepository<AppUser> users,
     IReportRepository reports,
     IRepository<WorkCheck> checks,
     IEscalationService escalations,
@@ -56,6 +57,21 @@ public sealed class WorkCheckService(
         var loaded = await LoadAsync(orderId, supervisorId);
         if (!loaded.Succeeded) return loaded;
         var (order, team, report) = loaded.Value;
+
+        if (team.ClosedAt is not null)
+        {
+            // Only a reopened report gets here: a crew cannot be closed while a job of theirs waits for a check.
+            AddCheck(order, supervisorId, Statuses.WorkCheckDecision.SentBack, reason, aiReassessment);
+            order.Status = Statuses.WorkOrderStatus.Returned;
+            report.Stage = Statuses.ReportStage.Waiting;
+            var why = $"{team.Name} is closed, so the work needs another crew. {reason}";
+            history.RecordWork(order, supervisorId, Statuses.WorkOrderEventStep.Returned, why.Length > 300 ? why[..300] : why);
+            history.RecordReport(report, supervisorId, Statuses.ReportEventEventType.Reviewed, "Waiting for a team.");
+            foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
+                notifications.Send(reviewer.Id, report, NotificationKinds.JobReturned, $"{report.Reference} needs more work and {team.Name} is closed: {reason}");
+            await unitOfWork.SaveChangesAsync();
+            return Result.Ok();
+        }
 
         var earlierSendBacks = await checks.CountAsync(c => c.WorkOrderId == orderId && c.Decision == Statuses.WorkCheckDecision.SentBack);
         AddCheck(order, supervisorId, Statuses.WorkCheckDecision.SentBack, reason, aiReassessment);

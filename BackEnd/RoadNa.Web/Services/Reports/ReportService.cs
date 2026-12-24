@@ -227,7 +227,16 @@ public sealed class ReportService(
         report.Stage = Statuses.ReportStage.Checking;
         history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Reopened, reason);
         history.RecordWork(order, reporterId, Statuses.WorkOrderEventStep.Submitted, $"Reopened by the resident: {reason}");
-        notifications.Send(team.SupervisorId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened by the resident: {reason}");
+
+        // A closed crew's supervisor still checks. When that person can no longer do it, a reviewer gives the report to a crew instead.
+        if (team.ClosedAt is not null && !await users.AnyAsync(u => u.Id == team.SupervisorId && u.IsActive && u.Role == Statuses.AppUserRole.Supervisor))
+        {
+            order.Status = Statuses.WorkOrderStatus.Returned;
+            report.Stage = Statuses.ReportStage.Waiting;
+            foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
+                notifications.Send(reviewer.Id, report, NotificationKinds.Reopened, $"{report.Reference} was reopened and {team.Name} is closed: {reason}");
+        }
+        else notifications.Send(team.SupervisorId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened by the resident: {reason}");
 
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();

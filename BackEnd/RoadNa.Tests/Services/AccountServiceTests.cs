@@ -141,6 +141,11 @@ public class AccountServiceTests : ServiceTest
         Assert.False((await service.SetActiveAsync(admin.Id, w.Leader.Id, false)).Succeeded);               // leads a team
         Assert.False((await service.SetActiveAsync(admin.Id, w.Supervisor.Id, false)).Succeeded);           // supervises a team
 
+        // A closed crew keeps its leader and supervisor in the records, but holds nobody back.
+        await ChangeAsync(db => db.Teams.Single(t => t.Id == w.Team.Id).ClosedAt = Clock.GetUtcNow().UtcDateTime);
+        Assert.True((await service.SetActiveAsync(admin.Id, w.Leader.Id, false)).Succeeded);
+        Assert.True((await service.SetActiveAsync(admin.Id, w.Leader.Id, true)).Succeeded);
+
         Assert.True((await service.SetActiveAsync(admin.Id, w.Reviewer.Id, false)).Succeeded);
         Assert.False((await Fresh().Users.SingleAsync(u => u.Id == w.Reviewer.Id)).IsActive);
         Assert.True((await service.SetActiveAsync(admin.Id, w.Reviewer.Id, true)).Succeeded);

@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadNa JO: presentation</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400 800; src: url("{{font}}") format("woff2"); }
+
+  /* The three looks, with the colours of wwwroot/css/base.css. */
+  :root { color-scheme: light; --page:#e6ecec; --surface:#fff; --surface-2:#f1f5f5; --line:#d3dddc; --text:#12201f; --muted:#4a5957;
+          --accent:#0e7c86; --accent-ink:#00626a; --on-accent:#fff; --tint:#dcefef; --amber:#f2a541; --amber-ink:#8a4b00; --amber-tint:#fcead0;
+          --green-ink:#17693a; --green-tint:#d5eddf; --red-ink:#a82418; --red-tint:#fce0dd; --road:#c9d4d3; --shadow:rgb(8 52 56 / .2); }
+  :root[data-theme="dark"], :root[data-theme="glass"] { color-scheme: dark; --page:#0b0e0f; --surface:#14191a; --surface-2:#1c2223; --line:rgb(255 255 255 / .09);
+          --text:#f1f5f4; --muted:#a3afb0; --accent:#4fd3ca; --accent-ink:#4fd3ca; --on-accent:#05211f; --tint:#1f3a3a; --amber-ink:#f7c27e; --amber-tint:#3c3122;
+          --green-ink:#93e5ab; --green-tint:#243c2e; --red-ink:#ffa39b; --red-tint:#3e2827; --road:#2a3234; --shadow:rgb(0 0 0 / .5); }
+  :root[data-theme="glass"] { --page:#0d1516; --surface:rgb(13 21 22 / .66); --surface-2:rgb(255 255 255 / .08); --line:rgb(255 255 255 / .16);
+          --muted:#d3dddc; --accent:#6fe0d8; --accent-ink:#8be9e2; --road:rgb(255 255 255 / .13); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--page); color: var(--text); font-family: "Inter", "Segoe UI", sans-serif; }
+  :root[data-theme="glass"] body::before { content: ""; position: fixed; inset: 0; z-index: -1;
+    background: radial-gradient(900px 620px at 88% 4%, rgb(222 128 32 / .42), transparent 70%), radial-gradient(1000px 900px at 4% 46%, rgb(14 116 126 / .6), transparent 70%),
+      radial-gradient(900px 700px at 96% 92%, rgb(222 128 32 / .26), transparent 70%), linear-gradient(rgb(9 15 16 / .42), rgb(9 15 16 / .62)), url("{{glass}}") 50% 0 / cover; }
+  :root[data-theme="glass"] body { background: transparent; }
+  :root[data-theme="glass"] { background: #0d1516; }
+
+  /* One stage of 1536 x 734, scaled to the window, so nothing moves or overlaps on any screen. */
+  #stage { position: absolute; left: 50%; top: 0; width: 1536px; height: 734px; transform-origin: top center; }
+  .slide { position: absolute; inset: 0; padding: 40px 56px 0; visibility: hidden; opacity: 0; }
+  .slide.on { visibility: visible; opacity: 1; }
+  h1 { font-size: 44px; line-height: 1.12; letter-spacing: -.025em; font-weight: 800; }
+  h2 { font-size: 22px; font-weight: 700; line-height: 1.3; }
+  p, li { font-size: 19px; line-height: 1.45; }
+  .lead { font-size: 21px; color: var(--muted); margin-top: 8px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px 26px; }
+  .shot { display: block; width: 100%; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 14px 30px -12px var(--shadow); }
+  .phone { display: block; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 14px 30px -12px var(--shadow); }
+  figcaption, .small { font-size: 16.5px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+  .logo { display: inline-flex; align-items: flex-end; color: var(--accent-ink); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .logo svg { width: .8em; height: .98em; margin-bottom: -.1em; }
+  .logo sup { font-size: .34em; color: var(--amber-ink); margin-left: .12em; align-self: flex-start; letter-spacing: 0; }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { border-radius: 99px; padding: 7px 17px; font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .teal { background: var(--tint); color: var(--accent-ink); } .amber { background: var(--amber-tint); color: var(--amber-ink); }
+  .green { background: var(--green-tint); color: var(--green-ink); } .red { background: var(--red-tint); color: var(--red-ink); }
+
+  /* Bottom bar */
+  .bar { position: absolute; left: 56px; right: 56px; bottom: 12px; height: 36px; display: flex; align-items: center; gap: 16px; font-size: 14.5px; color: var(--muted); }
+  .bar .logo { font-size: 23px; }
+  .bar .grow { flex: 1; position: relative; height: 4px; border-radius: 4px; background: var(--road); margin: 0 12px; }
+  #done { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--amber); }
+  .bar button { font: inherit; height: 32px; min-width: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+  .bar button:focus-visible, .tab:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .bar button:active { transform: translateY(1px); }
+  .looks { display: flex; gap: 2px; padding: 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+  .looks button { border: 0; background: transparent; height: 28px; }
+  .looks button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  #count { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+
+  /* 1: title */
+  .s1 { display: grid; grid-template-columns: 560px 1fr; gap: 44px; align-items: center; height: 500px; }
+  .s1 .logo { font-size: 80px; margin-bottom: 34px; }
+  .s1 h1 { margin-bottom: 20px; }
+  .street { display: block; width: 1424px; height: 130px; margin-top: 8px; }
+
+  /* 2: the example */
+  .journey { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 30px; }
+  .journey::before { content: ""; position: absolute; left: 10%; right: 10%; top: 40px; height: 14px; border-radius: 7px; background: var(--road); }
+  .journey button { all: unset; cursor: pointer; text-align: center; position: relative; padding-top: 62px; font-size: 17px; font-weight: 700; color: var(--muted); }
+  .journey button::before { content: ""; position: absolute; left: 50%; top: 33px; width: 16px; height: 16px; margin-left: -14px; border-radius: 50%; background: var(--surface); border: 6px solid var(--road); }
+  .journey button.past::before { border-color: var(--accent); }
+  .journey button[aria-current="step"] { color: var(--text); }
+  .journey button:focus-visible { outline: 3px solid var(--accent); border-radius: 12px; }
+  #van { position: absolute; left: 10%; top: -4px; width: 60px; height: 40px; margin-left: -30px; }
+  .story { display: grid; grid-template-columns: 500px 1fr; gap: 34px; margin-top: 24px; height: 400px; }
+  .tales, .screens { position: relative; }
+  [data-at] { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  [data-at].shown { opacity: 1; visibility: visible; }
+  .tale h2 { font-size: 30px; margin-bottom: 12px; }
+  .tale p { font-size: 22px; margin-bottom: 26px; }
+  .tale .sees { font-size: 16.5px; color: var(--muted); margin-bottom: 8px; }
+  .screens img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px var(--shadow)); }
+
+  /* 3: detours */
+  .detours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
+  .detour { min-height: 210px; }
+  .detour h2 { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .detour h2 i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); flex: none; }
+  .detour p { color: var(--muted); }
+  .detour b { display: block; margin-top: 16px; font-size: 18px; color: var(--accent-ink); }
+
+  /* 4: residents */
+  .s4 { display: grid; grid-template-columns: 500px 1fr; gap: 40px; align-items: center; height: 660px; }
+  .s4 ul { list-style: none; margin-top: 30px; }
+  .s4 li { font-size: 21px; padding: 17px 0; border-top: 1px solid var(--line); }
+  .phones { display: flex; gap: 30px; justify-content: flex-end; }
+  .s4 .phone { height: 560px; }
+
+  /* 5: have a say */
+  .say { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 40px; }
+  .say .card { padding: 30px 34px; min-height: 420px; }
+  .say .q { font-size: 30px; font-weight: 800; line-height: 1.25; margin: 22px 0; }
+  .say ol { list-style: none; margin-top: 24px; counter-reset: n; }
+  .say ol li { counter-increment: n; display: flex; gap: 16px; align-items: center; padding: 13px 0; border-top: 1px solid var(--line); }
+  .say ol li::before { content: counter(n); flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--tint); color: var(--accent-ink); }
+
+  /* 6: staff */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 46px; }
+  .pair h2 { margin-top: 20px; }
+  .pair p { color: var(--muted); margin-top: 6px; }
+
+  /* 7: crews */
+  .s7 { display: grid; grid-template-columns: auto 1fr; gap: 44px; margin-top: 28px; }
+  .s7 .phones { gap: 22px; }
+  .s7 .phone { height: 540px; }
+  .wipe svg { display: block; width: 100%; border-radius: 16px; border: 1px solid var(--line); }
+  .s7 ul { list-style: none; margin-top: 20px; }
+  .s7 li { padding: 12px 0; border-top: 1px solid var(--line); }
+
+  /* 8: maps */
+  .maps { display: grid; grid-template-columns: 1fr 340px; gap: 30px; margin-top: 30px; }
+  .view { position: relative; height: 536px; }
+  .view img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .tabs { display: grid; gap: 12px; align-content: start; }
+  .tab { all: unset; cursor: pointer; display: block; border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; background: var(--surface); }
+  .tab b { display: block; font-size: 20px; }
+  .tab span { display: block; font-size: 16px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .tab[aria-current="true"] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+
+  /* 9: AI */
+  .jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 34px; }
+  .jobs .card { height: 520px; display: flex; flex-direction: column; }
+  .jobs .job { color: var(--muted); margin: 8px 0 20px; font-size: 17.5px; }
+  .bubble { border-radius: 16px; padding: 14px 18px; font-size: 18px; line-height: 1.45; background: var(--surface-2); }
+  .bubble.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); margin-bottom: 14px; }
+  .rest { visibility: hidden; }
+  .source { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 700; color: var(--accent-ink); }
+  .jobs .chips { margin-top: 18px; }
+  .jobs .small { margin-top: auto; }
+  .jobs img { border-radius: 12px; border: 1px solid var(--line); width: 100%; height: 230px; object-fit: cover; object-position: left top; }
+
+  /* 10: three looks */
+  .three { display: grid; grid-template-columns: 1fr 340px; gap: 34px; margin-top: 30px; }
+  .stack { position: relative; width: 1050px; height: 502px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 14px 30px -12px var(--shadow); }
+  .stack img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stack img:nth-child(2) { clip-path: polygon(38% 0, 72% 0, 58% 100%, 24% 100%); }
+  .stack img:nth-child(3) { clip-path: polygon(72% 0, 100% 0, 100% 100%, 58% 100%); }
+  .names { display: grid; grid-template-columns: 31% 34% 35%; width: 1050px; margin-top: 12px; font-weight: 700; text-align: center; }
+  .three p { margin-bottom: 18px; }
+
+  /* 11: built */
+  .arch { display: grid; grid-template-columns: 1fr 46px 1.25fr 46px 1fr; margin-top: 30px; align-items: stretch; }
+  .arch h2 + p { font-size: 17.5px; color: var(--muted); margin-top: 6px; }
+  .arch .main { border: 2px solid var(--accent); }
+  .join { align-self: center; border-top: 5px dashed var(--amber); }
+  .stem { grid-column: 3; justify-self: center; height: 28px; border-left: 5px dashed var(--amber); }
+  .arch .ai { grid-column: 3; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr) 1.5fr; gap: 26px; margin-top: 40px; align-items: start; }
+  .fact b { display: block; font-size: 62px; line-height: 1; letter-spacing: -.03em; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .fact span { display: block; font-size: 18px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+
+  /* 12: money */
+  .flow { display: grid; grid-template-columns: 340px 1fr 340px 1fr 340px; align-items: center; margin-top: 40px; }
+  .flow .card { height: 200px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .flow .hub { border: 2px solid var(--accent); }
+  .flow .card p { color: var(--muted); font-size: 17.5px; margin-top: 8px; }
+  .pipe { text-align: center; font-size: 15.5px; font-weight: 700; color: var(--amber-ink); padding: 0 8px; }
+  .pipe i { display: block; height: 6px; margin: 10px 0; background: repeating-linear-gradient(90deg, var(--amber) 0 18px, transparent 18px 32px); }
+  .why { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 56px; }
+  .why div { border-top: 4px solid var(--accent); padding-top: 14px; }
+  .why h2 { font-size: 20px; margin-bottom: 6px; }
+  .why p { font-size: 17px; color: var(--muted); }
+
+  /* 13: plans */
+  .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 30px; }
+  .plan { display: flex; flex-direction: column; height: 440px; }
+  .plan h2 { font-size: 28px; }
+  .plan > p { color: var(--muted); font-size: 17.5px; margin: 4px 0 14px; }
+  .plan ul { list-style: none; }
+  .plan li { padding: 11px 0; border-top: 1px solid var(--line); font-size: 18px; }
+  .plan .price { margin-top: auto; border-radius: 14px; padding: 14px; text-align: center; font-weight: 800; font-size: 20px; }
+  .sets { margin-top: 20px; font-size: 18px; color: var(--muted); }
+
+  /* 14: first year */
+  .year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 46px; position: relative; }
+  .year::before { content: ""; position: absolute; left: 30px; right: 30px; top: -18px; border-top: 5px dashed var(--amber); }
+  .year .card { min-height: 250px; }
+  .year h2 { margin: 6px 0 10px; }
+  .year p { color: var(--muted); font-size: 17.5px; }
+  .costs { margin-top: 28px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 19px; }
+  .costs b { margin-right: 8px; }
+
+  /* 15: end */
+  .end { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-top: 40px; }
+  .end .card { min-height: 230px; }
+  .end li { list-style: none; padding: 9px 0; border-top: 1px solid var(--line); font-size: 18px; }
+  .end h2 { margin-bottom: 14px; }
+  .thanks { text-align: center; font-size: 64px; font-weight: 800; letter-spacing: -.03em; margin-top: 60px; }
+
+  #notes { position: fixed; left: 0; right: 0; bottom: 0; height: 130px; padding: 18px 28px; overflow: auto; background: #12201f; color: #f1f5f4; font-size: 19px; line-height: 1.5; }
+  #notes[hidden] { display: none; }
+  aside { display: none; }
+
+  /* Things move once, then rest. With reduced motion only the final state shows. */
+  .truck { transform: translateX(560px); }
+  .hole, .bang { opacity: 0; }
+  .after { clip-path: inset(0 0 0 50%); }
+  .handle { transform: translateX(360px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .slide { transition: opacity .35s ease, visibility .35s; }
+    [data-at] { transition: opacity .45s ease, visibility .45s; }
+    #van, #done { transition: left .8s cubic-bezier(.5,0,.2,1), width .5s ease; }
+    .play .in { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
+    .play .pop { animation: pop .55s cubic-bezier(.3,1.5,.5,1) both; animation-delay: var(--d, 0s); }
+    .play .pipe i { animation: flow .5s linear 7, grow .8s ease both; }
+    .play .year-line::before { animation: draw 1.8s ease both; }
+    .play .stack img:nth-child(2) { animation: slice2 1.1s cubic-bezier(.4,0,.2,1) .4s both; }
+    .play .stack img:nth-child(3) { animation: slice3 1.1s cubic-bezier(.4,0,.2,1) 1.1s both; }
+    .play .truck { animation: drive 2.2s cubic-bezier(.3,0,.2,1) .5s both; }
+    .play .hole { animation: fill 1s ease 2.9s both; }
+    .play .bang { animation: gone .4s ease 3.7s both; }
+    .play .fixed { animation: pop .55s cubic-bezier(.3,1.5,.5,1) 3.9s both; }
+    .play .after { animation: reveal 3s cubic-bezier(.4,0,.2,1) .8s both; }
+    .play .handle { animation: slide 3s cubic-bezier(.4,0,.2,1) .8s both; }
+  }
+  .pop { transform-box: fill-box; transform-origin: center; }
+  .fixed { transform-origin: 790px 40px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.6); } }
+  @keyframes flow { to { background-position: 32px 0; } }
+  @keyframes grow { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes slice2 { from { clip-path: polygon(110% 0, 144% 0, 130% 100%, 96% 100%); } }
+  @keyframes slice3 { from { clip-path: polygon(114% 0, 142% 0, 142% 100%, 100% 100%); } }
+  @keyframes drive { from { transform: translateX(-140px); } }
+  @keyframes fill { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes gone { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes reveal { 0% { clip-path: inset(0 0 0 100%); } 55% { clip-path: inset(0 0 0 4%); } 100% { clip-path: inset(0 0 0 50%); } }
+  @keyframes slide { 0% { transform: translateX(720px); } 55% { transform: translateX(29px); } 100% { transform: translateX(360px); } }
+</style>
+</head>
+<body>
+<main id="stage">
+
+<section class="slide" aria-label="RoadNa JO">
+  <div class="s1">
+    <div>
+      <div class="logo in">{{logo}}</div>
+      <h1 class="in" style="--d:.1s">Report a street problem. Follow it until it is fixed.</h1>
+      <p class="lead in" style="--d:.2s">A platform for Jordan's municipalities, from the resident's photo to the checked repair.</p>
+    </div>
+    <img class="shot in" style="--d:.3s" src="{{img:home}}" alt="The RoadNa home page">
+  </div>
+  <svg class="street" viewBox="0 0 1424 130" aria-hidden="true">
+    <rect y="62" width="1424" height="56" rx="10" fill="var(--road)"/>
+    <path d="M20 108H1404" stroke="#f2a541" stroke-width="4" stroke-dasharray="30 24" fill="none"/>
+    <ellipse cx="790" cy="84" rx="38" ry="11" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5"/>
+    <ellipse class="hole" cx="790" cy="84" rx="36" ry="11" fill="#070b0c"/>
+    <g class="bang"><circle cx="790" cy="46" r="17" fill="#f2a541"/><text x="790" y="54" text-anchor="middle" font-size="24" font-weight="800" fill="#12201f">!</text></g>
+    <g class="truck">
+      <rect x="0" y="34" width="92" height="50" rx="7" fill="#0e7c86"/><path d="M92 49h28a10 10 0 0 1 8 5l12 19v11H92z" fill="#4fd3ca"/>
+      <path d="M99 55h20l9 15H99z" fill="#e8f4f4"/><rect y="64" width="92" height="7" fill="#f2a541"/>
+      <g fill="#070b0c" stroke="#a9c3c2" stroke-width="4"><circle cx="26" cy="87" r="13"/><circle cx="112" cy="87" r="13"/></g>
+    </g>
+    <g class="fixed"><rect x="738" y="8" width="104" height="38" rx="19" fill="#2e9e5b"/><text x="790" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Fixed</text></g>
+  </svg>
+  <aside>RoadNa JO lets residents report street problems and follow them. The city assigns the work, crews fix it and a supervisor checks it. All data in the pictures is sample data. Keys: arrows to move, T changes the look, N hides these notes, F for full screen, R replays a slide.</aside>
+</section>
+
+<section class="slide" aria-label="One report from start to finish" data-steps="4">
+  <h1 class="in">One report, start to finish</h1>
+  <p class="lead in" style="--d:.1s">An example: a cracked road edge outside a clinic. Press the right arrow to move it along.</p>
+  <div class="journey in" style="--d:.2s">
+    <svg id="van" viewBox="0 0 60 40" aria-hidden="true"><rect x="2" y="6" width="34" height="24" rx="4" fill="#0e7c86"/><path d="M36 13h10l10 12v5H36z" fill="#4fd3ca"/><path d="M39 16h6l6 8H39z" fill="#e8f4f4"/><rect x="2" y="20" width="34" height="4" fill="#f2a541"/><circle cx="13" cy="31" r="6" fill="#12201f" stroke="#a9c3c2" stroke-width="2"/><circle cx="46" cy="31" r="6" fill="#12201f" stroke="#a9c3c2" stroke-width="2"/></svg>
+    <button type="button">Reported</button><button type="button">Reviewed</button><button type="button">Fixing</button><button type="button">Checked</button><button type="button">Fixed</button>
+  </div>
+  <div class="story in" style="--d:.3s">
+    <div class="tales">
+      <div class="tale card" data-at="0"><h2>Lina sends it</h2><p>Lina sees the cracked edge, takes a photo and sends it from the spot.</p><div class="sees">What Lina sees</div><div class="chips"><span class="chip teal">Received</span></div></div>
+      <div class="tale card" data-at="1"><h2>Hala reviews it</h2><p>Hala, the reviewer, checks the suggested kind and priority and picks a free roads crew.</p><div class="sees">What Lina sees</div><div class="chips"><span class="chip teal">Received</span></div></div>
+      <div class="tale card" data-at="2"><h2>Omar's crew fixes it</h2><p>Omar, the team leader, taps On my way, then Arrived, then Start work. Before and after photos go in.</p><div class="sees">What Lina sees</div><div class="chips"><span class="chip amber">In progress</span></div></div>
+      <div class="tale card" data-at="3"><h2>Rana checks it</h2><p>Rana, the supervisor, compares the two photos and approves. Bad work is sent back.</p><div class="sees">What Lina sees</div><div class="chips"><span class="chip amber">In progress</span></div></div>
+      <div class="tale card" data-at="4"><h2>Closed</h2><p>Lina is told, sees that it is fixed, and can rate the repair.</p><div class="sees">What Lina sees</div><div class="chips"><span class="chip green">Fixed</span></div></div>
+    </div>
+    <div>
+      <div class="screens" style="height:370px">
+        <div data-at="0"><img src="{{img:phone-new}}" alt="Phone screen: take a photo of the problem"></div>
+        <div data-at="1"><img src="{{img:review}}" alt="Review and assign screen"></div>
+        <div data-at="2"><img src="{{img:phone-job}}" alt="Phone screen: a crew job with On my way"></div>
+        <div data-at="3"><img src="{{img:check-work}}" alt="Supervisor comparing before and after"></div>
+        <div data-at="4"><img src="{{img:phone-fixed}}" alt="Phone screen: the problem is fixed"></div>
+      </div>
+      <p class="small" style="text-align:center">Sample names. Each screen shows the step, with a different sample report.</p>
+    </div>
+  </div>
+  <aside>Lina, Hala, Omar and Rana are the sample accounts of the test copy. Only the team leader moves a job forward. A resident only ever sees Received, In progress, Fixed or Rejected.</aside>
+</section>
+
+<section class="slide" aria-label="When it does not go straight">
+  <h1 class="in">When it does not go straight</h1>
+  <p class="lead in" style="--d:.1s">Real roads have detours. So do reports.</p>
+  <div class="detours">
+    <div class="detour card pop" style="--d:.2s; --c:#f2a541"><h2><i></i>No crew is free</h2><p>The report waits in a waiting list until a crew is free.</p><b>Example: all roads crews are busy.</b></div>
+    <div class="detour card pop" style="--d:.35s; --c:#4fd3ca"><h2><i></i>Reported twice</h2><p>The reviewer joins the second report to the first.</p><b>Example: two neighbours send the same broken lamp.</b></div>
+    <div class="detour card pop" style="--d:.5s; --c:#f0655a"><h2><i></i>Not accepted</h2><p>It is turned down, with a reason the resident reads.</p><b>Example: the photo shows no street problem.</b></div>
+    <div class="detour card pop" style="--d:.65s; --c:#8b78f0"><h2><i></i>Crew cannot finish</h2><p>The job goes back to the waiting list with the reason.</p><b>Example: the crew finds a broken water pipe.</b></div>
+    <div class="detour card pop" style="--d:.8s; --c:#f0655a"><h2><i></i>Work is not good</h2><p>The supervisor sends it back. The second time, the manager is told.</p><b>Example: the new patch is uneven.</b></div>
+    <div class="detour card pop" style="--d:.95s; --c:#2e9e5b"><h2><i></i>Repair did not hold</h2><p>The resident can reopen it within 30 days.</p><b>Example: the edge cracks again next week.</b></div>
+  </div>
+  <aside>Every way out of the straight road has an owner and a reason on record.</aside>
+</section>
+
+<section class="slide" aria-label="Residents">
+  <div class="s4">
+    <div>
+      <h1 class="in">Residents report from their phone</h1>
+      <ul>
+        <li class="in" style="--d:.15s">A photo and the live location are needed, and reports are never anonymous.</li>
+        <li class="in" style="--d:.25s">They follow the report on a road: received, in progress, fixed.</li>
+        <li class="in" style="--d:.35s">Neighbours can say "Me too", follow a report and comment on it.</li>
+        <li class="in" style="--d:.45s">Residents never pay.</li>
+      </ul>
+    </div>
+    <div class="phones">
+      <img class="phone in" style="--d:.2s" src="{{img:phone-home}}" alt="Resident home with a report in progress">
+      <img class="phone in" style="--d:.4s" src="{{img:phone-new}}" alt="New report, first step: take a photo">
+      <img class="phone in" style="--d:.6s" src="{{img:phone-fixed}}" alt="A fixed report with its timeline and rating">
+    </div>
+  </div>
+  <aside>The location must be accurate to 100 metres and fresh, so a report is sent from the place itself. A report can be changed only before the city reviews it.</aside>
+</section>
+
+<section class="slide" aria-label="Residents have a say">
+  <h1 class="in">Residents have a say</h1>
+  <p class="lead in" style="--d:.1s">More than complaints: the city can ask, and people can help.</p>
+  <div class="say">
+    <div class="card in" style="--d:.2s">
+      <h2>A city vote, for example</h2>
+      <div class="q">A bike lane on Al-Hashemi St?</div>
+      <p class="muted">One vote each, and it can change until voting closes. Results show after closing. Then the city answers:</p>
+      <div class="chips" style="margin-top:22px"><span class="chip green pop" style="--d:.7s">Go ahead</span><span class="chip amber pop" style="--d:.9s">Not now</span><span class="chip teal pop" style="--d:1.1s">Change the plan</span></div>
+    </div>
+    <div class="card in" style="--d:.35s">
+      <h2>Volunteering, for example a park clean-up</h2>
+      <ol>
+        <li class="in" style="--d:.6s">The city posts an ad for help.</li>
+        <li class="in" style="--d:.8s">A resident reads the city's rules and signs.</li>
+        <li class="in" style="--d:1s">The resident offers time or things.</li>
+        <li class="in" style="--d:1.2s">The city answers the offer.</li>
+      </ol>
+      <p class="small">No money is involved.</p>
+    </div>
+  </div>
+  <aside>The examples use sample questions from the test copy.</aside>
+</section>
+
+<section class="slide" aria-label="City staff">
+  <h1 class="in">The city sees what needs doing</h1>
+  <div class="pair">
+    <figure class="in" style="--d:.15s">
+      <img class="shot" src="{{img:review}}" alt="Review and assign screen">
+      <h2>Review and assign</h2>
+      <p>Read the report, set how urgent it is, give it to a crew. Possible duplicates are pointed out.</p>
+    </figure>
+    <figure class="in" style="--d:.35s">
+      <img class="shot" src="{{img:dashboard}}" alt="Manager dashboard with the daily AI card">
+      <h2>Manager's dashboard</h2>
+      <p>Decisions waiting, late jobs, the week in figures and a short daily card.</p>
+    </figure>
+  </div>
+  <aside>The reviewer gets a suggested kind and priority and can change both. Each city has its own deadlines for each priority. Each city sees only its own data.</aside>
+</section>
+
+<section class="slide" aria-label="Crews and supervisors">
+  <h1 class="in">Crews fix, supervisors check</h1>
+  <div class="s7">
+    <div class="phones">
+      <img class="phone in" style="--d:.15s" src="{{img:phone-today}}" alt="Crew Today screen with the button On my way">
+      <img class="phone in" style="--d:.3s" src="{{img:phone-job}}" alt="Crew job screen with its steps and map">
+    </div>
+    <div>
+      <div class="wipe in" style="--d:.4s">
+        <svg viewBox="0 0 720 270" role="img" aria-label="Drawing of a road before and after the repair">
+          <rect width="720" height="270" fill="#5b6467"/><path d="M0 135H720" stroke="#f2a541" stroke-width="7" stroke-dasharray="44 34"/>
+          <path d="M210 40l42 34-14 26 58 30-30 40 62 22-18 46M296 130l74-14 30 30M238 100l-64 22" fill="none" stroke="#1d2224" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          <ellipse cx="452" cy="192" rx="64" ry="30" fill="#1d2224"/>
+          <g class="after">
+            <rect width="720" height="270" fill="#6a7477"/><path d="M0 135H720" stroke="#ffc24d" stroke-width="7" stroke-dasharray="44 34"/>
+            <rect x="170" y="30" width="370" height="200" rx="12" fill="#555e61"/>
+          </g>
+          <g class="handle"><path d="M0 0V270" stroke="#fff" stroke-width="4"/><circle cy="135" r="20" fill="#fff"/><path d="M-9 135l6-6v12zM9 135l-6-6v12z" fill="#12201f"/></g>
+          <rect x="16" y="16" width="86" height="32" rx="16" fill="#0d1516"/><text x="59" y="38" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">Before</text>
+          <rect x="628" y="16" width="76" height="32" rx="16" fill="#0d1516"/><text x="666" y="38" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">After</text>
+        </svg>
+      </div>
+      <p class="small">A drawing of the supervisor's slider: drag across the two photos to compare them.</p>
+      <ul>
+        <li class="in" style="--d:.55s">The crew has one main button at a time.</li>
+        <li class="in" style="--d:.65s">No before photo, no start. No after photo, no sending.</li>
+        <li class="in" style="--d:.75s">The supervisor approves, or sends it back with a reason.</li>
+      </ul>
+    </div>
+  </div>
+  <aside>Only the team leader moves the job forward. Members add photos and notes. A critical job comes first.</aside>
+</section>
+
+<section class="slide" aria-label="Maps" data-steps="3">
+  <h1 class="in">The whole city on a map</h1>
+  <div class="maps">
+    <div class="view in" style="--d:.15s">
+      <div data-at="0"><img class="shot" src="{{img:city}}" alt="Three dimensional city view with report pins"></div>
+      <div data-at="1"><img class="shot" src="{{img:ops-map}}" alt="Operations map with filters"></div>
+      <div data-at="2"><img class="shot" src="{{img:live-map}}" alt="Live map with three dimensional buildings"></div>
+      <div data-at="3"><img class="shot" src="{{img:public-map}}" alt="Public map of Irbid"></div>
+    </div>
+    <div class="tabs in" style="--d:.3s">
+      <button type="button" class="tab"><b>City view</b><span>A model city carrying the real open reports and crews.</span></button>
+      <button type="button" class="tab"><b>Operations map</b><span>Filter by state and see what is late.</span></button>
+      <button type="button" class="tab"><b>Live map</b><span>Jobs are real. Vehicle positions are drawn.</span></button>
+      <button type="button" class="tab"><b>Public map</b><span>Open to everyone, with no names.</span></button>
+    </div>
+  </div>
+  <aside>There is also a heat map of where reports gather. There is no vehicle GPS, so the vehicle positions are only drawn.</aside>
+</section>
+
+<section class="slide" aria-label="AI">
+  <h1 class="in">AI that advises, people decide</h1>
+  <div class="jobs">
+    <div class="card in" style="--d:.15s">
+      <h2>Reads a new report</h2><p class="job">Suggests the kind and the priority.</p>
+      <div class="bubble me" data-type style="--d:.6s">There is a deep hole in front of the school gate.</div>
+      <div class="chips"><span class="chip teal pop" style="--d:2s">Roads and potholes</span><span class="chip red pop" style="--d:2.25s">High priority</span></div>
+      <p class="small">For example. The reviewer can change both. If the AI is slow, keyword rules decide.</p>
+    </div>
+    <div class="card in" style="--d:.3s">
+      <h2>Answers staff</h2><p class="job">From documents their city and role may read.</p>
+      <div class="bubble me">When is a job overdue?</div>
+      <div class="bubble"><span data-type style="--d:1.2s">A job is considered overdue when the target time passes before the crew starts work [1].</span><span class="source pop" style="--d:3.4s">[1] Response times, Greater Irbid</span></div>
+      <p class="small">A real answer from the local model. Residents never get the chat.</p>
+    </div>
+    <div class="card in" style="--d:.45s">
+      <h2>Writes a daily card</h2><p class="job">The program works out the numbers. The model writes the words.</p>
+      <img class="pop" style="--d:.9s" src="{{img:ai-card}}" alt="The daily card on the dashboard">
+      <p class="small">Written at 6:00 am. By default all models run on the service's own computer (qwen3.5:9B through Ollama).</p>
+    </div>
+  </div>
+  <aside>If the AI service is off, the site keeps working with plain rules. People make every decision.</aside>
+</section>
+
+<section class="slide" aria-label="Three looks">
+  <h1 class="in">Three looks: light, dark and glass</h1>
+  <div class="three">
+    <div>
+      <div class="stack">
+        <img src="{{img:look-light}}" alt="The dashboard in the light look">
+        <img src="{{img:look-dark}}" alt="The dashboard in the dark look">
+        <img src="{{img:look-glass}}" alt="The dashboard in the glass look">
+      </div>
+      <div class="names"><span>Light</span><span>Dark</span><span>Glass</span></div>
+    </div>
+    <div class="in" style="--d:.3s">
+      <p>The same dashboard, three ways.</p>
+      <p class="muted">Staff pages have all three looks. Resident and public pages have light and dark.</p>
+      <p class="muted">These slides have the three looks too: press T, or use the buttons below.</p>
+    </div>
+  </div>
+  <aside>Press T now to show the whole presentation change its look.</aside>
+</section>
+
+<section class="slide" aria-label="How it is built and tested">
+  <h1 class="in">How it is built and tested</h1>
+  <div class="arch">
+    <div class="card in" style="--d:.15s"><h2>Browser</h2><p>Pages made on the server, own CSS and JavaScript, Leaflet, MapLibre and Three.js.</p></div>
+    <div class="join in" style="--d:.2s"></div>
+    <div class="card main in" style="--d:.3s"><h2>ASP.NET Core MVC, .NET 10</h2><p>Controllers, then services, then repositories. Sign-in with passwords or passkeys.</p></div>
+    <div class="join in" style="--d:.4s"></div>
+    <div class="card in" style="--d:.5s"><h2>SQL Server</h2><p>Each city's data is kept apart by a filter in the data layer.</p></div>
+    <div class="stem in" style="--d:.55s"></div>
+    <div class="card ai in" style="--d:.65s"><h2>AI service: Python, FastAPI</h2><p>Local model through Ollama. No database access.</p></div>
+  </div>
+  <div class="facts">
+    <div class="fact in" style="--d:.75s"><b data-count>52</b><span>database tables, in third normal form</span></div>
+    <div class="fact in" style="--d:.85s"><b data-count>493</b><span>website tests pass, 4 skipped</span></div>
+    <div class="fact in" style="--d:.95s"><b data-count>166</b><span>AI service tests pass, 1 skipped</span></div>
+    <p class="muted in" style="--d:1.05s">An account locks after five wrong passwords, every form carries an anti-forgery token, and photos are checked before they are saved.</p>
+  </div>
+  <aside>Tests were run on 24 December 2026. The skipped ones need a running model.</aside>
+</section>
+
+<section class="slide" aria-label="How RoadNa makes money">
+  <h1 class="in">Cities subscribe. Residents never pay.</h1>
+  <p class="lead in" style="--d:.1s">The business model: each municipality pays RoadNa a yearly subscription.</p>
+  <div class="flow">
+    <div class="card in" style="--d:.2s"><h2>Municipality</h2><p>The customer. Pays once a year, at a price agreed with it.</p></div>
+    <div class="pipe in" style="--d:.5s">Yearly subscription<i></i></div>
+    <div class="card hub in" style="--d:.7s"><div class="logo" style="font-size:44px; justify-content:center">{{logo}}</div><p>Runs the platform, keeps it updated, trains the staff and gives support.</p></div>
+    <div class="pipe in" style="--d:1s">A free service<i></i></div>
+    <div class="card in" style="--d:1.2s"><h2>Residents</h2><p>Report, follow, vote and volunteer. Free.</p></div>
+  </div>
+  <div class="why">
+    <div class="in" style="--d:1.4s"><h2>One place</h2><p>Every report, with its photo, place and owner.</p></div>
+    <div class="in" style="--d:1.5s"><h2>Proof of work</h2><p>Before and after photos, checked by a supervisor.</p></div>
+    <div class="in" style="--d:1.6s"><h2>Nothing hides</h2><p>Late jobs reach the manager's dashboard.</p></div>
+    <div class="in" style="--d:1.7s"><h2>Residents informed</h2><p>They see where their report stands, without phoning.</p></div>
+  </div>
+  <aside>The four reasons under the diagram are what the city gets for its money today, not promises.</aside>
+</section>
+
+<section class="slide" aria-label="Plans">
+  <h1 class="in">Three plans, by city size</h1>
+  <p class="lead in" style="--d:.1s">Every plan has the whole system: reports, crews, checks, maps, votes, volunteering and the AI.</p>
+  <div class="plans">
+    <div class="plan card in" style="--d:.25s">
+      <h2>Small city</h2><p>A few departments and crews.</p>
+      <ul><li>Hosted by RoadNa</li><li>We set up areas, departments and staff</li><li>Online training</li><li>Support by email</li></ul>
+      <div class="price teal">Price agreed with the city</div>
+    </div>
+    <div class="plan card in" style="--d:.4s">
+      <h2>Medium city</h2><p>Several departments working every day.</p>
+      <ul><li>Everything in Small</li><li>Training at the municipality</li><li>Faster support</li><li>A review of the figures every three months</li></ul>
+      <div class="price amber">Price agreed with the city</div>
+    </div>
+    <div class="plan card in" style="--d:.55s">
+      <h2>Large city</h2><p>Many areas, crews and reports.</p>
+      <ul><li>Everything in Medium</li><li>Its own server, so the AI runs on the city's side</li><li>Training for each department</li><li>A named contact person</li></ul>
+      <div class="price green">Price agreed with the city</div>
+    </div>
+  </div>
+  <p class="sets in" style="--d:.8s">What sets the price: city size, number of staff and crews, where it runs, training, and any extra work.</p>
+  <aside>These plans are a proposal for discussion. There are no fixed prices: each one is agreed with the municipality.</aside>
+</section>
+
+<section class="slide" aria-label="A city's first year">
+  <h1 class="in">How a city starts</h1>
+  <p class="lead in" style="--d:.1s">Try it first, then agree.</p>
+  <div class="year year-line">
+    <div class="card in" style="--d:.3s"><span class="chip teal">Month 1</span><h2>Set up</h2><p>Departments, areas, staff accounts, deadlines and the city's own documents. We do this for the city.</p></div>
+    <div class="card in" style="--d:.6s"><span class="chip amber">Months 2 and 3</span><h2>Free pilot</h2><p>Real reports from real residents, at no cost to the city.</p></div>
+    <div class="card in" style="--d:.9s"><span class="chip red">End of month 3</span><h2>Look at the numbers</h2><p>Late jobs, jobs fixed on time and residents' ratings, all from the dashboard.</p></div>
+    <div class="card in" style="--d:1.2s"><span class="chip green">After that</span><h2>Yearly agreement</h2><p>The city chooses its plan and the price is agreed.</p></div>
+  </div>
+  <div class="costs in" style="--d:1.4s"><b>What it costs us to run:</b><span class="chip teal">Hosting and backups</span><span class="chip teal">A server for the AI</span><span class="chip teal">Email</span><span class="chip teal">Support and training people</span></div>
+  <aside>The pilot and these steps are a proposal. Today the RoadNa team sets up a new city by hand. Screens for this are planned.</aside>
+</section>
+
+<section class="slide" aria-label="Thank you">
+  <h1 class="in">Where we are, and what is next</h1>
+  <div class="end">
+    <div class="card in" style="--d:.2s"><h2>Works today</h2><ul><li>Report, review, fix and check</li><li>Public, city, operations and live maps</li><li>Votes and volunteering</li><li>AI suggestions, chat and daily card</li></ul></div>
+    <div class="card in" style="--d:.35s"><h2>Planned next</h2><ul><li>Screens for crews and vehicles</li><li>Opening new cities</li><li>Saved AI chats</li><li>A "For you" page</li></ul></div>
+    <div class="card in" style="--d:.5s"><h2>Not yet</h2><ul><li>Arabic screens</li><li>Vehicle GPS</li><li>Testing on a real phone, Firefox and Safari</li><li>Testing with a screen reader</li></ul></div>
+  </div>
+  <div class="thanks pop" style="--d:.9s">Thank you. Questions?</div>
+  <aside>The skipped tests and the limits are stated on purpose: they show what was really checked.</aside>
+</section>
+
+<div class="bar">
+  <span class="logo">{{logo}}</span>
+  <span>Sample data</span>
+  <div class="grow" aria-hidden="true"><div id="done"></div></div>
+  <div class="looks" role="group" aria-label="Look">
+    <button type="button" data-look="light">Light</button><button type="button" data-look="dark">Dark</button><button type="button" data-look="glass">Glass</button>
+  </div>
+  <button type="button" id="prev" aria-label="Back">&#8592;</button>
+  <span id="count" aria-live="polite"></span>
+  <button type="button" id="next" aria-label="Next">&#8594;</button>
+</div>
+</main>
+<div id="notes" hidden></div>
+
+<script>
+  "use strict";
+  const stage = document.getElementById("stage"), notes = document.getElementById("notes");
+  const slides = [...document.querySelectorAll(".slide")], shown = new Set();
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const looks = ["light", "dark", "glass"];
+  let at = 0, step = 0, timers = [];
+
+  function fit() {
+    const free = innerHeight - (notes.hidden ? 0 : notes.offsetHeight);
+    const scale = Math.min(innerWidth / 1536, free / 734);
+    stage.style.transform = `translateX(-50%) scale(${scale})`;
+    stage.style.top = `${Math.max(0, (free - 734 * scale) / 2)}px`;
+  }
+
+  function look(name) {
+    document.documentElement.dataset.theme = name;
+    document.querySelectorAll("[data-look]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === name)));
+    try { localStorage.setItem("roadna-slides-look", name); } catch { /* a locked-down browser keeps the light look */ }
+  }
+
+  // Typing and counting run the first time a slide is shown. The full text is always in the page, so nothing shifts.
+  function type(el) {
+    const text = el.dataset.text ?? (el.dataset.text = el.textContent);
+    const write = (n) => {
+      el.textContent = text.slice(0, n);
+      const rest = document.createElement("span");
+      rest.className = "rest"; rest.textContent = text.slice(n);
+      el.append(rest);
+    };
+    write(0);
+    const wait = parseFloat(el.style.getPropertyValue("--d") || "0") * 1000;
+    for (let n = 1; n <= text.length; n++) timers.push(setTimeout(write, wait + n * 22, n));
+  }
+  function count(el) {
+    const end = Number(el.dataset.text ?? (el.dataset.text = el.textContent)), from = performance.now() + 700;
+    el.textContent = "0";
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - from) / 1100));
+      el.textContent = String(Math.round(end * (1 - (1 - t) ** 3)));
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function settle() {
+    timers.forEach(clearTimeout); timers = [];
+    document.querySelectorAll("[data-type][data-text], [data-count][data-text]").forEach((el) => { el.textContent = el.dataset.text; });
+  }
+
+  function show() {
+    const slide = slides[at];
+    slide.querySelectorAll("[data-at]").forEach((el) => el.classList.toggle("shown", Number(el.dataset.at) === step));
+    slide.querySelectorAll(".journey button").forEach((b, i) => {
+      b.classList.toggle("past", i <= step);
+      b.setAttribute("aria-current", i === step ? "step" : "false");
+    });
+    const van = slide.querySelector("#van");
+    if (van) van.style.left = `${10 + step * 20}%`;
+    slide.querySelectorAll(".tab").forEach((t, i) => t.setAttribute("aria-current", String(i === step)));
+    const total = slides.length - 1;
+    document.getElementById("done").style.width = `${(at / total) * 100}%`;
+    document.getElementById("count").textContent = `${at + 1} / ${slides.length}`;
+  }
+
+  function go(n, to = 0, replay = false) {
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    settle();
+    at = n; step = to;
+    slides.forEach((s, i) => { s.classList.toggle("on", i === at); s.classList.remove("play"); });
+    const slide = slides[at];
+    if (replay || !shown.has(at)) {
+      shown.add(at);
+      void slide.offsetWidth;
+      slide.classList.add("play");
+      if (!still.matches) { slide.querySelectorAll("[data-type]").forEach(type); slide.querySelectorAll("[data-count]").forEach(count); }
+    }
+    notes.textContent = slide.querySelector("aside").textContent;
+    history.replaceState(null, "", `#${at + 1}`);
+    show();
+  }
+  const steps = () => Number(slides[at].dataset.steps || 0);
+  function forward() { if (step < steps()) { step++; show(); } else if (at < slides.length - 1) go(at + 1); }
+  function back() { if (step > 0) { step--; show(); } else if (at > 0) go(at - 1, Number(slides[at - 1].dataset.steps || 0)); }
+
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // Space and Enter on a focused button already press that button.
+    if ((e.key === " " || e.key === "Enter") && e.target.tagName === "BUTTON") return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) forward();
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) back();
+    else if (k === "Home") go(0);
+    else if (k === "End") go(slides.length - 1);
+    else if (k >= "1" && k <= "9") go(Number(k) - 1);
+    else if (k === "t") look(looks[(looks.indexOf(document.documentElement.dataset.theme) + 1) % looks.length]);
+    else if (k === "r") go(at, 0, true);
+    else if (k === "n") { notes.hidden = !notes.hidden; fit(); }
+    else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    else return;
+    e.preventDefault();
+  });
+  document.querySelectorAll(".journey button, .tab").forEach((b) => b.addEventListener("click", () => {
+    step = [...b.parentElement.querySelectorAll("button")].indexOf(b);
+    show();
+  }));
+  document.querySelectorAll("[data-look]").forEach((b) => b.addEventListener("click", () => look(b.dataset.look)));
+  document.getElementById("prev").addEventListener("click", back);
+  document.getElementById("next").addEventListener("click", forward);
+  addEventListener("resize", fit);
+
+  let saved = null;
+  try { saved = localStorage.getItem("roadna-slides-look"); } catch { /* no storage */ }
+  look(looks.includes(saved) ? saved : "light");
+  fit();
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>

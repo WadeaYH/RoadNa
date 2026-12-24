@@ -1,0 +1,124 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Work
+@model CrewsPage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Crews | RoadNa JO Admin";
+    ViewData["Description"] = "The city's crews: who leads them, what they are doing and their vehicles.";
+    ViewData["BodyClass"] = "page-crews";
+    ViewData["Active"] = "/admin/crews";
+    var board = Model.Board;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/crews.css">
+}
+@section Scripts {
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>@(board.Closed ? "Closed crews" : "Crews")</h1>
+      <p>@(board.Closed ? "They take no work. Their old jobs and costs keep their name." : Model.Summary())</p>
+    </div>
+    <div class="page-head__actions">
+      <nav class="segmented" aria-label="Crews or people"><a href="/admin/crews" aria-current="true">Crews</a><a href="/admin/people">People</a></nav>
+      @if (board.Closed)
+      {
+          <a class="btn btn--outline" href="/admin/crews">Back to open crews</a>
+      }
+      else
+      {
+          @if (board.ClosedCount > 0) {<a class="btn btn--ghost" href="/admin/crews?closed=1">Closed crews (@board.ClosedCount)</a>}
+          @if (board.Everything) {<a class="btn btn--primary" href="/admin/crews/new">@Ui.Icon("i-plus", 18) New crew</a>}
+      }
+    </div>
+  </header>
+
+  @if (board.Closed)
+  {
+      <ul class="board__cards board__cards--closed">
+        @foreach (var card in board.Crews)
+        {
+            var crew = card.Crew;
+            <li class="tile crew-card">
+              <h2 class="crew-card__name">@crew.Name</h2>
+              <p class="tile__line">@crew.Department</p>
+              <p class="crew-card__closed">Closed on @CrewWords.Day(crew.ClosedAt!.Value)@(crew.ClosedBy is null ? "" : $" by {crew.ClosedBy}")</p>
+              <div class="crew-card__actions"><a class="btn btn--outline" href="/admin/crews/details/@crew.Id">Open crew</a></div>
+            </li>
+        }
+      </ul>
+      @if (board.Page is { } past)
+      {
+          @await Html.PartialAsync("_Pager", new PagerModel(past, "closed crews"))
+          @if (past.Total == 0) {<div class="tile empty"><strong>No closed crews</strong></div>}
+      }
+  }
+  else if (board.Crews.Count == 0)
+  {
+      <div class="tile empty">
+        <strong>@(board.Everything ? "No crews yet" : "You check no crews yet")</strong>
+        <p>@(board.Everything ? "A new crew needs a leader, 2 members and a supervisor." : "The city manager chooses who checks each crew.")</p>
+        @if (board.Everything) {<a class="btn btn--primary" href="/admin/crews/new">New crew</a>}
+      </div>
+  }
+  else
+  {
+      <div class="board">
+        @foreach (var group in Model.Groups())
+        {
+            <section class="board__col board__col--@group.Key" data-size="@Math.Min(group.Cards.Count, 3)" aria-labelledby="col-@group.Key">
+              <div class="board__head"><h2 id="col-@group.Key">@group.Name</h2><span class="board__count">@group.Cards.Count</span></div>
+              <ul class="board__cards">
+                @foreach (var card in group.Cards)
+                {
+                    var crew = card.Crew;
+                    var picture = crew.VehicleKind is { } kind ? CrewText.Vehicle(kind).Picture : null;
+                    <li class="tile crew-card">
+                      <div class="crew-card__top">
+                        <div>
+                          <h3 class="crew-card__name">@crew.Name</h3>
+                          <p class="tile__line">@crew.Department</p>
+                          <p class="tile__line">@if (crew.VehiclePlate is null) {<text>No vehicle</text>} else {<span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span>}</p>
+                        </div>
+                        @if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">}
+                      </div>
+                      @if (card.Needs is not null || crew.OutOfWorkAt is not null)
+                      {
+                          <p class="crew-card__notes">
+                            @if (card.Needs is not null) {<span class="chip chip--progress">@card.Needs</span>}
+                            @if (crew.OutOfWorkAt is not null) {<span class="chip chip--critical">Vehicle out of work</span>}
+                          </p>
+                      }
+                      <div class="crew-card__job">
+                        @if (card.Job is { } job)
+                        {
+                            var due = CrewWords.Due(job);
+                            <strong>@(card.State == CrewState.Free ? "Next: " : "")@job.Title</strong>
+                            <span>@(job.Area ?? job.Code)</span>
+                            <span class="@(due.Late ? "is-late" : null)">@due.Text</span>
+                        }
+                        else
+                        {
+                            <strong>No job right now</strong>
+                        }
+                      </div>
+                      <div class="named crew-card__leader">
+                        <span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(crew.Leader)</span>
+                        <div><strong>@crew.Leader</strong><small>Leader, @(crew.Members == 0 ? "no members yet" : $"{crew.Members + 1} people")</small></div>
+                      </div>
+                      <div class="crew-card__actions">
+                        <a class="btn btn--outline" href="/admin/crews/details/@crew.Id">Open crew<span class="sr-only">: @crew.Name</span></a>
+                        @if (!string.IsNullOrEmpty(crew.LeaderPhone)) {<a class="call" href="tel:@crew.LeaderPhone" aria-label="Call @crew.Leader" title="Call @crew.Leader">@Ui.Icon("i-phone", 20)</a>}
+                      </div>
+                    </li>
+                }
+              </ul>
+            </section>
+        }
+      </div>
+  }
+</main>

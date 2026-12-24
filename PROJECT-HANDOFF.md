@@ -1012,3 +1012,16 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - Live map: a crew drives back from a report that left the list (it used its own place). "1 crew", not "1 crews". The 30 days comment in `OverviewService`.
 - **Checked:** 493 .NET tests passed, 4 live AI skipped. Headless Edge on the copy, no script errors. Pictures: `../RoadNa-after/phase-12-maps-fixes`.
 - No migration, table, package or route.
+
+### Session 2026-12-25 - phase 12 part A, stop 1: crews and people
+- **Pages:** Crews (board by state, closed crews apart), New crew, one crew (people, vehicle, name, leader, supervisor, open jobs, history, close) and People (search, add, move, take out, swap). Menu group "Crews and vehicles". Manager and super admin do everything; a supervisor sees the crews they check and moves members between them; a reviewer and a crew have no access.
+- **Migration `CrewsAndVehicles`** (the only one for part A): `team` closed_at, closed_by; `vehicle` out_of_work_at, out_of_work_reason (used in stop 2); new `crew_history` with municipality_id and the city filter. Tested on a copy with old data: up, undo, up again. `database-data.js` and its copy in `wwwroot/database` updated; that copy was behind and is now the same file.
+- **Closed crews:** one rule in `CrewRules.Open()`, used everywhere that asks who is in or leads a crew now. Old jobs, the archive, costs and history still show the name. A closed crew's name cannot be used again.
+- **Members:** "2 members" is 2 people besides the leader, and the leader always has a row in `team_member`. A move may not leave a crew with fewer; the box says so before Confirm, and the server checks again.
+- **Closing** is refused while a job is started, sent back or waiting for a check, with the jobs named (5, then "and N more"). Jobs not started go back to the waiting list and the reviewers are told.
+- **Two people at once:** a lock per city, plus the newest history id as a version. The second one reads "Someone else changed this a moment ago." and nothing is saved. Giving a job and "On my way" use the same lock.
+- **Reopened report of a closed crew:** its supervisor checks it; if that person has left, it goes to the waiting list.
+- **Also:** "A crew changed" in Notifications, Crews and People in the role table on Accounts, search opens the crew's own page.
+- **Left out, no data:** shifts, progress, distance, messages. "Give out a job" stays in Review and assign.
+- **Checked:** 508 .NET tests passed, 4 live AI skipped. Headless Edge on the copy, 320 to 1536 px, three looks, keyboard, all roles, no script errors. Not checked: a real phone, Firefox, Safari, a real screen reader. Pictures: `../RoadNa-after/phase-12-crews` (new pages, so no before).
+- **Next:** stop 2, vehicles and "My vehicle", after the owner's OK.

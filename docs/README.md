@@ -5,7 +5,7 @@
 | [RoadNa-documentation.pdf](RoadNa-documentation.pdf) | The project documentation | Click it: GitHub shows it in the browser |
 | [RoadNa-presentation.html](RoadNa-presentation.html) | The animated presentation | Open it here, press **Download raw file**, then double-click the download |
 
-In the presentation, the arrow keys move, **F** is full screen and **N** hides the notes. It works offline.
+In the presentation, the arrow keys move (some slides take a few presses), **T** switches between the light, dark and glass looks, **F** is full screen, **N** shows the notes and **R** replays a slide. It works offline.
 
 The pictures show sample data.
 

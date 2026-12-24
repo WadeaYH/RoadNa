@@ -1,0 +1,100 @@
+/* Crews and people (manager, supervisor, super admin). Shared: base.css, app.css, staff.css (.tile, .cols, .named, .sq, .chip). */
+
+/* ---------- The board: one group for each thing a crew can be doing ---------- */
+.board { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s14); }
+.board__col { flex: 0 1 340px; min-width: 0; }               /* a group is as wide as its cards need */
+.board__col[data-size="2"] { flex: 0 1 694px; }
+.board__col[data-size="3"] { flex: 1 1 100%; }
+@media (max-width: 600px) { .board__col { flex-basis: 100%; } .board__col[data-size="2"] { flex-basis: 100%; } }
+.board__head { display: flex; align-items: center; gap: var(--s10); margin-bottom: var(--s10); }
+.board__head h2 { font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
+.board__head::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--green); }
+.board__col--way .board__head::before { background: var(--blue); }
+.board__col--job .board__head::before { background: var(--amber); }
+.board__col--check .board__head::before { background: var(--violet); }
+.board__count { min-width: 26px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-3); text-align: center; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.board__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--s14); margin: 0; padding: 0; list-style: none; }
+.board__cards--closed { margin-bottom: var(--s16); }
+
+.crew-card { gap: var(--s12); }
+.crew-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s12); }
+.crew-card__top > div { min-width: 0; }
+.crew-card__top img { flex: none; width: 42%; max-width: 140px; height: auto; }
+.crew-card__name { font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.crew-card__notes { display: flex; flex-wrap: wrap; gap: 6px; }
+.crew-card__job { display: grid; gap: 2px; align-content: start; min-height: 84px; padding: var(--s12) var(--s14); border-radius: var(--radius-md); background: var(--surface-2); font-size: 13px; line-height: 18px; color: var(--muted); }
+.crew-card__job strong { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.crew-card .is-late, .jobs .is-late { font-weight: 600; color: var(--red-ink); }
+.crew-card__closed { font-size: 14px; line-height: 20px; }
+.crew-card__actions { display: flex; align-items: center; gap: var(--s10); margin-top: auto; }
+.crew-card__actions .btn { flex: 1; }
+
+.call { display: inline-grid; place-items: center; flex: none; width: var(--h44); height: var(--h44); border-radius: 50%; background: var(--surface-3); color: var(--text); }
+.call:hover { background: var(--teal-tint); color: var(--teal-ink); }
+.call:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------- One crew ---------- */
+.crew-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s10); }
+.page-crews #page-error { margin-bottom: var(--s14); }
+.seats, .jobs, .past { display: grid; gap: var(--s12); margin: var(--s14) 0 0; padding: 0; list-style: none; }
+.seats li, .jobs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s10) var(--s16); }
+.seats__actions { display: flex; align-items: center; gap: var(--s10); }
+.jobs li > span { display: grid; min-width: 0; }
+.jobs strong { font-weight: 500; overflow-wrap: anywhere; }
+.jobs small, .past small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.jobs .jobs__state { justify-items: end; gap: 4px; }
+.past li { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.crew-note { margin-top: var(--s14); }
+.add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s10); margin-top: var(--s16); }
+.add-row .field { flex: 1 1 220px; }
+.ride { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); margin-top: var(--s14); }
+.ride strong { font-weight: 600; }
+.ride .chip { margin-top: var(--s10); white-space: normal; }
+.ride img { flex: none; width: 45%; max-width: 190px; height: auto; }
+.crew-form { display: grid; gap: var(--s14); margin-top: var(--s14); }
+.crew-close { align-self: flex-start; margin-top: var(--s14); }
+
+/* ---------- New crew ---------- */
+.crew-new { max-width: 760px; }
+.crew-new .crew-form { margin-top: 0; }
+.crew-new__nobody { display: flex; align-items: flex-start; gap: var(--s10); margin-bottom: var(--s16); padding: var(--s12) var(--s14); border-radius: var(--radius-md); background: var(--amber-tint); color: var(--amber-ink); font-size: 14px; line-height: 20px; }
+.crew-new__nobody[hidden] { display: none; }
+.crew-new__nobody .icon { flex: none; }
+.crew-new__nobody a { color: inherit; font-weight: 600; text-decoration: underline; }
+.crew-form__two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--s14); }
+.people-pick { min-width: 0; margin: 0; padding: 0; border: 0; }
+.people-pick legend { display: flex; gap: var(--s10); margin-bottom: 8px; }
+.people-pick legend span { font-weight: 400; color: var(--muted); }
+.people-pick__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; max-height: 320px; overflow-y: auto; padding: 2px; }
+.people-pick label { display: flex; align-items: center; gap: var(--s10); min-height: var(--h44); padding: 6px var(--s12); border: 1px solid var(--line); border-radius: var(--radius-md); cursor: pointer; font-size: 14px; line-height: 20px; }
+.people-pick label[hidden] { display: none; }
+.people-pick label:has(input:checked) { border-color: var(--accent); background: var(--teal-tint); color: var(--teal-ink); }
+.people-pick input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
+.people-pick label span { min-width: 0; overflow-wrap: anywhere; }
+.people-pick small { display: block; font-size: 13px; color: var(--muted); }
+.crew-form__end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s12) var(--s16); }
+.crew-form__end p { flex: 1 1 240px; }
+
+/* ---------- People ---------- */
+.people-head { flex-wrap: wrap; align-items: center; }
+.people-head .search-field { flex: 0 1 280px; }
+.people-head .search-field label { display: block; }
+.people-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s12); }
+.people-filter a { display: inline-flex; align-items: center; min-height: var(--h40); padding: 6px var(--s16); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); text-decoration: none; font-size: 14px; }
+.people-filter a:hover { background: var(--surface-3); }
+.people-filter a[aria-current="true"] { background: var(--nav-active); color: var(--nav-active-text); font-weight: 600; }
+.people-filter a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.roster { display: grid; margin: var(--s12) 0 0; padding: 0; list-style: none; container-type: inline-size; }
+.roster li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px var(--s16); padding: var(--s10) 0; }
+.roster li + li { border-top: 1px solid var(--line); }
+.roster__role { font-size: 14px; line-height: 20px; }
+.roster__role small { display: block; font-size: 13px; color: var(--muted); }
+.roster__crew { font-size: 14px; overflow-wrap: anywhere; }
+.roster__crew a { color: var(--text); font-weight: 500; }
+.roster__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--s10); }
+@container (min-width: 720px) {
+  .roster li { grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1fr) 190px; }
+}
+.move-changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.move-changes:empty { display: none; }
+.move-changes .is-warning { font-weight: 600; color: var(--amber-ink); }

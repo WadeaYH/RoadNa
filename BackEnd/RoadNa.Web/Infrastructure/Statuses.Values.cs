@@ -23,6 +23,20 @@ public static partial class Statuses
         public static readonly string[] All = [Resident, Reviewer, TeamMember, TeamLeader, Supervisor, Manager, Admin];
     }
 
+    /// <summary>What a row of crew_history records (column "what").</summary>
+    public static class CrewChange
+    {
+        public const string Created = "crew_created";
+        public const string Closed = "crew_closed";
+        public const string Renamed = "crew_renamed";
+        public const string LeaderChanged = "leader_changed";
+        public const string SupervisorChanged = "supervisor_changed";
+        public const string VehicleGiven = "vehicle_given";
+        public const string VehicleTaken = "vehicle_taken";
+        public const string MemberJoined = "member_joined";
+        public const string MemberLeft = "member_left";
+    }
+
     public static class VehicleKind
     {
         public const string Patch = "patch";

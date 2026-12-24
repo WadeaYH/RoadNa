@@ -11,6 +11,9 @@ public class Vehicle
     public string Plate { get; set; } = "";
     /// <summary>One of: patch, bucket, compactor, jetter, van (see Infrastructure/Statuses.Values.cs).</summary>
     public string Kind { get; set; } = "";
+    /// <summary>Set while the vehicle cannot be used. It stays with its crew, but does not count as a working vehicle.</summary>
+    public DateTime? OutOfWorkAt { get; set; }
+    public string? OutOfWorkReason { get; set; }
 
     public Department Department { get; set; } = null!;
 }

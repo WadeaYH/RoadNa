@@ -1,0 +1,91 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model NewCrewPage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "New crew | RoadNa JO Admin";
+    ViewData["Description"] = "Make a new crew from the city's free people and vehicles.";
+    ViewData["BodyClass"] = "page-crews";
+    ViewData["Active"] = "/admin/crews";
+    var sheet = Model.Sheet;
+    var nobody = sheet.Leaders.Count == 0 || sheet.Members.Count < 2;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/crews.css">
+}
+@section Scripts {
+    <script src="/js/admin/crews.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>New crew</h1>
+      <p>A crew needs a leader, 2 members and a supervisor. Only free people and vehicles are shown.</p>
+    </div>
+    <div class="page-head__actions"><a class="btn btn--outline" href="/admin/crews">All crews</a></div>
+  </header>
+
+  <section class="tile crew-new">
+    <p class="crew-new__nobody" role="status" data-nobody hidden="@(!nobody)">
+      @Ui.Icon("i-info", 20)
+      <span>There are not enough free people for a new crew here. Only the super admin adds accounts.
+      @if (Model.IsAdmin) {<a href="/admin/accounts">Add accounts</a>}</span>
+    </p>
+
+    <form class="crew-form" data-server data-new novalidate>
+      <div class="crew-form__two">
+        <div class="field">
+          <label class="field__label" for="new-department">Department</label>
+          <select class="select" id="new-department" name="departmentId" required>
+            @foreach (var d in sheet.Departments) {<option value="@d.Id">@d.Name</option>}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="new-name">Crew name</label>
+          <input class="input" id="new-name" name="name" required maxlength="100" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="field__label" for="new-leader">Leader</label>
+          <select class="select" id="new-leader" name="leaderId" required>
+            <option value="">Choose a team leader</option>
+            @foreach (var p in sheet.Leaders) {<option value="@p.Id" data-dept="@p.DepartmentId">@p.Name</option>}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="new-supervisor">Supervisor</label>
+          <select class="select" id="new-supervisor" name="supervisorId" required>
+            <option value="">Choose who checks the work</option>
+            @foreach (var p in sheet.Supervisors) {<option value="@p.Id" data-dept="@p.DepartmentId">@p.Name</option>}
+          </select>
+        </div>
+      </div>
+
+      <fieldset class="people-pick">
+        <legend class="field__label">Members <span data-picked>0 chosen</span></legend>
+        <div class="people-pick__list">
+          @foreach (var p in sheet.Members)
+          {
+              <label data-dept="@p.DepartmentId"><input type="checkbox" name="members" value="@p.Id"><span>@p.Name@if (!string.IsNullOrEmpty(p.JobTitle)) {<small>@p.JobTitle</small>}</span></label>
+          }
+        </div>
+        <p class="tile__line" data-no-members hidden>No free team member in this department.</p>
+      </fieldset>
+
+      <div class="field">
+        <label class="field__label" for="new-vehicle">Vehicle (you can add it later)</label>
+        <select class="select" id="new-vehicle" name="vehicleId">
+          <option value="">No vehicle yet</option>
+          @foreach (var v in sheet.Vehicles) {<option value="@v.Id" data-dept="@v.DepartmentId">@CrewWords.Kind(v.Kind), @v.Plate</option>}
+        </select>
+      </div>
+
+      <p class="form-error" role="alert" hidden></p>
+      <div class="crew-form__end">
+        <button class="btn btn--primary" type="submit">Create crew</button>
+        <p class="tile__line">The people get a message, and the crew shows on the map and in Review and assign.</p>
+      </div>
+    </form>
+  </section>
+</main>

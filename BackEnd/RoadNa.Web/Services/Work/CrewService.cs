@@ -79,13 +79,13 @@ public sealed class CrewService(
             var mine = await teams.FindForMemberAsync(userId);
             list = mine is null ? [] : [mine];
         }
-        else if (role == Statuses.AppUserRole.Supervisor) list = await teams.ListAsync(t => t.SupervisorId == userId);
+        else if (role == Statuses.AppUserRole.Supervisor) list = await teams.ListOpenAsync(t => t.SupervisorId == userId);
         else if (role == Statuses.AppUserRole.Manager && municipalityId is int cityId)
         {
             var cityDepartments = (await departments.ListAsync(d => d.MunicipalityId == cityId)).Select(d => d.Id).ToList();
-            list = await teams.ListAsync(t => cityDepartments.Contains(t.DepartmentId));
+            list = await teams.ListOpenAsync(t => cityDepartments.Contains(t.DepartmentId));
         }
-        else if (role == Statuses.AppUserRole.Admin) list = await teams.ListAsync();
+        else if (role == Statuses.AppUserRole.Admin) list = await teams.ListOpenAsync();
         else list = [];
         if (list.Count == 0) return [];
         list = list.OrderBy(t => t.Name).ToList();

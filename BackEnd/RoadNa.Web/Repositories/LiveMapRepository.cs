@@ -41,7 +41,7 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
 
     public async Task<List<CrewRow>> ListCrewsAsync()
     {
-        var teams = await (from t in db.Teams
+        var teams = await (from t in db.Teams.Open()
                            join d in db.Departments on t.DepartmentId equals d.Id
                            join l in db.AppUsers on t.LeaderId equals l.Id
                            join s in db.AppUsers on t.SupervisorId equals s.Id

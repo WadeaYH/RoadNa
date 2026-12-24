@@ -19,5 +19,6 @@ public partial class ApplicationDbContext
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
     public DbSet<TeamShift> TeamShifts => Set<TeamShift>();
+    public DbSet<CrewHistory> CrewHistory => Set<CrewHistory>();
     public DbSet<VehiclePosition> VehiclePositions => Set<VehiclePosition>();
 }

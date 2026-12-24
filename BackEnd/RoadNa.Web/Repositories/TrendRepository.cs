@@ -83,7 +83,7 @@ public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
         (from c in db.WorkChecks join w in db.WorkOrders on c.WorkOrderId equals w.Id where c.CheckedAt >= since select c.Id).CountAsync();
 
     public async Task<List<CrewNameRow>> ListCrewsAsync() =>
-        (await (from t in db.Teams
+        (await (from t in db.Teams.Open()
                 join d in db.Departments on t.DepartmentId equals d.Id
                 join l in db.AppUsers on t.LeaderId equals l.Id
                 orderby t.Name

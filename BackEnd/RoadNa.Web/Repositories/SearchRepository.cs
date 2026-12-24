@@ -7,8 +7,8 @@ namespace RoadNa.Web.Repositories;
 
 /// <summary>A report the search found. <see cref="WorkOrderId"/> is the crew's job on it, for a crew's own search.</summary>
 public sealed record FoundReport(string Reference, string Title, string? Area, string Stage, int? WorkOrderId, int? SupervisorId);
-public sealed record FoundCrew(int TeamId, string Name, string Department);
-public sealed record FoundVehicle(string Plate, string Kind, int? TeamId, string? TeamName);
+public sealed record FoundCrew(int TeamId, string Name, string Department, int SupervisorId);
+public sealed record FoundVehicle(string Plate, string Kind, int? TeamId, string? TeamName, int? SupervisorId);
 
 /// <summary>
 /// What the staff search reads. Reports, crews and vehicles all carry the city filter, so a person only ever finds
@@ -53,13 +53,17 @@ public sealed class SearchRepository(ApplicationDbContext db) : ISearchRepositor
             part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Area!.Name).Contains(part));
 
     public Task<List<FoundCrew>> CrewsAsync(string words, int take) =>
-        db.Teams.WhereFound(words, null, part => t => NameSearch.Folded(t.Name).Contains(part)).OrderBy(t => t.Name)
-            .Select(t => new FoundCrew(t.Id, t.Name, t.Department.Name)).Take(take).ToListAsync();
+        db.Teams.Open().WhereFound(words, null, part => t => NameSearch.Folded(t.Name).Contains(part)).OrderBy(t => t.Name)
+            .Select(t => new FoundCrew(t.Id, t.Name, t.Department.Name, t.SupervisorId)).Take(take).ToListAsync();
 
-    public Task<List<FoundVehicle>> VehiclesAsync(string plate, int take) =>
-        db.Vehicles.Where(v => v.Plate.Replace("-", "").Replace(" ", "").Contains(plate)).OrderBy(v => v.Plate)
+    public Task<List<FoundVehicle>> VehiclesAsync(string plate, int take)
+    {
+        var open = db.Teams.Open();
+        return db.Vehicles.Where(v => v.Plate.Replace("-", "").Replace(" ", "").Contains(plate)).OrderBy(v => v.Plate)
             .Select(v => new FoundVehicle(v.Plate, v.Kind,
-                db.Teams.Where(t => t.VehicleId == v.Id).Select(t => (int?)t.Id).FirstOrDefault(),
-                db.Teams.Where(t => t.VehicleId == v.Id).Select(t => t.Name).FirstOrDefault()))
+                open.Where(t => t.VehicleId == v.Id).Select(t => (int?)t.Id).FirstOrDefault(),
+                open.Where(t => t.VehicleId == v.Id).Select(t => t.Name).FirstOrDefault(),
+                open.Where(t => t.VehicleId == v.Id).Select(t => (int?)t.SupervisorId).FirstOrDefault()))
             .Take(take).ToListAsync();
+    }
 }

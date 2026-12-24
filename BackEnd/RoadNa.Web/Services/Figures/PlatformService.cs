@@ -35,7 +35,7 @@ public sealed class PlatformService(
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var staff = (await users.ListAsync(u => u.Role != Statuses.AppUserRole.Resident && u.MunicipalityId != null)).ToList();
         var cityOfDepartment = (await departments.ListAsync()).ToDictionary(d => d.Id, d => d.MunicipalityId);
-        var allTeams = await teams.ListAsync();
+        var allTeams = await teams.ListAsync(CrewRules.IsOpen);
         var thisMonth = (await reports.ListAsync(r => r.CreatedAt >= monthStart)).GroupBy(r => r.MunicipalityId).ToDictionary(g => g.Key, g => g.Count());
 
         var work = (await figures.ListCityWorkAsync(now.AddDays(-30))).ToDictionary(w => w.MunicipalityId);   // the dashboard's "on time" covers 30 days too

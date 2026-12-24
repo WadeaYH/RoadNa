@@ -114,7 +114,7 @@ public class SearchServiceTests : ServiceTest
         Assert.Equal("/admin/archive?q=RN-9999-0007", await Link(w.Reviewer, "RN-9999-0007"));
 
         Assert.Equal($"/admin/live-map?crew={w.Team.Id}", Assert.Single((await As(w.Reviewer).FindAsync(w.Team.Name)).Crews).Url);
-        Assert.Equal($"/team/tasks?crew={w.Team.Id}", Assert.Single((await As(w.Manager).FindAsync(w.Team.Name)).Crews).Url);
+        Assert.Equal($"/admin/crews/details/{w.Team.Id}", Assert.Single((await As(w.Manager).FindAsync(w.Team.Name)).Crews).Url);
     }
 
     [Theory]

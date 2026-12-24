@@ -50,6 +50,20 @@ public sealed class WorkOrderService(
 
     public async Task<Result> OnMyWayAsync(int orderId, int userId)
     {
+        if ((await users.FindAsync(userId))?.MunicipalityId is not int cityId) return Result.Fail("Job not found.");
+        // Setting out turns an unstarted job into a started one, so it waits while the city's crews are being changed.
+        try
+        {
+            return await unitOfWork.LockedAsync(CrewRules.LockName(cityId), () => SetOutAsync(orderId, userId));
+        }
+        catch (BusyException)
+        {
+            return Result.Fail("The crews are being changed. Try again in a moment.");
+        }
+    }
+
+    private async Task<Result> SetOutAsync(int orderId, int userId)
+    {
         var job = await LoadAsync(orderId, userId);
         if (!job.Succeeded) return job;
         if (job.Value.Team.LeaderId != userId) return Result.Fail(LeaderMoves);

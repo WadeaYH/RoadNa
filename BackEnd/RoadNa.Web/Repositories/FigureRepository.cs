@@ -74,7 +74,7 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
     public Task<List<TeamStatusItem>> ListTeamStatusAsync()
     {
         var emergencies = db.WorkOrders.Where(CrewRules.IsEmergencyAhead);
-        return (from t in db.Teams
+        return (from t in db.Teams.Open()
                 join s in db.TeamStatus on t.Id equals s.TeamId
                 orderby t.Name
                 select new TeamStatusItem(t.Id, t.Name, emergencies.Any(w => w.TeamId == t.Id) ? "busy" : s.Status)).ToListAsync();

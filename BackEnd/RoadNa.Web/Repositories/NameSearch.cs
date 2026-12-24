@@ -22,6 +22,13 @@ public static class NameSearch
     /// <summary>A stored name as it is compared. Only for use inside a database query.</summary>
     public static string Folded(string? text) => throw new InvalidOperationException("Only inside a database query.");
 
+    /// <summary>The same rule for a short list that is already in memory: every word is in one of the names.</summary>
+    public static bool Matches(string words, params string?[] names)
+    {
+        var folded = names.Select(name => Changes.Aggregate(name ?? "", (text, change) => text.Replace(change.From, change.To))).ToList();
+        return Parts(words).All(part => folded.Any(name => name.Contains(part, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public static void Register(ModelBuilder model)
     {
         var method = typeof(NameSearch).GetMethod(nameof(Folded), BindingFlags.Public | BindingFlags.Static)!;

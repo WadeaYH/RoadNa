@@ -18,6 +18,8 @@ public class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
         b.Property(x => x.DepartmentId).HasColumnName("department_id");
         b.Property(x => x.Plate).HasColumnName("plate").HasMaxLength(20).IsRequired();
         b.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(10).IsRequired();
+        b.Property(x => x.OutOfWorkAt).HasColumnName("out_of_work_at");
+        b.Property(x => x.OutOfWorkReason).HasColumnName("out_of_work_reason").HasMaxLength(200);
         b.HasIndex(x => x.Plate).IsUnique().HasDatabaseName("UQ_vehicle_plate");
         b.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).HasConstraintName("FK_vehicle_department_id").OnDelete(DeleteBehavior.Restrict);
     }

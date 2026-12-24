@@ -12,6 +12,9 @@ public class Team
     public int SupervisorId { get; set; }
     public int? VehicleId { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>Set when the crew is closed. A closed crew is never deleted: old jobs keep showing its name (see CrewRules.IsOpen).</summary>
+    public DateTime? ClosedAt { get; set; }
+    public int? ClosedById { get; set; }
 
     public Department Department { get; set; } = null!;
     public AppUser Leader { get; set; } = null!;

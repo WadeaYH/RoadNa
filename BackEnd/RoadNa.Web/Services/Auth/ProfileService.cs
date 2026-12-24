@@ -76,7 +76,7 @@ public sealed class ProfileService(
         // "Irbid, Roads Crew 4, Roads Department": the city, the crew and the department, whichever the person has.
         var line = string.Join(", ", new[] { city ?? (user.Role == Statuses.AppUserRole.Admin ? "All cities" : null), team?.Name, department?.Name }.Where(p => !string.IsNullOrEmpty(p)));
         // The crews a supervisor looks after.
-        var supervised = await teams.ListAsync(t => t.SupervisorId == userId);
+        var supervised = await teams.ListOpenAsync(t => t.SupervisorId == userId);
         var busy = supervised.Count == 0 ? [] : (await figures.ListTeamStatusAsync()).Where(s => s.Status == "busy").Select(s => s.TeamId).ToHashSet();
         var crews = supervised.OrderBy(t => t.Name).Select(t => new SupervisedCrew(t.Id, t.Name, busy.Contains(t.Id))).ToList();
         var passkeys = (await userManager.GetPasskeysAsync(user)).Count;

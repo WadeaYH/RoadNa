@@ -6,12 +6,10 @@ using RoadNa.Web.Services.Common;
 
 namespace RoadNa.Web.Services.Fleet;
 
-/// <summary>Crew vehicles and their GPS points, for the live map and for Replay.</summary>
+/// <summary>Crew vehicles and their GPS points, for the live map and for Replay. Which crew has a vehicle is changed in ICrewAdminService.</summary>
 public interface IFleetService
 {
     Task<Result<Vehicle>> AddVehicleAsync(int managerId, int departmentId, string plate, string kind);
-    /// <summary>Gives a vehicle to a crew of the same department, or takes it away (vehicleId = null).</summary>
-    Task<Result> AssignToTeamAsync(int managerId, int teamId, int? vehicleId);
     /// <summary>A crew member sends the position of the crew's own vehicle.</summary>
     Task<Result> RecordPositionAsync(int personId, int vehicleId, decimal lat, decimal lng, int? heading = null, int? speedKmh = null);
     Task<List<LiveVehicle>> GetLiveAsync();
@@ -43,25 +41,6 @@ public sealed class FleetService(
         vehicles.Add(vehicle);
         await unitOfWork.SaveChangesAsync();
         return Result<Vehicle>.Ok(vehicle);
-    }
-
-    public async Task<Result> AssignToTeamAsync(int managerId, int teamId, int? vehicleId)
-    {
-        var team = await teams.FindAsync(teamId);
-        var manager = await users.FindAsync(managerId);
-        var department = team is null ? null : await departments.FindAsync(team.DepartmentId);
-        if (team is null || department is null) return Result.Fail("Team not found.");
-        if (!CityManagers.Manages(manager, department.MunicipalityId)) return Result.Fail("Only the manager of this city can do this.");
-
-        if (vehicleId is int id)
-        {
-            var vehicle = await vehicles.FindAsync(id);
-            if (vehicle is null || vehicle.DepartmentId != team.DepartmentId) return Result.Fail("Choose a vehicle of the crew's department.");
-            if ((await teams.ListAsync(t => t.VehicleId == id && t.Id != teamId)).Count > 0) return Result.Fail("Another crew already has this vehicle.");
-        }
-        team.VehicleId = vehicleId;
-        await unitOfWork.SaveChangesAsync();
-        return Result.Ok();
     }
 
     public async Task<Result> RecordPositionAsync(int personId, int vehicleId, decimal lat, decimal lng, int? heading = null, int? speedKmh = null)

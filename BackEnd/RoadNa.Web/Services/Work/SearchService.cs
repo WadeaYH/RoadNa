@@ -14,7 +14,7 @@ public sealed record SearchResults(IReadOnlyList<SearchHit> Reports, IReadOnlyLi
 /// <summary>
 /// The search in the staff and crew top bar. What it finds depends on the signed-in role, and every link goes to a page
 /// that role may open: staff find the city's reports, crews and plates; a crew finds its own jobs only; residents find nothing.
-/// Crews and vehicles have no pages of their own yet, so they open the best existing page, already filtered.
+/// A crew opens its own page. Vehicles have no page of their own yet, so they open the page of the crew that has them.
 /// </summary>
 public interface ISearchService
 {
@@ -47,12 +47,12 @@ public sealed class SearchService(ISearchRepository search, ITeamRepository team
 
         var reports = (await search.ReportsAsync(words, PerKind)).Select(r => Report(r, StaffPages.ForReport(r.Reference, r.Stage, r.SupervisorId, role, user.UserId))).ToList();
         var crews = (await search.CrewsAsync(words, PerKind))
-            .Select(c => new SearchHit(c.Name, c.Department, CrewPage(c.TeamId, role))).ToList();
+            .Select(c => new SearchHit(c.Name, c.Department, CrewPage(c.TeamId, c.SupervisorId, role))).ToList();
 
         var plate = words.Replace("-", "").Replace(" ", "");
         var vehicles = plate.Length < MinLength ? [] : (await search.VehiclesAsync(plate, PerKind))
             .Select(v => new SearchHit(v.Plate, $"{CrewText.Vehicle(v.Kind).Name}, {v.TeamName ?? "no crew has it now"}",
-                v.TeamId is int id ? CrewPage(id, role) : null)).ToList();
+                v.TeamId is int id ? CrewPage(id, v.SupervisorId, role) : null)).ToList();
 
         return new SearchResults(reports, crews, vehicles);
     }
@@ -60,9 +60,11 @@ public sealed class SearchService(ISearchRepository search, ITeamRepository team
     private static SearchHit Report(FoundReport r, string? url) =>
         new(r.Title, string.Join(", ", new[] { r.Reference, r.Area, Stage(r.Stage) }.Where(p => !string.IsNullOrEmpty(p))), url);
 
-    // The crew's jobs; a reviewer cannot open Team tasks and sees the crew on the live map.
-    private static string CrewPage(int teamId, string role) =>
-        role == Statuses.AppUserRole.Reviewer ? $"/admin/live-map?crew={teamId}" : $"/team/tasks?crew={teamId}";
+    // The crew's page. A reviewer sees the crew on the live map, and a supervisor opens only the crews they check.
+    private string CrewPage(int teamId, int? supervisorId, string role) =>
+        role == Statuses.AppUserRole.Reviewer ? $"/admin/live-map?crew={teamId}"
+        : role == Statuses.AppUserRole.Supervisor && supervisorId != user.UserId ? $"/team/tasks?crew={teamId}"
+        : $"/admin/crews/details/{teamId}";
 
     private static string Stage(string stage) => stage switch
     {

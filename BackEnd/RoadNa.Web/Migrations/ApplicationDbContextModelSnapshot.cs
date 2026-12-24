@@ -521,6 +521,72 @@ namespace RoadNa.Web.Migrations
                     b.ToTable("comment", (string)null);
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.CrewHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedById")
+                        .HasColumnType("int")
+                        .HasColumnName("changed_by");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("old_value");
+
+                    b.Property<int?>("TeamId")
+                        .HasColumnType("int")
+                        .HasColumnName("team_id");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<int?>("VehicleId")
+                        .HasColumnType("int")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<string>("What")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("what");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedById");
+
+                    b.HasIndex("MunicipalityId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TeamId", "ChangedAt")
+                        .HasDatabaseName("IX_crew_history_team_id_changed_at");
+
+                    b.HasIndex("VehicleId", "ChangedAt")
+                        .HasDatabaseName("IX_crew_history_vehicle_id_changed_at");
+
+                    b.ToTable("crew_history", (string)null);
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.DeadlineExtension", b =>
                 {
                     b.Property<int>("Id")
@@ -1414,6 +1480,14 @@ namespace RoadNa.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("closed_at");
+
+                    b.Property<int?>("ClosedById")
+                        .HasColumnType("int")
+                        .HasColumnName("closed_by");
+
                     b.Property<int>("DepartmentId")
                         .HasColumnType("int")
                         .HasColumnName("department_id");
@@ -1437,6 +1511,8 @@ namespace RoadNa.Web.Migrations
                         .HasColumnName("vehicle_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
 
                     b.HasIndex("DepartmentId");
 
@@ -1567,6 +1643,15 @@ namespace RoadNa.Web.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)")
                         .HasColumnName("kind");
+
+                    b.Property<DateTime?>("OutOfWorkAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("out_of_work_at");
+
+                    b.Property<string>("OutOfWorkReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("out_of_work_reason");
 
                     b.Property<string>("Plate")
                         .IsRequired()
@@ -2667,6 +2752,41 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.CrewHistory", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_crew_history_changed_by");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", null)
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_crew_history_municipality_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_crew_history_team_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_crew_history_user_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_crew_history_vehicle_id");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.DeadlineExtension", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.AppUser", "ExtendedBy")
@@ -3112,6 +3232,12 @@ namespace RoadNa.Web.Migrations
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.Team", b =>
                 {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_team_closed_by");
+
                     b.HasOne("RoadNa.Web.Data.Entities.Department", "Department")
                         .WithMany()
                         .HasForeignKey("DepartmentId")

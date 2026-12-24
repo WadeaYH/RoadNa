@@ -44,6 +44,20 @@ public sealed class ReviewService(
 
     public async Task<Result<AssignResult>> AssignAsync(int reportId, int reviewerId, int? teamId = null, string? priority = null, int? categoryId = null)
     {
+        if ((await reports.FindAsync(reportId))?.MunicipalityId is not int cityId) return Result<AssignResult>.Fail("Report not found.");
+        // Waits while someone changes the city's crews, so a job never goes to a crew that is being closed.
+        try
+        {
+            return await unitOfWork.LockedAsync(CrewRules.LockName(cityId), () => AssignLockedAsync(reportId, reviewerId, teamId, priority, categoryId));
+        }
+        catch (BusyException)
+        {
+            return Result<AssignResult>.Fail("The crews are being changed. Try again in a moment.");
+        }
+    }
+
+    private async Task<Result<AssignResult>> AssignLockedAsync(int reportId, int reviewerId, int? teamId, string? priority, int? categoryId)
+    {
         var report = await reports.FindAsync(reportId);
         if (report is null) return Result<AssignResult>.Fail("Report not found.");
         if (report.Stage is not (Statuses.ReportStage.Review or Statuses.ReportStage.Waiting))
