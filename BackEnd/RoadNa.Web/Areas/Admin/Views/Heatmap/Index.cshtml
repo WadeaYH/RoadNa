@@ -26,7 +26,7 @@
 
 <main class="app-content mapwin" id="main">
   <header class="mapwin__top">
-    <div class="mapwin__title"><h1>Heat map</h1><p id="map-sub" role="status"></p></div>
+    <div class="mapwin__title"><h1>Heat map</h1><p id="map-sub" role="status"></p><p id="map-older" hidden><span></span> <a href="/admin/ops-map">See them on the operations map</a></p></div>
     <div class="segmented mapwin__group" role="group" aria-label="Category" id="category">
       <button type="button" aria-pressed="true" data-category="all">All</button>
       @foreach (var c in Model.Categories) { <button type="button" aria-pressed="false" data-category="@c.Id" aria-label="@c.Name" title="@c.Name">@c.Name.Split(" & ")[0]</button> }

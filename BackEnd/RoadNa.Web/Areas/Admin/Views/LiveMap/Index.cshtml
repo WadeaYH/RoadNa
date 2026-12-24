@@ -50,6 +50,8 @@
       <p class="live-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(Model.Role)</span></p>
     </header>
 
+    @await Html.PartialAsync("_MapCut", Model.Map.Pins)
+
     <div class="hud" role="group" aria-label="Go to the next one">
       <button type="button" class="hud-chip" id="hud-esc" data-next="esc" hidden="@(!Model.CanDecide)"><i class="go-dot" data-go="emergency"></i>Escalated <strong>0</strong></button>
       <button type="button" class="hud-chip" id="hud-late" data-next="late"><i class="go-dot" data-go="emergency"></i>Late <strong>0</strong></button>
@@ -84,6 +86,7 @@
       <div class="dock-group" role="group" aria-label="Layers">
         <button type="button" class="chip-toggle" role="switch" data-layer="reports" aria-checked="true">Reports</button>
         <button type="button" class="chip-toggle" role="switch" data-layer="crews" aria-checked="true">Crews</button>
+        <button type="button" class="chip-toggle" role="switch" data-layer="fixed" aria-checked="false">Fixed</button>
         <button type="button" class="chip-toggle" role="switch" data-layer="routes" aria-checked="true">Routes</button>
         <button type="button" class="chip-toggle" role="switch" data-layer="buildings" aria-checked="true">3D buildings</button>
       </div>
@@ -109,7 +112,7 @@
             <li><i class="pin-dot" data-state="waiting"></i>Waiting for a crew</li>
             <li><i class="pin-dot" data-state="progress"></i>Being fixed</li>
             <li><i class="pin-dot" data-state="check"></i>To check</li>
-            <li><i class="pin-dot" data-state="fixed"></i>Fixed this week</li>
+            <li><i class="pin-dot" data-state="fixed"></i>Fixed</li>
           </ul>
         </div>
       </details>

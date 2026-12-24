@@ -59,6 +59,8 @@
       <p class="city-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span></p>
     </header>
 
+    @await Html.PartialAsync("_MapCut", Model.Live.Pins)
+
     <section class="city-hud" aria-label="Key numbers">
       <ul class="city-hud__stats">
         <li class="hud-stat@(barHasCity)"><span>Open incidents</span><strong data-kpi="open">@Model.OpenText</strong></li>
@@ -136,6 +138,7 @@
       <div class="dock-group" role="group" aria-label="Layers">
         <button type="button" class="chip-toggle" data-layer="reports" aria-pressed="true">Reports</button>
         <button type="button" class="chip-toggle" data-layer="crews" aria-pressed="true">Crews</button>
+        <button type="button" class="chip-toggle" data-layer="fixed" aria-pressed="false">Fixed</button>
         <button type="button" class="chip-toggle" data-layer="heat" aria-pressed="false">Heat</button>
         <button type="button" class="chip-toggle" data-layer="labels" aria-pressed="true">Labels</button>
         <button type="button" class="chip-toggle" data-layer="names" aria-pressed="false">All names</button>

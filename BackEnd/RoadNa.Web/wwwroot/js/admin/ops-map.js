@@ -10,7 +10,10 @@ const card = document.querySelector("#ops-card");
 const attention = document.querySelector("#attention");
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 const stacked = window.matchMedia("(max-width: 980px)");
-const LAYERS = { ...Pins.STATES, fixed: "Fixed this week", crews: "Crews" };
+const LAYERS = { ...Pins.STATES, crews: "Crews" };
+// How far back the fixed layer reaches, when it is on.
+let days = Pins.FIXED_FIRST;
+const onMap = (r) => r.status !== "fixed" || Pins.fixedWithin(r.closedAt, data.now, days);
 // Late work lies on top, what is fixed lies under everything.
 const height = (r) => (r.status === "fixed" ? -500 : r.late ? 500 : r.status === "waiting" ? 200 : 0);
 
@@ -63,7 +66,7 @@ const showCrew = (t) => show(`t${t.id}`, [text("h2", t.name), text("p", `${t.kin
 // ----- The chips -----
 const chips = new Map(Object.entries(LAYERS).map(([key, label]) => {
   const chip = text("button", "", "map-chip"), li = document.createElement("li");
-  const count = key === "crews" ? data.teams.length : data.reports.filter((r) => r.status === key).length;
+  const count = key === "crews" ? data.teams.length : data.reports.filter((r) => r.status === key && onMap(r)).length;
   chip.type = "button";
   if (key === "crews") chip.insertAdjacentHTML("beforeend", '<svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-pin-truck"/></svg>');
   else { const dot = text("i", "", "pin-dot"); dot.dataset.state = key; chip.append(dot); }
@@ -73,6 +76,17 @@ const chips = new Map(Object.entries(LAYERS).map(([key, label]) => {
   document.querySelector("#ops-layers").append(li);
   return [key, chip];
 }));
+
+// ----- Fixed: off when the page opens; on, it shows the last 7 days, or 30 -----
+const range = document.createElement("li");
+const daysSwitch = Pins.fixedDays((picked) => { days = picked; fillFixed(); }, "mapwin__group");
+range.append(daysSwitch.box);
+chips.get("fixed").parentElement.after(range);
+function fillFixed() {
+  groups.fixed.clearLayers();
+  data.reports.filter((r) => r.status === "fixed" && onMap(r)).forEach((r) => groups.fixed.addLayer(markers.get(`r${r.id}`)));
+  chips.get("fixed").querySelector("strong").textContent = String(groups.fixed.getLayers().length);
+}
 
 // ----- Needs attention: late first, then the ones no crew has -----
 const ORDER = ["waiting", "check", "review"];
@@ -97,17 +111,19 @@ function applyLayers() {
     visible.has(key) ? group.addTo(map) : group.remove();
     chips.get(key).setAttribute("aria-pressed", String(visible.has(key)));
   });
+  range.hidden = !visible.has("fixed");
   renderAttention();
 }
 
 // The room the panels take on a wide screen: what you look for is never behind them.
 const sidePad = () => (stacked.matches ? null : { paddingTopLeft: [40, 100], paddingBottomRight: [400, 110] });
 const fit = () => {
-  const shown = data.reports.filter((r) => visible.has(r.status)).concat(visible.has("crews") ? data.teams : []);
+  const shown = data.reports.filter((r) => visible.has(r.status) && onMap(r)).concat(visible.has("crews") ? data.teams : []);
   M.fit(map, (shown.length ? shown : data.reports).map((p) => [p.lat, p.lng]), sidePad() ?? 36, 15);
 };
 M.zoom(map, document.querySelector("#map-zoom"), fit);
 map.invalidateSize({ animate: false });
+fillFixed();
 fit();
 applyLayers();
 if (!calm.matches) fresh.forEach((id) => { const node = markers.get(`r${id}`)?.getElement(); if (node) Pins.land(node, 0.3); });
@@ -117,6 +133,7 @@ const wanted = new URLSearchParams(location.search).get("q")?.toUpperCase();
 const found = wanted && data.reports.find((r) => r.reference.toUpperCase() === wanted);
 if (found) {
   visible.add(found.status);
+  if (!onMap(found)) { days = 30; daysSwitch.show(days); fillFixed(); }
   applyLayers();
   M.lookAt(map, found, 15, sidePad());
   showReport(found);

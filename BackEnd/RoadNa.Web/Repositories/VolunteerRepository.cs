@@ -133,25 +133,12 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
         Db.Reports.Where(r => (municipalityId == null || r.MunicipalityId == municipalityId) && ids.Contains(r.Id))
             .Select(r => new ReportChoice(r.Id, r.Reference, r.Title, Statuses.OpenReportStages.Contains(r.Stage), r.Area!.Name)).ToListAsync();
 
-    // The words to look for, without "Al" before a name and with one form of alef.
-    private static List<string> NameParts(string words)
-    {
-        var parts = words.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries).Select(p => p.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا')).ToList();
-        return parts.Where((p, i) => i == parts.Count - 1 || !(p.Equals("al", StringComparison.OrdinalIgnoreCase) || p.Equals("el", StringComparison.OrdinalIgnoreCase))).ToList();
-    }
-
     public Task<List<ReportChoice>> SearchOpenReportsAsync(int? municipalityId, string? words, int take)
     {
         var open = Db.Reports.Where(r => (municipalityId == null || r.MunicipalityId == municipalityId) && Statuses.OpenReportStages.Contains(r.Stage));
         if (words is not null)
-        {
-            // Every word in the title or the area, however the name is written: "Al-Husn" is found by "husn", "al husn" and "alhusn".
-            var named = open;
-            foreach (var part in NameParts(words))
-                named = named.Where(r => r.Title.Replace("-", "").Replace(" ", "").Replace("أ", "ا").Replace("إ", "ا").Replace("آ", "ا").Contains(part)
-                    || (r.Area != null && r.Area.Name.Replace("-", "").Replace(" ", "").Replace("أ", "ا").Replace("إ", "ا").Replace("آ", "ا").Contains(part)));
-            open = open.Where(r => r.Reference.Contains(words) || named.Any(n => n.Id == r.Id));
-        }
+            open = open.WhereFound(words, r => r.Reference.Contains(words),
+                part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Area!.Name).Contains(part));
         return open.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(take)
             .Select(r => new ReportChoice(r.Id, r.Reference, r.Title, true, r.Area!.Name)).ToListAsync();
     }

@@ -74,6 +74,8 @@ export function createIssues(world, traffic, people, fx, opts = {}) {
     if (at?.lane) return at;
     const lanes = world.net.lanes.filter((l) => !l.reserved && l.length > 7);
     for (let t = 0; t < 40; t++) { const lane = R.pick(lanes), s = R.range(2.6, lane.length - 2.6); if (!busyLane(lane, s)) return { lane, s }; }
+    // at.anywhere: the streets are full, and a real report must still be drawn: two may stand close together.
+    if (at?.anywhere) { const lane = R.pick(lanes); return { lane, s: R.range(2.6, lane.length - 2.6) }; }
     return null;
   }
 

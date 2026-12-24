@@ -81,3 +81,14 @@
   .mpin__head { transition: none; }
   .mpin.is-landing :is(.mpin__head, .mpin__late), .mpin.is-landing > .mpin__head::after { animation: none; }
 }
+
+/* "7 days" and "30 days", beside the Fixed switch of a staff map */
+.fixed-days[hidden], li:has(> .fixed-days)[hidden] { display: none; }
+.fixed-days--float { position: absolute; z-index: 29; background: var(--popover); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.fixed-days button { white-space: nowrap; }
+
+/* A map that is full, or narrowed to one kind of problem (Views/Shared/_MapCut.cshtml) */
+.map-cut { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s12); padding: 8px var(--s16); border: 1px solid var(--line); border-radius: 18px; background: var(--popover); box-shadow: var(--shadow-sm); color: var(--text); font-size: 14px; }
+.map-cut p { margin: 0; }
+.map-cut label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.map-cut .select { min-width: 11em; }

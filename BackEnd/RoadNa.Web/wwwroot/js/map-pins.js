@@ -41,5 +41,33 @@ window.RoadNaPins = (() => {
     setTimeout(() => pin.classList.remove("is-landing"), 1200 + delay * 1000);
   }
 
-  return { STATES, stateText, html, crewHtml, shortName, fresh, land };
+  // ----- Fixed reports -----
+  // The server sends every report fixed in the last 30 days (Infrastructure/MapRules.cs). A staff map opens without them;
+  // turned on, it shows the last 7 days, or all 30.
+  const FIXED_FIRST = 7, DAY = 86400000;
+  const when = (iso) => Date.parse(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+  // One fixed while the page is open has no date yet: it is new, so it shows.
+  const fixedWithin = (closedAt, now, days) => !closedAt || when(String(now)) - when(String(closedAt)) <= days * DAY;
+
+  /** The two buttons "7 days" and "30 days". */
+  function fixedDays(onPick, className = "") {
+    const box = document.createElement("div");
+    box.className = `segmented fixed-days ${className}`.trim();
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", "Fixed in the last");
+    const show = (days) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === days)));
+    [FIXED_FIRST, 30].forEach((days) => {
+      const button = Object.assign(document.createElement("button"), { type: "button", textContent: `${days} days` });
+      button.dataset.days = String(days);
+      button.addEventListener("click", () => { show(days); onPick(days); });
+      box.append(button);
+    });
+    show(FIXED_FIRST);
+    return { box, show };
+  }
+
+  // A map that cannot draw every report says so and offers one kind at a time (Views/Shared/_MapCut.cshtml).
+  document.addEventListener("change", (e) => e.target.closest?.("[data-map-cut]")?.requestSubmit());
+
+  return { STATES, stateText, html, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays };
 })();

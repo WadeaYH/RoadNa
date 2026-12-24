@@ -8,7 +8,7 @@ namespace RoadNa.Tests.Services;
 public class OpsMapPageTests
 {
     private static string? Href(string role, string status) =>
-        new OpsMapPage(new OpsMapData([], []), role, 1, DateTime.UnixEpoch).LinkFor(status, "RN-2026-0001")?.Href;
+        new OpsMapPage(new OpsMapData(RoadNa.Web.Services.Figures.MapPins.None, []), role, 1, DateTime.UnixEpoch).LinkFor(status, "RN-2026-0001")?.Href;
 
     [Theory]
     [InlineData("review")]

@@ -120,7 +120,7 @@ public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : 
             Fixed: Change(closed),
             CameBack: new(new(jobs.Count, jobsLastWeek), jobs, await trends.CountChecksAsync(weekBefore)),
             Ratings: new(Enumerable.Range(1, 5).ToDictionary(s => s, s => stars.Count(x => x == s))),
-            Times: TimesOf(received),
+            Times: TimesOf(await trends.ListProblemTimesAsync(month)),
             Crews: await CrewsAsync(now));
     }
 

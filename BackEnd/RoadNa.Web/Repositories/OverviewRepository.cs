@@ -32,14 +32,17 @@ public sealed record ArchiveRow(
     string? Department, DateTime CreatedAt, DateTime? ClosedAt, int? Stars,
     string? Team, string? BeforeUrl, string? AfterUrl, decimal Lat, decimal Lng);
 
-/// <summary>The archive's search and filters. Empty values filter nothing.</summary>
 /// <summary>The open work orders by how close their deadline is. <see cref="All"/> includes the other two.</summary>
 public sealed record OrderCounts(int All, int Close, int Late)
 {
     public int OnTrack => All - Close - Late;
 }
 
+/// <summary>The archive's search and filters. Empty values filter nothing.</summary>
 public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null);
+
+/// <summary>An open report that a shorter period of the heat map does not count.</summary>
+public sealed record OlderReport(int CategoryId, int? AreaId, DateTime CreatedAt);
 
 /// <summary>An open work order with what the Deadlines screen shows. <paramref name="Escalated"/>: it waits for the manager's decision.</summary>
 public sealed record OrderRow(
@@ -71,8 +74,10 @@ public interface IOverviewRepository
     Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page, int size);
     /// <summary>The departments that did work on a finished report, for the archive's filter.</summary>
     Task<List<string>> ListArchiveDepartmentsAsync();
-    /// <summary>Every report received since a date, newest first, as a point (at most <paramref name="take"/>).</summary>
-    Task<List<ReportPoint>> ListReportPointsAsync(DateTime since, int take);
+    /// <summary>Every problem reported since a day, fixed ones too: not the rejected, repeated or withdrawn ones.</summary>
+    Task<List<ReportPoint>> ListReportPointsAsync(DateTime since);
+    /// <summary>The open reports sent before a day: the heat map's shorter periods do not reach them.</summary>
+    Task<List<OlderReport>> ListOpenBeforeAsync(DateTime before);
 }
 
 public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepository
@@ -107,8 +112,9 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         new(await OrderQuery(words).CountAsync(), await Close(OrderQuery(words), now).CountAsync(), await Late(OrderQuery(words), now).CountAsync());
 
     private IQueryable<OrderLine> OrderQuery(string? words) => words is null ? OrderQuery()
-        : OrderQuery().Where(o => o.Title.Contains(words) || o.Code.Contains(words) || o.Reference.Contains(words)
-            || o.Team.Contains(words) || o.Department.Contains(words) || (o.Area != null && o.Area.Contains(words)));
+        : OrderQuery().WhereFound(words, o => o.Code.Contains(words) || o.Reference.Contains(words),
+            part => o => NameSearch.Folded(o.Title).Contains(part) || NameSearch.Folded(o.Team).Contains(part)
+                || NameSearch.Folded(o.Department).Contains(part) || NameSearch.Folded(o.Area).Contains(part));
 
     // The same two rules as SlaLine.From: late once the deadline passed, close while less than a fifth of the time is left.
     private static IQueryable<OrderLine> Late(IQueryable<OrderLine> orders, DateTime now) => orders.Where(o => o.DueAt < now);
@@ -228,8 +234,10 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         if (filter.Since is { } since)
             found = found.Where(x => (x.ClosedAt ?? x.Report.CreatedAt) >= since);
         if (filter.Words is { } words)
-            found = found.Where(x => x.Report.Reference.Contains(words) || x.Report.Title.Contains(words) || (x.Area != null && x.Area.Contains(words))
-                || crews.Where(c => c.ReportId == x.Report.Id).OrderByDescending(c => c.Id).Take(1).Any(c => c.Team.Contains(words) || c.Department.Contains(words)));
+            found = found.WhereFound(words, x => x.Report.Reference.Contains(words),
+                part => x => NameSearch.Folded(x.Report.Title).Contains(part) || NameSearch.Folded(x.Area).Contains(part)
+                    || crews.Where(c => c.ReportId == x.Report.Id).OrderByDescending(c => c.Id).Take(1)
+                        .Any(c => NameSearch.Folded(c.Team).Contains(part) || NameSearch.Folded(c.Department).Contains(part)));
 
         var paged = await (from x in found
                            join rating in db.Ratings on x.Report.Id equals rating.ReportId into ratings
@@ -278,8 +286,13 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
             byReport.GetValueOrDefault(r.Id)?.Team, before.GetValueOrDefault(r.Id) ?? fromResident.GetValueOrDefault(r.Id), after.GetValueOrDefault(r.Id), r.Lat, r.Lng)).ToList();
     }
 
-    public async Task<List<ReportPoint>> ListReportPointsAsync(DateTime since, int take) =>
-        (await db.Reports.Where(r => r.CreatedAt >= since).OrderByDescending(r => r.CreatedAt).Take(take)
+    public async Task<List<ReportPoint>> ListReportPointsAsync(DateTime since) =>
+        (await db.Reports.Where(r => r.CreatedAt >= since && !MapRules.NotCounted.Contains(r.Stage)).OrderByDescending(r => r.CreatedAt)
             .Select(r => new { r.Id, r.Reference, r.Title, r.Lat, r.Lng, r.CategoryId, r.AreaId, r.CreatedAt }).ToListAsync())
         .Select(r => new ReportPoint(r.Id, r.Reference, r.Title, r.Lat, r.Lng, r.CategoryId, r.AreaId, r.CreatedAt)).ToList();
+
+    public async Task<List<OlderReport>> ListOpenBeforeAsync(DateTime before) =>
+        (await db.Reports.Where(r => r.CreatedAt < before && Statuses.OpenReportStages.Contains(r.Stage))
+            .Select(r => new { r.CategoryId, r.AreaId, r.CreatedAt }).ToListAsync())
+        .Select(r => new OlderReport(r.CategoryId, r.AreaId, r.CreatedAt)).ToList();
 }

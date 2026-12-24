@@ -21,12 +21,13 @@ public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
         var people = db.AppUsers.Where(u => u.Role != Statuses.AppUserRole.Resident);
         if (roles is not null) people = people.Where(u => roles.Contains(u.Role));
         if (words is not null)
-            people = people.Where(u => u.FullName.Contains(words) || (u.Email != null && u.Email.Contains(words))
-                || db.Municipalities.Any(c => c.Id == u.MunicipalityId && c.Name.Contains(words))
-                || db.StaffMembers.Any(s => s.UserId == u.Id && ((s.JobTitle != null && s.JobTitle.Contains(words))
-                    || db.Departments.Any(d => d.Id == s.DepartmentId && d.Name.Contains(words))))
-                || db.Teams.Any(t => (t.LeaderId == u.Id || db.TeamMembers.Any(m => m.TeamId == t.Id && m.UserId == u.Id))
-                    && (t.Name.Contains(words) || db.Departments.Any(d => d.Id == t.DepartmentId && d.Name.Contains(words)))));
+            people = people.WhereFound(words, u => u.Email != null && u.Email.Contains(words),
+                part => u => NameSearch.Folded(u.FullName).Contains(part)
+                    || db.Municipalities.Any(c => c.Id == u.MunicipalityId && NameSearch.Folded(c.Name).Contains(part))
+                    || db.StaffMembers.Any(s => s.UserId == u.Id && (NameSearch.Folded(s.JobTitle).Contains(part)
+                        || db.Departments.Any(d => d.Id == s.DepartmentId && NameSearch.Folded(d.Name).Contains(part))))
+                    || db.Teams.Any(t => (t.LeaderId == u.Id || db.TeamMembers.Any(m => m.TeamId == t.Id && m.UserId == u.Id))
+                        && (NameSearch.Folded(t.Name).Contains(part) || db.Departments.Any(d => d.Id == t.DepartmentId && NameSearch.Folded(d.Name).Contains(part)))));
         return people.OrderBy(u => u.MunicipalityId)
             .ThenBy(u => u.Role == Statuses.AppUserRole.Admin ? 0 : u.Role == Statuses.AppUserRole.Manager ? 1 : u.Role == Statuses.AppUserRole.Reviewer ? 2
                 : u.Role == Statuses.AppUserRole.Supervisor ? 3 : u.Role == Statuses.AppUserRole.TeamLeader ? 4 : 5)

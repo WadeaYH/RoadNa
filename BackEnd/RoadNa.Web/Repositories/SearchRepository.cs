@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
+using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
@@ -27,8 +28,7 @@ public interface ISearchRepository
 public sealed class SearchRepository(ApplicationDbContext db) : ISearchRepository
 {
     public Task<List<FoundReport>> ReportsAsync(string words, int take) =>
-        (from r in db.Reports
-         where r.Reference.Contains(words) || r.Title.Contains(words) || (r.Area != null && r.Area.Name.Contains(words))
+        (from r in Named(db.Reports, words)
          orderby r.Reference == words descending, r.CreatedAt descending
          select new FoundReport(r.Reference, r.Title, r.Area == null ? null : r.Area.Name, r.Stage, null,
              // Whose check it waits for: the supervisor of the crew on its newest job
@@ -39,17 +39,21 @@ public sealed class SearchRepository(ApplicationDbContext db) : ISearchRepositor
     {
         // A job the crew gave back is no longer theirs
         var theirs = db.WorkOrders.Where(w => w.TeamId == teamId && w.Status != Statuses.WorkOrderStatus.Returned);
-        return (from r in db.Reports
+        return (from r in Named(db.Reports, words)
                 where theirs.Any(w => w.ReportId == r.Id)
-                      && (r.Reference.Contains(words) || r.Title.Contains(words) || (r.Area != null && r.Area.Name.Contains(words)))
                 orderby r.Reference == words descending, r.CreatedAt descending
                 select new FoundReport(r.Reference, r.Title, r.Area == null ? null : r.Area.Name, r.Stage,
                     theirs.Where(w => w.ReportId == r.Id).OrderByDescending(w => w.Id).Select(w => (int?)w.Id).FirstOrDefault(), null))
             .Take(take).ToListAsync();
     }
 
+    // By the number as typed, or by the words of the title and the area.
+    private static IQueryable<Report> Named(IQueryable<Report> reports, string words) =>
+        reports.WhereFound(words, r => r.Reference.Contains(words),
+            part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Area!.Name).Contains(part));
+
     public Task<List<FoundCrew>> CrewsAsync(string words, int take) =>
-        db.Teams.Where(t => t.Name.Contains(words)).OrderBy(t => t.Name)
+        db.Teams.WhereFound(words, null, part => t => NameSearch.Folded(t.Name).Contains(part)).OrderBy(t => t.Name)
             .Select(t => new FoundCrew(t.Id, t.Name, t.Department.Name)).Take(take).ToListAsync();
 
     public Task<List<FoundVehicle>> VehiclesAsync(string plate, int take) =>

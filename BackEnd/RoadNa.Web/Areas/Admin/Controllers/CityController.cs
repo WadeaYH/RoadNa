@@ -19,7 +19,7 @@ public class CityController(
     IOverviewService overview, ISlaTargetService targets, IProposalBoardService proposals, IVolunteerBoardService volunteers,
     IFinanceService finance, ILiveMapService map, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int? kind)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var board = await volunteers.GetManagerBoardAsync(user.MunicipalityId);
@@ -32,11 +32,11 @@ public class CityController(
             board.CityName,
             User.FindFirst(AppClaims.FullName)?.Value ?? "Signed in",
             CanAssign: user.Role == Statuses.AppUserRole.Reviewer,
-            await map.GetAsync(user.UserId ?? 0, user.MunicipalityId),
+            await map.GetAsync(user.UserId ?? 0, user.MunicipalityId, kind),
             user.WorkingCityId ?? 0,
             now));
     }
 
     [HttpGet]
-    public async Task<IActionResult> Live() => Json(await map.GetAsync(user.UserId ?? 0, user.MunicipalityId));
+    public async Task<IActionResult> Live(int? kind) => Json(await map.GetAsync(user.UserId ?? 0, user.MunicipalityId, kind));
 }

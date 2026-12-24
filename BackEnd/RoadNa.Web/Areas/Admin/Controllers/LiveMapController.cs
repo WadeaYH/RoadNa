@@ -12,7 +12,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Reviewer)]
 public class LiveMapController(ILiveMapService map, ICurrentUser user) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(new LiveMapPage(await map.GetAsync(user.UserId ?? 0, user.MunicipalityId), user.Role ?? "",
+    public async Task<IActionResult> Index(int? kind) =>
+        View(new LiveMapPage(await map.GetAsync(user.UserId ?? 0, user.MunicipalityId, kind), user.Role ?? "",
             User.FindFirst(AppClaims.FullName)?.Value ?? "Signed in", CanAssign: user.Role == Statuses.AppUserRole.Reviewer));
 }

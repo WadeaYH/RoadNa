@@ -125,7 +125,7 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
     public async Task<List<AreaCount>> CountReportsByAreaAsync(DateTime since)
     {
         // Two simple queries (counts, then the areas) are easier to read than one grouped left join.
-        var counts = await db.Reports.Where(r => r.CreatedAt >= since)
+        var counts = await db.Reports.Where(r => r.CreatedAt >= since && !MapRules.NotCounted.Contains(r.Stage))
             .GroupBy(r => r.AreaId).Select(g => new { AreaId = g.Key, Reports = g.Count() }).ToListAsync();
         var areas = await db.Areas.ToDictionaryAsync(a => a.Id);
         return counts.OrderByDescending(c => c.Reports)
@@ -136,7 +136,7 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public Task<List<CategoryCount>> CountReportsByCategoryAsync(DateTime since) =>
         (from r in db.Reports
-         where r.CreatedAt >= since
+         where r.CreatedAt >= since && !MapRules.NotCounted.Contains(r.Stage)
          group r by new { r.CategoryId, r.Category.Name } into g
          orderby g.Count() descending
          select new CategoryCount(g.Key.CategoryId, g.Key.Name, g.Count())).ToListAsync();

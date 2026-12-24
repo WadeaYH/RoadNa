@@ -54,7 +54,7 @@ const REASON = { materials: 'Waiting for materials', weather: 'Weather on site',
 // The time now in Jordan, as "14:05" and as minutes since midnight.
 const ammanNow = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 const ammanMinutes = () => { const [h, m] = ammanNow().split(':').map(Number); return h * 60 + m; };
-const state = { escalations: [...DB.escalations], layers: { reports: true, crews: true, heat: false, labels: true, names: false }, open: null, follow: null, decisions: [], budgetLog: [],
+const state = { escalations: [...DB.escalations], layers: { reports: true, crews: true, fixed: false, heat: false, labels: true, names: false }, days: Pins.FIXED_FIRST, open: null, follow: null, decisions: [], budgetLog: [],
   orders: DB.orders.map((o) => ({ ...o, status: o.late ? 'late' : 'risk' })),
   proposals: DB.proposals,
   departments: DB.finance.departments.map((d) => ({ ...d })) };
@@ -146,7 +146,7 @@ async function start() {
     depot: () => { const n = live.crews.filter((c) => !isBusy(c)).length; return live.crews.length && (n ? [`${count(n, 'crew')} free`, 'good', true] : ['no crew free', 'bad', true]); },
     community: () => { const n = state.proposals.filter((p) => p.state === 'closed').length; return n && [`${n} to decide`, 'warn', true]; },
     home: () => DB.volunteers.newOffers && [count(DB.volunteers.newOffers, 'new offer'), 'warn', false],
-    archive: () => live.glows.size && [`${live.glows.size} fixed today`, 'good', false],
+    archive: () => { const n = [...live.glows.values()].filter((g) => g.today).length; return n && [`${n} fixed today`, 'good', false]; },
   };
   function syncLabels() {
     for (const [id, it] of labels) {
@@ -186,7 +186,7 @@ async function start() {
       if (isFirst && (issue.isNew || landing.has(issue.dbId))) { Pins.land(it.el, landDelay); if (issue.isNew) Pins.fresh(DB.cityId, [issue.dbId]); }
     }
   }
-  // A green glow where something was fixed today.
+  // A green glow where something was fixed: only with the Fixed switch on, for the days chosen beside it.
   function syncGlows() {
     for (const [ref, it] of glows) if (!live.glows.has(ref)) { overlay.remove(it); glows.delete(ref); }
     for (const [ref, spot] of live.glows) {
@@ -194,12 +194,12 @@ async function start() {
       if (!it) {
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'city-glow';
-        b.setAttribute('aria-label', `Fixed today: ${spot.title}, ${spot.place}, ${ref}`); b.title = `Fixed today: ${spot.title}, ${spot.place}`;
+        b.setAttribute('aria-label', `Fixed: ${spot.title}, ${spot.place}, ${ref}`); b.title = `Fixed: ${spot.title}, ${spot.place}`;
         b.addEventListener('click', () => (PLACES.archive ? openPlace('archive') : null));
         it = overlay.add(b, new THREE.Vector3(spot.x, 0.1, spot.z));
         glows.set(ref, it);
       }
-      it.hidden = !state.layers.reports;
+      it.hidden = !state.layers.fixed || !Pins.fixedWithin(spot.closedAt, DB.now, state.days);
     }
   }
   function syncTags() {
@@ -234,7 +234,7 @@ async function start() {
   // Ask the server again, so a team leader's update shows here without reloading the page.
   async function refreshLive() {
     try {
-      const res = await fetch('/admin/city/live', { headers: { Accept: 'application/json' } });
+      const res = await fetch(`/admin/city/live${location.search}`, { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
       DB.live = await res.json();
       live.apply(DB.live);
@@ -709,11 +709,16 @@ async function start() {
     state.layers[name] = on;
     document.querySelectorAll(`[data-layer="${name}"]`).forEach((b) => b.setAttribute('aria-pressed', String(on)));
     if (name === 'heat') { heat.visible = on; if (on) syncHeat(); }
+    if (name === 'fixed') { daysSwitch.box.hidden = !on; syncGlows(); }
     if (name === 'labels') labels.forEach((it) => { it.hidden = !on; });
     if (name === 'names') { labels.forEach((it) => { it.w = 0; }); app.classList.toggle('all-names', on); if (on && !state.layers.labels) setLayer('labels', true); return; }
     app.classList.toggle(`no-${name}`, !on);
   }
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => setLayer(b.dataset.layer, !state.layers[b.dataset.layer])));
+  const daysSwitch = Pins.fixedDays((days) => { state.days = days; syncGlows(); });
+  daysSwitch.box.hidden = true;
+  daysSwitch.box.classList.add('fixed-days--float');
+  document.querySelector('.city-dock').after(daysSwitch.box);
 
   let nextIndex = 0;
   $('#next-report').addEventListener('click', () => {

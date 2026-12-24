@@ -68,6 +68,8 @@
 /* KPI strip */
 .city-hud { position: absolute; top: var(--hud-top); left: var(--gutter); z-index: 20; display: flex; align-items: center; gap: var(--gap); height: var(--hud-h); max-width: calc(100% - var(--gutter) * 2); padding: 0 var(--bar-pad); border-radius: var(--r-panel); }
 .city-hud__stats { display: flex; align-items: stretch; height: 44px; margin: 0; padding: 0; list-style: none; }
+/* The note about a full map stands top right: the figures and the briefing are on the left. */
+.city .map-cut { position: absolute; top: var(--hud-top); right: var(--gutter); z-index: 19; max-width: calc(100% - var(--gutter) * 2); }
 .hud-stat { display: grid; align-content: center; gap: 2px; min-width: 104px; padding: 0 var(--s14); }
 .hud-stat + .hud-stat { border-left: 1px solid var(--line); }
 .hud-stat > span, .hud-stat button > span { font-size: 13px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
@@ -251,6 +253,9 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 /* Dock */
 .city-dock { position: absolute; left: calc(var(--gutter) + 372px + var(--gap)); bottom: var(--gutter); z-index: 30; display: flex; align-items: center; gap: var(--gap); height: 52px; max-width: calc(100% - var(--gutter) * 2); padding: 0 var(--bar-pad); border-radius: var(--r-panel); }
 .has-drawer .city-dock { left: var(--gutter); }
+/* "7 days" and "30 days" stand just above the bar. */
+.city .fixed-days--float { left: calc(var(--gutter) + 372px + var(--gap)); bottom: calc(var(--gutter) + 52px + var(--gap)); }
+.has-drawer .fixed-days--float { left: var(--gutter); }
 .dock-group { display: flex; gap: 4px; }
 .dock-group + .dock-group { padding-left: var(--gap); border-left: 1px solid var(--line); }
 .chip-toggle, .dock-btn, .places summary { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl); padding: 0 var(--s12); border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -298,6 +303,9 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 @media (max-width: 1360px) {
   .city-dock, .has-drawer .city-dock { left: 50%; translate: -50% 0; }
   .needs { bottom: calc(var(--gutter) + 52px + var(--gap)); }
+  .city .fixed-days--float, .has-drawer .fixed-days--float { left: 50%; translate: -50% 0; }
+  /* The figures reach the right side here, so the note about a full map goes under them. */
+  .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); max-width: 300px; }
 }
 /* A low window: the briefing first, then the card. */
 @media (max-height: 860px) { .city:has(.city-brief:not([hidden])) .needs { display: none; } }
@@ -305,8 +313,15 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
   .city-light { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); bottom: auto; }
   .city-light button { padding: 0 11px; }
   .city-light__time, .has-drawer .city-light { display: none; }
+  .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 52px); max-width: min(268px, calc(100% - var(--gutter) * 2)); }
   .city-top__where { display: none; }
   .city-hud .seg { display: none; }
+}
+/* A tablet: the bar takes two rows, so no button is pushed off the screen. */
+@media (min-width: 720.02px) and (max-width: 900px) {
+  .city-dock, .has-drawer .city-dock { left: var(--gutter); right: var(--gutter); translate: none; justify-content: center; flex-wrap: wrap; row-gap: 4px; height: auto; padding-block: 6px; }
+  .needs { bottom: calc(var(--gutter) + 100px + var(--gap)); }
+  .city .fixed-days--float, .has-drawer .fixed-days--float { bottom: calc(var(--gutter) + 100px + var(--gap)); }
 }
 /* Phone: a flat map, a bottom sheet for the drawer, and a compact top bar */
 @media (max-width: 720px) {
@@ -338,6 +353,8 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
   .city-light button { height: 38px; padding: 0 var(--s12); }
   .city-light__time { display: none; }
   .dock-group + .dock-group { padding-left: 8px; }
+  .city .fixed-days--float, .has-drawer .fixed-days--float { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 52px); bottom: auto; left: var(--gutter); translate: none; }
+  .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 104px); left: var(--gutter); max-width: none; }
   #next-report { padding: 0 var(--s10); }
   .city-feed { display: none; }
   .places nav, .city-key { position: fixed; left: var(--gutter); right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); width: auto; }

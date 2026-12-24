@@ -27,6 +27,7 @@
     <div class="mapwin__title"><h1>Operations map</h1></div>
     <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
     <ul class="map-chips" id="ops-layers" aria-label="Show on the map"></ul>
+    @await Html.PartialAsync("_MapCut", Model.Map.Pins)
   </header>
 
   <div class="rn-map mapwin__map" id="ops-map" role="region" aria-label="Operations map. Pins are reports, square labels are crews." tabindex="-1"></div>

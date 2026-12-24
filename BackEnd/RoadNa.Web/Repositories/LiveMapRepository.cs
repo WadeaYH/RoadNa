@@ -17,8 +17,12 @@ public sealed record PinRow(
 public interface ILiveMapRepository
 {
     Task<List<CrewRow>> ListCrewsAsync();
-    /// <summary>Open reports plus the ones closed since a date (at most <paramref name="take"/>), newest first.</summary>
-    Task<List<PinRow>> ListPinsAsync(DateTime closedSince, int take);
+    /// <summary>
+    /// Open reports plus the ones closed since a date: at most <paramref name="take"/>, and how many there are in all. The reports
+    /// a crew has a job for come first, then the other open ones, then the fixed ones. With <paramref name="categoryId"/> only that
+    /// kind of problem is listed, but a crew's jobs stay, or the crew would look free.
+    /// </summary>
+    Task<(List<PinRow> Items, int Total)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null);
 }
 
 /// <summary>Read-only queries for the two map views. The city filter on reports and departments keeps each city to its own rows.</summary>
@@ -71,17 +75,24 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
         }).ToList();
     }
 
-    public async Task<List<PinRow>> ListPinsAsync(DateTime closedSince, int take)
+    public async Task<(List<PinRow> Items, int Total)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null)
     {
-        var rows = await (from r in db.Reports
-                          join c in db.ReportClosed on r.Id equals c.ReportId into closed
-                          from c in closed.DefaultIfEmpty()
+        var onCrew = db.WorkOrders.Where(w => OpenOrder.Contains(w.Status)).Select(w => w.ReportId);
+        var shown = from r in db.Reports
+                    join c in db.ReportClosed on r.Id equals c.ReportId into closed
+                    from c in closed.DefaultIfEmpty()
+                    where Statuses.OpenReportStages.Contains(r.Stage) || (r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= closedSince)
+                    select new { Report = r, ClosedAt = (DateTime?)c.ClosedAt };
+        if (categoryId is int kind) shown = shown.Where(x => x.Report.CategoryId == kind || onCrew.Contains(x.Report.Id));
+
+        var total = await shown.CountAsync();
+        var rows = await (from x in shown
+                          let r = x.Report
                           join a in db.Areas on r.AreaId equals a.Id into areas
                           from a in areas.DefaultIfEmpty()
                           join k in db.Categories on r.CategoryId equals k.Id
-                          where Statuses.OpenReportStages.Contains(r.Stage) || (r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= closedSince)
-                          orderby r.CreatedAt descending
-                          select new { r.Id, r.Reference, r.MunicipalityId, r.CategoryId, r.Title, Area = a.Name, r.Address, r.Lat, r.Lng, r.Stage, r.Priority, Category = k.Name, r.CreatedAt, ClosedAt = (DateTime?)c.ClosedAt })
+                          orderby onCrew.Contains(r.Id) ? 0 : r.Stage == Statuses.ReportStage.Closed ? 2 : 1, r.CreatedAt descending, r.Id descending
+                          select new { r.Id, r.Reference, r.MunicipalityId, r.CategoryId, r.Title, Area = a.Name, r.Address, r.Lat, r.Lng, r.Stage, r.Priority, Category = k.Name, r.CreatedAt, x.ClosedAt })
                          .Take(take).ToListAsync();
 
         // Which department fixes which category, per city (the routing table the reviewer uses).
@@ -90,8 +101,8 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
                              select new { dc.MunicipalityId, dc.CategoryId, d.Name }).ToListAsync();
         var departmentOf = routing.ToDictionary(x => (x.MunicipalityId, x.CategoryId), x => x.Name);
 
-        return rows.Select(r => new PinRow(r.Id, r.Reference, r.MunicipalityId, r.Title, r.Area, r.Address,
+        return (rows.Select(r => new PinRow(r.Id, r.Reference, r.MunicipalityId, r.Title, r.Area, r.Address,
             departmentOf.GetValueOrDefault((r.MunicipalityId, r.CategoryId), "Not routed yet"),
-            r.Lat, r.Lng, r.Stage, r.Priority, r.Category, r.CreatedAt, r.ClosedAt)).ToList();
+            r.Lat, r.Lng, r.Stage, r.Priority, r.Category, r.CreatedAt, r.ClosedAt)).ToList(), total);
     }
 }

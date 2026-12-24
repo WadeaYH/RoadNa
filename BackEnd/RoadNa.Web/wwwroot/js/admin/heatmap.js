@@ -10,6 +10,7 @@ const category = document.querySelector("#category");
 const district = document.querySelector("#district");
 const period = document.querySelector("#period");
 const sub = document.querySelector("#map-sub");
+const older = document.querySelector("#map-older");
 const ranking = document.querySelector("#ranking");
 const rankEmpty = document.querySelector("#rank-empty");
 
@@ -151,7 +152,12 @@ const refresh = () => {
   drawTrend();
   const shown = visibleSpots();
   const total = shown.reduce((n, s) => n + s.count, 0);
-  sub.textContent = `Last ${days} days, ${plural(total, "report")} in ${plural(shown.length, "area")}`;
+  sub.textContent = `Problems reported in the last ${days} days, fixed ones too: ${total} in ${plural(shown.length, "area")}`;
+  // Reports that are still open but older than the chosen days are not on this map.
+  const open = data.openOlder.filter((r) => now - new Date(r.createdAt).getTime() > days * DAY
+    && (kind === "all" || String(r.categoryId) === kind) && (district.value === "all" || String(r.areaId) === district.value)).length;
+  older.hidden = !open;
+  older.firstElementChild.textContent = `${open} older ${open === 1 ? "report is" : "reports are"} still open.`;
   if (!shown.some((s) => s.id === activeId)) activeId = shown[0]?.id ?? null;
   // The layer buttons decide what is on the map; the names of the areas are always there.
   document.querySelectorAll("[data-layer]").forEach((button) => showLayer(button.dataset.layer, button.getAttribute("aria-pressed") === "true"));

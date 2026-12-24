@@ -62,7 +62,7 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
     private static readonly string[] Shown = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];
 
     public async Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take, MapFilter? filter = null) =>
-        (await Rows(municipalityId, closedSince, filter).Take(take).ToListAsync()).Select(Row).ToList();
+        (await Rows(municipalityId, closedSince, filter, openFirst: true).Take(take).ToListAsync()).Select(Row).ToList();
 
     public async Task<Paged<PublicReportRow>> PageReportsAsync(int municipalityId, DateTime closedSince, MapFilter filter, int page, int size)
     {
@@ -80,9 +80,10 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
             && (r.Stage != Statuses.ReportStage.Closed || db.ReportClosed.Any(c => c.ReportId == r.Id && c.ClosedAt >= closedSince)));
         if (filter?.Stages is { } stages) reports = reports.Where(r => stages.Contains(r.Stage));
         if (filter?.Category is { } kind) reports = reports.Where(r => r.Category.Name == kind);
-        foreach (var word in filter?.Words ?? [])
-            reports = reports.Where(r => r.Title.Contains(word) || (r.Address != null && r.Address.Contains(word))
-                || (r.Area != null && r.Area.Name.Contains(word)) || r.Category.Name.Contains(word));
+        if (filter?.Words is { } words)
+            reports = reports.WhereFound(string.Join(' ', words), null,
+                part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Address).Contains(part)
+                    || NameSearch.Folded(r.Area!.Name).Contains(part) || NameSearch.Folded(r.Category.Name).Contains(part), most: 6);
         return reports;
     }
 
@@ -92,10 +93,13 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
     private static PublicReportRow Row(Found x) => new(x.Id, x.Reference, x.Title, x.Description, x.CategoryId, x.Category, x.Area, x.Address,
         x.Lat, x.Lng, x.Stage, x.CreatedAt, x.ClosedAt, x.Votes, x.Followers);
 
-    private IQueryable<Found> Rows(int municipalityId, DateTime closedSince, MapFilter? filter)
+    // openFirst: when there are more pins than a map draws, the open ones are kept and the oldest fixed ones drop out.
+    private IQueryable<Found> Rows(int municipalityId, DateTime closedSince, MapFilter? filter, bool openFirst = false)
     {
         var reports = OnMap(municipalityId, closedSince, filter);
-        var ordered = filter?.MostWanted == true
+        var ordered = openFirst
+            ? reports.OrderBy(r => r.Stage == Statuses.ReportStage.Closed ? 1 : 0).ThenByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+            : filter?.MostWanted == true
             ? reports.OrderByDescending(r => db.ReportVotes.Count(v => v.ReportId == r.Id)).ThenByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
             : reports.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);
         return ordered.Select(r => new Found(r.Id, r.Reference, r.Title, r.Description, r.CategoryId, r.Category.Name, r.Area!.Name, r.Address,

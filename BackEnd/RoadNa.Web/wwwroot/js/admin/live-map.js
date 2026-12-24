@@ -40,8 +40,6 @@ function along(p, d) {
   const k = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), a = c[i - 1], b = c[i];
   return { p: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], i: i - 1 };
 }
-const ringHas = (ring, [x, y]) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
-const inBoundary = (mp, pt) => mp.coordinates.some((poly) => ringHas(poly[0], pt) && !poly.slice(1).some((h) => ringHas(h, pt)));
 const bboxOf = (mp) => { const pts = mp.coordinates.flatMap((poly) => poly[0]); return [[Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1]))], [Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]]; };
 
 // --- Who is looking: a municipality sees its own data only ---------------------------------------------
@@ -60,7 +58,7 @@ function scopeFor(D, DB) {
 function fromServer(BASE, DB) {
   const REPORTS = DB.reports.map((r) => ({
     id: r.ref, dbId: r.id, municipality_id: r.municipalityId, title: r.title, place: r.place || r.category, dept: r.dept,
-    lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, icon: r.icon, late: r.late, createdAt: r.createdAt,
+    lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, icon: r.icon, late: r.late, createdAt: r.createdAt, closedAt: r.closedAt,
     escalation: r.escalation ? { id: r.escalation.id, order: r.escalation.order, by: r.escalation.by, quote: r.escalation.quote, minutes: r.escalation.minutes, dueAt: r.escalation.dueAt } : null,
   }));
   const known = new Set(REPORTS.map((r) => r.id));
@@ -138,9 +136,10 @@ function start() {
   const muniOf = (id) => D.MUNICIPALITIES.find((m) => m.id === id);
   const serverNow = new Date(DB.now + (String(DB.now).endsWith('Z') ? '' : 'Z')).getTime();
   const minutesSince = (iso) => Math.max(0, Math.round((serverNow - new Date(iso + (String(iso).endsWith('Z') ? '' : 'Z')).getTime()) / 60000));
-  // Only rows whose municipality_id is this municipality, and only points inside its boundary.
+  // Only rows whose municipality_id is this municipality. A report outside the city's outline is drawn too: the outline
+  // is the governorate's, and every map shows the same reports.
   // A report not yet given to a crew counts its wait from the moment it was sent.
-  const reports = D.REPORTS.filter((r) => ids.has(r.municipality_id) && inBoundary(muniOf(r.municipality_id).boundary, [r.lng, r.lat]))
+  const reports = D.REPORTS.filter((r) => ids.has(r.municipality_id))
     .map((r) => ({ ...r, waitMin: r.status === 'waiting' || r.status === 'review' ? minutesSince(r.createdAt) : 0, decided: null }));
   const reportById = new Map(reports.map((r) => [r.id, r]));
 
@@ -231,6 +230,8 @@ function start() {
   const STATE_TEXT = { review: 'To review', waiting: 'Waiting for a crew', queued: 'Crew assigned, not left yet', enroute: 'Crew on the way', working: 'Crew working on it', progress: 'Being fixed', check: 'Fixed, waiting for the check', fixed: 'Fixed' };
   // The pin says the same on every map: the state the server gave.
   const pinOf = (r) => ({ ...r, status: fixed.has(r.id) ? 'fixed' : r.status, late: r.late && !fixed.has(r.id) });
+  // Fixed reports are on the map only when the Fixed switch is on, for the days chosen beside it.
+  const onMap = (r) => !fixed.has(r.id) || (state.layers.fixed && Pins.fixedWithin(r.closedAt, DB.now, state.days));
   const crewFor = (r) => crews.find((c) => c.to === r.id || (c.at === r.id && c.phase === 'work')) || crews.find((c) => c.plan.includes(r.id));
   const statusText = (c) => c.emergency && !['on_way', 'arrived', 'in_progress'].includes(c.doing) ? 'Going to an emergency' : c.phase === 'drive' ? (c.to === 'depot' ? 'Driving back to the depot' : 'On the way') : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived at the site' : 'On site, working') : c.plan.length ? `At the depot, ${c.plan.length} job${c.plan.length > 1 ? 's' : ''} assigned` : 'Free at the depot';
   // What a crew is doing, as one word for its colour. "Free" is the server's rule: not out on a job and no emergency ahead.
@@ -239,7 +240,9 @@ function start() {
 
   // --- Map --------------------------------------------------------------------------------------------
   const own = scope.munis[0], fitBox = scope.all ? [[34.9, 29.2], [39.3, 33.4]] : bboxOf(own.boundary);
-  const pad = 0.06, maxBounds = scope.all ? [[33.9, 28.6], [40.2, 33.9]] : [[fitBox[0][0] - pad, fitBox[0][1] - pad], [fitBox[1][0] + pad, fitBox[1][1] + pad]];
+  // How far the camera may go: the city and every report, also one outside the city's outline.
+  const pad = 0.06, reach = [fitBox[0], fitBox[1], ...reports.map((r) => [r.lng, r.lat])], lngs = reach.map((p) => p[0]), lats = reach.map((p) => p[1]);
+  const maxBounds = scope.all ? [[33.9, 28.6], [40.2, 33.9]] : [[Math.min(...lngs) - pad, Math.min(...lats) - pad], [Math.max(...lngs) + pad, Math.max(...lats) + pad]];
   const home = scope.all ? D.MUNICIPALITIES[0] : own;
   const STREETS = () => ({ center: home.center, zoom: isPhone() ? 13.6 : 14.4, pitch: 60, bearing: -24 });
   try { if (ML.getRTLTextPluginStatus?.() === 'unavailable') ML.setRTLTextPlugin(new URL('/lib/maplibre/mapbox-gl-rtl-text.min.js', import.meta.url).href, true)?.catch?.(() => {}); } catch { /* labels stay unshaped */ }
@@ -315,7 +318,7 @@ function start() {
     return { pos: [p[1], p[2]], heading: c.replayHeading ?? 0, working: !moving };
   }
 
-  const state = { layers: { reports: true, crews: true, routes: true, buildings: true, heat: false, replay: false, coverage: false }, selected: null, report: null, follow: false };
+  const state = { layers: { reports: true, crews: true, routes: true, buildings: true, fixed: false, heat: false, replay: false, coverage: false }, days: Pins.FIXED_FIRST, selected: null, report: null, follow: false };
   const vanLayer = {
     id: 'vans', type: 'custom', renderingMode: '3d',
     onAdd(m, gl) {
@@ -386,9 +389,9 @@ function start() {
   const trailUntil = (c, T) => c.trail.filter((p) => p[0] <= T).map((p) => [p[1], p[2]]);
   const coverageData = (T = clock) => FC(crews.map((c) => line(trailUntil(c, T), { color: c.color })));
   const coverageKm = (T = clock) => crews.reduce((s, c) => s + path(trailUntil(c, T)).length, 0) / 1000;
-  // The heat layer: every report on the map (open ones and the ones fixed this week); open and urgent ones weigh more.
+  // The heat layer: every report the map shows; open and urgent ones weigh more.
   const WEIGHT = { critical: 1, high: 0.8, medium: 0.6, low: 0.45 };
-  const heatData = () => FC(reports.map((r) => ({ type: 'Feature', properties: { w: (WEIGHT[r.priority] ?? 0.5) * (r.status === 'fixed' ? 0.5 : 1) }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } })));
+  const heatData = () => FC(reports.filter(onMap).map((r) => ({ type: 'Feature', properties: { w: (WEIGHT[r.priority] ?? 0.5) * (r.status === 'fixed' ? 0.5 : 1) }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } })));
 
   map.on('load', () => {
     map.addSource('routes', { type: 'geojson', data: routesData() });
@@ -453,6 +456,8 @@ function start() {
   function setLayer(layer, on) {
     state.layers[layer] = on;
     document.querySelectorAll(`[data-layer="${layer}"]`).forEach((b) => b.setAttribute('aria-checked', String(on)));
+    if (layer === 'fixed') daysSwitch.box.hidden = !on;
+    if (layer === 'fixed') showFixed();
     if (layer === 'buildings') { vis('buildings-osm', on); BUILDINGS.forEach((k) => vis(`buildings-${k}`, on)); }
     if (layer === 'routes') vis('routes', on);
     if (layer === 'heat') vis('heat', on);
@@ -466,9 +471,14 @@ function start() {
     updateInsight(); map.triggerRepaint();
   }
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => setLayer(b.dataset.layer, !state.layers[b.dataset.layer])));
+  const daysSwitch = Pins.fixedDays((days) => { state.days = days; showFixed(); updateInsight(); });
+  daysSwitch.box.hidden = true;
+  daysSwitch.box.classList.add('fixed-days--float');
+  document.querySelector('.live-dock').after(daysSwitch.box);
+  function showFixed() { syncMarkers(); map.getSource('heat')?.setData(heatData()); }
   function updateInsight() {
     const bits = [];
-    if (state.layers.heat) bits.push('Heat: open reports and the ones fixed this week');
+    if (state.layers.heat) bits.push(state.layers.fixed ? `Heat: open reports and the ones fixed in the last ${state.days} days` : 'Heat: open reports');
     if (state.layers.coverage) bits.push(`Coverage: ${coverageKm(replay.on ? replay.t : clock).toFixed(1)} km driven since you opened the map`);
     $('#insight').textContent = bits.join('. '); $('#insight').hidden = !bits.length;
   }
@@ -621,6 +631,8 @@ function start() {
     return `${link ? `<a class="btn btn--outline btn--sm" href="${link[1]}">${link[0]}</a>` : ''}${picked ? `<button class="btn btn--primary btn--sm" type="button" data-send-to="${picked.id}">Send ${esc(picked.short)}</button>` : ''}`;
   }
   function selectReport(r) {
+    // A fixed report opened from a list comes onto the map.
+    if (!onMap(r)) { state.days = 30; daysSwitch.show(30); setLayer('fixed', true); }
     state.report = r; state.selected = null; state.follow = false;
     state.pick = null;
     showDetail({ eyebrow: r.id, title: r.title, iconHtml: `<svg class="icon ri${r.status === "fixed" ? " is-fixed" : ""}" width="28" height="28" aria-hidden="true" focusable="false"><use href="#${esc(r.icon)}"/></svg>`, body: reportBody(r), foot: reportFoot(r) });
@@ -730,6 +742,7 @@ function start() {
     for (const m of reportMarkers) {
       const pin = pinOf(m.r), look = `${pin.status}${pin.late}`;
       if (look !== m.look) { m.look = look; m.el.innerHTML = Pins.html(pin, { stem: true }); }
+      m.el.hidden = !onMap(m.r);
       m.el.classList.toggle('is-selected', state.report === m.r || (!!state.selected && state.selected.to === m.r.id));
       m.el.setAttribute('aria-label', `${m.r.id}, ${m.r.title}, ${m.r.place}. ${STATE_TEXT[reportState(m.r)]}${pin.late ? ', late' : ''}${m.r.escalation && !m.r.decided ? '. Escalated to the manager' : ''}`);
     }
@@ -742,7 +755,7 @@ function start() {
   // A crew's label keeps clear of the other labels and of the report pins, so both can be read: over its job's pin,
   // not under it. Where the pins are too close together for a free place, the label is drawn over them.
   function stackLabels() {
-    const placed = [], pins = state.layers.reports ? reportMarkers.map((m) => map.project(m.marker.getLngLat())) : [];
+    const placed = [], pins = state.layers.reports ? reportMarkers.filter((m) => !m.el.hidden).map((m) => map.project(m.marker.getLngLat())) : [];
     for (const m of crewMarkers) {
       const at = map.project(m.marker.getLngLat()), half = (m.el.offsetWidth || 90) / 2;
       const nearby = pins.filter((p) => Math.abs(p.x - at.x) < half + 26 && Math.abs(p.y - at.y) < 230);
@@ -770,15 +783,15 @@ function start() {
   async function refreshLive() {
     let data;
     try {
-      const res = await fetch('/admin/city/live', { headers: { Accept: 'application/json' } });
+      const res = await fetch(`/admin/city/live${location.search}`, { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
       data = fromServer(BASE, await res.json());
     } catch { return; } // the next poll tries again
     let changed = false;
     for (const row of data.REPORTS) {
-      if (!ids.has(row.municipality_id) || !inBoundary(muniOf(row.municipality_id).boundary, [row.lng, row.lat])) continue;
+      if (!ids.has(row.municipality_id)) continue;
       const r = reportById.get(row.id);
-      if (r) { changed ||= r.status !== row.status || r.late !== row.late || !!r.escalation !== !!row.escalation; Object.assign(r, { status: row.status, priority: row.priority, late: row.late, escalation: row.escalation }); }
+      if (r) { changed ||= r.status !== row.status || r.late !== row.late || !!r.escalation !== !!row.escalation; Object.assign(r, { status: row.status, priority: row.priority, late: row.late, escalation: row.escalation, closedAt: row.closedAt }); }
       else {
         changed = true;
         const fresh = { ...row, waitMin: 0, decided: null };
@@ -789,6 +802,15 @@ function start() {
         note(`New report: ${fresh.title}`, `${fresh.id}, ${fresh.place}`, 'warn');
       }
       if (row.status === 'fixed') fixed.add(row.id); else fixed.delete(row.id);
+    }
+    // A report the server no longer lists (rejected, merged, withdrawn) leaves the map.
+    const listed = new Set(data.REPORTS.map((row) => row.id));
+    for (const m of [...reportMarkers]) {
+      if (listed.has(m.r.id)) continue;
+      changed = true;
+      m.marker.remove(); reportMarkers.splice(reportMarkers.indexOf(m), 1);
+      reports.splice(reports.indexOf(m.r), 1); reportById.delete(m.r.id); fixed.delete(m.r.id);
+      if (state.report === m.r) closeDetail();
     }
     for (const row of data.CREWS) {
       const c = crewById.get(row.id); if (!c) continue;

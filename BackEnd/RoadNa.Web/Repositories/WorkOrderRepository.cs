@@ -89,7 +89,9 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     {
         var jobs = Set.Where(w => w.Status == status);
         if (supervisorId is int id) jobs = jobs.Where(w => Db.Teams.Any(t => t.Id == w.TeamId && t.SupervisorId == id));
-        if (words is not null) jobs = jobs.Where(w => Db.Reports.Any(r => r.Id == w.ReportId && (r.Reference.Contains(words) || r.Title.Contains(words))));
+        if (words is not null)
+            jobs = jobs.WhereFound(words, w => Db.Reports.Any(r => r.Id == w.ReportId && r.Reference.Contains(words)),
+                part => w => Db.Reports.Any(r => r.Id == w.ReportId && NameSearch.Folded(r.Title).Contains(part)));
         return jobs;
     }
 

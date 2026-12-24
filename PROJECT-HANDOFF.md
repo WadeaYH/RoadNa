@@ -991,3 +991,15 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Not checked:** a real phone, Firefox, Safari, a real screen reader.
 - **No migration, no new table, no new package.** Pictures: `../RoadNa-before/phase-11-lists` and `../RoadNa-after/phase-11-lists`.
 - **Next:** phase 12 part A, after the owner's OK.
+
+### Session 2026-12-24 - phase 12, maps first, and two small fixes
+- **Search in lists:** "husn", "al husn" and "alhusn" find "Al-Husn"; the forms of alef are one letter. Done in the database (`Repositories/NameSearch.cs`), no migration. Two misplaced comments in `OverviewRepository.cs` moved.
+- **Same reports everywhere:** every map keeps fixed reports 30 days (`Infrastructure/MapRules.cs`). City view no longer skips reports when its streets are full. The Live map no longer drops reports outside the city's outline, and removes a rejected, repeated or withdrawn report at its next refresh. Operations map starts with all four open layers on for every role.
+- **Fixed layer:** off when a staff map opens; on, "7 days" or "30 days", starting at 7. "Fixed this week" is now "Fixed". The public map shows 30 days.
+- **No silent limit:** over 500 the map says "Showing 500 of 624 reports" and offers one kind of problem (`?kind=`, no new route). Jobs crews have now are kept first, then open reports, then fixed ones.
+- **Heat map rule:** 90 days without rejected, merged and withdrawn reports, also for the areas, kinds, busiest times and the AI's areas. New text on the page, and a line with a link when older reports are still open. Counts of reports received are unchanged.
+- **Layout:** the days switch stands above the bottom bar of Live map and City view; the City bar takes two rows on a tablet (721 to 900 wide).
+- **Checked:** 487 .NET tests passed, 4 live AI skipped (Python not run, no Python change). Headless Edge on a copy: before and after counts, 624 reports, dark, light, glass, keyboard, 1536 to 320, no script errors.
+- **Not checked:** a real phone, Firefox, Safari, a real screen reader, a real graphics card.
+- **No migration, no new table, no new package, no new route.** Pictures: `../RoadNa-before/phase-12-maps` and `../RoadNa-after/phase-12-maps`.
+- **Next:** plan, tables and routes for crews and vehicles (with "My vehicle"), after the owner's OK on the maps.

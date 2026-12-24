@@ -26,7 +26,7 @@ export function createLiveCity(engine, { cityId }) {
   const laneEC = world.net.byId.get('E>C'), doors = SPOTS.depotDoors;
   const joinS = (door) => laneEC.project(door.x - 1.25, -0.85);
   const laneClear = (s) => !traffic.cars.some((c) => !c.hidden && c.piece === laneEC && c.s > s - 4.5 && c.s < s + 1.6 && !c.maneuver);
-  const glows = new Map();   // reports fixed today: ref → where they glow on the streets
+  const glows = new Map();   // fixed reports: ref → where they glow on the streets when the Fixed switch is on
   let loaded = false;
 
   // ---------- Vans ----------
@@ -80,7 +80,8 @@ export function createLiveCity(engine, { cityId }) {
   // ---------- Reports and crews from the server ----------
   function addReport(r) {
     const kind = CREW_KINDS[r.kind] ?? CREW_KINDS.roads;
-    const issue = issues.spawn(kind.issue) || issues.spawn('pothole') || issues.spawn('drain');
+    // A street light or a bin may have no free one left: then it is a pothole on the road, and there is always room for that.
+    const issue = issues.spawn(kind.issue) || issues.spawn('pothole') || issues.spawn('pothole', { anywhere: true });
     if (!issue) return null;
     Object.assign(issue, { ref: r.ref, code: r.ref, dbId: r.id, street: r.place || 'Street not named', dept: r.dept, createdAt: utc(r.createdAt) });
     issue.info = { ...issue.info, label: r.title, category: r.category };
@@ -165,9 +166,9 @@ export function createLiveCity(engine, { cityId }) {
       else issues.remove(issue);
       byRef.delete(ref);
     }
-    const today = mine.filter((r) => r.fixedToday);
-    for (const r of today) glows.set(r.ref, { ...(glows.get(r.ref) ?? glowSpot(r.ref)), ref: r.ref, title: r.title, place: r.place });
-    for (const ref of [...glows.keys()]) if (!today.some((r) => r.ref === ref)) glows.delete(ref);
+    const done = mine.filter((r) => r.status === 'fixed');
+    for (const r of done) glows.set(r.ref, { ...(glows.get(r.ref) ?? glowSpot(r.ref)), ref: r.ref, title: r.title, place: r.place, closedAt: r.closedAt, today: r.fixedToday });
+    for (const ref of [...glows.keys()]) if (!done.some((r) => r.ref === ref)) glows.delete(ref);
     for (const c of teams) {
       const crew = crewById.get(c.id) ?? addCrew(c);
       if (!crew) continue;

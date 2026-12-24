@@ -57,7 +57,7 @@ public class LiveMapServiceTests : ServiceTest
 
     private async Task<(bool Job, bool Waiting)> LateAsync(int job, int waiting)
     {
-        var late = (await Get<ILiveMapService>().ListPinsAsync()).ToDictionary(p => p.Id, p => p.Late);
+        var late = (await Get<ILiveMapService>().ListPinsAsync()).Items.ToDictionary(p => p.Id, p => p.Late);
         return (late[job], late[waiting]);
     }
 
@@ -69,10 +69,10 @@ public class LiveMapServiceTests : ServiceTest
         await SubmitJobAsync(w, order);
         Assert.True((await Get<IWorkCheckService>().ApproveAsync(order, w.Supervisor.Id)).Succeeded);
 
-        var pin = Assert.Single(await Get<ILiveMapService>().ListPinsAsync(), p => p.Id == report);
+        var pin = Assert.Single((await Get<ILiveMapService>().ListPinsAsync()).Items, p => p.Id == report);
         Assert.Equal(("fixed", true, false), (pin.Status, pin.FixedToday, pin.Late));
         Clock.Advance(TimeSpan.FromDays(1));
-        Assert.False(Assert.Single(await Get<ILiveMapService>().ListPinsAsync(), p => p.Id == report).FixedToday);
+        Assert.False(Assert.Single((await Get<ILiveMapService>().ListPinsAsync()).Items, p => p.Id == report).FixedToday);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class LiveMapServiceTests : ServiceTest
         var theirs = await AddReportAsync(other.City, other.Resident, other.Category);
         await using var db = As(new FakeCurrentUser(w.City.Id, Statuses.AppUserRole.Supervisor, w.Supervisor.Id));
 
-        var pins = await new LiveMapRepository(db).ListPinsAsync(Clock.GetUtcNow().UtcDateTime.AddDays(-7), 500);
+        var (pins, _) = await new LiveMapRepository(db).ListPinsAsync(Clock.GetUtcNow().UtcDateTime.AddDays(-7), 500);
 
         Assert.Contains(pins, p => p.Id == mine.Id);
         Assert.DoesNotContain(pins, p => p.Id == theirs.Id);

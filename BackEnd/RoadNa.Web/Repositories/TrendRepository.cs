@@ -24,6 +24,8 @@ public interface ITrendRepository
 {
     /// <summary>When each report was received, since a moment.</summary>
     Task<List<DateTime>> ListReceivedTimesAsync(DateTime since);
+    /// <summary>The same without the rejected, repeated and withdrawn ones: when problems get reported.</summary>
+    Task<List<DateTime>> ListProblemTimesAsync(DateTime since);
     /// <summary>When each closed report was closed, since a moment.</summary>
     Task<List<DateTime>> ListClosedTimesAsync(DateTime since);
     Task<List<int>> ListStarsAsync(DateTime since);
@@ -45,6 +47,9 @@ public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
 
     public Task<List<DateTime>> ListReceivedTimesAsync(DateTime since) =>
         db.Reports.Where(r => r.CreatedAt >= since).Select(r => r.CreatedAt).ToListAsync();
+
+    public Task<List<DateTime>> ListProblemTimesAsync(DateTime since) =>
+        db.Reports.Where(r => r.CreatedAt >= since && !MapRules.NotCounted.Contains(r.Stage)).Select(r => r.CreatedAt).ToListAsync();
 
     public Task<List<DateTime>> ListClosedTimesAsync(DateTime since) =>
         (from r in db.Reports

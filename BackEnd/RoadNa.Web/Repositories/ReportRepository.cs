@@ -56,7 +56,8 @@ public sealed class ReportRepository(ApplicationDbContext db) : Repository<Repor
     {
         var mine = Set.Where(r => r.ReporterId == reporterId);
         return words is null ? mine
-            : mine.Where(r => r.Title.Contains(words) || r.Reference.Contains(words) || r.Category.Name.Contains(words) || (r.Area != null && r.Area.Name.Contains(words)));
+            : mine.WhereFound(words, r => r.Reference.Contains(words),
+                part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Category.Name).Contains(part) || NameSearch.Folded(r.Area!.Name).Contains(part));
     }
 
     public Task<List<Report>> ListByStageAsync(string stage) =>
@@ -80,7 +81,8 @@ public sealed class ReportRepository(ApplicationDbContext db) : Repository<Repor
             queue = queue.Where(r => (Db.WorkOrders.Where(w => w.ReportId == r.Id).OrderByDescending(w => w.Id).Select(w => w.Status).FirstOrDefault()
                 == Statuses.WorkOrderStatus.Returned) == back);
         if (words is not null)
-            queue = queue.Where(r => r.Reference.Contains(words) || r.Title.Contains(words) || (r.Area != null && r.Area.Name.Contains(words)) || r.Category.Name.Contains(words));
+            queue = queue.WhereFound(words, r => r.Reference.Contains(words),
+                part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Area!.Name).Contains(part) || NameSearch.Folded(r.Category.Name).Contains(part));
         return queue;
     }
 

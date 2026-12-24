@@ -6,13 +6,8 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 /// <summary>The operations map: report pins coloured by where they are in the flow, and the newest position of each crew vehicle.</summary>
 public sealed record OpsMapPage(OpsMapData Map, string Role, int CityId, DateTime Now)
 {
-    /// <summary>Which pins each role sees first. Anyone can switch layers on and off.</summary>
-    public string[] StartStatuses => Role switch
-    {
-        Statuses.AppUserRole.Reviewer => ["review", "waiting"],
-        Statuses.AppUserRole.Supervisor => ["waiting", "progress", "check"],
-        _ => ["review", "waiting", "progress", "check", "fixed"],
-    };
+    /// <summary>Every open layer is on for every role. The fixed ones are off until asked for. Anyone can switch layers.</summary>
+    public static readonly string[] StartStatuses = ["review", "waiting", "progress", "check"];
 
     public bool StartWithTeams => Role != Statuses.AppUserRole.Reviewer;
 
@@ -37,11 +32,12 @@ public sealed record OpsMapPage(OpsMapData Map, string Role, int CityId, DateTim
     {
         cityId = CityId,
         startStatuses = StartStatuses,
+        now = Now,
         startWithTeams = StartWithTeams,
-        reports = Map.Reports.Select(r => new
+        reports = Map.Pins.Items.Select(r => new
         {
             id = r.Id, reference = r.Ref, title = r.Title, lat = r.Lat, lng = r.Lng, status = r.Status, priority = r.Priority, icon = r.Icon, late = r.Late,
-            open = LinkFor(r.Status, r.Ref)?.Text, href = LinkFor(r.Status, r.Ref)?.Href, place = r.Place, reported = AmmanTime.Label(r.CreatedAt, Now),
+            open = LinkFor(r.Status, r.Ref)?.Text, href = LinkFor(r.Status, r.Ref)?.Href, place = r.Place, reported = AmmanTime.Label(r.CreatedAt, Now), closedAt = r.ClosedAt,
         }),
         teams = Map.Vehicles.Select(v => new { id = v.VehicleId, name = v.TeamName ?? v.Plate, plate = v.Plate, kind = v.Kind, lat = v.Lat, lng = v.Lng, seen = AmmanTime.Label(v.RecordedAt, Now) }),
     };

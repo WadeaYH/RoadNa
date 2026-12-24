@@ -24,38 +24,55 @@ public sealed record MapCrew(
 /// </summary>
 public sealed record MapPin(
     int Id, string Ref, int MunicipalityId, string Title, string Place, string Dept, decimal Lat, decimal Lng,
-    string Status, string Priority, string Category, string Icon, bool Late, bool FixedToday, DateTime CreatedAt, MapEscalation? Escalation);
+    string Status, string Priority, string Category, string Icon, bool Late, bool FixedToday, DateTime CreatedAt, DateTime? ClosedAt, MapEscalation? Escalation);
+
+/// <summary>A kind of problem a map can be narrowed to.</summary>
+public sealed record MapKind(int Id, string Name);
+
+/// <summary>
+/// The pins of a map. <see cref="Total"/> is how many reports there are to show, which is more than the list when the
+/// map is full. <see cref="Kind"/> is the kind of problem it was narrowed to, if any.
+/// </summary>
+public sealed record MapPins(IReadOnlyList<MapPin> Items, int Total, int? Kind, IReadOnlyList<MapKind> Kinds)
+{
+    public static readonly MapPins None = new([], 0, null, []);
+    /// <summary>The map has to say something: it is full, or it shows one kind only.</summary>
+    public bool Narrowed => Total > Items.Count || Kind is not null;
+}
 
 /// <summary>
 /// Everything the live map and City mode draw. <see cref="MunicipalityId"/> is the viewer's city
 /// (null for the super admin, who sees every city).
 /// </summary>
-public sealed record LiveMapData(int? MunicipalityId, IReadOnlyList<MapCrew> Crews, IReadOnlyList<MapPin> Reports, DateTime Now);
+public sealed record LiveMapData(int? MunicipalityId, IReadOnlyList<MapCrew> Crews, IReadOnlyList<MapPin> Reports, DateTime Now,
+    // The same pins with how many there are in all; the pages read it, their scripts read Reports.
+    [property: System.Text.Json.Serialization.JsonIgnore] MapPins Pins);
 
 public interface ILiveMapService
 {
-    Task<LiveMapData> GetAsync(int viewerId, int? municipalityId);
-    /// <summary>The open reports and the ones fixed in the last seven days, the same for every map.</summary>
-    Task<IReadOnlyList<MapPin>> ListPinsAsync(int viewerId = 0);
+    Task<LiveMapData> GetAsync(int viewerId, int? municipalityId, int? kind = null);
+    /// <summary>The open reports and the ones fixed in the last <see cref="MapRules.FixedDays"/> days, the same for every map.</summary>
+    Task<MapPins> ListPinsAsync(int viewerId = 0, int? kind = null);
 }
 
 /// <summary>Real crews, jobs, reports and escalations for the map views. Van positions are still simulated on the page: no vehicle sends GPS yet.</summary>
 public sealed class LiveMapService(
     ILiveMapRepository map, IOverviewRepository overview, IFigureRepository figures, IRepository<WorkOrder> workOrders,
-    IRepository<SlaTarget> targets, TimeProvider clock) : ILiveMapService
+    IRepository<SlaTarget> targets, IRepository<Category> categories, TimeProvider clock) : ILiveMapService
 {
-    public async Task<LiveMapData> GetAsync(int viewerId, int? municipalityId)
+    public async Task<LiveMapData> GetAsync(int viewerId, int? municipalityId, int? kind = null)
     {
         var crews = (await map.ListCrewsAsync()).Select(c =>
         {
-            var kind = KindOf(c.Department);
-            return new MapCrew(c.TeamId, c.MunicipalityId, c.Name, kind, c.VehicleKind ?? DefaultVehicle(kind), c.Plate,
+            var trade = KindOf(c.Department);
+            return new MapCrew(c.TeamId, c.MunicipalityId, c.Name, trade, c.VehicleKind ?? DefaultVehicle(trade), c.Plate,
                 c.Leader, c.Members, c.Supervisor, c.Department, c.Plan, c.Doing, c.Emergency);
         }).ToList();
-        return new LiveMapData(municipalityId, crews, await ListPinsAsync(viewerId), clock.GetUtcNow().UtcDateTime);
+        var pins = await ListPinsAsync(viewerId, kind);
+        return new LiveMapData(municipalityId, crews, pins.Items, clock.GetUtcNow().UtcDateTime, pins);
     }
 
-    public async Task<IReadOnlyList<MapPin>> ListPinsAsync(int viewerId = 0)
+    public async Task<MapPins> ListPinsAsync(int viewerId = 0, int? kind = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var today = AmmanTime.DayStart(now);
@@ -70,17 +87,20 @@ public sealed class LiveMapService(
         var lateJobs = (await figures.ListOverdueAsync(now)).Select(o => o.ReportId).ToHashSet();
         var respond = (await targets.ListAsync()).ToDictionary(t => (t.MunicipalityId, t.Priority), t => (int)t.RespondHours);
 
-        return (await map.ListPinsAsync(now.AddDays(-7), 500)).Select(p =>
+        var (rows, total) = await map.ListPinsAsync(now.AddDays(-MapRules.FixedDays), MapRules.Pins, kind);
+        var kinds = (await categories.ListAsync()).OrderBy(c => c.Name).Select(c => new MapKind(c.Id, c.Name)).ToList();
+        var pins = rows.Select(p =>
         {
             var esc = escalations.GetValueOrDefault(p.Reference);
             var status = StatusOf(p.Stage);
             var late = lateJobs.Contains(p.Id) || (status is "review" or "waiting"
                 && p.CreatedAt.AddHours(respond.GetValueOrDefault((p.MunicipalityId, p.Priority), SlaService.DefaultRespondHours)) < now);
             return new MapPin(p.Id, p.Reference, p.MunicipalityId, p.Title, p.Area ?? p.Address ?? "", p.Department, p.Lat, p.Lng,
-                status, p.Priority, p.Category, CategoryLook.Icon(p.Category), late, FixedToday: p.ClosedAt >= today, p.CreatedAt,
+                status, p.Priority, p.Category, CategoryLook.Icon(p.Category), late, FixedToday: p.ClosedAt >= today, p.CreatedAt, status == "fixed" ? p.ClosedAt : null,
                 esc is null ? null : new MapEscalation(esc.Id, esc.Code, esc.RaisedByName, esc.Reason, (int)Math.Max(0, (now - esc.RaisedAt).TotalMinutes),
                     due.GetValueOrDefault(esc.Code, now)));
         }).ToList();
+        return new MapPins(pins, total, kind, kinds);
     }
 
     /// <summary>The map's five stages: a job given to a crew counts as "crew on it" until the supervisor checks it.</summary>

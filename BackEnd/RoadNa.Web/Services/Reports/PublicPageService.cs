@@ -39,9 +39,6 @@ public interface IPublicPageService
 
 public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, TimeProvider clock) : IPublicPageService
 {
-    /// <summary>Fixed reports stay on the public map this long, so neighbours see the repair, then they move to the archive.</summary>
-    public const int FixedDaysOnMap = 30;
-    private const int MapLimit = 300;
     private const int NearLimit = 4;
 
     public async Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null)
@@ -51,14 +48,14 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
         var city = await CityAsync(municipalityId);
         if (city is null) return new PublicMapPage(null, [], new Paged<PublicReportRow>([], 0, 1, Paging.Rows), [], ViewerMarks.None, now);
 
-        var since = now.AddDays(-FixedDaysOnMap);
+        var since = now.AddDays(-MapRules.FixedDays);
         var filter = new MapFilter(
             query.Status is "submitted" or "progress" or "resolved" ? Stages.Where(s => PublicText.Status(s).Key == query.Status).ToList() : null,
             string.IsNullOrWhiteSpace(query.Category) ? null : query.Category,
             PagedQuery.Words(query.Words)?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6).ToList(),
             query.Sort == "votes");
         return new PublicMapPage(city,
-            await pages.ListReportsAsync(city.Id, since, MapLimit, filter),
+            await pages.ListReportsAsync(city.Id, since, MapRules.Pins, filter),
             await pages.PageReportsAsync(city.Id, since, filter, query.Page, Paging.Rows),
             await pages.ListMapKindsAsync(city.Id, since),
             viewerId is int viewer ? await pages.GetViewerMarksAsync(city.Id, viewer) : ViewerMarks.None, now);
@@ -79,7 +76,7 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
 
         // "This year" starts on 1 January in Jordan, not in UTC.
         var yearStart = AmmanTime.ToUtc(new DateTime(local.Year, 1, 1));
-        var reports = await pages.ListReportsAsync(city.Id, now.AddDays(-FixedDaysOnMap), MapLimit);
+        var reports = await pages.ListReportsAsync(city.Id, now.AddDays(-MapRules.FixedDays), MapRules.Pins);
         return new LandingPage(
             city,
             await pages.GetFiguresAsync(city.Id, yearStart),

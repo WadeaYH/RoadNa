@@ -47,7 +47,7 @@ public class PublicPageServiceTests : ServiceTest
         var w = await SetUpWorldAsync();
         var fixedId = await FixedAndRatedAsync(w, "Good work.");
 
-        Clock.Advance(TimeSpan.FromDays(PublicPageService.FixedDaysOnMap + 1));
+        Clock.Advance(TimeSpan.FromDays(MapRules.FixedDays + 1));
         var page = await Get<IPublicPageService>().GetMapAsync(w.City.Id);
 
         Assert.DoesNotContain(page.Reports, r => r.Id == fixedId);

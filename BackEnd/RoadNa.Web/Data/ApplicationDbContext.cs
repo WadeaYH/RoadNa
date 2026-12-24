@@ -29,6 +29,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
 
         // Every IEntityTypeConfiguration in Data/Configurations is picked up automatically.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+        Repositories.NameSearch.Register(modelBuilder);   // searching names, as the dropdowns do
 
         AddCityFilters(modelBuilder);
     }

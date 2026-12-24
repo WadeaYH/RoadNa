@@ -24,6 +24,8 @@
   .page-heatmap .mapwin__side:has(.ai-wrap.is-open) > .side-scroll { display: none; }
 }
 
+#map-older a { color: var(--accent-ink); font-weight: 600; }
+#map-older[hidden] { display: none; }
 .mapwin__group.segmented { padding: 4px; }
 .mapwin__group.segmented button { min-height: 38px; padding: 4px 13px; white-space: nowrap; }
 .heat-district { flex: none; width: 172px; }

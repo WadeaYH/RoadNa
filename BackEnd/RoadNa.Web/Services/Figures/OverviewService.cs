@@ -16,10 +16,10 @@ public sealed record HeatCategory(int Id, string Name);
 public sealed record HeatCrew(string Name, string Kind, decimal Lat, decimal Lng);
 
 /// <summary>What the heatmap draws: areas, categories, every report of the last 90 days as a point, and where the crews are now.</summary>
-public sealed record HeatmapData(IReadOnlyList<HeatArea> Areas, IReadOnlyList<HeatCategory> Categories, IReadOnlyList<ReportPoint> Points, IReadOnlyList<HeatCrew> Crews, DateTime Now);
+public sealed record HeatmapData(IReadOnlyList<HeatArea> Areas, IReadOnlyList<HeatCategory> Categories, IReadOnlyList<ReportPoint> Points, IReadOnlyList<HeatCrew> Crews, DateTime Now, IReadOnlyList<OlderReport> OpenOlder);
 
 /// <summary>What the operations map draws: report pins and the newest position of each vehicle.</summary>
-public sealed record OpsMapData(IReadOnlyList<MapPin> Reports, List<LiveVehicle> Vehicles);
+public sealed record OpsMapData(MapPins Pins, List<LiveVehicle> Vehicles);
 
 /// <summary>One line of a report's history: when, who and what happened.</summary>
 public sealed record HistoryLine(DateTime At, string Who, string What);
@@ -37,7 +37,7 @@ public interface IOverviewService
     Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page);
     Task<List<string>> ListArchiveDepartmentsAsync();
     /// <summary>Open reports and the ones fixed in the last 7 days, as pins for the operations map, with the live position of every vehicle.</summary>
-    Task<OpsMapData> GetOpsMapAsync();
+    Task<OpsMapData> GetOpsMapAsync(int? kind = null);
     Task<HeatmapData> GetHeatmapAsync();
     /// <summary>The history of one report of the signed-in person's city, oldest first; null when there is no such report.</summary>
     Task<List<HistoryLine>?> GetHistoryAsync(int reportId);
@@ -80,8 +80,8 @@ public sealed class OverviewService(
     public Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page) => overview.PageArchiveAsync(filter, page, Paging.Cards);
     public Task<List<string>> ListArchiveDepartmentsAsync() => overview.ListArchiveDepartmentsAsync();
 
-    public async Task<OpsMapData> GetOpsMapAsync() =>
-        new(await map.ListPinsAsync(), await fleet.GetLiveAsync());
+    public async Task<OpsMapData> GetOpsMapAsync(int? kind = null) =>
+        new(await map.ListPinsAsync(0, kind), await fleet.GetLiveAsync());
 
     public async Task<HeatmapData> GetHeatmapAsync()
     {
@@ -89,9 +89,10 @@ public sealed class OverviewService(
         return new HeatmapData(
             (await areas.ListAsync()).OrderBy(a => a.Name).Select(a => new HeatArea(a.Id, a.Name, a.CenterLat, a.CenterLng)).ToList(),
             (await categories.ListAsync()).OrderBy(c => c.Name).Select(c => new HeatCategory(c.Id, c.Name)).ToList(),
-            await overview.ListReportPointsAsync(now.AddDays(-90), 3000),
+            await overview.ListReportPointsAsync(now.AddDays(-90)),
             (await fleet.GetLiveAsync()).Select(v => new HeatCrew(v.TeamName ?? v.Plate, v.Kind, v.Lat, v.Lng)).ToList(),
-            now);
+            now,
+            await overview.ListOpenBeforeAsync(now.AddDays(-7)));
     }
 
     public async Task<List<HistoryLine>?> GetHistoryAsync(int reportId)
