@@ -98,11 +98,13 @@ public sealed record CityPage(
         }),
         volunteers = new
         {
-            ready = Volunteers.Volunteers.Count(v => v.Available),
+            ready = Volunteers.VolunteersReady,
             hours = Volunteers.HelpHours, people = Volunteers.HelpPeople,
             newOffers = Volunteers.Offers.Count(o => o.Status == Statuses.VolunteerOfferStatus.New),
-            ads = Volunteers.Ads.Where(a => CanAct && a.Ad.CityId == Volunteers.Ads.FirstOrDefault()?.Ad.CityId).Take(4)
-                .Select(a => new { title = a.Ad.Title, when = a.Ad.When, filled = a.Ad.Filled, spots = a.Ad.Spots, open = a.Ad.Open, full = a.Ad.Full }),
+            // The newest four of one city, open or finished.
+            ads = Volunteers.Ads.Concat(Volunteers.Past.Items).DistinctBy(a => a.Ad.Id).OrderByDescending(a => a.Ad.StartsAt).ToList() is var recent
+                && recent.Count > 0 ? recent.Where(a => CanAct && a.Ad.CityId == recent[0].Ad.CityId).Take(4)
+                .Select(a => new { title = a.Ad.Title, when = a.Ad.When, filled = a.Ad.Filled, spots = a.Ad.Spots, open = a.Ad.Open, full = a.Ad.Full }) : [],
         },
         finance = new
         {

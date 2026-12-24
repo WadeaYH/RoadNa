@@ -980,3 +980,14 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **No migration, no new table, no new package.** Pictures: `../RoadNa-before/job-2/step-1` and `../RoadNa-after/job-2/step-1`.
 - **Known, not changed:** team leaders are sent messages but have no notifications page. Moving city (suggestion, not built): change city and area in the profile; "My reports" must then show a person's own reports from any city, because the city filter would hide the old ones.
 - **Next:** phase 11 parts 5 and 6, after the owner's OK.
+
+### Session 2026-12-24 - phase 11, parts 5 and 6: pages for long lists, one dropdown with search
+- **Pages:** 20 rows or 12 cards, "Showing 21 to 40 of 96", done by the database. Page, filters and search are in the address, so Back works; a new filter starts at page 1; a page that does not exist opens the last one. Lists: archive, people and crews, deadlines, review and assign, check work (jobs waiting stay first), team tasks, volunteers, finished votes, AI documents, notifications, my reports, the list beside the public map (pins stay all, capped at 300).
+- **Lifted cuts:** 15 approved jobs, 50 messages, 300 archived reports, 40 offers. "Mark all as read" marks everything.
+- **Dropdowns:** one design for the closed box and the open list (`css/select.css`, customizable select where the browser has it). Over 10 choices: a search box (`js/select.js`), finds "Al-Husn" by "husn" or "alhusn", Arabic alef forms as one. A phone opens the keyboard only when the box is pressed.
+- **Report picker:** new route `GET /admin/volunteers/reports?q=` (approved): this city's open reports only, 20 at most, number, title and area. An ad or offer for a report that has closed meanwhile is refused. The old `GET /admin/volunteers/board` was removed: the page now reloads its own parts.
+- **Also:** City view "Your briefing" has a plain icon. View-only roles can use a list's search and filters. My job: two scripts and one view moved to `BackEnd/archive/pages-2026-12/`.
+- **Checked:** 474 .NET tests passed, 4 live AI skipped; 166 Python passed, 1 skipped. Headless Edge on a copy: 1536 to 320, staff dark, light and glass, keyboard, touch, without scripts: no sideways scroll, no script errors. With 406 old reports the oldest is found by number or filter in under 0.1 s; no index added.
+- **Not checked:** a real phone, Firefox, Safari, a real screen reader.
+- **No migration, no new table, no new package.** Pictures: `../RoadNa-before/phase-11-lists` and `../RoadNa-after/phase-11-lists`.
+- **Next:** phase 12 part A, after the owner's OK.

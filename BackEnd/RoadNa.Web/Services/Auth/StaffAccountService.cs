@@ -15,13 +15,17 @@ public sealed record DepartmentRow(int Id, string Name, string City, string Hand
 public sealed record CityOption(int Id, string Name);
 public sealed record DepartmentOption(int Id, string Name, int CityId);
 
-/// <summary>Everything the accounts screen shows. Only the super admin can open it, so it holds every city's staff.</summary>
-public sealed record AccountsBoard(List<StaffRow> Staff, List<TeamRow> Teams, List<DepartmentRow> Departments, List<CityOption> Cities, List<DepartmentOption> DepartmentOptions);
+/// <summary>
+/// Everything the accounts screen shows: one page of people and one of crews. Only the super admin can open it, so it holds every city's staff.
+/// <see cref="StaffCount"/> and <see cref="TurnedOff"/> count everyone, whatever the search shows.
+/// </summary>
+public sealed record AccountsBoard(Paged<StaffRow> Staff, Paged<TeamRow> Teams, List<DepartmentRow> Departments, List<CityOption> Cities,
+    List<DepartmentOption> DepartmentOptions, int StaffCount, int TurnedOff);
 
 /// <summary>Staff accounts: the super admin (no city) adds them and turns them on or off. Residents sign themselves up.</summary>
 public interface IStaffAccountService
 {
-    Task<AccountsBoard> GetBoardAsync();
+    Task<AccountsBoard> GetBoardAsync(string? words = null, string? who = null, int page = 1, int crewPage = 1);
     /// <summary>Creates the account and emails the person a link to choose their own password.</summary>
     Task<Result<int>> AddAsync(int adminId, NewStaff request);
     /// <summary>A turned-off person can no longer sign in. A leader or supervisor with teams hands them over first.</summary>
@@ -39,23 +43,35 @@ public sealed class StaffAccountService(
     IRepository<Team> teams,
     IRepository<TeamMember> teamMembers,
     IAuthService auth,
+    IStaffRepository staffPages,
     IUnitOfWork unitOfWork) : IStaffAccountService
 {
     private static readonly string[] StaffRoles =
         [Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager];
 
-    public async Task<AccountsBoard> GetBoardAsync()
+    // ?who= on the page: the crew roles together, or one role. Anything else shows everyone.
+    private static string[]? RolesOf(string? who) => who switch
+    {
+        "crews" => [Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader],
+        "reviewer" or "supervisor" or "manager" => [who],
+        _ => null,
+    };
+
+    public async Task<AccountsBoard> GetBoardAsync(string? words = null, string? who = null, int page = 1, int crewPage = 1)
     {
         var cityNames = (await cities.ListAsync()).ToDictionary(c => c.Id, c => c.Name);
         var depts = (await departments.ListAsync()).ToList();
         var deptNames = depts.ToDictionary(d => d.Id, d => d.Name);
         var allTeams = await teams.ListAsync();
         var members = await teamMembers.ListAsync();
-        var staff = (await users.ListAsync(u => u.Role != Statuses.AppUserRole.Resident)).ToList();
+        var found = await staffPages.PagePeopleAsync(words, RolesOf(who), page, Paging.Rows);
+        var staff = found.Items;
         var staffInfo = (await staffMembers.ListAsync()).ToDictionary(s => s.UserId);
-        var nameOf = staff.ToDictionary(u => u.Id, u => u.FullName);
+        var crews = await staffPages.PageCrewsAsync(crewPage, Paging.Cards);
+        var bosses = crews.Items.SelectMany(t => new[] { t.LeaderId, t.SupervisorId }).Distinct().ToList();
+        var nameOf = (await users.ListAsync(u => bosses.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
 
-        var rows = staff.OrderBy(u => u.MunicipalityId).ThenBy(u => RoleOrder(u.Role)).ThenBy(u => u.FullName).Select(u =>
+        var rows = staff.Select(u =>
         {
             var team = allTeams.FirstOrDefault(t => t.LeaderId == u.Id) ?? allTeams.FirstOrDefault(t => members.Any(m => m.UserId == u.Id && m.TeamId == t.Id));
             var deptId = staffInfo.GetValueOrDefault(u.Id)?.DepartmentId ?? team?.DepartmentId;
@@ -63,7 +79,7 @@ public sealed class StaffAccountService(
                 deptId is int d ? deptNames.GetValueOrDefault(d, "") : "", team?.Name ?? "", u.IsActive, CrewText.JobTitle(staffInfo.GetValueOrDefault(u.Id)?.JobTitle));
         }).ToList();
 
-        var teamRows = allTeams.OrderBy(t => t.Name).Select(t => new TeamRow(t.Id, t.Name, deptNames.GetValueOrDefault(t.DepartmentId, ""),
+        var teamRows = crews.Items.Select(t => new TeamRow(t.Id, t.Name, deptNames.GetValueOrDefault(t.DepartmentId, ""),
             nameOf.GetValueOrDefault(t.LeaderId, ""), nameOf.GetValueOrDefault(t.SupervisorId, ""), members.Count(m => m.TeamId == t.Id))).ToList();
 
         var categoryNames = (await categories.ListAsync()).ToDictionary(c => c.Id, c => c.Name);
@@ -72,8 +88,10 @@ public sealed class StaffAccountService(
             string.Join(", ", links.Where(l => l.DepartmentId == d.Id).Select(l => categoryNames.GetValueOrDefault(l.CategoryId, "")).Where(n => n != "").Order()),
             allTeams.Count(t => t.DepartmentId == d.Id))).ToList();
 
-        return new AccountsBoard(rows, teamRows, deptRows, cityNames.Select(c => new CityOption(c.Key, c.Value)).OrderBy(c => c.Name).ToList(),
-            depts.Select(d => new DepartmentOption(d.Id, d.Name, d.MunicipalityId)).OrderBy(d => d.Name).ToList());
+        return new AccountsBoard(found.With(rows), crews.With(teamRows), deptRows, cityNames.Select(c => new CityOption(c.Key, c.Value)).OrderBy(c => c.Name).ToList(),
+            depts.Select(d => new DepartmentOption(d.Id, d.Name, d.MunicipalityId)).OrderBy(d => d.Name).ToList(),
+            await users.CountAsync(u => u.Role != Statuses.AppUserRole.Resident),
+            await users.CountAsync(u => u.Role != Statuses.AppUserRole.Resident && !u.IsActive));
     }
 
     public async Task<Result<int>> AddAsync(int adminId, NewStaff request)
@@ -123,9 +141,5 @@ public sealed class StaffAccountService(
     private async Task<bool> IsSuperAdminAsync(int userId) =>
         await users.FindAsync(userId) is { Role: Statuses.AppUserRole.Admin, MunicipalityId: null };
 
-    private static int RoleOrder(string role) => role switch
-    {
-        Statuses.AppUserRole.Admin => 0, Statuses.AppUserRole.Manager => 1, Statuses.AppUserRole.Reviewer => 2,
-        Statuses.AppUserRole.Supervisor => 3, Statuses.AppUserRole.TeamLeader => 4, _ => 5,
-    };
+
 }

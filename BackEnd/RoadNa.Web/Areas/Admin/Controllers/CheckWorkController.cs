@@ -17,8 +17,9 @@ public class CheckWorkController(
     private bool CanAct => user.Role == Statuses.AppUserRole.Supervisor;
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() =>
-        View(new CheckWorkPage(await board.GetAsync(CanAct ? Me : null), clock.GetUtcNow().UtcDateTime, CanAct));
+    // ?tab= checking, sent_back or approved, ?q= a report number or title, ?page= the page of the list.
+    public async Task<IActionResult> Index(string? tab, string? q, int page = 1) =>
+        View(new CheckWorkPage(await board.GetAsync(CanAct ? Me : null, new CheckQuery(tab, q, page)), clock.GetUtcNow().UtcDateTime, CanAct));
 
     [HttpPost]
     public async Task<IActionResult> Approve(int id, string? note) =>

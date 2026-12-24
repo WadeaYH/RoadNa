@@ -1,3 +1,4 @@
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Repositories;
 
@@ -36,7 +37,9 @@ public interface INotificationService
     /// <summary>Tells the person who reported it and everyone following it.</summary>
     Task SendToReportPeopleAsync(Report report, string kind, string body);
 
+    /// <summary>The newest messages, for a short preview.</summary>
     Task<List<Notification>> ListAsync(int userId);
+    Task<Paged<Notification>> PageAsync(int userId, bool unreadOnly, int page);
     Task<int> CountUnreadAsync(int userId);
     Task MarkAllReadAsync(int userId);
 }
@@ -59,6 +62,7 @@ public sealed class NotificationService(
     }
 
     public Task<List<Notification>> ListAsync(int userId) => notifications.ListForUserAsync(userId);
+    public Task<Paged<Notification>> PageAsync(int userId, bool unreadOnly, int page) => notifications.PageForUserAsync(userId, unreadOnly, page, Paging.Rows);
 
     public Task<int> CountUnreadAsync(int userId) => notifications.CountUnreadAsync(userId);
 

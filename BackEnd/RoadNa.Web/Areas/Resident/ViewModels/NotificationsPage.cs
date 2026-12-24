@@ -67,4 +67,9 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     };
 }
 
-public sealed record NotificationsPage(IReadOnlyList<NoteRow> Today, IReadOnlyList<NoteRow> Before, int Unread, DateTime Now);
+/// <summary>One page of messages, split at the start of today. <see cref="Unread"/> counts every unread message.</summary>
+public sealed record NotificationsPage(Paged<NoteRow> Notes, bool UnreadOnly, int Unread, DateTime Now)
+{
+    public IReadOnlyList<NoteRow> Today => Notes.Items.Where(n => n.At >= AmmanTime.DayStart(Now)).ToList();
+    public IReadOnlyList<NoteRow> Before => Notes.Items.Where(n => n.At < AmmanTime.DayStart(Now)).ToList();
+}

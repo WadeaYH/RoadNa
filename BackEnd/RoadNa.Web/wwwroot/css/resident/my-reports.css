@@ -19,7 +19,6 @@
 .mr__ref { grid-column: 2 / -1; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--muted); }
 .mr .road { grid-column: 1 / -1; margin-top: var(--s14); }
 .mr__again { grid-column: 2 / -1; position: relative; justify-self: start; min-height: var(--h44); }
-.mr-foot { margin-top: var(--s18); color: var(--muted); font-size: 14px; text-align: center; }
 @media (max-width: 1023.98px) {
   .mr-tools { grid-template-columns: minmax(0, 1fr) auto; }
   .mr-tools .rs-strip { grid-column: 1 / -1; }

@@ -8,7 +8,7 @@ using RoadNa.Web.Services.Volunteers;
 namespace RoadNa.Web.Areas.Admin.Controllers;
 
 // Address: /admin/volunteers. The city's volunteer ads with who applied, offers of help from its residents, the people who signed the
-// policy, and the policy itself. Small POST actions change them; after each one the page asks GET /admin/volunteers/board for fresh data.
+// policy, and the policy itself. Small POST actions change them; after each one the page draws itself again (js/list.js).
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Reviewer)]
 public class VolunteersController(
@@ -17,10 +17,15 @@ public class VolunteersController(
 {
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() => View(await LoadPageAsync());
+    // ?tab= the open tab, ?past= finished ads, ?done= answered offers, ?vols= volunteers with their filters ?kind= and ?day=.
+    public async Task<IActionResult> Index(string? kind, string? day, int past = 1, int done = 1, int vols = 1) =>
+        View(new VolunteersPage(await board.GetManagerBoardAsync(user.MunicipalityId, new VolunteerPages(past, done, vols, kind, day)),
+            user.Role == Statuses.AppUserRole.Manager));
 
+    /// <summary>The report pickers ask here while the manager types. Only what the list shows is sent.</summary>
     [HttpGet]
-    public async Task<IActionResult> Board() => Json((await LoadPageAsync()).Data);
+    public async Task<IActionResult> Reports(string? q) =>
+        Json((await board.SearchReportsAsync(user.MunicipalityId, q)).Select(r => new { id = r.Id, number = r.Reference, title = r.Title, area = r.Area }));
 
     [HttpPost]
     public async Task<IActionResult> Post(string kind, string title, string place, string? details, int spots, DateTime? startsAt, DateTime? endsAt, int? reportId)
@@ -46,9 +51,6 @@ public class VolunteersController(
     public IActionResult ReportHelp(int reportId) => ViewComponent("ReportHelp", new { reportId });
 
     [HttpPost] public async Task<IActionResult> PublishPolicy(string body, string? changes) => Reply(await policy.PublishAsync(Me, body ?? "", changes));
-
-    private async Task<VolunteersPage> LoadPageAsync() =>
-        new(await board.GetManagerBoardAsync(user.MunicipalityId), user.Role == Statuses.AppUserRole.Manager);
 
     private IActionResult Reply(Result result)
     {

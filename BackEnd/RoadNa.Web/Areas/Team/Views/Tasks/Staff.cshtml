@@ -1,0 +1,72 @@
+@* Team tasks for the supervisor, the manager and the super admin: every crew's open jobs, then what waits for a check and what was approved.
+   Only to look at. The crew itself sees the list in Index.cshtml. *@
+@model StaffTasksPage
+@{
+    ViewData["Title"] = "Team tasks | RoadNa JO Admin";
+    ViewData["Description"] = "Every crew's jobs: what is open, what waits for a check and what was approved recently.";
+    ViewData["OwnLookNote"] = true;
+    var list = Model.List;
+    var now = Model.Now;
+    // The supervisor's top bar shows "Late" already, from 1024 px
+    var lateInBar = User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Supervisor) ? " fig--in-bar" : "";
+}
+<header class="page-head"><div class="page-head__text">
+  <h1>Team tasks</h1>
+  <p>What every crew is doing now. Only the crews change their jobs, from their phones.</p>
+  @if (list.CrewName is not null) { <p class="only-crew">Showing <strong>@list.CrewName</strong> only. <a href="/team/tasks">Show all crews</a></p> }
+</div>
+<ul class="figs" aria-label="Jobs now">
+  <li class="fig">Open <strong>@list.Todo.Total</strong></li>
+  <li class="fig@(lateInBar)">Late <strong>@list.Late</strong></li>
+  <li class="fig">Crews with jobs <strong>@list.Crews</strong></li>
+</ul></header>
+
+<section class="panel team-jobs" aria-labelledby="todo-h" data-list="open">
+  <header class="panel__head"><h2 class="panel__title" id="todo-h">Open jobs</h2></header>
+  @if (list.Todo.Total == 0)
+  {
+    <div class="empty"><span class="empty__art">@Ui.Icon("i-assignment-done", 30)</span><h3>No open jobs</h3><p>A job appears here when the reviewer gives a report to a crew.</p></div>
+  }
+  else
+  {
+    <table class="table team-table">
+      <thead><tr><th scope="col">Job</th><th scope="col">Crew</th><th scope="col">Urgency</th><th scope="col">Status</th><th scope="col">Deadline</th></tr></thead>
+      <tbody>
+        @foreach (var c in list.Todo.Items)
+        {
+          var o = c.Order;
+          var r = c.Report;
+          var card = TaskCardModel.For(c, now);
+          <tr>
+            <td><a href="/team/task/@o.Id">@r.Title</a><small>@o.Code, @PlaceText.Of(r.Address, c.AreaName)</small>@if (o.Status == Statuses.WorkOrderStatus.SentBack && c.SentBackReason is not null) {<small class="team-table__why">@c.SentBackReason</small>}</td>
+            <td data-label="Crew"><span class="team-table__crew"><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span>@c.TeamName</span></td>
+            <td data-label="Urgency"><span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span></td>
+            <td data-label="Status"><span class="chip chip--@WorkStatusText.Tone(o.Status)">@WorkStatusText.Label(o.Status)</span></td>
+            <td data-label="Deadline"><span class="@(card.Late ? "team-table__late" : null)">@TaskCardModel.Cap(AmmanTime.Label(o.DueAt, now))@if (card.Late) {<text>, late</text>}</span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+  @await Html.PartialAsync("_Pager", new PagerModel(list.Todo, "open jobs"))
+</section>
+
+<div class="team-more">
+  @foreach (var (key, title, none, cards) in new[] { ("checking", "Waiting for a check", "No job is waiting for a check.", list.Checking.Items), ("approved", "Approved recently", "No approved jobs yet.", list.Done) })
+  {
+    <section class="panel team-side" aria-label="@title" data-list="@key">
+      <h2 class="panel__title">@title</h2>
+      @if (cards.Count == 0) { <p class="team-side__none">@none</p> }
+      else
+      {
+        <ul role="list">
+          @foreach (var c in cards)
+          {
+            <li><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span><div><a href="/team/task/@c.Order.Id">@c.Report.Title</a><p>@c.TeamName, @c.Order.Code</p></div><span class="team-side__when">@TaskCardModel.For(c, now).When</span></li>
+          }
+        </ul>
+      }
+      @if (key == "checking") { @await Html.PartialAsync("_Pager", new PagerModel(list.Checking, "jobs waiting for a check", "checking")) }
+    </section>
+  }
+</div>

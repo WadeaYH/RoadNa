@@ -19,8 +19,8 @@ public sealed record AiDocumentSaved(int Id, SyncOutcome Sync);
 
 public sealed record AiDocumentRow(AiDocumentSummary Document, bool InSync);
 
-/// <summary>Everything the AI documents page shows.</summary>
-public sealed record AiDocumentBoard(IReadOnlyList<AiDocumentRow> Documents, IReadOnlyList<CityOption> Cities, SyncStatus Sync, int MaxMb);
+/// <summary>Everything the AI documents page shows: one page of documents; <see cref="Blocked"/> counts all of them.</summary>
+public sealed record AiDocumentBoard(Paged<AiDocumentRow> Documents, IReadOnlyList<CityOption> Cities, SyncStatus Sync, int MaxMb, int Blocked);
 
 public sealed record AiDocumentDownload(Stream Content, string FileName);
 
@@ -30,7 +30,7 @@ public sealed record AiDocumentDownload(Stream Content, string FileName);
 /// </summary>
 public interface IAiDocumentService
 {
-    Task<AiDocumentBoard> GetBoardAsync();
+    Task<AiDocumentBoard> GetBoardAsync(int page = 1);
     /// <summary>Saves an uploaded file: the text is taken out of it, and refused with a clear message when there is none.</summary>
     Task<Result<AiDocumentSaved>> AddFileAsync(int adminId, AiDocumentInput input, string fileName, string? contentType, Stream content);
     /// <summary>Saves text that was typed or pasted in.</summary>
@@ -64,13 +64,13 @@ public sealed class AiDocumentService(
     private const int MaxTitle = 200;
     private const int MaxFileName = 260;
 
-    public async Task<AiDocumentBoard> GetBoardAsync()
+    public async Task<AiDocumentBoard> GetBoardAsync(int page = 1)
     {
-        var list = await documents.ListSummariesAsync();
+        var list = await documents.PageSummariesAsync(page, Paging.Cards);
         var status = await sync.GetStatusAsync();
-        var rows = list.Select(d => new AiDocumentRow(d, status.InSync.GetValueOrDefault(d.Id))).ToList();
+        var rows = list.With(list.Items.Select(d => new AiDocumentRow(d, status.InSync.GetValueOrDefault(d.Id))).ToList());
         var cityList = (await cities.ListAsync()).OrderBy(c => c.Name).Select(c => new CityOption(c.Id, c.Name)).ToList();
-        return new AiDocumentBoard(rows, cityList, status, options.Value.MaxMb);
+        return new AiDocumentBoard(rows, cityList, status, options.Value.MaxMb, await documents.CountAsync(d => d.Status == Statuses.AiDocumentStatus.Blocked));
     }
 
     public async Task<Result<AiDocumentSaved>> AddFileAsync(int adminId, AiDocumentInput input, string fileName, string? contentType, Stream content)

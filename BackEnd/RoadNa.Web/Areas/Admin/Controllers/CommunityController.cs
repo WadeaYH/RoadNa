@@ -13,7 +13,11 @@ public class CommunityController(IProposalBoardService board, IProposalService p
 {
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() => View(new Areas.Admin.ViewModels.CommunityPage(await board.GetBoardAsync(null), clock.GetUtcNow().UtcDateTime, false));
+    public async Task<IActionResult> Index(int page = 1)
+    {
+        var (current, decided) = await board.GetPagedAsync(null, page, Paging.Rows);
+        return View(new Areas.Admin.ViewModels.CommunityPage(current, decided, clock.GetUtcNow().UtcDateTime, false));
+    }
 
     /// <summary>Voting closes at the end of the chosen day, Jordan time.</summary>
     [HttpPost]

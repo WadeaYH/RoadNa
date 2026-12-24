@@ -11,11 +11,13 @@ namespace RoadNa.Web.Areas.Team.Controllers;
 [AllowRoles(Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class TasksController(ITaskBoardService board, ICurrentUser user, TimeProvider clock) : Controller
 {
-    // ?crew= shows the staff one crew only (the top-bar search).
-    public async Task<IActionResult> Index(int? crew)
+    // The crew gets its own list. Staff get the table: ?crew= one crew only (the top-bar search), ?page= and ?checking= the pages.
+    public async Task<IActionResult> Index(int? crew, int page = 1, int checking = 1)
     {
-        var inCrew = user.Role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
-        var list = await board.GetTasksAsync(user.UserId ?? 0, allCrews: !inCrew, onlyTeam: crew);
-        return View(new TasksPage(list, clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.TeamLeader, inCrew, !inCrew && list.TeamName != "All crews" ? crew : null));
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (user.Role is not (Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader))
+            return View("Staff", new StaffTasksPage(await board.GetStaffTasksAsync(crew, page, checking), now));
+        var list = await board.GetTasksAsync(user.UserId ?? 0, allCrews: false);
+        return View(new TasksPage(list, now, user.Role == Statuses.AppUserRole.TeamLeader, CanAct: true));
     }
 }

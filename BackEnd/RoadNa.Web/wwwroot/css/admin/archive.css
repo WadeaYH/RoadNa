@@ -4,12 +4,11 @@
 .arch-bar__q { flex: 1 1 240px; }
 .arch-bar .search-field input, .arch-bar .select { height: 48px; border-color: var(--line); background-color: var(--card); }
 .arch-bar__tabs { background: var(--card); border-radius: 16px; }
-.arch-bar__tabs button { min-height: 38px; border-radius: 12px; }
+.arch-bar__tabs a { min-height: 38px; border-radius: 12px; }
 .arch-bar__select .select { width: 184px; }
 
 .arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--s14); margin: 0; padding: 0; list-style: none; }
 .arch-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-sm); }
-.arch-card[hidden] { display: none; }
 .arch-card:hover { border-color: var(--line-strong); }
 .arch-card:has(.arch-card__open:focus-visible) { box-shadow: var(--focus-ring); }
 .arch-card__pic { position: relative; height: 168px; overflow: hidden; background: var(--surface-3); }
@@ -30,7 +29,6 @@
 .arch-rate { flex: none; padding: 4px 11px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); font-size: 14px; line-height: 20px; }
 .arch-rate--good { background: var(--green-tint); color: var(--green-ink); font-weight: 600; }
 .arch-rate--low { background: var(--red-tint); color: var(--red-ink); font-weight: 600; }
-.arch-count { margin-top: var(--s14); font-size: 14px; color: var(--muted); }
 
 /* ---------- One report ---------- */
 .arch-dialog { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: var(--s24); }
@@ -57,7 +55,7 @@
 
 @media (max-width: 640px) {
   .arch-bar__tabs { width: 100%; overflow-x: auto; }
-  .arch-bar__tabs button { flex: 1 0 auto; padding-inline: var(--s10); }
+  .arch-bar__tabs a { flex: 1 0 auto; padding-inline: var(--s10); }
   .arch-bar__select { flex: 1 1 140px; }
   .arch-bar__select .select { width: 100%; }
 }

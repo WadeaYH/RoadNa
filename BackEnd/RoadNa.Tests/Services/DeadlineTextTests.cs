@@ -43,7 +43,7 @@ public class DeadlineTextTests
     public void Only_the_crews_own_supervisor_gets_the_buttons(int? viewer, bool escalated, bool moreTime, bool escalate)
     {
         var line = SlaLine.From(Job(Now.AddHours(3), supervisorId: 7, escalated), Now);
-        var page = new SlaPage([line], [], null, viewer, CanEditTargets: viewer is null);
+        var page = new SlaPage(new Paged<SlaLine>([line], 1, 1, Paging.Rows), new OrderCounts(1, 0, 0), [], null, viewer, CanEditTargets: viewer is null);
 
         Assert.Equal((moreTime, escalate), (page.CanGiveTime(line), page.CanEscalate(line)));
     }

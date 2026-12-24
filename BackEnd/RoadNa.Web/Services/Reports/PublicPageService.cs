@@ -9,7 +9,12 @@ namespace RoadNa.Web.Services.Reports;
 public sealed record PublicCity(int Id, string Name, string ShortName, string Code);
 
 /// <summary>The public map: the city's open reports and recent fixes, and the categories they use.</summary>
-public sealed record PublicMapPage(PublicCity? City, IReadOnlyList<PublicReportRow> Reports, IReadOnlyList<string> Categories, ViewerMarks Viewer, DateTime Now);
+/// <summary><see cref="Reports"/> are the map's pins (every report that matches); <see cref="Rows"/> is one page of them for the list.</summary>
+public sealed record PublicMapPage(PublicCity? City, IReadOnlyList<PublicReportRow> Reports, Paged<PublicReportRow> Rows, IReadOnlyList<string> Categories,
+    ViewerMarks Viewer, DateTime Now);
+
+/// <summary>What the visitor asked for on the public map. Status: null for all, "submitted", "progress" or "resolved". Sort: null for newest, or "votes".</summary>
+public sealed record MapQuery(string? Status = null, string? Category = null, string? Words = null, string? Sort = null, int Page = 1);
 
 /// <summary>A city on the home page's road: its short name, and whether it already works on RoadNa.</summary>
 public sealed record CityStop(string Name, bool Live);
@@ -27,9 +32,8 @@ public sealed record LandingPage(
 
 public interface IPublicPageService
 {
-    /// <summary><paramref name="municipalityId"/> is the signed-in person's city, or null for a visitor and the super admin.</summary>
     /// <summary>The city's open reports and its newest repairs. With a viewer, also which of them that resident sent or already said "Me too" to.</summary>
-    Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null);
+    Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null);
     Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null);
 }
 
@@ -40,15 +44,27 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
     private const int MapLimit = 300;
     private const int NearLimit = 4;
 
-    public async Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null)
+    public async Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null)
     {
+        query ??= new MapQuery();
         var now = clock.GetUtcNow().UtcDateTime;
         var city = await CityAsync(municipalityId);
-        if (city is null) return new PublicMapPage(null, [], [], ViewerMarks.None, now);
-        var reports = await pages.ListReportsAsync(city.Id, now.AddDays(-FixedDaysOnMap), MapLimit);
-        return new PublicMapPage(city, reports, reports.Select(r => r.Category).Distinct().Order().ToList(),
+        if (city is null) return new PublicMapPage(null, [], new Paged<PublicReportRow>([], 0, 1, Paging.Rows), [], ViewerMarks.None, now);
+
+        var since = now.AddDays(-FixedDaysOnMap);
+        var filter = new MapFilter(
+            query.Status is "submitted" or "progress" or "resolved" ? Stages.Where(s => PublicText.Status(s).Key == query.Status).ToList() : null,
+            string.IsNullOrWhiteSpace(query.Category) ? null : query.Category,
+            PagedQuery.Words(query.Words)?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6).ToList(),
+            query.Sort == "votes");
+        return new PublicMapPage(city,
+            await pages.ListReportsAsync(city.Id, since, MapLimit, filter),
+            await pages.PageReportsAsync(city.Id, since, filter, query.Page, Paging.Rows),
+            await pages.ListMapKindsAsync(city.Id, since),
             viewerId is int viewer ? await pages.GetViewerMarksAsync(city.Id, viewer) : ViewerMarks.None, now);
     }
+
+    private static readonly string[] Stages = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];
 
     public async Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null)
     {

@@ -1,12 +1,9 @@
 "use strict";
 
-// Deadlines. The server draws the jobs. This script filters and searches them, gives a job more time (extend),
+// Deadlines. The server draws, filters and pages the jobs (js/list.js). This script gives a job more time (extend),
 // lets a supervisor escalate one, and lets a manager save the times the city promises (set-target).
 const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 const $ = (id) => document.getElementById(id);
-const rows = [...document.querySelectorAll(".due-row")];
-const filters = [...document.querySelectorAll("[data-filter]")];
-let filter = "all";
 
 const toast = (text) => {
   $("toast").textContent = text;
@@ -31,29 +28,6 @@ const request = async (action, data) => {
   }
 };
 
-// ----- Filter and search -----
-const apply = () => {
-  const q = $("orders-search").value.trim().toLowerCase();
-  let shown = 0;
-  rows.forEach((row) => {
-    const ok = (filter === "all" || row.dataset.sla === filter) && (!q || row.textContent.toLowerCase().includes(q));
-    row.hidden = !ok;
-    if (ok) shown += 1;
-  });
-  $("orders-wrap").hidden = shown === 0;
-  $("orders-empty").hidden = shown > 0;
-  $("orders-foot").textContent = shown === rows.length ? `${rows.length} open ${rows.length === 1 ? "job" : "jobs"}.` : `${shown} of ${rows.length} open jobs.`;
-};
-filters.forEach((button) => button.addEventListener("click", () => {
-  filter = button.dataset.filter;
-  filters.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
-  apply();
-}));
-$("orders-search").addEventListener("input", apply);
-// A report found by the top-bar search arrives as ?q=.
-$("orders-search").value = new URLSearchParams(location.search).get("q") ?? $("orders-search").value;
-apply();
-
 // ----- Windows -----
 let picked = null;
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
@@ -61,13 +35,16 @@ document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListen
 // More time: counted from the deadline, or from now when the job is already late.
 const amman = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Amman", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 const newDue = (hours) => new Date(Math.max(new Date(picked.dataset.due).getTime(), Date.now()) + hours * 3600000);
-document.querySelectorAll("[data-more]").forEach((button) => button.addEventListener("click", () => {
+// The job rows are replaced when the page changes, so one listener on the page serves them all.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-more]");
+  if (!button) return;
   picked = button.closest(".due-row");
   $("more-form").reset();
   $("more-about").textContent = `${picked.dataset.title}, ${picked.dataset.code}`;
   document.querySelectorAll('#more-form [name="hours"]').forEach((radio) => { radio.closest("label").querySelector("small").textContent = `until ${amman.format(newDue(Number(radio.value)))}`; });
   $("more-dialog").showModal();
-}));
+});
 $("more-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const hours = Number(new FormData(event.target).get("hours"));
@@ -79,13 +56,15 @@ $("more-form").addEventListener("submit", async (event) => {
 });
 
 // Escalate (supervisor): the manager of the city gets the job with the reason.
-document.querySelectorAll("[data-escalate]").forEach((button) => button.addEventListener("click", () => {
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-escalate]");
+  if (!button) return;
   picked = button.closest(".due-row");
   $("esc-about").textContent = `${picked.dataset.title} goes to the city manager with your reason.`;
   $("esc-reason").value = "";
   $("esc-dialog").showModal();
   $("esc-reason").focus();
-}));
+});
 $("esc-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const reason = $("esc-reason").value.trim();

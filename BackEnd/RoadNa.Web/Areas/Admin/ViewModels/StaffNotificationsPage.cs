@@ -1,4 +1,5 @@
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Notifications;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
@@ -43,4 +44,9 @@ public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, 
     };
 }
 
-public sealed record StaffNotificationsPage(IReadOnlyList<StaffNote> Today, IReadOnlyList<StaffNote> Earlier, int Unread);
+/// <summary>One page of messages, split at the start of today. <see cref="Unread"/> counts every unread message.</summary>
+public sealed record StaffNotificationsPage(Paged<StaffNote> Notes, int Unread, DateTime TodayStart)
+{
+    public IReadOnlyList<StaffNote> Today => Notes.Items.Where(n => n.At >= TodayStart).ToList();
+    public IReadOnlyList<StaffNote> Earlier => Notes.Items.Where(n => n.At < TodayStart).ToList();
+}

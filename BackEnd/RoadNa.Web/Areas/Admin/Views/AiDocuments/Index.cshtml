@@ -7,8 +7,7 @@
     ViewData["BodyClass"] = "page-ai-documents";
     ViewData["Active"] = "/admin/ai-documents";
     var board = Model.Board;
-    var blockedCount = board.Documents.Count(d => d.Document.Status == "blocked");
-    var firstTitles = board.Documents.Where(d => d.Document.Status != "blocked" && d.InSync).Take(3).Select(d => d.Document.Title).ToList();
+    var firstTitles = board.Documents.Items.Where(d => d.Document.Status != "blocked" && d.InSync).Take(3).Select(d => d.Document.Title).ToList();
 }
 @functions {
     // The same role checkboxes are used in both add forms and in the edit dialog.
@@ -37,21 +36,21 @@
       <h1>AI documents</h1>
       <p>RoadNa AI (artificial intelligence) answers staff from these files. You choose who can ask about each one. Residents never use it.</p>
       <ul class="figs" aria-label="Documents now">
-        <li class="fig">Documents <strong>@board.Documents.Count</strong></li>
-        <li class="fig">Blocked <strong>@blockedCount</strong></li>
+        <li class="fig">Documents <strong>@board.Documents.Total</strong></li>
+        <li class="fig">Blocked <strong>@board.Blocked</strong></li>
       </ul>
     </div>
     <div class="page-head__actions"><button class="btn btn--primary" type="button" id="add-open">@Ui.Icon("i-plus", 18)Add a document</button></div>
   </header>
 
   <div class="cols"><div class="cols__grid">
-    <section class="span-7" aria-label="Documents">
-      @if (board.Documents.Count == 0)
+    <section class="span-7" aria-label="Documents" data-list="docs">
+      @if (board.Documents.Total == 0)
       {
         <div class="tile"><div class="tile__head"><h2>No documents yet</h2></div><p class="tile__empty"><strong>Add the first one</strong>RoadNa AI can then answer from it.</p></div>
       }
       <ul class="docs" id="doc-rows" role="list">
-        @foreach (var row in board.Documents)
+        @foreach (var row in board.Documents.Items)
         {
           var d = row.Document;
           var blocked = d.Status == "blocked";
@@ -75,6 +74,7 @@
           </li>
         }
       </ul>
+      @await Html.PartialAsync("_Pager", new PagerModel(board.Documents, "the documents"))
     </section>
 
     <div class="cols__stack span-5">

@@ -8,10 +8,11 @@
 .queue, .crews-panel { display: flex; flex-direction: column; gap: var(--s10); padding: var(--s14); }
 .queue .panel__title, .crews-panel .panel__title { padding: 4px 6px 2px; }
 .queue__tabs { display: grid; grid-template-columns: repeat(3, auto); border-radius: var(--radius-md); }
-.queue__tabs button { min-width: 0; padding-inline: 2px; border-radius: 11px; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; }
+.queue__tabs :is(button, a) { min-width: 0; padding-inline: 2px; border-radius: 11px; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; }
 .queue__tabs span { font-variant-numeric: tabular-nums; }
 .queue__list { position: relative; display: flex; flex-direction: column; gap: 4px; max-height: 720px; margin: 0 -6px; padding: 2px 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
-.queue__list[hidden], .queue__list li[hidden] { display: none; }
+.queue__list[hidden] { display: none; }
+.queue__found { display: flex; flex-direction: column; gap: var(--s10); min-height: 0; }
 .q-item { display: flex; align-items: flex-start; gap: var(--s12); width: 100%; padding: var(--s10); border: 1px solid transparent; border-radius: 17px; background: none; color: var(--text); text-align: start; cursor: pointer; transition: background-color .16s ease; }
 .q-item:hover { background: var(--surface-2); }
 .q-item.is-selected { border-color: var(--line); background: var(--surface-3); }

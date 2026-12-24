@@ -28,7 +28,4 @@ public sealed record ArchiveLine(ArchiveRow Row)
     public string FinishedText => AmmanTime.ToLocal(Finished).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 }
 
-public sealed record ArchivePage(IReadOnlyList<ArchiveLine> Lines, DateTime Now, bool ViewOnly)
-{
-    public IEnumerable<string> Departments => Lines.Select(l => l.Row.Department).Where(d => d != null).Select(d => d!).Distinct().Order();
-}
+public sealed record ArchivePage(Paged<ArchiveLine> Lines, IReadOnlyList<string> Departments, bool Filtered);

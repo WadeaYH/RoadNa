@@ -32,6 +32,15 @@ public sealed record ArchiveRow(
     string? Department, DateTime CreatedAt, DateTime? ClosedAt, int? Stars,
     string? Team, string? BeforeUrl, string? AfterUrl, decimal Lat, decimal Lng);
 
+/// <summary>The archive's search and filters. Empty values filter nothing.</summary>
+/// <summary>The open work orders by how close their deadline is. <see cref="All"/> includes the other two.</summary>
+public sealed record OrderCounts(int All, int Close, int Late)
+{
+    public int OnTrack => All - Close - Late;
+}
+
+public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null);
+
 /// <summary>An open work order with what the Deadlines screen shows. <paramref name="Escalated"/>: it waits for the manager's decision.</summary>
 public sealed record OrderRow(
     int WorkOrderId, string Code, int ReportId, string Reference, string Title, string Priority, string Status,
@@ -48,13 +57,20 @@ public interface IOverviewRepository
     /// <summary>Open jobs due before the given moment (late ones included), the most late first.</summary>
     Task<List<AttentionRow>> ListDueBeforeAsync(DateTime until, int take);
     Task<List<OrderRow>> ListOpenOrdersAsync();
+    /// <summary>One page of the open work orders, soonest deadline first. <paramref name="level"/> is null, "risk" or "breach".</summary>
+    Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, DateTime now, int page, int size);
+    /// <summary>How many open work orders there are: all of them, the ones close to their deadline and the late ones.</summary>
+    Task<OrderCounts> CountOpenOrdersAsync(string? words, DateTime now);
     /// <summary>One entry per day from <paramref name="since"/> to <paramref name="until"/>, empty days included.</summary>
     Task<List<DayCount>> CountPerDayAsync(DateTime since, DateTime until);
     Task<int> CountOpenReportsAsync();
     Task<int> CountReceivedSinceAsync(DateTime since);
     Task<List<DepartmentLoad>> ListDepartmentLoadAsync();
     Task<RatingSummary> GetRatingSummaryAsync(DateTime since);
-    Task<List<ArchiveRow>> ListArchiveAsync(int take, string? reference = null);
+    /// <summary>One page of finished reports, newest closing first. The filters look in all of them.</summary>
+    Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page, int size);
+    /// <summary>The departments that did work on a finished report, for the archive's filter.</summary>
+    Task<List<string>> ListArchiveDepartmentsAsync();
     /// <summary>Every report received since a date, newest first, as a point (at most <paramref name="take"/>).</summary>
     Task<List<ReportPoint>> ListReportPointsAsync(DateTime since, int take);
 }
@@ -77,9 +93,31 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         (await OrderQuery().Where(o => o.DueAt < until).OrderBy(o => o.DueAt).Take(take).ToListAsync()).Select(ToAttention).ToList();
 
     public async Task<List<OrderRow>> ListOpenOrdersAsync() =>
-        (await OrderQuery().OrderBy(o => o.DueAt).ToListAsync())
-        .Select(o => new OrderRow(o.WorkOrderId, o.Code, o.ReportId, o.Reference, o.Title, o.Priority, o.Status,
-            o.Department, o.Team, o.Area, o.Owner, o.CreatedAt, o.DueAt, o.ReworkCount, o.Category, o.SupervisorId, o.Escalated)).ToList();
+        (await OrderQuery().OrderBy(o => o.DueAt).ThenBy(o => o.WorkOrderId).ToListAsync()).Select(ToOrderRow).ToList();
+
+    public async Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, DateTime now, int page, int size)
+    {
+        var orders = OrderQuery(words);
+        orders = level switch { "breach" => Late(orders, now), "risk" => Close(orders, now), _ => orders };
+        var found = await orders.OrderBy(o => o.DueAt).ThenBy(o => o.WorkOrderId).ToPagedAsync(page, size);
+        return found.With(found.Items.Select(ToOrderRow).ToList());
+    }
+
+    public async Task<OrderCounts> CountOpenOrdersAsync(string? words, DateTime now) =>
+        new(await OrderQuery(words).CountAsync(), await Close(OrderQuery(words), now).CountAsync(), await Late(OrderQuery(words), now).CountAsync());
+
+    private IQueryable<OrderLine> OrderQuery(string? words) => words is null ? OrderQuery()
+        : OrderQuery().Where(o => o.Title.Contains(words) || o.Code.Contains(words) || o.Reference.Contains(words)
+            || o.Team.Contains(words) || o.Department.Contains(words) || (o.Area != null && o.Area.Contains(words)));
+
+    // The same two rules as SlaLine.From: late once the deadline passed, close while less than a fifth of the time is left.
+    private static IQueryable<OrderLine> Late(IQueryable<OrderLine> orders, DateTime now) => orders.Where(o => o.DueAt < now);
+
+    private static IQueryable<OrderLine> Close(IQueryable<OrderLine> orders, DateTime now) =>
+        orders.Where(o => o.DueAt >= now && EF.Functions.DateDiffSecond(now, o.DueAt) * 5 < EF.Functions.DateDiffSecond(o.CreatedAt, o.DueAt));
+
+    private static OrderRow ToOrderRow(OrderLine o) => new(o.WorkOrderId, o.Code, o.ReportId, o.Reference, o.Title, o.Priority, o.Status,
+        o.Department, o.Team, o.Area, o.Owner, o.CreatedAt, o.DueAt, o.ReworkCount, o.Category, o.SupervisorId, o.Escalated);
 
     // One query shape for "open work orders with their report, crew, department, leader and deadline".
     private IQueryable<OrderLine> OrderQuery() =>
@@ -161,19 +199,62 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         return new RatingSummary(stars.Count == 0 ? null : stars.Average(), stars.Count);
     }
 
-    public async Task<List<ArchiveRow>> ListArchiveAsync(int take, string? reference = null)
+    public async Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page, int size)
     {
-        var rows = await (from r in db.Reports
-                          where !Statuses.OpenReportStages.Contains(r.Stage) && (reference == null || r.Reference == reference)
-                          join c in db.ReportClosed on r.Id equals c.ReportId into closed
-                          from c in closed.DefaultIfEmpty()
-                          join a in db.Areas on r.AreaId equals a.Id into areas
-                          from a in areas.DefaultIfEmpty()
-                          join x in db.Ratings on r.Id equals x.ReportId into ratings
-                          from x in ratings.DefaultIfEmpty()
-                          orderby r.CreatedAt descending
-                          select new { r.Id, r.Reference, r.Title, Category = r.Category.Name, Area = a.Name, r.Stage, r.Priority, r.CreatedAt, ClosedAt = (DateTime?)c.ClosedAt, Stars = (int?)x.Stars, r.Lat, r.Lng })
-                         .Take(take).ToListAsync();
+        var found = from r in db.Reports
+                    where !Statuses.OpenReportStages.Contains(r.Stage)
+                    join c in db.ReportClosed on r.Id equals c.ReportId into closed
+                    from c in closed.DefaultIfEmpty()
+                    join a in db.Areas on r.AreaId equals a.Id into areas
+                    from a in areas.DefaultIfEmpty()
+                    select new { Report = r, Area = a.Name, ClosedAt = (DateTime?)c.ClosedAt };
+
+        // The crew of a report is the one on its last work order.
+        var crews = from w in db.WorkOrders
+                    join t in db.Teams on w.TeamId equals t.Id
+                    join d in db.Departments on t.DepartmentId equals d.Id
+                    select new { w.ReportId, w.Id, Team = t.Name, Department = d.Name };
+
+        found = filter.Outcome switch
+        {
+            "fixed" => found.Where(x => x.Report.Stage == Statuses.ReportStage.Closed),
+            "merged" => found.Where(x => x.Report.Stage == Statuses.ReportStage.Merged),
+            "withdrawn" => found.Where(x => x.Report.Stage == Statuses.ReportStage.Withdrawn),
+            "rejected" => found.Where(x => x.Report.Stage != Statuses.ReportStage.Closed && x.Report.Stage != Statuses.ReportStage.Merged && x.Report.Stage != Statuses.ReportStage.Withdrawn),
+            _ => found,
+        };
+        if (filter.Department is { } department)
+            found = found.Where(x => crews.Where(c => c.ReportId == x.Report.Id).OrderByDescending(c => c.Id).Select(c => c.Department).FirstOrDefault() == department);
+        if (filter.Since is { } since)
+            found = found.Where(x => (x.ClosedAt ?? x.Report.CreatedAt) >= since);
+        if (filter.Words is { } words)
+            found = found.Where(x => x.Report.Reference.Contains(words) || x.Report.Title.Contains(words) || (x.Area != null && x.Area.Contains(words))
+                || crews.Where(c => c.ReportId == x.Report.Id).OrderByDescending(c => c.Id).Take(1).Any(c => c.Team.Contains(words) || c.Department.Contains(words)));
+
+        var paged = await (from x in found
+                           join rating in db.Ratings on x.Report.Id equals rating.ReportId into ratings
+                           from rating in ratings.DefaultIfEmpty()
+                           orderby x.ClosedAt ?? x.Report.CreatedAt descending, x.Report.Id descending
+                           select new ArchiveLine0(x.Report.Id, x.Report.Reference, x.Report.Title, x.Report.Category.Name, x.Area, x.Report.Stage, x.Report.Priority,
+                               x.Report.CreatedAt, x.ClosedAt, (int?)rating.Stars, x.Report.Lat, x.Report.Lng))
+            .ToPagedAsync(page, size);
+        return paged.With(await ToArchiveRowsAsync(paged.Items));
+    }
+
+    public Task<List<string>> ListArchiveDepartmentsAsync() =>
+        (from w in db.WorkOrders
+         join r in db.Reports on w.ReportId equals r.Id
+         where !Statuses.OpenReportStages.Contains(r.Stage)
+         join t in db.Teams on w.TeamId equals t.Id
+         join d in db.Departments on t.DepartmentId equals d.Id
+         select d.Name).Distinct().OrderBy(n => n).ToListAsync();
+
+    private sealed record ArchiveLine0(int Id, string Reference, string Title, string Category, string? Area, string Stage, string Priority,
+        DateTime CreatedAt, DateTime? ClosedAt, int? Stars, decimal Lat, decimal Lng);
+
+    // The crew and the photos of the reports of one page.
+    private async Task<List<ArchiveRow>> ToArchiveRowsAsync(IReadOnlyList<ArchiveLine0> rows)
+    {
         var ids = rows.Select(r => r.Id).ToList();
         // The crew that did the work (the one on the report's last work order) and its department.
         var crews = await (from w in db.WorkOrders

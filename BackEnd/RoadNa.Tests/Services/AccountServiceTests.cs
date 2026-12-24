@@ -1,3 +1,4 @@
+using RoadNa.Web.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,7 @@ public class AccountServiceTests : ServiceTest
         services.AddLogging();
         services.AddIdentityCore<AppUser>(o => { o.User.RequireUniqueEmail = true; o.Password.RequiredLength = 8; }).AddEntityFrameworkStores<ApplicationDbContext>();
         services.AddSingleton<IAuthService>(auth);
+        services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<IStaffAccountService, StaffAccountService>();
         services.AddScoped<IProfileService, ProfileService>();
     }
@@ -69,7 +71,7 @@ public class AccountServiceTests : ServiceTest
 
         Assert.True(added.Succeeded, added.Error);
         Assert.Equal("Asphalt layer", (await Fresh().StaffMembers.SingleAsync(s => s.UserId == added.Value)).JobTitle);
-        Assert.Equal("Asphalt layer", (await service.GetBoardAsync()).Staff.Single(r => r.Id == added.Value).JobTitle);
+        Assert.Equal("Asphalt layer", (await service.GetBoardAsync()).Staff.Items.Single(r => r.Id == added.Value).JobTitle);
     }
 
     [Fact]
@@ -152,10 +154,10 @@ public class AccountServiceTests : ServiceTest
 
         var board = await Get<IStaffAccountService>().GetBoardAsync();
 
-        Assert.Contains(board.Staff, s => s.Id == w.Leader.Id && s.Team.StartsWith("Crew"));
-        Assert.Contains(board.Staff, s => s.Id == w.Member.Id && s.Team.StartsWith("Crew"));
-        Assert.DoesNotContain(board.Staff, s => s.Id == w.Resident.Id);
-        var team = Assert.Single(board.Teams, t => t.Id == w.Team.Id);
+        Assert.Contains(board.Staff.Items, s => s.Id == w.Leader.Id && s.Team.StartsWith("Crew"));
+        Assert.Contains(board.Staff.Items, s => s.Id == w.Member.Id && s.Team.StartsWith("Crew"));
+        Assert.DoesNotContain(board.Staff.Items, s => s.Id == w.Resident.Id);
+        var team = Assert.Single(board.Teams.Items, t => t.Id == w.Team.Id);
         Assert.Equal(1, team.Members);
         Assert.Contains(board.Departments, d => d.Id == w.Department.Id && d.Teams == 1);
         Assert.Contains(board.Cities, c => c.Id == w.City.Id);

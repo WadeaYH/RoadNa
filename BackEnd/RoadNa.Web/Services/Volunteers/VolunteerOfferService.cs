@@ -60,7 +60,12 @@ public sealed class VolunteerOfferService(
         if (offer is null) return Result.Fail(error);
         if (adId is null && reportId is null) return Result.Fail("Link the offer to an ad or to a report.");
         if (adId is int ad && (await ads.FindAsync(ad))?.MunicipalityId != offer.MunicipalityId) return Result.Fail("That ad is not from your city.");
-        if (reportId is int report && (await reports.FindAsync(report))?.MunicipalityId != offer.MunicipalityId) return Result.Fail("That report is not from your city.");
+        if (reportId is int report)
+        {
+            var linked = await reports.FindAsync(report);
+            if (linked?.MunicipalityId != offer.MunicipalityId) return Result.Fail("That report is not from your city.");
+            if (!Statuses.OpenReportStages.Contains(linked.Stage)) return Result.Fail("That report is finished, so it cannot get volunteers. Choose another one.");
+        }
 
         offer.AdId = adId;
         offer.ReportId = reportId;

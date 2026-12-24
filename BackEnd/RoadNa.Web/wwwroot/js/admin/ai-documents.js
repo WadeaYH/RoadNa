@@ -86,7 +86,7 @@ async function openEdit(d) {
   edit.showModal();
 }
 
-$("doc-rows").addEventListener("click", async (e) => {
+document.addEventListener("click", async (e) => {   // the rows are replaced when the page changes
   const d = e.target.closest(".doc")?.dataset;
   if (!d) return;
   if (e.target.closest("[data-edit]")) openEdit(d);

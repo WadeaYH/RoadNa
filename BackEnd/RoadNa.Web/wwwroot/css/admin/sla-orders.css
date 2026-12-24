@@ -15,7 +15,6 @@
 .dues__list { margin: 0; padding: 0; list-style: none; }
 .due-row { padding: var(--s12) 0; }
 .due-row + .due-row { border-top: 1px solid var(--line); }
-.due-row[hidden] { display: none; }
 .due-row__job { display: flex; align-items: flex-start; gap: var(--s12); min-width: 0; }
 .due-row__job > div { display: grid; min-width: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 .due-row__job strong { font-size: var(--f15); line-height: 20px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
@@ -39,7 +38,6 @@
 .dues__axis p { position: relative; height: 24px; font-size: 13px; color: var(--muted); }
 .dues__axis i { position: absolute; top: 4px; font-style: normal; white-space: nowrap; }
 .dues__axis i:nth-child(2) { left: 25%; } .dues__axis i:nth-child(3) { left: 50%; } .dues__axis i:nth-child(4) { left: 75%; } .dues__axis i:nth-child(5) { right: 0; }
-.dues__foot { margin-top: 8px; font-size: 14px; color: var(--muted); }
 
 @container (max-width: 940px) {
   .dues__wrap:not([hidden]), .dues__list { grid-template-columns: minmax(0, 1fr); }

@@ -10,9 +10,13 @@ public sealed record ReportRow(int Id, string Title, string Reference, string Ca
     public static ReportRow From(Report r) => new(r.Id, r.Title, r.Reference, r.Category?.Name ?? "", r.Area?.Name, r.Stage, r.CreatedAt);
 
     /// <summary>All reports of one resident, newest first, with the reason of the rejected ones.</summary>
-    public static async Task<IReadOnlyList<ReportRow>> ListAsync(IReportService reports, int residentId)
+    public static async Task<IReadOnlyList<ReportRow>> ListAsync(IReportService reports, int residentId) =>
+        await DecorateAsync(reports, await reports.ListMineAsync(residentId));
+
+    /// <summary>The rows of these reports, with the reason of the rejected ones and which fixed ones were rated.</summary>
+    public static async Task<IReadOnlyList<ReportRow>> DecorateAsync(IReportService reports, IReadOnlyList<Report> found)
     {
-        var mine = (await reports.ListMineAsync(residentId)).Select(From).ToList();
+        var mine = found.Select(From).ToList();
         var reasons = await reports.RejectReasonsAsync(mine.Where(r => r.Status == ReportStatus.Rejected).Select(r => r.Id).ToList());
         var rated = await reports.RatedAsync(mine.Where(r => r.Status == ReportStatus.Fixed).Select(r => r.Id).ToList());
         return mine.Select(r => r with { Reason = reasons.GetValueOrDefault(r.Id), Rated = rated.Contains(r.Id) }).ToList();
@@ -36,4 +40,8 @@ public sealed record ReportRow(int Id, string Title, string Reference, string Ca
 
 public sealed record ReportSubmittedPage(ReportRow Report, string FirstName);
 
-public sealed record MyReportsPage(IReadOnlyList<ReportRow> Reports, DateTime Now);
+/// <summary>One page of the resident's reports. <see cref="Counts"/> says how many fit the search in each tab.</summary>
+public sealed record MyReportsPage(Paged<ReportRow> Reports, IReadOnlyDictionary<string, int> Counts, string Show, bool Searched)
+{
+    public int Count(string group) => group == "all" ? Counts.Values.Sum() : Counts.Where(c => ReportStatus.Of(c.Key).Group == group).Sum(c => c.Value);
+}

@@ -514,9 +514,9 @@ p, li, dd { text-wrap: pretty; }
 @media (max-width: 760px) { .role-pill { position: static; display: table; margin: var(--s16) auto calc(96px + env(safe-area-inset-bottom, 0px)); box-shadow: none; } }
 /* In a sidebar the pill sits in the flow, above the account card, so it never covers the name and role. */
 .role-pill.role-pill--inline { position: static; display: block; margin: 8px 6px 4px; min-height: var(--h44); padding-block: 13px; box-shadow: none; text-align: center; }
-.is-view-only main form :is(button, input, select, textarea, label), .is-view-only [data-action] { cursor: not-allowed; }
-.is-view-only main form :is(button, .btn):not(:disabled), .is-view-only [data-action]:not([data-allow]) { opacity: .5; filter: saturate(.4); box-shadow: none; transform: none; }
-.is-view-only main form :is(input, select, textarea) { background: var(--surface-2); }
+.is-view-only main form:not([data-list-form]) :is(button, input, select, textarea, label), .is-view-only [data-action] { cursor: not-allowed; }
+.is-view-only main form:not([data-list-form]) :is(button, .btn):not(:disabled), .is-view-only [data-action]:not([data-allow]) { opacity: .5; filter: saturate(.4); box-shadow: none; transform: none; }
+.is-view-only main form:not([data-list-form]) :is(input, select, textarea) { background: var(--surface-2); }
 
 /* The hidden icon sheet at the top of each page */
 .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -669,3 +669,19 @@ p, li, dd { text-wrap: pretty; }
 }
 @keyframes page-out { to { opacity: 0; } }
 @keyframes page-in { from { opacity: 0; } }
+
+/* ---------- The page bar under a long list (Views/Shared/_Pager.cshtml) ---------- */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s12); margin-top: var(--s16); }
+.pager__count { margin: 0; font-size: 14px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pager ul { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pager li { margin: 0; }
+.pager__page, .pager__step { display: inline-flex; align-items: center; justify-content: center; min-width: var(--h44); min-height: var(--h44); padding: 0 var(--s12); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card); color: var(--text); font: 600 14px/20px var(--font-body); font-variant-numeric: tabular-nums; text-decoration: none; }
+a.pager__page:hover, a.pager__step:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.pager__page[aria-current="page"] { border-color: transparent; background: var(--nav-active); color: var(--nav-active-text); }
+.pager__step[aria-disabled="true"] { color: var(--muted); opacity: .55; }
+.pager__gap { padding: 0 4px; color: var(--muted); }
+.pager a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+[data-list] { transition: opacity .18s ease; }
+[data-list][aria-busy="true"] { opacity: .6; transition-delay: .25s; }
+@media (max-width: 560px) { .pager { justify-content: center; text-align: center; } .pager__page, .pager__step { min-width: 40px; padding: 0 var(--s10); } }
+@media (prefers-reduced-motion: reduce) { [data-list] { transition: none; } }

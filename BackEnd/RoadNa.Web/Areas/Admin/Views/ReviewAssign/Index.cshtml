@@ -13,7 +13,15 @@
     var inBar = User.IsInRole(Statuses.AppUserRole.Reviewer) ? " fig--in-bar" : "";
     var now = Model.Now;
     var emergency = board.Emergency;
-    var freeMatch = board.FreeTeamWithWaitingReport();
+    var freeMatch = board.FreeCrew;
+    var query = Context.Request.Query;
+    var searched = !string.IsNullOrWhiteSpace(query["q"]);
+    var (emptyTitle, emptyText) = searched ? ("No report matches", "Try another word, a number or an area.") : board.Tab switch
+    {
+        ReviewTab.Waiting => ("No report is waiting", "A report waits here when no crew of its department is free."),
+        ReviewTab.Returned => ("No returned jobs", "When a crew cannot finish a job, it comes back here with their reason."),
+        _ => ("Nothing to review", "New reports appear here as soon as residents send them."),
+    };
     var culture = System.Globalization.CultureInfo.InvariantCulture;
     string FlagText(string flag) => flag switch { "traffic" => "Blocks traffic", "pedestrians" => "Risk to pedestrians", "school" => "Near a school", "night" => "Worse at night", _ => flag };
     string FixIn(string priority) => Model.FixHours.TryGetValue(priority, out var hours) ? $"fix in {DurationText.Hours(hours)}" : "";
@@ -40,21 +48,21 @@
       <p>Read it, set how urgent it is, give it to a crew.</p>
       @if (!Model.CanAct) { <p class="look-only">@Ui.Icon("i-visibility", 16) You can look here. Only the reviewer gives reports to crews.</p> }
     </div>
-    <ul class="figs" aria-label="Reports now">
-      <li class="fig@(inBar)">To review <strong id="stat-review">@board.Count(ReviewTab.Review)</strong></li>
-      <li class="fig@(inBar)">Waiting for a crew <strong id="stat-waiting">@(board.Count(ReviewTab.Waiting) + board.Count(ReviewTab.Returned))</strong></li>
+    <ul class="figs" aria-label="Reports now" data-list="figs">
+      <li class="fig@(inBar)">To review <strong id="stat-review">@board.Counts.Review</strong></li>
+      <li class="fig@(inBar)">Waiting for a crew <strong id="stat-waiting">@(board.Counts.Waiting + board.Counts.Returned)</strong></li>
       <li class="fig@(inBar)">Sent out today <strong id="stat-assigned">@board.AssignedToday</strong></li>
     </ul>
   </header>
 
-  <div class="notice notice--red" id="emergency-banner" role="alert" hidden="@(emergency is null)" data-id="@emergency?.Report.Id">
+  <div class="notice notice--red" id="emergency-banner" role="alert" hidden="@(emergency is null)" data-id="@emergency?.Id" data-href="/admin/review-assign?tab=review&amp;q=@emergency?.Reference">
     @Ui.Icon("i-warning", 20)
-    <p id="emergency-text">@if (emergency is not null) {<text><strong>Emergency: @emergency.Report.Title.</strong> A critical report can take a crew that is on the way or has just arrived. Its current job is paused.</text>}</p>
+    <p id="emergency-text">@if (emergency is not null) {<text><strong>Emergency: @emergency.Title.</strong> A critical report can take a crew that is on the way or has just arrived. Its current job is paused.</text>}</p>
     <button class="btn btn--outline btn--sm" type="button" id="emergency-go">Open it now</button>
   </div>
-  <div class="notice notice--green" id="free-banner" role="status" hidden="@(freeMatch is null)" data-id="@freeMatch?.Report.Report.Id">
+  <div class="notice notice--green" id="free-banner" role="status" hidden="@(freeMatch is null)" data-id="@freeMatch?.ReportId" data-href="/admin/review-assign?q=@freeMatch?.Reference">
     @Ui.Icon("i-truck", 20)
-    <p id="free-text">@if (freeMatch is not null) {<text><strong>@freeMatch.Value.Team.Name is free.</strong> A @freeMatch.Value.Team.DepartmentName report is waiting for a crew.</text>}</p>
+    <p id="free-text">@if (freeMatch is not null) {<text><strong>@freeMatch.Team.Name is free.</strong> A @freeMatch.Team.DepartmentName report is waiting for a crew.</text>}</p>
     <button class="btn btn--outline btn--sm" type="button" id="free-go">Open the report</button>
   </div>
 
@@ -62,13 +70,18 @@
     <div class="triage">
       <section class="panel queue" aria-labelledby="queue-title">
         <h2 class="panel__title" id="queue-title">Reports</h2>
-        <div class="segmented queue__tabs" role="group" aria-label="Show reports">
-          <button type="button" aria-pressed="true" data-tab="review">New <span id="n-review">@board.Count(ReviewTab.Review)</span></button>
-          <button type="button" aria-pressed="false" data-tab="waiting">Waiting <span id="n-waiting">@board.Count(ReviewTab.Waiting)</span></button>
-          <button type="button" aria-pressed="false" data-tab="returned">Returned <span id="n-returned">@board.Count(ReviewTab.Returned)</span></button>
+        <div class="segmented queue__tabs" role="group" aria-label="Show reports" data-list="tabs">
+          @foreach (var (tab, name, count) in new[] { (ReviewTab.Review, "New", board.Counts.Review), (ReviewTab.Waiting, "Waiting", board.Counts.Waiting), (ReviewTab.Returned, "Returned", board.Counts.Returned) })
+          {
+            <a href="@ListLinks.With(Context.Request, "tab", tab, "page")" data-list-link aria-current="@(board.Tab == tab ? "true" : null)">@name <span id="n-@tab">@count</span></a>
+          }
         </div>
-        <label class="search-field"><span class="sr-only">Search the reports</span>@Ui.Icon("i-find", 18)<input type="search" id="queue-search" placeholder="Title, number or area" autocomplete="off"></label>
-        <ul class="queue__list" id="queue-list" role="list">
+        <form method="get" action="/admin/review-assign" data-list-form data-server>
+          <input type="hidden" name="tab" value="@query["tab"]">
+          <label class="search-field"><span class="sr-only">Search the reports</span>@Ui.Icon("i-find", 18)<input type="search" id="queue-search" name="q" value="@query["q"]" placeholder="Title, number or area" autocomplete="off"></label>
+        </form>
+        <div class="queue__found" data-list="queue">
+        <ul class="queue__list" id="queue-list" role="list" hidden="@(board.Queue.Total == 0)">
           @foreach (var item in board.Items)
           {
             var r = item.Report;
@@ -90,9 +103,14 @@
             </button></li>
           }
         </ul>
-        <div class="empty queue__empty" id="queue-empty" hidden>
-          <h3 id="empty-title">Nothing here</h3>
-          <p id="empty-text">New reports appear here as soon as residents send them.</p>
+        @if (board.Queue.Total == 0)
+        {
+          <div class="empty queue__empty">
+            <h3>@emptyTitle</h3>
+            <p>@emptyText</p>
+          </div>
+        }
+        @await Html.PartialAsync("_Pager", new PagerModel(board.Queue, "reports"))
         </div>
       </section>
 

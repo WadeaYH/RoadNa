@@ -43,18 +43,18 @@ public class BoardServiceTests : ServiceTest
         await ChangeAsync(db => { var job = db.WorkOrders.Single(o => o.Id == order.Id); job.Status = Statuses.WorkOrderStatus.OnWay; job.CreatedAt = Clock.GetUtcNow().UtcDateTime; }); // the entity stamps real time; the test clock is in 2098
         await Get<IReviewService>().AssignAsync(second, w.Reviewer.Id);   // no team free: it waits
 
-        var busy = await Get<IReviewBoardService>().GetAsync();
+        var busy = await Get<IReviewBoardService>().GetAsync(new ReviewQuery(ReviewTab.Waiting));
         var team = Assert.Single(busy.Teams);
         Assert.False(team.IsFree);
         Assert.Equal("On the way", team.BusyLabel);
         Assert.True(team.CanBePulled);                                    // only on the way: an emergency may take it
         Assert.Equal(ReviewTab.Waiting, Assert.Single(busy.Items).Tab);
-        Assert.Null(busy.FreeTeamWithWaitingReport());
+        Assert.Null(busy.FreeCrew);
         Assert.Equal(1, busy.AssignedToday);
 
         await ChangeAsync(db => db.WorkOrders.Single(o => o.Id == order.Id).Status = Statuses.WorkOrderStatus.Approved);
         var freed = await Get<IReviewBoardService>().GetAsync();
-        Assert.Equal(second, freed.FreeTeamWithWaitingReport()!.Value.Report.Report.Id);
+        Assert.Equal(second, freed.FreeCrew!.ReportId);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class BoardServiceTests : ServiceTest
         var order = (await Get<IReviewService>().AssignAsync(id, w.Reviewer.Id)).Value.Order!;
         Assert.True((await Get<IWorkOrderService>().ReturnJobAsync(order.Id, w.Leader.Id, "The cover frame needs a crane.")).Succeeded);
 
-        var item = Assert.Single((await Get<IReviewBoardService>().GetAsync()).Items);
+        var item = Assert.Single((await Get<IReviewBoardService>().GetAsync(new ReviewQuery(ReviewTab.Returned))).Items);
 
         Assert.Equal(ReviewTab.Returned, item.Tab);
         Assert.Contains("The cover frame needs a crane.", item.ReturnedNote);
@@ -84,7 +84,7 @@ public class BoardServiceTests : ServiceTest
         var board = await Get<IReviewBoardService>().GetAsync();
 
         Assert.Equal(later, board.Items[0].Report.Id);                    // critical first
-        Assert.Equal(later, board.Emergency!.Report.Id);
+        Assert.Equal(later, board.Emergency!.Id);
         Assert.Equal(earlier, board.Items[0].EarlierDuplicate!.Id);
         Assert.Null(board.Items[1].EarlierDuplicate);                     // the earlier one is not a duplicate of the later one
     }
@@ -160,7 +160,7 @@ public class BoardServiceTests : ServiceTest
         var orderId = await SubmittedJobAsync(w);
         Assert.True((await Get<IWorkCheckService>().SendBackAsync(orderId, w.Supervisor.Id, "Edges still broken.", "Rework needed.")).Succeeded);
 
-        var item = Assert.Single((await Get<ICheckBoardService>().GetAsync(w.Supervisor.Id)).Items);
+        var item = Assert.Single((await Get<ICheckBoardService>().GetAsync(w.Supervisor.Id, new CheckQuery(Statuses.WorkOrderStatus.SentBack))).Items);
 
         Assert.Equal(Statuses.WorkOrderStatus.SentBack, item.Order.Status);
         Assert.Equal(1, item.SendBacks);
@@ -176,7 +176,7 @@ public class BoardServiceTests : ServiceTest
         var w = await SetUpWorldAsync();
         var orderId = await SubmittedJobAsync(w);
         Assert.True((await Get<IWorkCheckService>().ApproveAsync(orderId, w.Supervisor.Id)).Succeeded);
-        var item = Assert.Single((await Get<ICheckBoardService>().GetAsync(w.Supervisor.Id)).Items);
+        var item = Assert.Single((await Get<ICheckBoardService>().GetAsync(w.Supervisor.Id, new CheckQuery(Statuses.WorkOrderStatus.Approved))).Items);
         Assert.Equal(Statuses.WorkOrderStatus.Approved, item.Order.Status);
         Assert.NotNull(item.ApprovedAt);
         Assert.Null(item.ReopenedNote);

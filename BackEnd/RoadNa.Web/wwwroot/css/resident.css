@@ -118,8 +118,8 @@ button.rs-btn.is-sending { color: transparent; }
 
 /* ---------- One choice from a few: the tab strip ---------- */
 .rs-strip { display: flex; gap: 2px; box-sizing: border-box; padding: 4px; border-radius: 19px; background: var(--rs-strip); }
-.rs-strip button { flex: 1; min-width: 0; min-height: var(--h46); padding: 0 var(--s14); border: 0; border-radius: 15px; background: transparent; color: var(--text); font: 400 var(--f15)/20px var(--font-body); white-space: nowrap; cursor: pointer; }
-.rs-strip button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--rs-strip-on); font-weight: 600; }
+.rs-strip :is(button, a) { display: flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; flex: 1; min-width: 0; min-height: var(--h46); padding: 0 var(--s14); border: 0; border-radius: 15px; background: transparent; color: var(--text); font: 400 var(--f15)/20px var(--font-body); white-space: nowrap; cursor: pointer; }
+.rs-strip :is(button, a):is([aria-pressed="true"], [aria-selected="true"], [aria-current="true"]) { background: var(--rs-strip-on); font-weight: 600; }
 
 /* ---------- Fields ---------- */
 .rs-field { display: grid; gap: 8px; min-width: 0; }
@@ -171,7 +171,7 @@ textarea.rs-input { border-radius: 20px; resize: vertical; }
   .rs-row { margin: var(--s22) 0 var(--s10); }
   .rs-card { padding: var(--s18); }
 }
-@media (max-width: 359.98px) { .rs-strip button { padding: 0 6px; font-size: 14px; } .rs-head h1 { font-size: var(--f28); } }
+@media (max-width: 359.98px) { .rs-strip :is(button, a) { padding: 0 6px; font-size: 14px; } .rs-head h1 { font-size: var(--f28); } }
 
 /* Pages open with one short, quiet rise */
 @media (prefers-reduced-motion: no-preference) {

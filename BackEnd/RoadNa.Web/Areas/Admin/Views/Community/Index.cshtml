@@ -10,7 +10,7 @@
     ViewData["Active"] = "/admin/community";
     var open = Model.Proposals.Where(p => p.State == ProposalState.Open).ToList();
     var waiting = Model.Proposals.Where(p => p.State == ProposalState.Closed).ToList();
-    var decided = Model.Proposals.Where(p => p.State == ProposalState.Decided).ToList();
+    var decided = Model.Decided.Items;
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
@@ -29,7 +29,7 @@
       <ul class="figs" aria-label="Votes now">
         <li class="fig">Votes open <strong>@open.Count</strong></li>
         <li class="fig">Your decision <strong>@waiting.Count</strong></li>
-        <li class="fig">Decided <strong>@decided.Count</strong></li>
+        <li class="fig">Decided <strong>@Model.Decided.Total</strong></li>
       </ul>
     </div>
     @if (!Model.ViewOnly) { <div class="page-head__actions"><button class="btn btn--primary" type="button" id="ask-open">@Ui.Icon("i-plus", 18)Ask the city a question</button></div> }
@@ -95,9 +95,9 @@
       }
     </section>
 
-    @if (decided.Count > 0)
+    @if (Model.Decided.Total > 0)
     {
-      <section class="tile" aria-labelledby="past-title">
+      <section class="tile" aria-labelledby="past-title" data-list="decided">
         <div class="tile__head"><h2 id="past-title">Decided</h2></div>
         <ul class="past" role="list">
           @foreach (var p in decided)
@@ -119,6 +119,7 @@
             </details></li>
           }
         </ul>
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.Decided, "the decided votes"))
       </section>
     }
   </div></div>

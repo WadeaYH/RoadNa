@@ -1,3 +1,4 @@
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 
 namespace RoadNa.Web.Services.Community;
@@ -14,6 +15,8 @@ public interface IProposalBoardService
 {
     /// <summary>Open proposals first, then closed ones waiting for a decision, then decided ones. <paramref name="userId"/> adds that person's vote.</summary>
     Task<List<ProposalCard>> GetBoardAsync(int? userId);
+    /// <summary>Every vote still to decide, open ones first, and one page of the decided ones. With a user, also that user's own votes.</summary>
+    Task<(List<ProposalCard> Current, Paged<ProposalCard> Decided)> GetPagedAsync(int? userId, int page, int size);
 }
 
 public sealed class ProposalBoardService(IProposalService proposals, IProposalRepository repository) : IProposalBoardService
@@ -25,6 +28,18 @@ public sealed class ProposalBoardService(IProposalService proposals, IProposalRe
             foreach (var proposal in await proposals.ListAsync(state))
                 cards.Add(await CardAsync(proposal, state, userId));
         return cards;
+    }
+
+    public async Task<(List<ProposalCard> Current, Paged<ProposalCard> Decided)> GetPagedAsync(int? userId, int page, int size)
+    {
+        var current = new List<ProposalCard>();
+        foreach (var proposal in await repository.ListUndecidedAsync())
+            current.Add(await CardAsync(proposal, (await proposals.GetStateAsync(proposal.Id))!.Value, userId));
+        var past = await repository.PageDecidedAsync(page, size);
+        var decided = new List<ProposalCard>();
+        foreach (var proposal in past.Items) decided.Add(await CardAsync(proposal, ProposalState.Decided, userId));
+        // Open ones first, then those waiting for a decision, as GetBoardAsync gives them.
+        return (current.OrderBy(c => c.State).ToList(), past.With<ProposalCard>(decided));
     }
 
     private async Task<ProposalCard> CardAsync(Data.Entities.Proposal proposal, ProposalState state, int? userId)

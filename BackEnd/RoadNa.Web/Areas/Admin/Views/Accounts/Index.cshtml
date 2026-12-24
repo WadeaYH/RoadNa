@@ -1,4 +1,5 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
 @model AccountsPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
@@ -7,9 +8,11 @@
     ViewData["BodyClass"] = "page-accounts";
     ViewData["Active"] = "/admin/accounts";
     var board = Model.Board;
-    var off = board.Staff.Count(p => !p.Active);
+    var query = Context.Request.Query;
+    var who = query["who"].ToString();
+    var tab = query["tab"].ToString() is "staff" or "teams" or "depts" ? query["tab"].ToString() : query.ContainsKey("crews") ? "teams" : "staff";
     // The filter pills: one role, or the two crew roles together.
-    (string Text, string Roles)[] filters = [("Everyone", ""), ("Crews", "team_member team_leader"), ("Reviewers", "reviewer"), ("Supervisors", "supervisor"), ("Managers", "manager")];
+    (string Text, string Who)[] filters = [("Everyone", ""), ("Crews", "crews"), ("Reviewers", "reviewer"), ("Supervisors", "supervisor"), ("Managers", "manager")];
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/accounts.css">
@@ -25,31 +28,36 @@
       <h1>Accounts and teams</h1>
       <p>Who works in every city on RoadNa, and what each role can open. A person's role is set when the account is made.</p>
       <ul class="figs" aria-label="All cities together">
-        <li class="fig">Staff <strong>@board.Staff.Count</strong></li>
-        <li class="fig">Crews <strong>@board.Teams.Count</strong></li>
+        <li class="fig">Staff <strong>@board.StaffCount</strong></li>
+        <li class="fig">Crews <strong>@board.Teams.Total</strong></li>
         <li class="fig">Departments <strong>@board.Departments.Count</strong></li>
-        <li class="fig">Turned off <strong>@off</strong></li>
+        <li class="fig">Turned off <strong>@board.TurnedOff</strong></li>
       </ul>
     </div>
   </header>
 
   <div class="segmented acc-tabs" role="tablist" aria-label="Accounts and teams">
-    <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="true">People</button>
-    <button type="button" role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" tabindex="-1">Crews</button>
-    <button type="button" role="tab" id="tab-depts" aria-controls="panel-depts" aria-selected="false" tabindex="-1">Departments</button>
+    @foreach (var (key, label) in new[] { ("staff", "People"), ("teams", "Crews"), ("depts", "Departments") })
+    {
+      <button type="button" role="tab" id="tab-@key" data-tab="@key" aria-controls="panel-@key" aria-selected="@(tab == key ? "true" : "false")" tabindex="@(tab == key ? 0 : -1)">@label</button>
+    }
   </div>
 
-  <div class="cols" id="panel-staff" role="tabpanel" aria-labelledby="tab-staff"><div class="cols__grid">
+  <div class="cols" id="panel-staff" role="tabpanel" aria-labelledby="tab-staff" hidden="@(tab != "staff")"><div class="cols__grid">
     <section class="tile span-7" aria-labelledby="people-title">
       <div class="tile__head acc-head"><h2 id="people-title">People</h2>
-        <label class="search-field"><span class="sr-only">Search people</span>@Ui.Icon("i-find", 18)<input type="search" id="staff-search" placeholder="Name, city or crew" autocomplete="off"></label></div>
-      <div class="acc-filter" role="group" aria-label="Show">
-        @foreach (var (text, roles) in filters) { <button type="button" data-roles="@roles" aria-pressed="@(roles == "" ? "true" : "false")">@text</button> }
-      </div>
+        <form class="search-field" method="get" action="/admin/accounts" data-list-form data-server>
+          <input type="hidden" name="who" value="@who">
+          <label><span class="sr-only">Search people</span>@Ui.Icon("i-find", 18)<input type="search" id="staff-search" name="q" value="@query["q"]" placeholder="Name, city or crew" autocomplete="off" maxlength="80"></label>
+        </form></div>
+      <nav class="acc-filter" data-list="who" aria-label="Show">
+        @foreach (var (text, key) in filters) { <a href="@ListLinks.With(Context.Request, "who", key == "" ? null : key, "crews", "tab")" aria-current="@(who == key ? "true" : null)" data-list-link>@text</a> }
+      </nav>
+      <div data-list="people">
       <ul class="people" id="staff-rows" role="list">
-        @foreach (var p in board.Staff)
+        @foreach (var p in board.Staff.Items)
         {
-          <li data-role="@p.Role" data-search="@($"{p.Name} {p.Email} {p.City} {p.Team} {p.Department} {p.JobTitle}".ToLowerInvariant())">
+          <li>
             <button type="button" class="person" aria-expanded="false" data-id="@p.Id" data-name="@p.Name" data-email="@p.Email" data-role-name="@AccountsPage.RoleLabel(p.Role)" data-city="@p.City" data-dept="@p.Department" data-team="@p.Team" data-job="@p.JobTitle" data-active="@(p.Active ? "true" : "false")" data-fixed="@(p.Role == "admin" ? "true" : "false")">
               <span class="named"><span class="sq" aria-hidden="true">@CrewText.Initials(p.Name)</span><span class="person__name"><strong>@p.Name</strong><small>@(p.JobTitle ?? p.Email)</small></span></span>
               <span class="person__role">@AccountsPage.RoleLabel(p.Role)</span>
@@ -59,8 +67,9 @@
           </li>
         }
       </ul>
-      <p class="tile__empty" id="staff-empty" hidden><strong>Nobody matches</strong>Try another name or city, or show everyone.</p>
-      <button class="btn btn--ghost acc-more" type="button" id="staff-more" hidden></button>
+      @await Html.PartialAsync("_Pager", new PagerModel(board.Staff, "people"))
+      @if (board.Staff.Total == 0) { <p class="tile__empty"><strong>Nobody matches</strong>Try another name or city, or show everyone.</p> }
+      </div>
     </section>
 
     <div class="cols__stack span-5" id="staff-side">
@@ -102,18 +111,21 @@
     </section>
   </div></div>
 
-  <section class="tile" id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden>
+  <section class="tile" id="panel-teams" role="tabpanel" aria-labelledby="tab-teams" hidden="@(tab != "teams")">
     <p class="tile__line">A crew has one leader who sends finished work, and a supervisor who checks it. Managers change the crews of their own city.</p>
-    @if (board.Teams.Count == 0) { <p class="tile__empty"><strong>No crews yet</strong>A city's manager makes them.</p> }
+    <div data-list="crews">
+    @if (board.Teams.Total == 0) { <p class="tile__empty"><strong>No crews yet</strong>A city's manager makes them.</p> }
     <ul class="crews" role="list">
-      @foreach (var t in board.Teams)
+      @foreach (var t in board.Teams.Items)
       {
         <li><h3>@t.Name</h3><p>@t.Department</p><dl><div><dt>Leader</dt><dd>@t.Leader</dd></div><div><dt>Supervisor</dt><dd>@t.Supervisor</dd></div><div><dt>Members</dt><dd>@t.Members</dd></div></dl></li>
       }
     </ul>
+    @await Html.PartialAsync("_Pager", new PagerModel(board.Teams, "crews", "crews"))
+    </div>
   </section>
 
-  <section class="tile" id="panel-depts" role="tabpanel" aria-labelledby="tab-depts" hidden>
+  <section class="tile" id="panel-depts" role="tabpanel" aria-labelledby="tab-depts" hidden="@(tab != "depts")">
     <p class="tile__line">Each kind of problem goes to the department that fixes it.</p>
     @if (board.Departments.Count == 0) { <p class="tile__empty"><strong>No departments yet</strong>They are set up with a new city.</p> }
     else

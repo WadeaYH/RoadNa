@@ -11,7 +11,7 @@ public sealed class VolunteersSource(IVolunteerBoardService volunteers) : IBrief
     public async Task<BriefingFigures> ReadAsync(int municipalityId, DateTime now)
     {
         var board = await volunteers.GetManagerBoardAsync(municipalityId);
-        if (board.Ads.Count == 0 && board.Offers.Count == 0) return BriefingFigures.None(BriefingSections.Volunteers);
+        if (board.Ads.Count == 0 && board.Offers.Count == 0 && board.Past.Total == 0 && board.Answered.Total == 0) return BriefingFigures.None(BriefingSections.Volunteers);
 
         var open = board.Ads.Where(a => a.Ad.Open).OrderBy(a => a.Ad.StartsAt).ToList();
         var applications = open.SelectMany(a => a.Applicants).Where(p => p.Status == Statuses.VolunteerApplicationStatus.Pending).Select(p => StepKey.Of(StepKey.Application, p.Id)).ToList();

@@ -38,6 +38,7 @@
 .muni-pick { border-radius: var(--radius-pill); }
 .muni-pick select { height: 46px; padding: 0 var(--s16); border: 0; border-radius: inherit; background: transparent; color: var(--text); font: 600 14px/20px var(--font-body); }
 .muni-pick select option { background: var(--popover); }
+.muni-pick .pick__button { height: 46px; padding: 0 var(--s16); border: 0; border-radius: inherit; background: transparent; font: 600 14px/20px var(--font-body); }
 
 /* ---------- What to look at next: each press goes to the next one ---------- */
 .hud { position: absolute; top: var(--chips-top); left: var(--gutter); right: calc(400px + var(--gutter) * 2); z-index: 22; display: flex; gap: 8px; overflow-x: auto; margin: -4px; padding: 4px; scrollbar-width: none; pointer-events: none; }

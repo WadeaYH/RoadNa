@@ -20,7 +20,7 @@ public class AiDocumentsController(IAiDocumentService documents, ICurrentUser us
 
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() => View(new AiDocumentsPage(await documents.GetBoardAsync()));
+    public async Task<IActionResult> Index(int page = 1) => View(new AiDocumentsPage(await documents.GetBoardAsync(page)));
 
     [HttpGet]
     public async Task<IActionResult> Download(int id)

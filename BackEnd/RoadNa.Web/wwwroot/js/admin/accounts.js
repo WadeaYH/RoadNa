@@ -1,32 +1,16 @@
 "use strict";
 
-// Accounts and teams (super admin). The lists are drawn by the server. This script filters the people, shows the card of the
+// Accounts and teams (super admin). The server draws, searches and pages the lists (js/list.js). This script shows the card of the
 // person who was picked, and sends the two small POSTs (/admin/accounts/add and /admin/accounts/set-active).
 const { post, esc, ask, reload } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
 const icon = (name, size = 18) => `<svg class="icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#${name}"/></svg>`;
 
-// ---------- Search and the role pills. A long list starts with the first ten. ----------
-const FIRST = 10, rows = [...$("staff-rows").children], pills = [...document.querySelectorAll("[data-roles]")];
-let all = false;
-const list = () => {
-  const q = $("staff-search").value.trim().toLowerCase(), roles = pills.find((p) => p.getAttribute("aria-pressed") === "true").dataset.roles;
-  const found = rows.filter((row) => (!roles || roles.split(" ").includes(row.dataset.role)) && (!q || row.dataset.search.includes(q)));
-  rows.forEach((row) => { const at = found.indexOf(row); row.hidden = at < 0 || (!all && at >= FIRST); });
-  $("staff-empty").hidden = found.length > 0;
-  $("staff-more").hidden = found.length <= FIRST;
-  $("staff-more").textContent = all ? "Show fewer" : `Show all ${found.length}`;
-};
-$("staff-search").addEventListener("input", list);
-$("staff-more").addEventListener("click", () => { all = !all; list(); });
-pills.forEach((pill) => pill.addEventListener("click", () => { pills.forEach((p) => p.setAttribute("aria-pressed", String(p === pill))); list(); }));
-list();
-
 // ---------- The card of one person: beside the list, or right under the person when the page is narrow ----------
 const card = $("person-card"), side = $("staff-side"), narrow = new ResizeObserver(() => place());
 let chosen = null;
 const place = () => {
-  const under = chosen && $("panel-staff").clientWidth < 900 && $("panel-staff").clientWidth > 0;
+  const under = chosen?.isConnected && $("panel-staff").clientWidth < 900 && $("panel-staff").clientWidth > 0;
   const home = under ? chosen.parentElement : side;
   if (card.parentElement !== home) { if (under) home.append(card); else side.prepend(card); }
 };
@@ -42,7 +26,14 @@ const show = (person) => {
     ${d.fixed === "true" ? `<p class="look-only">${icon("i-lock")}The super admin account cannot be turned off here.</p>` : `<button class="btn ${on ? "btn--danger" : "btn--primary"} btn--block" type="button" data-toggle>${on ? "Turn this account off" : "Turn this account on"}</button>`}`;
   place();
 };
-$("staff-rows").addEventListener("click", (event) => { const person = event.target.closest(".person"); if (person) show(person); });
+// The rows are replaced when the page or the search changes, so the listener sits on the panel.
+$("panel-staff").addEventListener("click", (event) => { const person = event.target.closest(".person"); if (person) show(person); });
+document.addEventListener("list:swapped", () => {
+  const again = chosen && document.querySelector(`#staff-rows .person[data-id="${chosen.dataset.id}"]`);
+  if (again) { chosen = again; chosen.setAttribute("aria-expanded", "true"); }
+  place();
+  keepTab();
+});
 card.addEventListener("click", async (event) => {
   if (!event.target.closest("[data-toggle]")) return;
   const d = chosen.dataset, on = d.active === "true";
@@ -71,7 +62,16 @@ $("add-form").addEventListener("submit", async (event) => {
 
 // ---------- Tabs (the arrow keys move between them) ----------
 const tabs = [...document.querySelectorAll(".acc-tabs [role=tab]")];
-const select = (tab) => tabs.forEach((t) => { const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; });
+// The open tab is in the address too, so Back and a reload come to it again.
+const keepTab = () => {
+  const url = new URL(location.href), name = tabs.find((t) => t.getAttribute("aria-selected") === "true").dataset.tab;
+  if (name === "staff" && !url.searchParams.has("crews")) url.searchParams.delete("tab"); else url.searchParams.set("tab", name);   // "staff" is written only when ?crews= would open the crews
+  history.replaceState(history.state, "", url);
+};
+const select = (tab) => {
+  tabs.forEach((t) => { const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; });
+  keepTab();
+};
 tabs.forEach((t, i) => {
   t.addEventListener("click", () => select(t));
   t.addEventListener("keydown", (event) => {

@@ -10,9 +10,11 @@
 .checking .jobs { display: flex; flex-direction: column; gap: var(--s10); padding: var(--s14); }
 .jobs .panel__title { padding: 4px 6px 2px; }
 .jobs__tabs { display: grid; grid-template-columns: repeat(3, auto); border-radius: var(--radius-md); }
-.jobs__tabs button { min-width: 0; padding-inline: 2px; letter-spacing: -.01em; border-radius: 11px; font-size: 13px; white-space: nowrap; }
+.jobs__tabs :is(button, a) { min-width: 0; padding-inline: 2px; letter-spacing: -.01em; border-radius: 11px; font-size: 13px; white-space: nowrap; }
 .jobs__list { position: relative; display: grid; align-content: start; gap: 4px; max-height: 720px; margin: 0 -6px; padding: 2px 6px; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
-.jobs__list li[hidden], .jobs__list[hidden] { display: none; }
+.jobs__list[hidden] { display: none; }
+.jobs__found { display: flex; flex-direction: column; gap: var(--s10); min-height: 0; }
+.jobs__only { padding-inline: 6px; color: var(--muted); font-size: 13px; }
 .job { display: flex; align-items: flex-start; gap: var(--s12); width: 100%; padding: 11px var(--s10); border: 2px solid transparent; border-radius: 18px; background: none; color: var(--text); text-align: start; cursor: pointer; }
 .job:hover { background: var(--surface-2); }
 .job[aria-current="true"] { border-color: var(--violet); background: var(--surface-3); }

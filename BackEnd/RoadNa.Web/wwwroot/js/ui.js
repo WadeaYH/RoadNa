@@ -339,16 +339,18 @@ window.RoadNaTenants?.flush();
   }, { passive: true });
 })();
 
-// Bars drawn by the server: <span data-w="62"> inside .progress gets its length here (no inline styles in the page).
-document.querySelectorAll(".progress > span[data-w], .result__bar > i[data-w]").forEach((bar) => { bar.style.width = `${bar.dataset.w}%`; });
-
-// Other server-drawn sizes: <span data-sx=".4"> scales a bar, <span data-flex="74"> sets a flex share (no inline styles in the page).
-document.querySelectorAll("[data-sx]").forEach((el) => { el.style.transform = `scaleX(${el.dataset.sx})`; });
-document.querySelectorAll("[data-flex]").forEach((el) => { el.style.flex = el.dataset.flex; });
-// <span data-h="62"> is 62% high, data-left and data-top put a mark at a place (in %) of its chart.
-document.querySelectorAll("[data-h]").forEach((el) => { el.style.height = `${el.dataset.h}%`; });
-document.querySelectorAll("[data-left]").forEach((el) => { el.style.left = `${el.dataset.left}%`; });
-document.querySelectorAll("[data-top]").forEach((el) => { el.style.top = `${el.dataset.top}%`; });
+// Sizes drawn by the server (no inline styles in the page): <span data-w="62"> inside .progress is that long, data-sx=".4" scales a bar,
+// data-flex="74" sets a flex share, data-h="62" is 62% high, data-left and data-top put a mark at a place (in %) of its chart.
+const drawSizes = () => {
+  document.querySelectorAll(".progress > span[data-w], .result__bar > i[data-w]").forEach((bar) => { bar.style.width = `${bar.dataset.w}%`; });
+  document.querySelectorAll("[data-sx]").forEach((el) => { el.style.transform = `scaleX(${el.dataset.sx})`; });
+  document.querySelectorAll("[data-flex]").forEach((el) => { el.style.flex = el.dataset.flex; });
+  document.querySelectorAll("[data-h]").forEach((el) => { el.style.height = `${el.dataset.h}%`; });
+  document.querySelectorAll("[data-left]").forEach((el) => { el.style.left = `${el.dataset.left}%`; });
+  document.querySelectorAll("[data-top]").forEach((el) => { el.style.top = `${el.dataset.top}%`; });
+};
+drawSizes();
+document.addEventListener("list:swapped", drawSizes);   // js/list.js put new rows on the page
 
 // Each chart draws itself once, when its card first comes into view: [data-draws] gets .is-seen (staff.css and the page's own CSS have the movement).
 if ("IntersectionObserver" in window) {

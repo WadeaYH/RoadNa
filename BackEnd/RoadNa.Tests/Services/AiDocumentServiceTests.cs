@@ -352,12 +352,12 @@ public class AiDocumentServiceTests : ServiceTest
 
         var board = await Service.GetBoardAsync();
 
-        Assert.Equal(["For everyone", "For Irbid"], board.Documents.Select(r => r.Document.Title).Order());
-        Assert.All(board.Documents, r => Assert.True(r.InSync));
-        var irbid = board.Documents.Single(r => r.Document.Title == "For Irbid").Document;
+        Assert.Equal(["For everyone", "For Irbid"], board.Documents.Items.Select(r => r.Document.Title).Order());
+        Assert.All(board.Documents.Items, r => Assert.True(r.InSync));
+        var irbid = board.Documents.Items.Single(r => r.Document.Title == "For Irbid").Document;
         Assert.Equal([w.City.Name], irbid.CityNames);
         Assert.False(irbid.AllCities);
-        Assert.True(board.Documents.Single(r => r.Document.Title == "For everyone").Document.AllCities);
+        Assert.True(board.Documents.Items.Single(r => r.Document.Title == "For everyone").Document.AllCities);
         Assert.Equal(["manager"], irbid.Roles);
         Assert.Equal("Test person", irbid.UpdatedByName);
         Assert.Equal(1, board.MaxMb);
@@ -380,7 +380,7 @@ public class AiDocumentServiceTests : ServiceTest
         Assert.Equal(new[] { w.City.Id, second.Id }.Order(), aiService.Held[id].MunicipalityIds);
 
         var board = await Service.GetBoardAsync();
-        Assert.Equal(new[] { w.City.Name, second.Name }.Order(), board.Documents.Single().Document.CityNames);
+        Assert.Equal(new[] { w.City.Name, second.Name }.Order(), board.Documents.Items.Single().Document.CityNames);
 
         // Down to one city, then back to every city (no city rows left).
         Assert.True((await Service.UpdateAsync(admin.Id, id, Input("Two cities", second.Id), null)).Succeeded);

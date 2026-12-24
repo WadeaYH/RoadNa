@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Figures;
 
@@ -11,13 +12,16 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager, Statuses.AppUserRole.Reviewer)]
 public class ArchiveController(IOverviewService overview, TimeProvider clock) : Controller
 {
-    // ?q= is a report number from the top-bar search: that report is shown even when it is older than the latest ones.
-    public async Task<IActionResult> Index(string? q)
+    // The search, the filters and the page are all in the address, so Back works. The top-bar search arrives as ?q=.
+    public async Task<IActionResult> Index(string? q, string? outcome, string? dept, int? days, int page = 1)
     {
-        var rows = await overview.ListArchiveAsync();
-        if (!string.IsNullOrWhiteSpace(q) && !rows.Any(r => r.Reference.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase)))
-            rows.AddRange(await overview.ListArchiveAsync(1, q.Trim()));
-        return View(new ArchivePage(rows.Select(r => new ArchiveLine(r)).OrderByDescending(l => l.Finished).ToList(), clock.GetUtcNow().UtcDateTime, false));
+        var now = clock.GetUtcNow().UtcDateTime;
+        var filter = new ArchiveFilter(PagedQuery.Words(q), outcome, string.IsNullOrEmpty(dept) ? null : dept,
+            days is 30 or 90 ? now.AddDays(-days.Value) : null);
+        var rows = await overview.PageArchiveAsync(filter, page);
+        var lines = rows.With(rows.Items.Select(r => new ArchiveLine(r)).ToList());
+        var filtered = filter.Words is not null || !string.IsNullOrEmpty(outcome) || filter.Department is not null || filter.Since is not null;
+        return View(new ArchivePage(lines, await overview.ListArchiveDepartmentsAsync(), filtered));
     }
 
     [HttpGet]

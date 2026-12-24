@@ -27,34 +27,33 @@ public sealed record BoardTeam(int Id, string Name, int DepartmentId, string Dep
     public bool IsFree => BusyWith is null;
 }
 
+/// <summary>What the reviewer asked for. No tab: "review", or with search words the first tab that has a match.</summary>
+public sealed record ReviewQuery(string? Tab = null, string? Words = null, int Page = 1);
+
+/// <summary>How many reports of each tab match the search.</summary>
+public sealed record ReviewCounts(int Review, int Waiting, int Returned);
+
+/// <summary>A free crew that has a waiting report of its department.</summary>
+public sealed record FreeCrew(BoardTeam Team, int ReportId, string Reference);
+
+/// <summary>
+/// The review screen: one page of the open tab, the counts of all tabs and the crews. The two banners
+/// (<see cref="Emergency"/>, <see cref="FreeCrew"/>) look at the whole queue, whatever tab, page or search is open.
+/// </summary>
 public sealed record ReviewBoard(
-    IReadOnlyList<ReviewItem> Items, IReadOnlyList<BoardCategory> Categories, IReadOnlyList<BoardTeam> Teams, int AssignedToday)
+    string Tab, Paged<ReviewItem> Queue, ReviewCounts Counts, IReadOnlyList<BoardCategory> Categories, IReadOnlyList<BoardTeam> Teams,
+    int AssignedToday, Report? Emergency, FreeCrew? FreeCrew)
 {
-    public int Count(string tab) => Items.Count(i => i.Tab == tab);
-
-    /// <summary>The first critical report still to review: the emergency banner is about it.</summary>
-    public ReviewItem? Emergency => Items.FirstOrDefault(i => i.Tab == ReviewTab.Review && i.Report.Priority == Statuses.ReportPriority.Critical);
-
-    /// <summary>A free crew that has a waiting report of its department: the banner offers to assign it.</summary>
-    public (BoardTeam Team, ReviewItem Report)? FreeTeamWithWaitingReport()
-    {
-        foreach (var team in Teams.Where(t => t.IsFree))
-        {
-            var waiting = Items.FirstOrDefault(i => i.Tab != ReviewTab.Review && i.DepartmentId == team.DepartmentId);
-            if (waiting is not null) return (team, waiting);
-        }
-        return null;
-    }
+    public IReadOnlyList<ReviewItem> Items => Queue.Items;
 }
 
-/// <summary>Everything the "Review and assign" screen shows, gathered once (the queue, the waiting list, the teams board).</summary>
+/// <summary>Everything the "Review and assign" screen shows, gathered once (a page of the queue or the waiting list, the teams board).</summary>
 public interface IReviewBoardService
 {
-    Task<ReviewBoard> GetAsync();
+    Task<ReviewBoard> GetAsync(ReviewQuery? query = null);
 }
 
 public sealed class ReviewBoardService(
-    IReviewService review,
     IReportRepository reports,
     IWorkOrderRepository workOrders,
     IRepository<Category> categories,
@@ -70,11 +69,19 @@ public sealed class ReviewBoardService(
 {
     private const int DuplicateMeters = 100;
 
-    public async Task<ReviewBoard> GetAsync()
+    public async Task<ReviewBoard> GetAsync(ReviewQuery? query = null)
     {
-        var toReview = await review.GetToReviewAsync();
-        var waiting = await review.GetWaitingAsync();
-        var queue = toReview.Concat(waiting).ToList();
+        query ??= new ReviewQuery();
+        var words = PagedQuery.Words(query.Words);
+        var counts = new ReviewCounts(
+            await CountAsync(ReviewTab.Review, words), await CountAsync(ReviewTab.Waiting, words), await CountAsync(ReviewTab.Returned, words));
+        var tab = query.Tab is ReviewTab.Review or ReviewTab.Waiting or ReviewTab.Returned ? query.Tab
+            : words is null || counts.Review > 0 ? ReviewTab.Review
+            : counts.Waiting > 0 ? ReviewTab.Waiting : counts.Returned > 0 ? ReviewTab.Returned : ReviewTab.Review;
+
+        var (stage, returnedJobs) = Where(tab);
+        var found = await reports.PageQueueAsync(stage, returnedJobs, words, query.Page, Paging.Rows);
+        var queue = found.Items;
         var ids = queue.Select(r => r.Id).ToList();
 
         var categoryNames = (await categories.ListAsync()).ToDictionary(c => c.Id, c => c.Name);
@@ -85,7 +92,7 @@ public sealed class ReviewBoardService(
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
         var firstPhoto = (await photos.ListAsync(p => ids.Contains(p.ReportId))).GroupBy(p => p.ReportId).ToDictionary(g => g.Key, g => g.OrderBy(p => p.Id).First().Url);
         var flagsOf = (await flags.ListAsync(f => ids.Contains(f.ReportId))).GroupBy(f => f.ReportId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(f => f.Flag).ToList());
-        var returned = await ReturnedNotesAsync(waiting);
+        var returned = tab == ReviewTab.Returned ? await ReturnedNotesAsync(queue) : [];
 
         var items = new List<ReviewItem>();
         foreach (var report in queue)
@@ -94,7 +101,7 @@ public sealed class ReviewBoardService(
             returned.TryGetValue(report.Id, out var note);
             items.Add(new ReviewItem(
                 report,
-                Tab: report.Stage == Statuses.ReportStage.Review ? ReviewTab.Review : note is null ? ReviewTab.Waiting : ReviewTab.Returned,
+                Tab: tab,
                 CategoryName: categoryNames.GetValueOrDefault(report.CategoryId, ""),
                 ReporterName: FirstNameAndInitial(reporters.GetValueOrDefault(report.ReporterId, "")),
                 AreaName: report.AreaId is int areaId ? areaNames.GetValueOrDefault(areaId, "") : "",
@@ -106,10 +113,36 @@ public sealed class ReviewBoardService(
                 ReturnedNote: note));
         }
 
-        // Critical first, then the oldest: the order a reviewer should work in.
-        var ordered = items.OrderByDescending(i => Array.IndexOf(Statuses.ReportPriority.All, i.Report.Priority)).ThenBy(i => i.Report.CreatedAt).ToList();
+        var crews = await TeamsAsync(departmentNames);
         var assignedToday = await workOrders.CountAsync(w => w.CreatedAt >= clock.GetUtcNow().UtcDateTime.Date);
-        return new ReviewBoard(ordered, BoardCategories(categoryNames, departmentOf, departmentNames), await TeamsAsync(departmentNames), assignedToday);
+        return new ReviewBoard(tab, found.With(items), counts, BoardCategories(categoryNames, departmentOf, departmentNames), crews,
+            assignedToday, await reports.FirstEmergencyAsync(), await FreeCrewAsync(crews, departmentOf));
+    }
+
+    private static (string Stage, bool? Returned) Where(string tab) => tab switch
+    {
+        ReviewTab.Waiting => (Statuses.ReportStage.Waiting, false),
+        ReviewTab.Returned => (Statuses.ReportStage.Waiting, true),
+        _ => (Statuses.ReportStage.Review, null),
+    };
+
+    private Task<int> CountAsync(string tab, string? words)
+    {
+        var (stage, returned) = Where(tab);
+        return reports.CountQueueAsync(stage, returned, words);
+    }
+
+    // The banner offers the first free crew that has something waiting.
+    private async Task<FreeCrew?> FreeCrewAsync(IReadOnlyList<BoardTeam> crews, Dictionary<(int MunicipalityId, int CategoryId), int> departmentOf)
+    {
+        foreach (var team in crews.Where(t => t.IsFree).DistinctBy(t => t.DepartmentId))
+        {
+            var kinds = departmentOf.Where(d => d.Value == team.DepartmentId).Select(d => d.Key).ToList();
+            if (kinds.Count == 0) continue;
+            var waiting = await reports.FirstWaitingAsync(kinds[0].MunicipalityId, kinds.Select(k => k.CategoryId).ToList());
+            if (waiting is not null) return new FreeCrew(team, waiting.Id, waiting.Reference);
+        }
+        return null;
     }
 
     // Each kind of problem with the department that fixes it (the first one found when cities differ; a reviewer sees one city).
@@ -129,7 +162,7 @@ public sealed class ReviewBoardService(
     }
 
     // For each waiting report whose newest job was given back by its crew: who gave it back and why.
-    private async Task<Dictionary<int, string>> ReturnedNotesAsync(List<Report> waiting)
+    private async Task<Dictionary<int, string>> ReturnedNotesAsync(IReadOnlyList<Report> waiting)
     {
         var notes = new Dictionary<int, string>();
         if (waiting.Count == 0) return notes;

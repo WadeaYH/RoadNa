@@ -1,3 +1,4 @@
+using RoadNa.Web.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
 using RoadNa.Web.Infrastructure;
@@ -8,6 +9,9 @@ namespace RoadNa.Web.Repositories;
 public sealed record PublicReportRow(
     int Id, string Reference, string Title, string Description, int CategoryId, string Category, string? Area, string? Address,
     decimal Lat, decimal Lng, string Stage, DateTime CreatedAt, DateTime? ClosedAt, int Votes, int Followers);
+
+/// <summary>The filters of the public map: the report stages of one public status, one kind of problem, words that must all be found, and the order.</summary>
+public sealed record MapFilter(IReadOnlyList<string>? Stages = null, string? Category = null, IReadOnlyList<string>? Words = null, bool MostWanted = false);
 
 /// <summary>The reports a resident sent, and the ones they said "Me too" to.</summary>
 public sealed record ViewerMarks(IReadOnlySet<int> Sent, IReadOnlySet<int> Voted)
@@ -36,7 +40,11 @@ public sealed record PublicFixPhotos(int ReportId, string Title, string? Area, s
 public interface IPublicRepository
 {
     /// <summary>Reports the public may see: open ones, and fixed ones closed since a date, newest first. Rejected, merged and withdrawn reports never show.</summary>
-    Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take);
+    Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take, MapFilter? filter = null);
+    /// <summary>One page of the same reports, for the list beside the map.</summary>
+    Task<Paged<PublicReportRow>> PageReportsAsync(int municipalityId, DateTime closedSince, MapFilter filter, int page, int size);
+    /// <summary>The kinds of problem that have a report on the map, by name.</summary>
+    Task<List<string>> ListMapKindsAsync(int municipalityId, DateTime closedSince);
     Task<ViewerMarks> GetViewerMarksAsync(int municipalityId, int userId);
     Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since);
     /// <summary>Comments from reporters who rated a repair 4 or 5 stars, newest first.</summary>
@@ -53,25 +61,46 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
 {
     private static readonly string[] Shown = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];
 
-    public async Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take)
+    public async Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take, MapFilter? filter = null) =>
+        (await Rows(municipalityId, closedSince, filter).Take(take).ToListAsync()).Select(Row).ToList();
+
+    public async Task<Paged<PublicReportRow>> PageReportsAsync(int municipalityId, DateTime closedSince, MapFilter filter, int page, int size)
     {
-        var rows = await (from r in db.Reports
-                          where r.MunicipalityId == municipalityId && Shown.Contains(r.Stage)
-                          join c in db.ReportClosed on r.Id equals c.ReportId into closed
-                          from c in closed.DefaultIfEmpty()
-                          join a in db.Areas on r.AreaId equals a.Id into areas
-                          from a in areas.DefaultIfEmpty()
-                          where r.Stage != Statuses.ReportStage.Closed || c.ClosedAt >= closedSince
-                          orderby r.CreatedAt descending
-                          select new
-                          {
-                              r.Id, r.Reference, r.Title, r.Description, r.CategoryId, Category = r.Category.Name, Area = a.Name, r.Address,
-                              r.Lat, r.Lng, r.Stage, r.CreatedAt, ClosedAt = (DateTime?)c.ClosedAt,
-                              Votes = db.ReportVotes.Count(v => v.ReportId == r.Id),
-                              Followers = db.ReportFollows.Count(f => f.ReportId == r.Id),
-                          }).Take(take).ToListAsync();
-        return rows.Select(x => new PublicReportRow(x.Id, x.Reference, x.Title, x.Description, x.CategoryId, x.Category, x.Area, x.Address,
-            x.Lat, x.Lng, x.Stage, x.CreatedAt, x.ClosedAt, x.Votes, x.Followers)).ToList();
+        var found = await Rows(municipalityId, closedSince, filter).ToPagedAsync(page, size);
+        return found.With(found.Items.Select(Row).ToList());
+    }
+
+    public Task<List<string>> ListMapKindsAsync(int municipalityId, DateTime closedSince) =>
+        OnMap(municipalityId, closedSince, null).Select(r => r.Category.Name).Distinct().OrderBy(name => name).ToListAsync();
+
+    // The open reports of the city and the ones fixed since a day.
+    private IQueryable<Report> OnMap(int municipalityId, DateTime closedSince, MapFilter? filter)
+    {
+        var reports = db.Reports.Where(r => r.MunicipalityId == municipalityId && Shown.Contains(r.Stage)
+            && (r.Stage != Statuses.ReportStage.Closed || db.ReportClosed.Any(c => c.ReportId == r.Id && c.ClosedAt >= closedSince)));
+        if (filter?.Stages is { } stages) reports = reports.Where(r => stages.Contains(r.Stage));
+        if (filter?.Category is { } kind) reports = reports.Where(r => r.Category.Name == kind);
+        foreach (var word in filter?.Words ?? [])
+            reports = reports.Where(r => r.Title.Contains(word) || (r.Address != null && r.Address.Contains(word))
+                || (r.Area != null && r.Area.Name.Contains(word)) || r.Category.Name.Contains(word));
+        return reports;
+    }
+
+    private sealed record Found(int Id, string Reference, string Title, string Description, int CategoryId, string Category, string? Area, string? Address,
+        decimal Lat, decimal Lng, string Stage, DateTime CreatedAt, DateTime? ClosedAt, int Votes, int Followers);
+
+    private static PublicReportRow Row(Found x) => new(x.Id, x.Reference, x.Title, x.Description, x.CategoryId, x.Category, x.Area, x.Address,
+        x.Lat, x.Lng, x.Stage, x.CreatedAt, x.ClosedAt, x.Votes, x.Followers);
+
+    private IQueryable<Found> Rows(int municipalityId, DateTime closedSince, MapFilter? filter)
+    {
+        var reports = OnMap(municipalityId, closedSince, filter);
+        var ordered = filter?.MostWanted == true
+            ? reports.OrderByDescending(r => db.ReportVotes.Count(v => v.ReportId == r.Id)).ThenByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+            : reports.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);
+        return ordered.Select(r => new Found(r.Id, r.Reference, r.Title, r.Description, r.CategoryId, r.Category.Name, r.Area!.Name, r.Address,
+            r.Lat, r.Lng, r.Stage, r.CreatedAt, db.ReportClosed.Where(c => c.ReportId == r.Id).Select(c => (DateTime?)c.ClosedAt).FirstOrDefault(),
+            db.ReportVotes.Count(v => v.ReportId == r.Id), db.ReportFollows.Count(f => f.ReportId == r.Id)));
     }
 
     public async Task<ViewerMarks> GetViewerMarksAsync(int municipalityId, int userId) => new(

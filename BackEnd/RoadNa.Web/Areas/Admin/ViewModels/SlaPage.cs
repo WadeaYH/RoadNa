@@ -41,12 +41,12 @@ public sealed record SlaLine(OrderRow Order, string Level, string StatusLabel)
 
 /// <summary>The Deadlines page. <paramref name="SupervisorId"/> is the supervisor who looks at it, or null for a manager or super admin.</summary>
 public sealed record SlaPage(
-    IReadOnlyList<SlaLine> Lines, IReadOnlyList<SlaTarget> Targets, double? OnTimePercent,
+    Paged<SlaLine> Lines, OrderCounts Counts, IReadOnlyList<SlaTarget> Targets, double? OnTimePercent,
     int? SupervisorId, bool CanEditTargets)
 {
     /// <summary>A supervisor acts on the jobs of their own crews only; a manager may move any deadline.</summary>
     public bool CanGiveTime(SlaLine l) => SupervisorId is null || l.Order.SupervisorId == SupervisorId;
     /// <summary>Only the supervisor of the crew escalates, and only while no escalation waits.</summary>
     public bool CanEscalate(SlaLine l) => l.Order.SupervisorId == SupervisorId && !l.Order.Escalated;
-    public int Count(string level) => Lines.Count(l => l.Level == level);
+    public int Count(string level) => level switch { "breach" => Counts.Late, "risk" => Counts.Close, _ => Counts.OnTrack };
 }

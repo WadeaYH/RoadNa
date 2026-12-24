@@ -30,6 +30,7 @@
     <p class="notes__message" role="status">@Ui.Icon("i-info", 20)@message</p>
   }
 
+  <div data-list="notes">
   @* One form for every message: each title button posts to its own address and covers its whole row. *@
   <form method="post" action="/admin/notifications/mark-all-read" data-server>
   @Html.AntiForgeryToken()
@@ -51,7 +52,8 @@
     </section>
   }
   </form>
-  @if (Model.Today.Count + Model.Earlier.Count == 0)
+  @await Html.PartialAsync("_Pager", new PagerModel(Model.Notes, "your messages"))
+  @if (Model.Notes.Total == 0)
   {
     <section class="panel empty">
       <span class="empty__art">@Ui.Icon("i-bell", 30)</span>
@@ -59,4 +61,5 @@
       <p>New reports, returned jobs and escalations show up here.</p>
     </section>
   }
+  </div>
 </main>

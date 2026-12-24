@@ -3,7 +3,6 @@
 .votes__main { display: grid; gap: var(--s14); min-width: 0; }
 .votes__main .rs-strip { justify-self: start; min-width: 320px; }
 .vote { padding: var(--s26); border-radius: 32px; }
-.vote[hidden] { display: none; }
 .vote h2 { margin-top: 4px; font: 600 var(--f23)/var(--l29) var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .vote__text { margin-top: 8px; line-height: var(--l24); overflow-wrap: anywhere; }
 .vote__form { display: grid; gap: var(--s14); margin-top: var(--s18); }

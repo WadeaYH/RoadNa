@@ -7,7 +7,9 @@
     ViewData["Description"] = "How much time is left for every open job, more time or an escalation when it needs one, and how fast each kind of problem must be fixed.";
     ViewData["BodyClass"] = "page-sla";
     ViewData["Active"] = "/admin/sla-orders";
-    var total = Model.Lines.Count;
+    var total = Model.Lines.Total;
+    var none = Model.Counts.All == 0 && string.IsNullOrWhiteSpace(Context.Request.Query["q"]);
+    var show = Context.Request.Query["show"] is var s && (s == "risk" || s == "breach") ? s.ToString() : "";
     // The numbers the top bar of this role already shows are left out here, from 1024 px
     var lateInBar = User.IsInRole(Statuses.AppUserRole.Supervisor) ? " fig--in-bar" : "";
     var onTimeInBar = Model.OnTimePercent is null || User.IsInRole(Statuses.AppUserRole.Reviewer) ? "" : " fig--in-bar";
@@ -35,7 +37,7 @@
       <h1>Deadlines</h1>
       <p>Every job has a time to be fixed. This is how much is left.</p>
     </div>
-    <ul class="figs" aria-label="Open jobs now">
+    <ul class="figs" aria-label="Open jobs now" data-list="figs">
       <li class="fig">On track <strong>@Model.Count("ok")</strong></li>
       <li class="fig">Close <strong>@Model.Count("risk")</strong></li>
       <li class="fig@(lateInBar)">Late <strong>@Model.Count("breach")</strong></li>
@@ -49,16 +51,21 @@
   <section class="panel dues" aria-labelledby="orders-title">
     <header class="dues__head">
       <h2 class="panel__title" id="orders-title">Time left for each job</h2>
-      <div class="segmented" role="group" aria-label="Show jobs">
-        <button type="button" aria-pressed="true" data-filter="all">All</button>
-        <button type="button" aria-pressed="false" data-filter="risk">Close</button>
-        <button type="button" aria-pressed="false" data-filter="breach">Late</button>
-      </div>
-      <label class="search-field dues__search"><span class="sr-only">Search the jobs</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" placeholder="Job, number or crew" autocomplete="off"></label>
+      <nav class="segmented" data-list="show" aria-label="Show jobs">
+        @foreach (var (key, label) in new[] { ("", "All"), ("risk", "Close"), ("breach", "Late") })
+        {
+          <a href="@ListLinks.With(Context.Request, "show", key == "" ? null : key)" aria-current="@(show == key ? "true" : null)" data-list-link>@label</a>
+        }
+      </nav>
+      <form class="dues__search" method="get" action="/admin/sla-orders" data-list-form data-server>
+        <input type="hidden" name="show" value="@show">
+        <label class="search-field"><span class="sr-only">Search the jobs</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" name="q" value="@Context.Request.Query["q"]" placeholder="Job, number or crew" autocomplete="off" maxlength="80"></label>
+      </form>
     </header>
-    <div class="dues__wrap" id="orders-wrap" @(total == 0 ? "hidden" : null)>
+    <div data-list="jobs">
+    <div class="dues__wrap" id="orders-wrap" hidden="@(total == 0)">
       <ul class="dues__list" id="orders" role="list">
-        @foreach (var l in Model.Lines)
+        @foreach (var l in Model.Lines.Items)
         {
           var o = l.Order;
           var wide = l.Bar > 70;
@@ -81,12 +88,16 @@
         }
       </ul>
       <div class="dues__axis" aria-hidden="true"><span></span><p><i>Now</i><i>3 h</i><i>6 h</i><i>9 h</i><i>12 h +</i></p></div>
-      <p class="dues__foot" id="orders-foot" role="status"></p>
     </div>
-    <div class="empty" id="orders-empty" @(total == 0 ? null : "hidden")>
-      <span class="empty__art">@Ui.Icon("i-done", 30)</span>
-      <h3>@(total == 0 ? "No open jobs" : "Nothing matches")</h3>
-      <p>@(total == 0 ? "A job appears here when a report is given to a crew." : "Show all jobs, or try another word.")</p>
+    @await Html.PartialAsync("_Pager", new PagerModel(Model.Lines, "the open jobs"))
+    @if (total == 0)
+    {
+      <div class="empty">
+        <span class="empty__art">@Ui.Icon("i-done", 30)</span>
+        <h3>@(none ? "No open jobs" : "Nothing matches")</h3>
+        <p>@(none ? "A job appears here when a report is given to a crew." : "Show all jobs, or try another word.")</p>
+      </div>
+    }
     </div>
   </section>
 

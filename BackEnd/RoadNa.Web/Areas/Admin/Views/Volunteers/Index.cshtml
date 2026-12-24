@@ -1,4 +1,5 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
 @model VolunteersPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
@@ -6,6 +7,7 @@
     ViewData["Description"] = "Volunteer work: post volunteer ads for residents of every city, answer residents' offers of free help, and keep the volunteer policy current.";
     ViewData["BodyClass"] = "page-volunteers";
     ViewData["Active"] = "/admin/volunteers";
+    var query = Context.Request.Query;
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
@@ -41,22 +43,30 @@
     <button type="button" role="tab" id="tab-policy" aria-controls="panel-policy" aria-selected="false" tabindex="-1">Policy</button>
   </div>
 
-  <section id="panel-ads" role="tabpanel" aria-labelledby="tab-ads" class="cols"><div class="cols__grid" id="ads"></div></section>
+  <section id="panel-ads" role="tabpanel" aria-labelledby="tab-ads" class="cols">
+    <div class="cols__grid" id="ads"></div>
+    <div data-list="past-pages" data-list-top="#past-title">@await Html.PartialAsync("_Pager", new PagerModel(Model.Board.Past, "finished ads", "past"))</div>
+  </section>
 
   <section id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" class="cols" hidden>
     <p class="vk-intro">Residents of @Model.Board.CityName offer free work, or something they can lend. Use an offer for a report or an ad, then write down what you received.</p>
     <div class="cols__stack" id="offers"></div>
+    <div data-list="done-pages" data-list-top="#done-title">@await Html.PartialAsync("_Pager", new PagerModel(Model.Board.Answered, "answered offers", "done"))</div>
   </section>
 
   <section id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" class="cols" hidden>
     <p class="vk-intro">People who signed your policy, and people from other cities who chose yours. After an invitation they apply, and you accept them.</p>
     <div class="tile">
       <div class="vk-find">
-        <div class="field"><label class="field__label" for="v-kind">Can help with</label><select class="select" id="v-kind"><option value="">Work or things to lend</option><option value="work">Work</option><option value="lend">Things to lend</option></select></div>
-        <div class="field"><label class="field__label" for="v-day">Free on</label><select class="select" id="v-day"><option value="">Any day</option></select></div>
+        <form method="get" action="/admin/volunteers" data-list-form data-server>
+          <input type="hidden" name="tab" value="volunteers">
+          <div class="field"><label class="field__label" for="v-kind">Can help with</label><select class="select" id="v-kind" name="kind"><option value="">Work or things to lend</option><option value="work" selected="@(query["kind"] == "work")">Work</option><option value="lend" selected="@(query["kind"] == "lend")">Things to lend</option></select></div>
+          <div class="field"><label class="field__label" for="v-day">Free on</label><select class="select" id="v-day" name="day"><option value="">Any day</option>@foreach (var (day, name) in new[] { ("sun", "Sunday"), ("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"), ("fri", "Friday"), ("sat", "Saturday") }) {<option value="@day" selected="@(query["day"] == day)">@name</option>}</select></div>
+        </form>
         @if (Model.CanChange) { <div class="field"><label class="field__label" for="v-ad">Invite to</label><select class="select" id="v-ad"></select></div> }
       </div>
       <ul class="vk-rows" id="vols" role="list"></ul>
+      <div data-list="vol-pages" data-list-top="#vols">@await Html.PartialAsync("_Pager", new PagerModel(Model.Board.Volunteers, "volunteers", "vols"))</div>
     </div>
   </section>
 
@@ -69,7 +79,7 @@
     </article>
   </section>
 </main>
-<script type="application/json" id="vol-data">@Ui.Json(Model.Data)</script>
+<div data-list="data" hidden><script type="application/json" id="vol-data">@Ui.Json(Model.Data)</script></div>
 
 @section AfterShell {
   @if (Model.CanChange)
@@ -89,7 +99,7 @@
         <div class="field"><label class="field__label" for="p-place">Where?</label><input class="input" id="p-place" type="text" maxlength="200" autocomplete="off" required></div>
         <div class="field"><label class="field__label" for="p-bring">What should people bring?</label><input class="input" id="p-bring" type="text" aria-describedby="p-bring-hint">
           <p class="field__hint" id="p-bring-hint">For example: gloves and water. Tools are provided.</p></div>
-        <div class="field"><label class="field__label" for="p-report">For a report (you can leave it empty)</label><select class="select" id="p-report" aria-describedby="p-report-hint"></select>
+        <div class="field"><label class="field__label" for="p-report">For a report (you can leave it empty)</label><select class="select" id="p-report" data-pick-url="/admin/volunteers/reports" aria-describedby="p-report-hint"></select>
           <p class="field__hint" id="p-report-hint">The people you accept then also show on that report.</p></div>
         <p class="form-error" role="alert" hidden></p>
         <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Post the ad</button></div>

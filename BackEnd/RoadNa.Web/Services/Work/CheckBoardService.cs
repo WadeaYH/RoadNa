@@ -18,16 +18,21 @@ public sealed record CheckItem(
     SendBackInfo? LastSendBack, int SendBacks, string? ReopenedNote, DateTime? SubmittedAt, DateTime? ApprovedAt,
     IReadOnlyList<CheckStep> Steps);
 
-public sealed record CheckBoard(IReadOnlyList<CheckItem> Items)
+/// <summary>What the supervisor asked for. No tab: "To check", or with search words the first tab that has a match.</summary>
+public sealed record CheckQuery(string? Tab = null, string? Words = null, int Page = 1);
+
+/// <summary>One page of the open tab (its job status), and how many jobs each tab has.</summary>
+public sealed record CheckBoard(string Tab, Paged<CheckItem> Jobs, IReadOnlyDictionary<string, int> Counts)
 {
-    public int Count(string status) => Items.Count(i => i.Order.Status == status);
+    public IReadOnlyList<CheckItem> Items => Jobs.Items;
+    public int Count(string status) => Counts.GetValueOrDefault(status);
 }
 
-/// <summary>Everything the "Check completed work" screen shows: jobs waiting for a check, sent back, and recently approved.</summary>
+/// <summary>Everything the "Check completed work" screen shows: jobs waiting for a check, sent back, or approved, a page at a time.</summary>
 public interface ICheckBoardService
 {
     /// <summary>The jobs of one supervisor's crews; with no supervisor, the jobs of every crew in the city (for people who only look).</summary>
-    Task<CheckBoard> GetAsync(int? supervisorId);
+    Task<CheckBoard> GetAsync(int? supervisorId, CheckQuery? query = null);
 }
 
 public sealed class CheckBoardService(
@@ -41,17 +46,20 @@ public sealed class CheckBoardService(
     IRepository<WorkCheck> checks,
     IRepository<WorkOrderEvent> workEvents) : ICheckBoardService
 {
-    private const int RecentApproved = 15;
+    private static readonly string[] Tabs = [Statuses.WorkOrderStatus.Checking, Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Approved];
 
-    public async Task<CheckBoard> GetAsync(int? supervisorId)
+    public async Task<CheckBoard> GetAsync(int? supervisorId, CheckQuery? query = null)
     {
-        var orders = new List<WorkOrder>();
-        foreach (var status in new[] { Statuses.WorkOrderStatus.Checking, Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Approved })
-        {
-            var found = supervisorId is int id ? await workOrders.ListByStatusForSupervisorAsync(id, status) : await workOrders.ListByStatusAsync(status);
-            orders.AddRange(status == Statuses.WorkOrderStatus.Approved ? found.OrderByDescending(o => o.Id).Take(RecentApproved) : found);
-        }
-        if (orders.Count == 0) return new CheckBoard([]);
+        query ??= new CheckQuery();
+        var words = PagedQuery.Words(query.Words);
+        var counts = new Dictionary<string, int>();
+        foreach (var status in Tabs) counts[status] = await workOrders.CountForCheckAsync(supervisorId, status, words);
+        var tab = Tabs.Contains(query.Tab) ? query.Tab!
+            : words is null ? Tabs[0] : Tabs.FirstOrDefault(status => counts[status] > 0) ?? Tabs[0];
+
+        var found = await workOrders.PageForCheckAsync(supervisorId, tab, words, query.Page, Paging.Rows);
+        var orders = found.Items;
+        if (orders.Count == 0) return new CheckBoard(tab, found.With<CheckItem>([]), counts);
 
         var orderIds = orders.Select(o => o.Id).ToList();
         var reportIds = orders.Select(o => o.ReportId).ToList();
@@ -96,6 +104,6 @@ public sealed class CheckBoardService(
             List<CheckPhoto> Photos(string kind) => allPhotos.Where(p => p.WorkOrderId == order.Id && p.Kind == kind).OrderBy(p => p.TakenAt)
                 .Select(p => new CheckPhoto(p.Url, Name(p.TakenById), p.TakenAt)).ToList();
         }
-        return new CheckBoard(items.OrderBy(i => i.Order.CreatedAt).ToList());
+        return new CheckBoard(tab, found.With<CheckItem>(items), counts);
     }
 }

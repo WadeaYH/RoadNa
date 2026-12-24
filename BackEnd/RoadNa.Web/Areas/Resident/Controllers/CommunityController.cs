@@ -15,9 +15,13 @@ public class CommunityController(IProposalBoardService board, IProposalService p
 {
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() =>
-        View(new CommunityPage(await board.GetBoardAsync(Me), clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.Resident,
-            (await volunteers.GetResidentBoardAsync(Me))?.FirstOpenAd));
+    // ?show= open or closed, ?page= the page of the decided votes.
+    public async Task<IActionResult> Index(string? show, int page = 1)
+    {
+        var (current, decided) = await board.GetPagedAsync(Me, page, Paging.Cards);
+        return View(new CommunityPage(current, decided, show is "open" or "closed" ? show : "", clock.GetUtcNow().UtcDateTime,
+            user.Role == Statuses.AppUserRole.Resident, (await volunteers.GetResidentBoardAsync(Me))?.FirstOpenAd));
+    }
 
     [HttpPost]
     public async Task<IActionResult> Vote(int proposalId, int optionId)

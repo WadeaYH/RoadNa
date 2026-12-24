@@ -1,6 +1,6 @@
 "use strict";
 
-// Supervisor check of completed work (main flow steps 11-13). The server draws the list and each job's
+// Supervisor check of completed work (main flow steps 11-13). The server draws the list, a page at a time (js/list.js), and each job's
 // photos and notes; this script shows the one you pick and sends the decisions (approve, get a
 // reassessment, send back). After a decision it reloads the page, so the lists are always the saved ones.
 const main = document.querySelector("#main");
@@ -8,9 +8,8 @@ const canAct = main.dataset.canAct === "true";
 const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 const $ = (id) => document.getElementById(id);
 
-const buttons = [...document.querySelectorAll(".job")];
+const buttons = () => [...document.querySelectorAll(".job")];   // the list is replaced by a tab or a page
 const boxes = [...document.querySelectorAll("[data-check]")];
-let tab = "checking";
 let current = null;
 let suggestion = null;
 
@@ -46,22 +45,7 @@ const finish = (reply) => {
 const data = (id) => document.querySelector(`.case-data[data-for="${id}"]`);
 const part = (id, name) => data(id).querySelector(`[data-part="${name}"]`);
 
-const EMPTY = {
-  checking: ["Nothing to check", "A job comes here when its crew sends the after photos."],
-  sent_back: ["No rework", "Jobs you send back wait here until the crew finishes them."],
-  approved: ["No approved jobs yet", "Jobs you approve are listed here."],
-};
-
-function renderList() {
-  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
-  const inTab = buttons.filter((b) => b.dataset.status === tab);
-  buttons.forEach((b) => { b.closest("li").hidden = b.dataset.status !== tab; });
-  if (!inTab.includes(current)) current = inTab[0] || null;
-  buttons.forEach((b) => b.setAttribute("aria-current", String(b === current)));
-  $("items").hidden = inTab.length === 0;
-  $("items-empty").hidden = inTab.length > 0;
-  [$("empty-title").textContent, $("empty-text").textContent] = EMPTY[tab];
-}
+const markCurrent = () => buttons().forEach((b) => b.setAttribute("aria-current", String(b === current)));
 
 // ----- Photos: a before and an after on one frame, with a line to drag -----
 const REST = 58;
@@ -186,10 +170,9 @@ function updateApprove() {
   $("approve-btn").textContent = ready ? "Approve and close" : "Tick all three to approve";
 }
 
-const render = () => { renderList(); renderDetail(); };
+const render = () => { markCurrent(); renderDetail(); };
 
-document.querySelectorAll("[data-tab]").forEach((button) => button.addEventListener("click", () => { tab = button.dataset.tab; current = null; render(); }));
-$("items").addEventListener("click", (event) => {
+document.querySelector(".jobs").addEventListener("click", (event) => {
   const item = event.target.closest(".job");
   if (!item) return;
   current = item;
@@ -242,9 +225,7 @@ if (!canAct) {
   boxes.forEach((box) => { box.disabled = true; });
 }
 
-// A report found by the top-bar search arrives as ?q=: its job is the one that opens.
-const wanted = new URLSearchParams(location.search).get("q")?.toUpperCase();
-const found = wanted && buttons.find((b) => b.dataset.ref.toUpperCase() === wanted);
-if (found) { tab = found.dataset.status; current = found; }
-
-render();
+// A new tab or page opens its first job. A report found by the top-bar search arrives as ?q=, and the server lists only its job.
+const openFirst = () => { current = buttons()[0] ?? null; render(); };
+document.addEventListener("list:swapped", openFirst);
+openFirst();

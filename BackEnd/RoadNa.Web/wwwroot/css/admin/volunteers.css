@@ -48,7 +48,6 @@
 .vk-ad .chip--plain { background: var(--surface-3); }
 .vk-ad .vk-facts, .vk-none { color: var(--muted); }
 .vk-ad .vk-row { background: var(--surface); }
-.vk-all { align-self: center; margin-top: var(--s10); }
 .vk-more { border-radius: 12px; background: var(--surface-3); }
 .vk-more summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); min-height: var(--h44); padding: 8px var(--s14); border-radius: 12px; font-size: 14px; font-weight: 500; list-style: none; cursor: pointer; }
 .vk-more summary::-webkit-details-marker { display: none; }
@@ -79,6 +78,7 @@
 
 /* ---------- Volunteers and policy ---------- */
 .vk-find { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: var(--s14); }
+.vk-find form { display: contents; }
 .vk-policy { max-width: 860px; }
 .vk-policy h2 span { font-weight: 400; color: var(--muted); }
 .vk-pol-list { display: grid; gap: var(--s14); margin-top: var(--s18); padding-inline-start: var(--s22); list-style: decimal; }

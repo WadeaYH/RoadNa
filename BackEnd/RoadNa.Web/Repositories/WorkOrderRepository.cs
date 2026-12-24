@@ -12,10 +12,20 @@ public interface IWorkOrderRepository : IRepository<WorkOrder>
     /// <summary>A team's open orders in route order (the queue position is the order of stops).</summary>
     Task<List<WorkOrder>> ListOpenForTeamAsync(int teamId);
     Task<List<WorkOrder>> ListByStatusAsync(string status);
+    /// <summary>One page of the city's jobs in these statuses, optionally of one crew. Sent-back jobs come first, then the crews' own order, or newest first.</summary>
+    Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, int? teamId, bool newestFirst, int page, int size);
+    /// <summary>How many of those jobs are past their deadline, and how many crews have one.</summary>
+    Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, int? teamId, DateTime now);
     /// <summary>Jobs of a department's crews that are on the way or just arrived (work has not started) and are not critical: an emergency may take their crew, unless it already has an emergency ahead.</summary>
     Task<List<WorkOrder>> ListPullableAsync(int departmentId);
     /// <summary>The orders in one status that belong to a supervisor's crews (the supervisor's "to check" list), oldest first.</summary>
     Task<List<WorkOrder>> ListByStatusForSupervisorAsync(int supervisorId, string status);
+    /// <summary>
+    /// One page of the check screen's jobs in one status, of a supervisor's crews or (no supervisor) of every crew. Approved jobs come
+    /// newest approval first, the others oldest first. The words look in the report's number and title.
+    /// </summary>
+    Task<Paged<WorkOrder>> PageForCheckAsync(int? supervisorId, string status, string? words, int page, int size);
+    Task<int> CountForCheckAsync(int? supervisorId, string status, string? words);
     /// <summary>The next free code for a year, for example WO-2026-0119. Looks at every city.</summary>
     Task<string> NextCodeAsync(int year);
 }
@@ -32,6 +42,24 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     public Task<List<WorkOrder>> ListByStatusAsync(string status) =>
         Set.Where(w => w.Status == status).OrderBy(w => w.DueAt).ToListAsync();
 
+    public Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, int? teamId, bool newestFirst, int page, int size)
+    {
+        var jobs = InStatuses(statuses, teamId);
+        var ordered = newestFirst
+            ? jobs.OrderByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id)
+            : jobs.OrderBy(w => w.Status == Statuses.WorkOrderStatus.SentBack ? 0 : 1).ThenBy(w => w.QueuePosition).ThenBy(w => w.CreatedAt).ThenBy(w => w.Id);
+        return ordered.ToPagedAsync(page, size);
+    }
+
+    public async Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, int? teamId, DateTime now)
+    {
+        var jobs = InStatuses(statuses, teamId);
+        return (await jobs.CountAsync(w => w.DueAt < now), await jobs.Select(w => w.TeamId).Distinct().CountAsync());
+    }
+
+    private IQueryable<WorkOrder> InStatuses(IReadOnlyCollection<string> statuses, int? teamId) =>
+        Set.Where(w => statuses.Contains(w.Status) && (teamId == null || w.TeamId == teamId));
+
     public Task<List<WorkOrder>> ListPullableAsync(int departmentId)
     {
         var emergencies = Set.Where(CrewRules.IsEmergencyAhead);
@@ -44,6 +72,26 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     public Task<List<WorkOrder>> ListByStatusForSupervisorAsync(int supervisorId, string status) =>
         Set.Where(w => w.Status == status && Db.Teams.Any(t => t.Id == w.TeamId && t.SupervisorId == supervisorId))
             .OrderBy(w => w.CreatedAt).ToListAsync();
+
+    public Task<Paged<WorkOrder>> PageForCheckAsync(int? supervisorId, string status, string? words, int page, int size)
+    {
+        var jobs = ToCheck(supervisorId, status, words);
+        var ordered = status == Statuses.WorkOrderStatus.Approved
+            ? jobs.OrderByDescending(w => Db.WorkChecks.Where(c => c.WorkOrderId == w.Id && c.Decision == Statuses.WorkCheckDecision.Approved).Max(c => (DateTime?)c.CheckedAt))
+                .ThenByDescending(w => w.Id)
+            : jobs.OrderBy(w => w.CreatedAt).ThenBy(w => w.Id);
+        return ordered.ToPagedAsync(page, size);
+    }
+
+    public Task<int> CountForCheckAsync(int? supervisorId, string status, string? words) => ToCheck(supervisorId, status, words).CountAsync();
+
+    private IQueryable<WorkOrder> ToCheck(int? supervisorId, string status, string? words)
+    {
+        var jobs = Set.Where(w => w.Status == status);
+        if (supervisorId is int id) jobs = jobs.Where(w => Db.Teams.Any(t => t.Id == w.TeamId && t.SupervisorId == id));
+        if (words is not null) jobs = jobs.Where(w => Db.Reports.Any(r => r.Id == w.ReportId && (r.Reference.Contains(words) || r.Title.Contains(words))));
+        return jobs;
+    }
 
     public async Task<string> NextCodeAsync(int year)
     {

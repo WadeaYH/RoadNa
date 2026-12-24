@@ -1,3 +1,4 @@
+using RoadNa.Web.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
@@ -18,12 +19,15 @@ public class SlaOrdersController(
 {
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index()
+    // ?show= risk or breach, ?q= words, ?page=. The figures at the top count the jobs that fit the words.
+    public async Task<IActionResult> Index(string? show, string? q, int page = 1)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var lines = (await overview.ListOpenOrdersAsync()).Select(o => SlaLine.From(o, now)).ToList();
+        var words = PagedQuery.Words(q);
+        var orders = await overview.PageOpenOrdersAsync(words, show is "risk" or "breach" ? show : null, page);
+        var lines = orders.With(orders.Items.Select(o => SlaLine.From(o, now)).ToList());
         var figures = await dashboard.GetFiguresAsync();
-        return View(new SlaPage(lines, await targets.ListAsync(), figures.OnTimePercent,
+        return View(new SlaPage(lines, await overview.CountOpenOrdersAsync(words), await targets.ListAsync(), figures.OnTimePercent,
             SupervisorId: user.Role == Statuses.AppUserRole.Supervisor ? Me : null,
             CanEditTargets: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin));
     }

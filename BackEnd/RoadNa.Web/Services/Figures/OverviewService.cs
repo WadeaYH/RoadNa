@@ -30,7 +30,12 @@ public interface IOverviewService
     /// <summary>The dashboard. <paramref name="days"/> is the period of the chart and the category list (7, 14 or 30).</summary>
     Task<DashboardPage> GetDashboardAsync(int staffId, int days);
     Task<List<OrderRow>> ListOpenOrdersAsync();
-    Task<List<ArchiveRow>> ListArchiveAsync(int take = 300, string? reference = null);
+    Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page);
+    Task<OrderCounts> CountOpenOrdersAsync(string? words);
+    /// <summary>The newest finished reports, for a short "lately fixed" list.</summary>
+    Task<List<ArchiveRow>> ListArchiveAsync(int take);
+    Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page);
+    Task<List<string>> ListArchiveDepartmentsAsync();
     /// <summary>Open reports and the ones fixed in the last 7 days, as pins for the operations map, with the live position of every vehicle.</summary>
     Task<OpsMapData> GetOpsMapAsync();
     Task<HeatmapData> GetHeatmapAsync();
@@ -67,8 +72,13 @@ public sealed class OverviewService(
     }
 
     public Task<List<OrderRow>> ListOpenOrdersAsync() => overview.ListOpenOrdersAsync();
+    public Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page) =>
+        overview.PageOpenOrdersAsync(words, level, clock.GetUtcNow().UtcDateTime, page, Paging.Rows);
+    public Task<OrderCounts> CountOpenOrdersAsync(string? words) => overview.CountOpenOrdersAsync(words, clock.GetUtcNow().UtcDateTime);
 
-    public Task<List<ArchiveRow>> ListArchiveAsync(int take = 300, string? reference = null) => overview.ListArchiveAsync(take, reference);
+    public async Task<List<ArchiveRow>> ListArchiveAsync(int take) => [.. (await overview.PageArchiveAsync(new ArchiveFilter(), 1, take)).Items];
+    public Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page) => overview.PageArchiveAsync(filter, page, Paging.Cards);
+    public Task<List<string>> ListArchiveDepartmentsAsync() => overview.ListArchiveDepartmentsAsync();
 
     public async Task<OpsMapData> GetOpsMapAsync() =>
         new(await map.ListPinsAsync(), await fleet.GetLiveAsync());

@@ -51,7 +51,12 @@ public sealed class VolunteerAdService(
         if (request.Spots is < 1 or > 500) return Result<VolunteerAd>.Fail("Ask for 1 to 500 people.");
         if (request.StartsAt <= now) return Result<VolunteerAd>.Fail("The start must be in the future.");
         if (request.EndsAt is DateTime ends && ends < request.StartsAt) return Result<VolunteerAd>.Fail("The end cannot be before the start.");
-        if (request.ReportId is int reportId && (await reports.FindAsync(reportId))?.MunicipalityId != cityId) return Result<VolunteerAd>.Fail("That report does not belong to your city.");
+        if (request.ReportId is int reportId)
+        {
+            var linked = await reports.FindAsync(reportId);
+            if (linked?.MunicipalityId != cityId) return Result<VolunteerAd>.Fail("That report does not belong to your city.");
+            if (!Statuses.OpenReportStages.Contains(linked.Stage)) return Result<VolunteerAd>.Fail("That report is finished, so it cannot get volunteers. Choose another one.");
+        }
 
         var ad = new VolunteerAd
         {

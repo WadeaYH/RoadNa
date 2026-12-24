@@ -1,0 +1,37 @@
+using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Data;
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+
+namespace RoadNa.Web.Repositories;
+
+/// <summary>The pages of the super admin's accounts screen. Residents are never in them.</summary>
+public interface IStaffRepository
+{
+    /// <summary>One page of staff by city, then role, then name. The words look in the name, email, city, job title, crew and department.</summary>
+    Task<Paged<AppUser>> PagePeopleAsync(string? words, IReadOnlyCollection<string>? roles, int page, int size);
+    /// <summary>One page of crews by name.</summary>
+    Task<Paged<Team>> PageCrewsAsync(int page, int size);
+}
+
+public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
+{
+    public Task<Paged<AppUser>> PagePeopleAsync(string? words, IReadOnlyCollection<string>? roles, int page, int size)
+    {
+        var people = db.AppUsers.Where(u => u.Role != Statuses.AppUserRole.Resident);
+        if (roles is not null) people = people.Where(u => roles.Contains(u.Role));
+        if (words is not null)
+            people = people.Where(u => u.FullName.Contains(words) || (u.Email != null && u.Email.Contains(words))
+                || db.Municipalities.Any(c => c.Id == u.MunicipalityId && c.Name.Contains(words))
+                || db.StaffMembers.Any(s => s.UserId == u.Id && ((s.JobTitle != null && s.JobTitle.Contains(words))
+                    || db.Departments.Any(d => d.Id == s.DepartmentId && d.Name.Contains(words))))
+                || db.Teams.Any(t => (t.LeaderId == u.Id || db.TeamMembers.Any(m => m.TeamId == t.Id && m.UserId == u.Id))
+                    && (t.Name.Contains(words) || db.Departments.Any(d => d.Id == t.DepartmentId && d.Name.Contains(words)))));
+        return people.OrderBy(u => u.MunicipalityId)
+            .ThenBy(u => u.Role == Statuses.AppUserRole.Admin ? 0 : u.Role == Statuses.AppUserRole.Manager ? 1 : u.Role == Statuses.AppUserRole.Reviewer ? 2
+                : u.Role == Statuses.AppUserRole.Supervisor ? 3 : u.Role == Statuses.AppUserRole.TeamLeader ? 4 : 5)
+            .ThenBy(u => u.FullName).ThenBy(u => u.Id).ToPagedAsync(page, size);
+    }
+
+    public Task<Paged<Team>> PageCrewsAsync(int page, int size) => db.Teams.OrderBy(t => t.Name).ThenBy(t => t.Id).ToPagedAsync(page, size);
+}

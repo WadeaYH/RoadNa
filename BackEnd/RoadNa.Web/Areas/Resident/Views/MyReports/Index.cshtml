@@ -7,34 +7,33 @@
     ViewData["Description"] = "Your reports and what is happening with each one.";
     ViewData["BodyClass"] = "page-my-reports";
     ViewData["Active"] = "/resident/my-reports";
-    int Count(string group) => Model.Reports.Count(r => r.Status.Group == group);
-    var none = Model.Reports.Count == 0;
+    var query = Context.Request.Query;
+    var none = !Model.Searched && Model.Count("all") == 0;
 }
 @section Styles {
   <link rel="stylesheet" href="/css/resident/my-reports.css">
 }
-@section Scripts {
-  <script src="/js/resident/my-reports.js" defer></script>
-}
-
 <main class="app-content" id="main">
   @await Html.PartialAsync("_Head", "My reports")
 
-  <div class="mr-tools" @(none ? "hidden" : "")>
-    <div class="rs-strip" role="group" aria-label="Show">
-      <button type="button" aria-pressed="true" data-filter="all" aria-label="All, @Model.Reports.Count">All</button>
-      <button type="button" aria-pressed="false" data-filter="open" aria-label="Open, @Count("open")">Open</button>
-      <button type="button" aria-pressed="false" data-filter="fixed" aria-label="Fixed, @Count("fixed")">Fixed</button>
-      <button type="button" aria-pressed="false" data-filter="closed" aria-label="Closed, @Count("closed")">Closed</button>
-    </div>
-    <label class="mr-find"><span class="sr-only">Search my reports</span>@Ui.Icon("i-find", 20)<input class="rs-input" type="search" id="search" placeholder="Search" autocomplete="off"></label>
-    <label class="mr-sort"><span class="sr-only">Sort</span><select class="rs-input" id="sort"><option value="recent">Newest first</option><option value="oldest">Oldest first</option></select></label>
-  </div>
+  <form class="mr-tools" method="get" action="/resident/my-reports" hidden="@none" data-list-form data-server>
+    <input type="hidden" name="show" value="@(Model.Show == "all" ? "" : Model.Show)">
+    <nav class="rs-strip" data-list="tabs" aria-label="Show">
+      @foreach (var (key, label) in new[] { ("all", "All"), ("open", "Open"), ("fixed", "Fixed"), ("closed", "Closed") })
+      {
+        <a href="@ListLinks.With(Context.Request, "show", key == "all" ? null : key)" aria-label="@label, @Model.Count(key)" aria-current="@(Model.Show == key ? "true" : null)" data-list-link>@label</a>
+      }
+    </nav>
+    <label class="mr-find"><span class="sr-only">Search my reports</span>@Ui.Icon("i-find", 20)<input class="rs-input" type="search" id="search" name="q" value="@query["q"]" placeholder="Search" autocomplete="off" maxlength="80"></label>
+    <label class="mr-sort"><span class="sr-only">Sort</span><select class="rs-input" id="sort" name="sort"><option value="">Newest first</option><option value="oldest" selected="@(query["sort"] == "oldest")">Oldest first</option></select></label>
+    <noscript><button class="rs-btn" type="submit">Show</button></noscript>
+  </form>
 
-  <ul class="mr-list" id="list" @(none ? "hidden" : "")>
-    @foreach (var r in Model.Reports)
+  <div data-list="reports">
+  <ul class="mr-list" id="list" hidden="@(Model.Reports.Total == 0)">
+    @foreach (var r in Model.Reports.Items)
     {
-      <li class="rs-card mr" data-group="@r.Status.Group" data-at="@(((DateTimeOffset)DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc)).ToUnixTimeSeconds())">
+      <li class="rs-card mr">
         <span class="rs-tile@(r.Status == ReportStatus.Fixed ? " is-fixed" : "")">@Ui.Icon(r.Icon, 30)</span>
         <div><h2><a href="/resident/report-details/@r.Id">@r.Title</a></h2><p class="mr__line">@r.Line</p></div>
         <span class="st st--@r.Status.Key">@r.Status.Label</span>
@@ -46,11 +45,15 @@
     }
   </ul>
 
-  <div class="rs-card rs-empty" id="empty" @(none ? "" : "hidden")>
-    <span class="rs-tile">@Ui.Icon(none ? "i-photo-camera" : "i-find", 27)</span>
-    <h2 class="rs-card__title">@(none ? "You have not sent a report yet" : "No reports match")</h2>
-    <p>@(none ? "Seen something broken on your street? Take a photo and the city will look at it." : "Try another word, or go back to All.")</p>
-    @if (none) {<a class="rs-btn rs-btn--now" href="/resident/create-report">Report an issue</a>}
+  @await Html.PartialAsync("_Pager", new PagerModel(Model.Reports, "your reports"))
+  @if (Model.Reports.Total == 0)
+  {
+    <div class="rs-card rs-empty">
+      <span class="rs-tile">@Ui.Icon(none ? "i-photo-camera" : "i-find", 27)</span>
+      <h2 class="rs-card__title">@(none ? "You have not sent a report yet" : "No reports match")</h2>
+      <p>@(none ? "Seen something broken on your street? Take a photo and the city will look at it." : "Try another word, or go back to All.")</p>
+      @if (none) {<a class="rs-btn rs-btn--now" href="/resident/create-report">Report an issue</a>}
+    </div>
+  }
   </div>
-  <p class="mr-foot" id="count-text" role="status" @(none ? "hidden" : "")>@Model.Reports.Count report@(Model.Reports.Count == 1 ? "" : "s")</p>
 </main>

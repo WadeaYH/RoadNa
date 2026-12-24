@@ -20,20 +20,21 @@
   @await Html.PartialAsync("_Head", "Have your say")
 
   <div class="votes">
-    <div class="votes__main">
+    <div class="votes__main" data-list="votes">
       @if (Model.Open > 0 && Model.Closed > 0)
       {
         <div class="rs-strip" role="group" aria-label="Show">
-          <button type="button" aria-pressed="true" data-filter="all">All</button>
-          <button type="button" aria-pressed="false" data-filter="open">Open</button>
-          <button type="button" aria-pressed="false" data-filter="closed">Closed</button>
+          @foreach (var (key, name) in new[] { ("", "All"), ("open", "Open"), ("closed", "Closed") })
+          {
+            <a href="@ListLinks.With(Context.Request, "show", key.Length == 0 ? null : key, "page")" data-list-link aria-current="@(Model.Show == key ? "true" : null)">@name</a>
+          }
         </div>
       }
-      @if (Model.Proposals.Count == 0)
+      @if (Model.Current.Count == 0 && Model.Decided.Total == 0)
       {
         <div class="rs-card rs-empty"><span class="rs-tile">@Ui.Icon("i-votes", 27)</span><h2 class="rs-card__title">No votes yet</h2><p>When your city asks a question, you can answer it here.</p></div>
       }
-      @foreach (var p in Model.Proposals)
+      @foreach (var p in Model.Show == "open" ? Model.Waiting : Model.Waiting.Concat(Model.Decided.Items))
       {
         var open = p.State == ProposalState.Open;
         <article class="rs-card vote" data-state="@(open ? "open" : "closed")" aria-labelledby="vote-@p.Id">
@@ -67,6 +68,7 @@
           }
         </article>
       }
+      @if (Model.Show != "open" && Model.Decided.Pages() > 1) { @await Html.PartialAsync("_Pager", new PagerModel(Model.Decided, "decided votes")) }
     </div>
 
     <aside aria-label="Volunteer work">

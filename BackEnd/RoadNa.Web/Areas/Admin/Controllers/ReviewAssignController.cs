@@ -16,8 +16,9 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
     private bool CanAct => user.Role == Statuses.AppUserRole.Reviewer;
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() =>
-        View(new ReviewAssignPage(await board.GetAsync(), (await targets.ListAsync()).ToDictionary(t => t.Priority, t => t.FixHours), clock.GetUtcNow().UtcDateTime, CanAct));
+    // ?tab= review, waiting or returned, ?q= the search, ?page= the page of the list.
+    public async Task<IActionResult> Index(string? tab, string? q, int page = 1) =>
+        View(new ReviewAssignPage(await board.GetAsync(new ReviewQuery(tab, q, page)), (await targets.ListAsync()).ToDictionary(t => t.Priority, t => t.FixHours), clock.GetUtcNow().UtcDateTime, CanAct));
 
     // No crew given = the service picks the free team with the fewest jobs, or pulls a crew for a critical report.
     [HttpPost]

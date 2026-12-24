@@ -1,6 +1,6 @@
 "use strict";
 
-// The review screen. The server draws the reports, the banners and the crews;
+// The review screen. The server draws the reports (a page at a time, js/list.js), the banners and the crews;
 // this script opens a report, puts the crews that can fix it first, and sends the three actions (assign, reject, merge).
 // After an action it reloads the page, so what you see is always what the server saved.
 const main = document.querySelector("#main");
@@ -8,7 +8,7 @@ const canAct = main.dataset.canAct === "true";
 const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 const el = (selector) => document.querySelector(selector);
 
-const items = [...document.querySelectorAll(".q-item")];
+const items = () => [...document.querySelectorAll(".q-item")];   // the list is replaced by a search, a tab or a page
 const teams = [...document.querySelectorAll(".crew-opt")].map((row) => ({
   row, input: row.querySelector("input"), name: row.dataset.name, dept: row.dataset.dept,
   busy: Boolean(row.dataset.busy), canBePulled: row.dataset.pull === "true",
@@ -32,17 +32,7 @@ const teamOptions = el("#team-options");
 const otherTeams = el("#teams-list");
 const teamNote = el("#team-note");
 const toast = el("#toast");
-const search = el("#queue-search");
-const empty = el("#queue-empty");
-const list = el("#queue-list");
-const tabs = [...document.querySelectorAll("[data-tab]")];
-
-const EMPTY = {
-  review: ["Nothing to review", "New reports appear here as soon as residents send them."],
-  waiting: ["No report is waiting", "A report waits here when no crew of its department is free."],
-  returned: ["No returned jobs", "When a crew cannot finish a job, it comes back here with their reason."],
-};
-let tab = "review";
+const queue = el(".queue");
 let current = null;
 let toastTimer = null;
 
@@ -76,28 +66,6 @@ const request = async (action, id, data) => {
 const setPriority = (value) => prioGroup.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.prio === value)));
 const currentPriority = () => prioGroup.querySelector('[aria-pressed="true"]')?.dataset.prio;
 const currentDept = () => catSelect.selectedOptions[0]?.dataset.dept || "";
-
-// ----- Lists and tabs -----
-const filterList = () => {
-  const q = search.value.trim().toLowerCase();
-  let shown = 0;
-  items.forEach((item) => {
-    const ok = item.dataset.status === tab && (!q || item.textContent.toLowerCase().includes(q));
-    item.closest("li").hidden = !ok;
-    if (ok) shown += 1;
-  });
-  list.hidden = shown === 0;
-  empty.hidden = shown !== 0;
-  const [title, text] = q ? ["No report matches", "Try another word, a number or an area."] : EMPTY[tab];
-  el("#empty-title").textContent = title;
-  el("#empty-text").textContent = text;
-};
-const showTab = (name) => {
-  tab = name;
-  tabs.forEach((b) => { const on = b.dataset.tab === name; b.setAttribute("aria-pressed", String(on)); });
-  filterList();
-};
-const firstVisible = () => items.find((i) => i.dataset.status === tab && !i.closest("li").hidden) || null;
 
 // ----- The crews for the open report -----
 // The crews of its department come first and the free ones can be chosen; every other crew stays below, to look at.
@@ -161,9 +129,10 @@ const checkOverride = () => {
 const showDepartment = () => { deptName.textContent = catSelect.selectedOptions[0]?.dataset.deptName || ""; };
 
 // ----- Selecting a report -----
+const markSelected = () => items().forEach((i) => { i.classList.toggle("is-selected", i === current); i.setAttribute("aria-pressed", String(i === current)); });
 const select = (item) => {
   current = item;
-  items.forEach((i) => { i.classList.toggle("is-selected", i === item); i.setAttribute("aria-pressed", String(i === item)); });
+  markSelected();
   const none = !item;
   el("#detail").hidden = none;
   el("#decision-act").hidden = none;
@@ -203,7 +172,10 @@ const select = (item) => {
 const showReject = (open) => { rejectBox.hidden = !open; el("#reject-btn").setAttribute("aria-expanded", String(open)); };
 // On a phone the open report is below the list, so go to it.
 const goToDetail = () => { if (el("#detail").offsetTop > el(".queue").offsetTop) { el("#detail").scrollIntoView({ block: "start" }); detail.title.focus({ preventScroll: true }); } };
-items.forEach((item) => item.addEventListener("click", () => { select(item); goToDetail(); }));
+queue.addEventListener("click", (event) => {
+  const item = event.target.closest(".q-item");
+  if (item) { select(item); goToDetail(); }
+});
 catSelect.addEventListener("change", () => { showDepartment(); renderTeams(); checkOverride(); });
 prioGroup.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { setPriority(b.dataset.prio); renderTeams(); checkOverride(); }));
 
@@ -221,23 +193,24 @@ el("#reject-confirm").addEventListener("click", () => { if (canAct && current) s
 el("#merge-btn").addEventListener("click", () => { if (canAct && current) send("merge", current.dataset.id, { intoId: current.dataset.dupId }); });
 
 // ----- Banners -----
-const open = (id, name) => {
-  const item = items.find((i) => i.dataset.id === id);
-  if (!item) return;
-  showTab(name || item.dataset.status);
+// The report of a banner may be on another tab or page: then the server searches for it by its number.
+const open = (banner) => {
+  const item = items().find((i) => i.dataset.id === banner.dataset.id);
+  if (!item) { window.location.assign(banner.dataset.href); return; }
   select(item);
   item.scrollIntoView({ block: "nearest" });
   goToDetail();
 };
-el("#emergency-go").addEventListener("click", () => open(el("#emergency-banner").dataset.id));
-el("#free-go").addEventListener("click", () => open(el("#free-banner").dataset.id));
+el("#emergency-go").addEventListener("click", () => open(el("#emergency-banner")));
+el("#free-go").addEventListener("click", () => open(el("#free-banner")));
 
-// ----- Tabs and search -----
-tabs.forEach((button) => button.addEventListener("click", () => { showTab(button.dataset.tab); select(firstVisible()); }));
-search.addEventListener("input", () => { filterList(); if (!current || current.closest("li").hidden) select(firstVisible()); });
-// A query from the top-bar search arrives as ?q=.
-const incoming = new URL(window.location.href).searchParams.get("q");
-if (incoming) search.value = incoming;
+// ----- A new tab, search or page -----
+document.addEventListener("list:swapped", () => {
+  const kept = items().find((i) => i.dataset.id === current?.dataset.id);
+  if (!kept) { select(items()[0] ?? null); return; }
+  current = kept;   // the same report stays open, with what the reviewer already changed
+  markSelected();
+});
 
 // ----- View only: everyone but the reviewer can look, not change -----
 if (!canAct) {
@@ -248,7 +221,4 @@ if (!canAct) {
   });
 }
 
-// A searched report opens in the tab that holds it.
-const holds = (tab) => { showTab(tab); return firstVisible(); };
-if (!incoming || !["review", "waiting", "returned"].some(holds)) showTab("review");
-select(firstVisible());
+select(items()[0] ?? null);

@@ -7,7 +7,8 @@
     ViewData["Description"] = "Messages about your reports, votes and volunteer work.";
     ViewData["BodyClass"] = "page-notifications";
     ViewData["Active"] = "/resident/home";
-    var all = Model.Today.Count + Model.Before.Count;
+    var all = Model.Notes.Total;
+    var none = !Model.UnreadOnly && all == 0;
 }
 @section Styles {
   <link rel="stylesheet" href="/css/resident/notifications.css">
@@ -24,12 +25,13 @@
     <a class="rs-square" href="/resident/profile" aria-label="Profile and settings">@Ui.Icon("i-settings", 21)</a>
   </div>
 
-  <div class="news-tools" @(all == 0 ? "hidden" : "")>
-    <div class="rs-strip" role="group" aria-label="Show">
-      <button type="button" aria-pressed="true" data-filter="all">All</button>
-      <button type="button" aria-pressed="false" data-filter="unread">New <span id="count-unread">@(Model.Unread > 0 ? Model.Unread : "")</span></button>
-    </div>
-    <button class="rs-btn" type="button" id="mark-all" @(Model.Unread == 0 ? "hidden" : "")>Mark all as read</button>
+  <div data-list="news">
+  <div class="news-tools" hidden="@none">
+    <nav class="rs-strip" aria-label="Show">
+      <a href="/resident/notifications" aria-current="@(Model.UnreadOnly ? null : "true")" data-list-link>All</a>
+      <a href="/resident/notifications?show=unread" aria-current="@(Model.UnreadOnly ? "true" : null)" data-list-link>New <span id="count-unread">@(Model.Unread > 0 ? Model.Unread : "")</span></a>
+    </nav>
+    <button class="rs-btn" type="button" id="mark-all" hidden="@(Model.Unread == 0)">Mark all as read</button>
   </div>
 
   <div id="list">
@@ -55,9 +57,14 @@
     }
   </div>
 
-  <div class="rs-card rs-empty" id="empty" @(all == 0 ? "" : "hidden")>
-    <span class="rs-tile">@Ui.Icon("i-bell", 27)</span>
-    <h2 class="rs-card__title">@(all == 0 ? "No messages yet" : "You read everything")</h2>
-    <p>We write to you when one of your reports changes.</p>
+  @await Html.PartialAsync("_Pager", new PagerModel(Model.Notes, "your messages"))
+  @if (all == 0)
+  {
+    <div class="rs-card rs-empty">
+      <span class="rs-tile">@Ui.Icon("i-bell", 27)</span>
+      <h2 class="rs-card__title">@(none ? "No messages yet" : "You read everything")</h2>
+      <p>We write to you when one of your reports changes.</p>
+    </div>
+  }
   </div>
 </main>

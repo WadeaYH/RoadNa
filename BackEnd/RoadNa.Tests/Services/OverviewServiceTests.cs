@@ -95,7 +95,7 @@ public class OverviewServiceTests : ServiceTest
             db.Reports.Single(r => r.Id == reportId).Stage = Statuses.ReportStage.Closed;
         });
 
-        var row = Assert.Single(await Get<IOverviewRepository>().ListArchiveAsync(10), r => r.ReportId == reportId);
+        var row = Assert.Single((await Get<IOverviewRepository>().PageArchiveAsync(new ArchiveFilter(), 1, 10)).Items, r => r.ReportId == reportId);
 
         Assert.Equal(w.Team.Name, row.Team);
         Assert.Equal(w.Department.Name, row.Department);

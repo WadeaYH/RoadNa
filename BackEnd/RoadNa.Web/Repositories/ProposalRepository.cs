@@ -1,3 +1,4 @@
+using RoadNa.Web.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
 using RoadNa.Web.Data.Entities;
@@ -11,6 +12,10 @@ public interface IProposalRepository : IRepository<Proposal>
     /// <summary>Votes per option (an option nobody picked is missing).</summary>
     Task<Dictionary<int, int>> CountVotesAsync(int proposalId);
     Task<ProposalVote?> FindVoteAsync(int proposalId, int userId);
+    /// <summary>The proposals without a decision (open, or closed and waiting), newest first.</summary>
+    Task<List<Proposal>> ListUndecidedAsync();
+    /// <summary>One page of the decided proposals, newest first.</summary>
+    Task<Paged<Proposal>> PageDecidedAsync(int page, int size);
     Task<List<int>> ListVoterIdsAsync(int proposalId);
     Task<ProposalDecision?> FindDecisionAsync(int proposalId);
     Task<HashSet<int>> ListDecidedIdsAsync(IEnumerable<int> proposalIds);
@@ -27,6 +32,12 @@ public sealed class ProposalRepository(ApplicationDbContext db) : Repository<Pro
     public async Task<Dictionary<int, int>> CountVotesAsync(int proposalId) =>
         await Db.ProposalVotes.Where(v => v.ProposalId == proposalId).GroupBy(v => v.OptionId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+
+    public Task<List<Proposal>> ListUndecidedAsync() =>
+        Set.Where(p => !Db.ProposalDecisions.Any(d => d.ProposalId == p.Id)).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToListAsync();
+
+    public Task<Paged<Proposal>> PageDecidedAsync(int page, int size) =>
+        Set.Where(p => Db.ProposalDecisions.Any(d => d.ProposalId == p.Id)).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToPagedAsync(page, size);
 
     public Task<ProposalVote?> FindVoteAsync(int proposalId, int userId) =>
         Db.ProposalVotes.FirstOrDefaultAsync(v => v.ProposalId == proposalId && v.UserId == userId);

@@ -27,6 +27,8 @@ public interface IReportService
     Task<Result> RateAsync(int reportId, int reporterId, int stars, string? comment);
     Task<Result> ReopenAsync(int reportId, int reporterId, string reason);
     Task<List<Report>> ListMineAsync(int reporterId);
+    Task<Paged<Report>> PageMineAsync(int reporterId, IReadOnlyCollection<string>? stages, string? words, bool oldestFirst, int page);
+    Task<Dictionary<string, int>> CountMineAsync(int reporterId, string? words);
     /// <summary>The first photo the resident sent with a report, or null.</summary>
     Task<string?> FirstPhotoAsync(int reportId);
 
@@ -237,6 +239,9 @@ public sealed class ReportService(
             .OrderBy(a => (a.CenterLat - lat) * (a.CenterLat - lat) + (a.CenterLng - lng) * (a.CenterLng - lng)).FirstOrDefault();
 
     public Task<List<Report>> ListMineAsync(int reporterId) => reports.ListForReporterAsync(reporterId);
+    public Task<Paged<Report>> PageMineAsync(int reporterId, IReadOnlyCollection<string>? stages, string? words, bool oldestFirst, int page) =>
+        reports.PageForReporterAsync(reporterId, stages, words, oldestFirst, page, Paging.Cards);
+    public Task<Dictionary<string, int>> CountMineAsync(int reporterId, string? words) => reports.CountForReporterAsync(reporterId, words);
 
     public async Task<string?> FirstPhotoAsync(int reportId) => (await photoRows.ListAsync(p => p.ReportId == reportId)).MinBy(p => p.Id)?.Url;
 

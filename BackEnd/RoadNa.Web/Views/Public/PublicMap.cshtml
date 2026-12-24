@@ -3,8 +3,10 @@
 @using RoadNa.Web.Services.Auth
 @using RoadNa.Web.Services.Reports
 @inject ICurrentUser Me
+@using RoadNa.Web.Infrastructure
 @* The city's reports on a live map. A resident gets the usual resident frame; a guest gets Log in and Sign up; staff get the way back.
-   Each row carries its own place and words: js/public/public-map.js makes the pins and fills the card of the picked report from them. *@
+   The server filters the reports and draws one page of the list (js/list.js); js/public/public-map.js makes a pin for every report
+   that matches and fills the card of the picked one. *@
 @{
     var guest = !Me.IsSignedIn;
     var resident = Me.Role == Statuses.AppUserRole.Resident;
@@ -21,6 +23,27 @@
     string Num(decimal v) => v.ToString(CultureInfo.InvariantCulture);
     string Lower(string ago) => char.ToLowerInvariant(ago[0]) + ago[1..];
     string LoginTo(string address) => $"/account/login?returnUrl={Uri.EscapeDataString(address)}";
+    var query = Context.Request.Query;
+    var status = query["status"].ToString();
+    var filtered = status.Length > 0 || query["q"].ToString().Length > 0 || query["category"].ToString().Length > 0;
+    var pins = Model.Reports.Select(r =>
+    {
+        var (key, label) = PublicText.Status(r.Stage);
+        var when = key switch
+        {
+            "submitted" => $"Reported {Lower(PublicText.Ago(r.CreatedAt, Model.Now))}",
+            "resolved" => $"Fixed {Lower(PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now))}",
+            _ => label,
+        };
+        return new
+        {
+            id = r.Id.ToString(), status = key, label, when, title = r.Title, place = PlaceText.Of(r.Address, r.Area ?? ""),
+            tone = PublicText.Tone(r.Stage), icon = CategoryLook.Icon(r.Category), votes = r.Votes, lat = r.Lat, lng = r.Lng,
+            me = !resident ? guest ? "guest" : "staff" : Model.Viewer.Sent.Contains(r.Id) ? "mine" : Model.Viewer.Voted.Contains(r.Id) ? "voted" : "free",
+            more = resident ? $"/resident/report-details/{r.Id}" : guest ? LoginTo($"/resident/report-details/{r.Id}") : "",
+            login = guest ? LoginTo($"/public/public-map?report={r.Id}") : "",
+        };
+    }).ToDictionary(p => p.id);
 }
 @section Styles {
     <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
@@ -54,49 +77,49 @@
         <button type="button" data-show="map" aria-pressed="true">Map</button><button type="button" data-show="list" aria-pressed="false">List</button>
       </div>
     </div>
-    <div class="pm__tabs" role="group" aria-label="Status">
-      <button type="button" data-status="all" aria-pressed="true">All</button>
-      <button type="button" data-status="submitted" aria-pressed="false">Received</button>
-      <button type="button" data-status="progress" aria-pressed="false">In progress</button>
-      <button type="button" data-status="resolved" aria-pressed="false">Fixed</button>
-    </div>
-    <div class="pm__tools">
-      <label class="pm__search">@Ui.Icon("i-search", 18)<input type="search" id="report-search" placeholder="Search a problem or place" aria-label="Search the reports" autocomplete="off"></label>
-      <select class="pm__pick" id="category-filter" aria-label="Kind of problem">
-        <option value="all">All kinds</option>
-        @foreach (var c in Model.Categories) {<option value="@c">@c</option>}
-      </select>
-      <select class="pm__pick" id="sort" aria-label="Order">
-        <option value="newest">Newest first</option>
-        <option value="votes">Most wanted first</option>
-      </select>
-    </div>
-    <p class="pm__count" id="result-count" role="status" data-fixed="Fixed ones stay here for @PublicPageService.FixedDaysOnMap days."></p>
-    <p class="pm__empty" id="empty-state" hidden="@(Model.Reports.Count > 0)">@(Model.Reports.Count == 0 ? $"No reports in {city} yet. When a resident reports a problem, it shows here." : "No report matches. Try another word or filter.")</p>
-    <ul class="pm__list" id="reports">
-      @foreach (var r in Model.Reports)
+    <div class="pm__tabs" role="group" aria-label="Status" data-list="tabs">
+      @foreach (var (key, name) in new[] { ("", "All"), ("submitted", "Received"), ("progress", "In progress"), ("resolved", "Fixed") })
       {
-        var (key, label) = PublicText.Status(r.Stage);
-        var when = key switch
-        {
-            "submitted" => $"Reported {Lower(PublicText.Ago(r.CreatedAt, Model.Now))}",
-            "resolved" => $"Fixed {Lower(PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now))}",
-            _ => label,
-        };
-        var mine = Model.Viewer.Sent.Contains(r.Id);
-        var me = !resident ? guest ? "guest" : "staff" : mine ? "mine" : Model.Viewer.Voted.Contains(r.Id) ? "voted" : "free";
-        <li>
-          <a class="pm__row" href="/public/public-map?report=@r.Id" aria-current="@(picked == r.Id ? "true" : null)"
-             data-id="@r.Id" data-status="@key" data-tone="@PublicText.Tone(r.Stage)" data-category="@r.Category" data-votes="@r.Votes" data-lat="@Num(r.Lat)" data-lng="@Num(r.Lng)" data-icon="@CategoryLook.Icon(r.Category)"
-             data-title="@r.Title" data-place="@PlaceText.Of(r.Address, r.Area ?? "")" data-when="@when" data-label="@label" data-me="@me"
-             data-more="@(resident ? $"/resident/report-details/{r.Id}" : guest ? LoginTo($"/resident/report-details/{r.Id}") : "")"
-             data-login="@(guest ? LoginTo($"/public/public-map?report={r.Id}") : "")">
-            <i class="pm__tile@(key == "resolved" ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Category), 28)</i>
-            <span><b>@r.Title</b>@when<span class="sr-only">, @PlaceText.Of(r.Address, r.Area ?? "")</span></span>
-          </a>
-        </li>
+        <a href="@ListLinks.With(Context.Request, "status", key.Length == 0 ? null : key, "page", "report")" data-list-link aria-current="@(status == key ? "true" : null)">@name</a>
       }
-    </ul>
+    </div>
+    <form class="pm__tools" method="get" action="/public/public-map" data-list-form data-server>
+      <input type="hidden" name="status" value="@status">
+      <label class="pm__search">@Ui.Icon("i-search", 18)<input type="search" id="report-search" name="q" value="@query["q"]" placeholder="Search a problem or place" aria-label="Search the reports" autocomplete="off"></label>
+      <select class="pm__pick" id="category-filter" name="category" aria-label="Kind of problem">
+        <option value="">All kinds</option>
+        @foreach (var c in Model.Categories) {<option value="@c" selected="@(query["category"] == c)">@c</option>}
+      </select>
+      <select class="pm__pick" id="sort" name="sort" aria-label="Order">
+        <option value="">Newest first</option>
+        <option value="votes" selected="@(query["sort"] == "votes")">Most wanted first</option>
+      </select>
+      <noscript><button class="rs-btn" type="submit">Show</button></noscript>
+    </form>
+    <div class="pm__found" data-list="rows">
+      <p class="pm__count">@if (Model.Rows.Total > 0) {<text>@Model.Rows.Total @(Model.Rows.Total == 1 ? "report" : "reports").@(status == "resolved" ? $" Fixed ones stay here for {PublicPageService.FixedDaysOnMap} days." : "")</text>}</p>
+      @if (Model.Rows.Total == 0) { <p class="pm__empty">@(filtered ? "No report matches. Try another word or filter." : $"No reports in {city} yet. When a resident reports a problem, it shows here.")</p> }
+      <ul class="pm__list" id="reports">
+        @foreach (var r in Model.Rows.Items)
+        {
+          var (key, label) = PublicText.Status(r.Stage);
+          var when = key switch
+          {
+              "submitted" => $"Reported {Lower(PublicText.Ago(r.CreatedAt, Model.Now))}",
+              "resolved" => $"Fixed {Lower(PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now))}",
+              _ => label,
+          };
+          <li>
+            <a class="pm__row" href="/public/public-map?report=@r.Id" aria-current="@(picked == r.Id ? "true" : null)" data-id="@r.Id" data-status="@key">
+              <i class="pm__tile@(key == "resolved" ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Category), 28)</i>
+              <span><b>@r.Title</b>@when<span class="sr-only">, @PlaceText.Of(r.Address, r.Area ?? "")</span></span>
+            </a>
+          </li>
+        }
+      </ul>
+      @await Html.PartialAsync("_Pager", new PagerModel(Model.Rows, "reports"))
+    </div>
+    <div data-list="pins" hidden><script type="application/json" id="pm-data">@Ui.Json(pins)</script></div>
   </section>
 
   <section class="pm__card" id="picked" aria-labelledby="picked-title" hidden>

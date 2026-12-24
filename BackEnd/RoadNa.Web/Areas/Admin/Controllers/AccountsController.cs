@@ -1,3 +1,4 @@
+using RoadNa.Web.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using RoadNa.Web.Areas.Admin.ViewModels;
@@ -17,7 +18,9 @@ public class AccountsController(IStaffAccountService accounts, ICurrentUser user
 {
     private int Me => user.UserId ?? 0;
 
-    public async Task<IActionResult> Index() => View(new AccountsPage(await accounts.GetBoardAsync(), smtp.Value.Enabled));
+    // ?q= words, ?who= crews or a role, ?page= for the people, ?crews= for the page of crews.
+    public async Task<IActionResult> Index(string? q, string? who, int page = 1, int crews = 1) =>
+        View(new AccountsPage(await accounts.GetBoardAsync(PagedQuery.Words(q), who, page, crews), smtp.Value.Enabled));
 
     [HttpPost, AllowSuperAdminAction]
     public async Task<IActionResult> Add(string name, string email, string role, int municipalityId, int? departmentId, string? jobTitle)

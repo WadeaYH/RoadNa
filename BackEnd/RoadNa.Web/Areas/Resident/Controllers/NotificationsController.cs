@@ -11,13 +11,13 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [AllowRoles(Statuses.AppUserRole.Resident)]
 public class NotificationsController(INotificationService notifications, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index()
+    // ?show=unread lists only what was not read yet.
+    public async Task<IActionResult> Index(string? show, int page = 1)
     {
-        var rows = (await notifications.ListAsync(user.UserId ?? 0)).Select(NoteRow.From).ToList();
+        var me = user.UserId ?? 0;
+        var rows = await notifications.PageAsync(me, show == "unread", page);
         var now = clock.GetUtcNow().UtcDateTime;
-        var today = AmmanTime.DayStart(now);
-        return View(new NotificationsPage(
-            rows.Where(r => r.At >= today).ToList(), rows.Where(r => r.At < today).ToList(), rows.Count(r => r.Unread), now));
+        return View(new NotificationsPage(rows.With(rows.Items.Select(NoteRow.From).ToList()), show == "unread", await notifications.CountUnreadAsync(me), now));
     }
 
     [HttpPost]

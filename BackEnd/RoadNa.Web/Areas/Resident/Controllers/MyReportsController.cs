@@ -1,3 +1,4 @@
+using RoadNa.Web.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Resident.ViewModels;
 using RoadNa.Web.Infrastructure;
@@ -11,6 +12,14 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [AllowRoles(Statuses.AppUserRole.Resident)]
 public class MyReportsController(IReportService reports, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(new MyReportsPage(await ReportRow.ListAsync(reports, user.UserId ?? 0), clock.GetUtcNow().UtcDateTime));
+    // ?show= open, fixed or closed, ?q= words, ?sort=oldest, ?page=.
+    public async Task<IActionResult> Index(string? show, string? q, string? sort, int page = 1)
+    {
+        var me = user.UserId ?? 0;
+        var words = PagedQuery.Words(q);
+        var stages = show is "open" or "fixed" or "closed" ? Statuses.ReportStage.All.Where(s => ReportStatus.Of(s).Group == show).ToArray() : null;
+        var found = await reports.PageMineAsync(me, stages, words, sort == "oldest", page);
+        var rows = found.With(await ReportRow.DecorateAsync(reports, found.Items));
+        return View(new MyReportsPage(rows, await reports.CountMineAsync(me, words), stages is null ? "all" : show!, words is not null));
+    }
 }

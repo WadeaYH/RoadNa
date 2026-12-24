@@ -76,9 +76,9 @@
   window.RoadNaAccess = { ROLES, ACCESS, NAV, folderOf, get role() { return getRole(); }, set: setRole, clear: () => setRole(null), level, home: (role) => ROLES[role]?.home || "/public/landing" };
 
   // View-only: forms in the page and buttons marked data-action stay visible but cannot be used.
-  // Filters, search, exports, maps and links elsewhere keep working. A capture-phase guard also
-  // covers buttons that screen scripts draw or re-enable later.
-  const ACTIONS = "main form :is(button, input, select, textarea), [data-action]";
+  // Filters, search, exports, maps and links elsewhere keep working: a list's own search form (data-list-form) only reads.
+  // A capture-phase guard also covers buttons that screen scripts draw or re-enable later.
+  const ACTIONS = "main form:not([data-list-form]) :is(button, input, select, textarea), [data-action]";
   // An action marked data-allow="supervisor" stays usable for that role (a supervisor may escalate from a screen they only view).
   const allowedFor = (el) => (el.closest("[data-allow]")?.dataset.allow || "").split(" ").includes(getRole());
   const lockActions = () => {
@@ -92,7 +92,7 @@
     document.querySelectorAll(ACTIONS).forEach(lock);
     const stop = (event) => {
       const target = event.target.closest?.(ACTIONS);
-      if (target && allowedFor(target)) return;
+      if (target ? allowedFor(target) : event.target.closest?.("form[data-list-form]")) return;
       if (!target && !(event.type === "submit" && event.target.closest("main"))) return;
       event.preventDefault();
       event.stopImmediatePropagation();

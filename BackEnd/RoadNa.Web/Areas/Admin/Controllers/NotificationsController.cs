@@ -11,12 +11,12 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class NotificationsController(INotificationService notifications, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int page = 1)
     {
-        var rows = (await notifications.ListAsync(user.UserId ?? 0)).Select(StaffNote.From).ToList();
-        var today = AmmanTime.ToLocal(clock.GetUtcNow().UtcDateTime).Date;
-        return View(new StaffNotificationsPage(
-            rows.Where(r => AmmanTime.ToLocal(r.At).Date >= today).ToList(), rows.Where(r => AmmanTime.ToLocal(r.At).Date < today).ToList(), rows.Count(r => r.Unread)));
+        var me = user.UserId ?? 0;
+        var rows = await notifications.PageAsync(me, unreadOnly: false, page);
+        return View(new StaffNotificationsPage(rows.With(rows.Items.Select(StaffNote.From).ToList()), await notifications.CountUnreadAsync(me),
+            AmmanTime.DayStart(clock.GetUtcNow().UtcDateTime)));
     }
 
     // Pressing a message: /admin/notifications/open/5. LocalRedirect refuses any address outside this site.

@@ -1,6 +1,7 @@
+using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Community;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
 
-/// <summary>The manager's community screen: every proposal, with its results once voting has closed.</summary>
-public sealed record CommunityPage(IReadOnlyList<ProposalCard> Proposals, DateTime Now, bool ViewOnly);
+/// <summary>The manager's community screen: the votes still to decide (<see cref="Proposals"/>) and one page of the decided ones.</summary>
+public sealed record CommunityPage(IReadOnlyList<ProposalCard> Proposals, Paged<ProposalCard> Decided, DateTime Now, bool ViewOnly);

@@ -16,7 +16,7 @@ public sealed record ApplicantRow(int Id, int AdId, string Name, int? Municipali
 public sealed record ReportHelperRow(int UserId, string Name, int? HomeCityId, string? HomeCity, string Kind, string What, decimal? Hours, string? Items);
 
 /// <summary>A report an ad or an offer can be linked to. <see cref="Open"/> is false once it is finished.</summary>
-public sealed record ReportChoice(int Id, string Reference, string Title, bool Open)
+public sealed record ReportChoice(int Id, string Reference, string Title, bool Open, string? Area = null)
 {
     public string Label => $"{Reference}: {Title}";
 }
@@ -38,8 +38,16 @@ public interface IVolunteerRepository : IRepository<VolunteerAd>
     Task<List<AdHelp>> ListHelpAsync(int municipalityId, int year);
     /// <summary>Everyone accepted to help with a report, also residents of other cities. Check first that the reader may see the report.</summary>
     Task<List<ReportHelperRow>> ListReportHelpersAsync(int reportId);
-    /// <summary>The newest reports that still need work, plus the ones named in <paramref name="alsoIds"/> whatever their stage.</summary>
-    Task<List<ReportChoice>> ListReportChoicesAsync(int? municipalityId, IReadOnlyCollection<int> alsoIds);
+    /// <summary>The city's ads that are still open, and finished ones where someone still waits for an answer; newest start first.</summary>
+    Task<List<VolunteerAd>> ListCurrentAsync(int? municipalityId, DateTime now);
+    /// <summary>One page of the city's closed and past ads, newest start first.</summary>
+    Task<Paged<VolunteerAd>> PagePastAsync(int? municipalityId, DateTime now, int page, int size);
+    /// <summary>One page of the offers that need nothing more: refused, or received.</summary>
+    Task<Paged<VolunteerOffer>> PageAnsweredOffersAsync(int page, int size);
+    /// <summary>These reports of the city, whatever their stage, to name what an ad or offer is linked to.</summary>
+    Task<List<ReportChoice>> ListReportLabelsAsync(int? municipalityId, IReadOnlyCollection<int> ids);
+    /// <summary>The city's newest reports that can still get volunteers; the words look in the number, title and area.</summary>
+    Task<List<ReportChoice>> SearchOpenReportsAsync(int? municipalityId, string? words, int take);
 }
 
 public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<VolunteerAd>(db), IVolunteerRepository
@@ -102,16 +110,49 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
         return [.. applied, .. offered];
     }
 
-    private static readonly string[] FinishedStages =
-        [Statuses.ReportStage.Closed, Statuses.ReportStage.Rejected, Statuses.ReportStage.Merged, Statuses.ReportStage.Withdrawn];
-
-    public async Task<List<ReportChoice>> ListReportChoicesAsync(int? municipalityId, IReadOnlyCollection<int> alsoIds)
+    public async Task<List<VolunteerAd>> ListCurrentAsync(int? municipalityId, DateTime now)
     {
-        var mine = Db.Reports.Where(r => municipalityId == null || r.MunicipalityId == municipalityId);
-        var open = await mine.Where(r => !FinishedStages.Contains(r.Stage)).OrderByDescending(r => r.CreatedAt).Take(200)
-            .Select(r => new ReportChoice(r.Id, r.Reference, r.Title, true)).ToListAsync();
-        var missing = alsoIds.Except(open.Select(r => r.Id)).ToList();
-        if (missing.Count == 0) return open;
-        return [.. open, .. await mine.Where(r => missing.Contains(r.Id)).Select(r => new ReportChoice(r.Id, r.Reference, r.Title, false)).ToListAsync()];
+        // Applications of other cities' residents are normally hidden; only the ids of the city's own ads are read from them.
+        var waiting = await Db.VolunteerApplications.IgnoreQueryFilters()
+            .Where(a => a.Status == Statuses.VolunteerApplicationStatus.Pending && (municipalityId == null || a.Ad.MunicipalityId == municipalityId))
+            .Select(a => a.AdId).Distinct().ToListAsync();
+        return await Set.Where(a => (municipalityId == null || a.MunicipalityId == municipalityId)
+                && ((a.ClosedAt == null && (a.EndsAt ?? a.StartsAt) >= now) || waiting.Contains(a.Id)))
+            .OrderByDescending(a => a.StartsAt).ThenByDescending(a => a.Id).ToListAsync();
+    }
+
+    public Task<Paged<VolunteerAd>> PagePastAsync(int? municipalityId, DateTime now, int page, int size) =>
+        Set.Where(a => (municipalityId == null || a.MunicipalityId == municipalityId) && (a.ClosedAt != null || (a.EndsAt ?? a.StartsAt) < now))
+            .OrderByDescending(a => a.StartsAt).ThenByDescending(a => a.Id).ToPagedAsync(page, size);
+
+    public Task<Paged<VolunteerOffer>> PageAnsweredOffersAsync(int page, int size) =>
+        Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.Declined || (o.Status == Statuses.VolunteerOfferStatus.Accepted && o.ReceivedAt != null))
+            .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToPagedAsync(page, size);
+
+    public Task<List<ReportChoice>> ListReportLabelsAsync(int? municipalityId, IReadOnlyCollection<int> ids) =>
+        Db.Reports.Where(r => (municipalityId == null || r.MunicipalityId == municipalityId) && ids.Contains(r.Id))
+            .Select(r => new ReportChoice(r.Id, r.Reference, r.Title, Statuses.OpenReportStages.Contains(r.Stage), r.Area!.Name)).ToListAsync();
+
+    // The words to look for, without "Al" before a name and with one form of alef.
+    private static List<string> NameParts(string words)
+    {
+        var parts = words.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries).Select(p => p.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا')).ToList();
+        return parts.Where((p, i) => i == parts.Count - 1 || !(p.Equals("al", StringComparison.OrdinalIgnoreCase) || p.Equals("el", StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+
+    public Task<List<ReportChoice>> SearchOpenReportsAsync(int? municipalityId, string? words, int take)
+    {
+        var open = Db.Reports.Where(r => (municipalityId == null || r.MunicipalityId == municipalityId) && Statuses.OpenReportStages.Contains(r.Stage));
+        if (words is not null)
+        {
+            // Every word in the title or the area, however the name is written: "Al-Husn" is found by "husn", "al husn" and "alhusn".
+            var named = open;
+            foreach (var part in NameParts(words))
+                named = named.Where(r => r.Title.Replace("-", "").Replace(" ", "").Replace("أ", "ا").Replace("إ", "ا").Replace("آ", "ا").Contains(part)
+                    || (r.Area != null && r.Area.Name.Replace("-", "").Replace(" ", "").Replace("أ", "ا").Replace("إ", "ا").Replace("آ", "ا").Contains(part)));
+            open = open.Where(r => r.Reference.Contains(words) || named.Any(n => n.Id == r.Id));
+        }
+        return open.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id).Take(take)
+            .Select(r => new ReportChoice(r.Id, r.Reference, r.Title, true, r.Area!.Name)).ToListAsync();
     }
 }

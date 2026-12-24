@@ -2,6 +2,8 @@
 @using RoadNa.Web.Infrastructure
 @model ArchivePage
 @{
+    var query = Context.Request.Query;
+    var outcome = query["outcome"].ToString();
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Archive | RoadNa JO Admin";
     ViewData["Description"] = "Every closed report with its photos, crew, dates and outcome. Search and filter past work.";
@@ -31,26 +33,29 @@
     </div>
   </header>
 
-  <div class="arch-bar" role="search" aria-label="Filter the archive">
-    <label class="search-field arch-bar__q"><span class="sr-only">Search the archive</span>@Ui.Icon("i-find", 18)<input type="search" id="q" placeholder="Number, title, place or crew" autocomplete="off"></label>
-    <div class="segmented arch-bar__tabs" id="outcome" role="group" aria-label="How it ended">
-      <button type="button" aria-pressed="true" data-outcome="">All</button>
-      <button type="button" aria-pressed="false" data-outcome="fixed">Fixed</button>
-      <button type="button" aria-pressed="false" data-outcome="rejected">Rejected</button>
-      <button type="button" aria-pressed="false" data-outcome="merged">Merged</button>
-      <button type="button" aria-pressed="false" data-outcome="withdrawn">Withdrawn</button>
+  <form class="arch-bar" method="get" action="/admin/archive" role="search" aria-label="Filter the archive" data-list-form data-server>
+    <label class="search-field arch-bar__q"><span class="sr-only">Search the archive</span>@Ui.Icon("i-find", 18)<input type="search" id="q" name="q" value="@query["q"]" placeholder="Number, title, place or crew" autocomplete="off" maxlength="80"></label>
+    <input type="hidden" name="outcome" value="@outcome">
+    <div class="segmented arch-bar__tabs" data-list="outcome" role="group" aria-label="How it ended">
+      @foreach (var (value, label) in new[] { ("", "All"), ("fixed", "Fixed"), ("rejected", "Rejected"), ("merged", "Merged"), ("withdrawn", "Withdrawn") })
+      {
+        <a href="@ListLinks.With(Context.Request, "outcome", value)" aria-current="@(outcome == value ? "true" : null)" data-list-link>@label</a>
+      }
     </div>
-    <label class="arch-bar__select"><span class="sr-only">Department</span><select class="select" id="dept"><option value="">All departments</option>@foreach (var d in Model.Departments) { <option>@d</option> }</select></label>
-    <label class="arch-bar__select"><span class="sr-only">When it was closed</span><select class="select" id="period"><option value="">Any time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
-  </div>
+    <label class="arch-bar__select"><span class="sr-only">Department</span><select class="select" id="dept" name="dept"><option value="">All departments</option>@foreach (var d in Model.Departments) { <option selected="@(d == query["dept"])">@d</option> }</select></label>
+    <label class="arch-bar__select"><span class="sr-only">When it was closed</span><select class="select" id="period" name="days"><option value="">Any time</option><option value="30" selected="@(query["days"] == "30")">Last 30 days</option><option value="90" selected="@(query["days"] == "90")">Last 90 days</option></select></label>
+    <noscript><button class="btn btn--outline" type="submit">Show</button></noscript>
+  </form>
 
+  <div data-list="cards">
   @* Newest closing first (the server sorts by Finished). *@
+  @* Newest closing first; the database sorts and pages. *@
   <ul class="arch-grid" id="cards" role="list">
-    @foreach (var l in Model.Lines)
+    @foreach (var l in Model.Lines.Items)
     {
       var r = l.Row;
-      <li class="arch-card" data-id="@r.ReportId" data-ref="@r.Reference" data-outcome="@l.Outcome" data-dept="@r.Department" data-category="@r.Category" data-area="@r.Area" data-age="@((int)(Model.Now - l.Finished).TotalDays)"
-          data-text="@($"{r.Reference} {r.Title} {r.Area} {r.Department} {r.Team}".ToLowerInvariant())" data-finished="@l.FinishedText" data-open="@l.OpenFor" data-rating="@l.Rating" data-closer="@l.Closer"
+      <li class="arch-card" data-id="@r.ReportId" data-ref="@r.Reference" data-outcome="@l.Outcome" data-dept="@r.Department" data-category="@r.Category" data-area="@r.Area"
+          data-finished="@l.FinishedText" data-open="@l.OpenFor" data-rating="@l.Rating" data-closer="@l.Closer"
           data-chip="@l.Chip" data-label="@l.OutcomeLabel" data-before="@r.BeforeUrl" data-after="@r.AfterUrl">
         <div class="arch-card__pic">
           @if (l.Photo is null)
@@ -72,12 +77,16 @@
       </li>
     }
   </ul>
-  <p class="arch-count" id="arch-count" role="status"></p>
-  <div class="empty panel" id="empty" hidden>
-    <span class="empty__art">@Ui.Icon("i-archive", 30)</span>
-    <h2>@(Model.Lines.Count == 0 ? "No closed reports yet" : "Nothing matches")</h2>
-    <p>@(Model.Lines.Count == 0 ? "A report comes here when its repair is approved, or when it is rejected, merged or withdrawn." : "Try another word, or show every closed report.")</p>
-    @if (Model.Lines.Count > 0) { <button class="btn btn--outline" type="button" id="clear">Clear filters</button> }
+  @await Html.PartialAsync("_Pager", new PagerModel(Model.Lines, "the archive"))
+  @if (Model.Lines.Total == 0)
+  {
+    <div class="empty panel">
+      <span class="empty__art">@Ui.Icon("i-archive", 30)</span>
+      <h2>@(Model.Filtered ? "Nothing matches" : "No closed reports yet")</h2>
+      <p>@(Model.Filtered ? "Try another word, or show every closed report." : "A report comes here when its repair is approved, or when it is rejected, merged or withdrawn.")</p>
+      @if (Model.Filtered) { <a class="btn btn--outline" href="/admin/archive" data-list-link>Clear filters</a> }
+    </div>
+  }
   </div>
 </main>
 

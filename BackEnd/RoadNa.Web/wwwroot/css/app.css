@@ -109,8 +109,8 @@
 .switch input:focus-visible + .switch__track { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .segmented { display: inline-flex; padding: 4px; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-2); }
-.segmented button { min-height: 36px; padding: 4px var(--s14); border: 0; border-radius: var(--radius-pill); background: transparent; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); transition: background-color .16s ease, color .16s ease, box-shadow .16s ease; }
-.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] { background: var(--nav-active); color: var(--nav-active-text); }
+.segmented :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; white-space: nowrap; min-height: 36px; padding: 4px var(--s14); border: 0; border-radius: var(--radius-pill); background: transparent; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); transition: background-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"], .segmented a[aria-current="true"] { background: var(--nav-active); color: var(--nav-active-text); }
 
 /* ---------- Tables ---------- */
 .table-wrap { position: relative; width: 100%; min-width: 0; overflow-x: auto; }
@@ -239,7 +239,7 @@
 @media (max-width: 760px) {
   .icon-btn { flex: none; }
   .admin-header { gap: 8px; }
-  .segmented button { min-height: var(--h44); }
+  .segmented :is(button, a) { min-height: var(--h44); }
   .link-more { min-height: var(--h44); }
 }
 

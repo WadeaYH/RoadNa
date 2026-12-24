@@ -1,28 +1,8 @@
 "use strict";
 
-// The archive. The server draws the cards; this script filters them, draws a small map on the cards without a photo
-// when they come into view, and opens one report with its history from /admin/archive/history.
+// The archive. The server draws one page of cards (js/list.js changes pages and filters); this script draws a small map
+// on the cards without a photo when they come into view, and opens one report with its history from /admin/archive/history.
 const $ = (id) => document.getElementById(id);
-const cards = [...document.querySelectorAll(".arch-card")];
-const outcomes = [...document.querySelectorAll("[data-outcome][aria-pressed]")];
-let outcome = "";
-
-const matches = ({ dataset: d }) => {
-  const q = $("q").value.trim().toLowerCase(), dept = $("dept").value, period = Number($("period").value) || 0;
-  return (!q || d.text.includes(q)) && (!outcome || d.outcome === outcome) && (!dept || d.dept === dept) && (!period || Number(d.age) <= period);
-};
-const render = () => {
-  let shown = 0;
-  cards.forEach((card) => { const ok = matches(card); card.hidden = !ok; if (ok) shown += 1; });
-  $("arch-count").textContent = shown ? `Showing ${shown} of the latest ${cards.length}` : "";
-  $("empty").hidden = shown > 0;
-};
-const setOutcome = (value) => { outcome = value; outcomes.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.outcome === value))); render(); };
-
-outcomes.forEach((b) => b.addEventListener("click", () => setOutcome(b.dataset.outcome)));
-$("q").addEventListener("input", render);
-["dept", "period"].forEach((id) => $(id).addEventListener("change", render));
-$("clear")?.addEventListener("click", () => { ["q", "dept", "period"].forEach((id) => { $(id).value = ""; }); setOutcome(""); $("q").focus(); });
 
 // ----- Where it was, for reports without a photo -----
 const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
@@ -32,7 +12,9 @@ const seen = new IntersectionObserver((entries) => entries.forEach(({ target, is
   const map = window.RoadNaMap?.create(target, { still: true, zoom: 15, center: [lat, lng] });
   if (map) window.RoadNaMap.pin(map, { lat, lng, tone: target.dataset.tone, size: "sm", interactive: false });
 }), { rootMargin: "200px" });
-document.querySelectorAll(".arch-card__map").forEach((el) => seen.observe(el));
+const watch = () => { seen.disconnect(); document.querySelectorAll(".arch-card__map").forEach((el) => seen.observe(el)); };
+watch();
+document.addEventListener("list:swapped", watch);
 
 // ----- One report -----
 const dialog = $("detail");
@@ -64,9 +46,6 @@ async function show(card) {
   if (!lines?.length) { history.replaceChildren(node("li", lines ? "No history was saved for this report." : "We could not load the history. Close this window and try again.")); return; }
   history.replaceChildren(...lines.map((l) => { const li = node("li", l.what); li.append(node("small", [l.who, l.at].filter(Boolean).join(", "))); return li; }));
 }
-$("cards").addEventListener("click", (e) => { if (e.target.closest(".arch-card__open")) show(e.target.closest(".arch-card")); });
+document.addEventListener("click", (e) => { if (e.target.closest(".arch-card__open")) show(e.target.closest(".arch-card")); });
 $("detail-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
-// A report found by the top-bar search arrives as ?q=.
-$("q").value = new URLSearchParams(location.search).get("q") ?? $("q").value;
-render();

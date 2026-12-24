@@ -24,8 +24,15 @@ public sealed record PolicyCard(int Version, string Body, string? Changes, DateT
     public string Published => AmmanTime.ToLocal(PublishedAt).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 }
 
-/// <summary>What the manager's volunteer screen shows. <see cref="Policy"/> is null for the super admin (every city has its own).</summary>
-public sealed record ManagerBoard(string CityName, List<ManagerAd> Ads, List<OfferCard> Offers, List<VolunteerCard> Volunteers, PolicyCard? Policy,
+/// <summary>The pages and filters of the manager's screen, as they are in its address.</summary>
+public sealed record VolunteerPages(int Past = 1, int Answered = 1, int Volunteers = 1, string? Kind = null, string? Day = null);
+
+/// <summary>
+/// What the manager's volunteer screen shows. <see cref="Ads"/> and <see cref="Offers"/> are all that still need something;
+/// finished ads, answered offers and volunteers come one page at a time. <see cref="Policy"/> is null for the super admin (every city has its own).
+/// </summary>
+public sealed record ManagerBoard(string CityName, List<ManagerAd> Ads, Paged<ManagerAd> Past, List<OfferCard> Offers, Paged<OfferCard> Answered,
+    Paged<VolunteerCard> Volunteers, int VolunteersAll, int VolunteersReady, PolicyCard? Policy,
     int HelpPeople, decimal HelpHours, int HelpJobs, List<ReportChoice> OpenReports)
 {
     /// <summary>Hours given in each month of this year, January first.</summary>
@@ -68,7 +75,9 @@ internal static class VolunteerText
 public interface IVolunteerBoardService
 {
     /// <summary>For the manager's screen. A city manager sees their own city's ads; staff of no city (the super admin) see every ad.</summary>
-    Task<ManagerBoard> GetManagerBoardAsync(int? municipalityId);
+    Task<ManagerBoard> GetManagerBoardAsync(int? municipalityId, VolunteerPages? pages = null);
+    /// <summary>For the report pickers: at most 20 open reports of the city, newest first. One letter does not search yet.</summary>
+    Task<List<ReportChoice>> SearchReportsAsync(int? municipalityId, string? q);
     Task<ResidentBoard?> GetResidentBoardAsync(int userId);
 }
 
@@ -84,35 +93,58 @@ public sealed class VolunteerBoardService(
     IRepository<AppUser> users,
     TimeProvider clock) : IVolunteerBoardService
 {
-    public async Task<ManagerBoard> GetManagerBoardAsync(int? municipalityId)
+    private const int ReportChoices = 20;
+
+    public Task<List<ReportChoice>> SearchReportsAsync(int? municipalityId, string? q)
     {
+        var words = PagedQuery.Words(q);
+        return ads.SearchOpenReportsAsync(municipalityId, words is { Length: >= 2 } ? words : null, ReportChoices);
+    }
+
+    public async Task<ManagerBoard> GetManagerBoardAsync(int? municipalityId, VolunteerPages? pages = null)
+    {
+        pages ??= new VolunteerPages();
         var now = clock.GetUtcNow().UtcDateTime;
         var cityList = await cities.ListAsync();
         var cityName = municipalityId is int id ? cityList.FirstOrDefault(c => c.Id == id)?.Name ?? "Your city" : "Every city";
 
-        var cityAds = (await ads.ListAsync(a => municipalityId == null || a.MunicipalityId == municipalityId)).OrderByDescending(a => a.StartsAt).ToList();
-        var adIds = cityAds.Select(a => a.Id).ToList();
+        var current = await ads.ListCurrentAsync(municipalityId, now);
+        var past = await ads.PagePastAsync(municipalityId, now, pages.Past, Paging.Cards);
+        var shown = current.Concat(past.Items).DistinctBy(a => a.Id).ToList();
+        var adIds = shown.Select(a => a.Id).ToList();
         var filled = await ads.ListFilledAsync(adIds);
         var applicants = (await ads.ListApplicantsAsync(adIds)).ToLookup(a => a.AdId);
-        var offerRows = (await offers.ListAsync()).OrderByDescending(o => o.CreatedAt).Where(o => o.Status != Statuses.VolunteerOfferStatus.Withdrawn).Take(40).ToList();
-        var reportIds = cityAds.Select(a => a.ReportId).Concat(offerRows.Select(o => o.ReportId)).OfType<int>().Distinct().ToList();
-        var reports = await ads.ListReportChoicesAsync(municipalityId, reportIds);
-        var reportLabels = reports.ToDictionary(r => r.Id, r => r.Label);
-        var managerAds = cityAds.Select(a => new ManagerAd(Card(a, cityList, filled, now),
+
+        var waiting = (await offers.ListAsync(o => o.Status == Statuses.VolunteerOfferStatus.New
+                || (o.Status == Statuses.VolunteerOfferStatus.Accepted && o.ReceivedAt == null)))
+            .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToList();
+        var answered = await ads.PageAnsweredOffersAsync(pages.Answered, Paging.Rows);
+        var offerRows = waiting.Concat(answered.Items).ToList();
+        // An offer can be linked to an ad that is on another page.
+        var otherAds = offerRows.Select(o => o.AdId).OfType<int>().Except(adIds).ToList();
+        var linkAds = otherAds.Count == 0 ? shown : shown.Concat(await ads.ListAsync(a => otherAds.Contains(a.Id))).ToList();
+
+        var reportIds = shown.Select(a => a.ReportId).Concat(offerRows.Select(o => o.ReportId)).OfType<int>().Distinct().ToList();
+        var reportLabels = (await ads.ListReportLabelsAsync(municipalityId, reportIds)).ToDictionary(r => r.Id, r => r.Label);
+        ManagerAd Managed(VolunteerAd a) => new(Card(a, cityList, filled, now),
             applicants[a.Id].Select(p => new ApplicantCard(p.Id, p.Name, p.MunicipalityId != a.MunicipalityId, p.Note, p.Status, p.HoursGiven, p.ItemsGiven)).ToList(),
-            a.ReportId is int r ? reportLabels.GetValueOrDefault(r) : null)).ToList();
+            a.ReportId is int r ? reportLabels.GetValueOrDefault(r) : null);
 
         var offerUsers = await UsersByIdAsync(offerRows.Select(o => o.UserId));
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
-        var offerCards = offerRows.Select(o => new OfferCard(o.Id, offerUsers.GetValueOrDefault(o.UserId)?.FullName ?? "Resident", AreaOf(offerUsers.GetValueOrDefault(o.UserId), areaNames),
-            o.Kind, o.What, o.Availability, o.Status, o.DeclineReason, LinkText(o, cityAds, reportLabels), o.CreatedAt, o.ReceivedAt is not null, o.HoursGiven, o.ItemsGiven)).ToList();
+        OfferCard Offer(VolunteerOffer o) => new(o.Id, offerUsers.GetValueOrDefault(o.UserId)?.FullName ?? "Resident", AreaOf(offerUsers.GetValueOrDefault(o.UserId), areaNames),
+            o.Kind, o.What, o.Availability, o.Status, o.DeclineReason, LinkText(o, linkAds, reportLabels), o.CreatedAt, o.ReceivedAt is not null, o.HoursGiven, o.ItemsGiven);
 
         var policy = municipalityId is int cityId ? await CurrentPolicyAsync(cityId) : null;
-        var volunteers = municipalityId is int c2 ? await profiles.ListForCityAsync(c2) : [];
+        var kind = pages.Kind is "work" or "lend" ? pages.Kind : null;
+        var day = pages.Day is "sun" or "mon" or "tue" or "wed" or "thu" or "fri" or "sat" ? pages.Day : null;
+        var volunteers = municipalityId is int c2 ? await profiles.PageForCityAsync(c2, kind, day, pages.Volunteers) : new Paged<VolunteerCard>([], 0, 1, Paging.Rows);
+        var (all, ready) = municipalityId is int c4 ? await profiles.CountForCityAsync(c4) : (0, 0);
 
         var help = municipalityId is int c3 ? await ads.ListHelpAsync(c3, now.Year) : [];
-        return new ManagerBoard(cityName, managerAds, offerCards, volunteers, policy, help.Sum(h => h.People), help.Sum(h => h.Hours), help.Count,
-            reports.Where(r => r.Open).ToList()) { HoursByMonth = Enumerable.Range(1, 12).Select(m => help.Where(h => h.Month == m).Sum(h => h.Hours)).ToList() };
+        return new ManagerBoard(cityName, current.Select(Managed).ToList(), past.With(past.Items.Select(Managed).ToList()), waiting.Select(Offer).ToList(),
+            answered.With(answered.Items.Select(Offer).ToList()), volunteers, all, ready, policy, help.Sum(h => h.People), help.Sum(h => h.Hours), help.Count,
+            await SearchReportsAsync(municipalityId, null)) { HoursByMonth = Enumerable.Range(1, 12).Select(m => help.Where(h => h.Month == m).Sum(h => h.Hours)).ToList() };
     }
 
     public async Task<ResidentBoard?> GetResidentBoardAsync(int userId)

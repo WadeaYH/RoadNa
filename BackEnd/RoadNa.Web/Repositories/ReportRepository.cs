@@ -10,8 +10,22 @@ public interface IReportRepository : IRepository<Report>
     /// <summary>One report with its category, area and reporter, or null (also null when it belongs to another city).</summary>
     Task<Report?> GetWithDetailsAsync(int id);
     Task<List<Report>> ListForReporterAsync(int reporterId);
+    /// <summary>One page of one person's reports. <paramref name="stages"/> null means every stage; the words look in the title, number, category and area.</summary>
+    Task<Paged<Report>> PageForReporterAsync(int reporterId, IReadOnlyCollection<string>? stages, string? words, bool oldestFirst, int page, int size);
+    /// <summary>How many of this person's reports are in each stage, for the same words.</summary>
+    Task<Dictionary<string, int>> CountForReporterAsync(int reporterId, string? words);
     /// <summary>The reports in one stage, oldest first (the review queue is stage "review").</summary>
     Task<List<Report>> ListByStageAsync(string stage);
+    /// <summary>
+    /// One page of the reviewer's queue: the reports of a stage, critical first and then the oldest. <paramref name="returned"/> keeps only
+    /// those whose last crew gave the job back (true) or leaves them out (false). The words look in the number, title, area and kind of problem.
+    /// </summary>
+    Task<Paged<Report>> PageQueueAsync(string stage, bool? returned, string? words, int page, int size);
+    Task<int> CountQueueAsync(string stage, bool? returned, string? words);
+    /// <summary>The first critical report nobody has reviewed yet.</summary>
+    Task<Report?> FirstEmergencyAsync();
+    /// <summary>The first waiting report of these kinds of problem in a city, in the order of the queue.</summary>
+    Task<Report?> FirstWaitingAsync(int municipalityId, IReadOnlyCollection<int> categoryIds);
     Task<Dictionary<string, int>> CountByStageAsync();
     /// <summary>The next free reference for a year, for example RN-2026-0432. Looks at every city: a reference is unique everywhere.</summary>
     Task<string> NextReferenceAsync(int year);
@@ -27,8 +41,52 @@ public sealed class ReportRepository(ApplicationDbContext db) : Repository<Repor
     public Task<List<Report>> ListForReporterAsync(int reporterId) =>
         Set.Include(r => r.Category).Include(r => r.Area).Where(r => r.ReporterId == reporterId).OrderByDescending(r => r.CreatedAt).ToListAsync();
 
+    public Task<Paged<Report>> PageForReporterAsync(int reporterId, IReadOnlyCollection<string>? stages, string? words, bool oldestFirst, int page, int size)
+    {
+        var mine = Mine(reporterId, words);
+        if (stages is not null) mine = mine.Where(r => stages.Contains(r.Stage));
+        var ordered = oldestFirst ? mine.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id) : mine.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);
+        return ordered.Include(r => r.Category).Include(r => r.Area).ToPagedAsync(page, size);
+    }
+
+    public Task<Dictionary<string, int>> CountForReporterAsync(int reporterId, string? words) =>
+        Mine(reporterId, words).GroupBy(r => r.Stage).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+
+    private IQueryable<Report> Mine(int reporterId, string? words)
+    {
+        var mine = Set.Where(r => r.ReporterId == reporterId);
+        return words is null ? mine
+            : mine.Where(r => r.Title.Contains(words) || r.Reference.Contains(words) || r.Category.Name.Contains(words) || (r.Area != null && r.Area.Name.Contains(words)));
+    }
+
     public Task<List<Report>> ListByStageAsync(string stage) =>
         Set.Where(r => r.Stage == stage).OrderBy(r => r.CreatedAt).ToListAsync();
+
+    public Task<Paged<Report>> PageQueueAsync(string stage, bool? returned, string? words, int page, int size) =>
+        Urgent(Queue(stage, returned, words)).ToPagedAsync(page, size);
+
+    public Task<int> CountQueueAsync(string stage, bool? returned, string? words) => Queue(stage, returned, words).CountAsync();
+
+    public Task<Report?> FirstEmergencyAsync() =>
+        Urgent(Set.Where(r => r.Stage == Statuses.ReportStage.Review && r.Priority == Statuses.ReportPriority.Critical)).FirstOrDefaultAsync();
+
+    public Task<Report?> FirstWaitingAsync(int municipalityId, IReadOnlyCollection<int> categoryIds) =>
+        Urgent(Set.Where(r => r.Stage == Statuses.ReportStage.Waiting && r.MunicipalityId == municipalityId && categoryIds.Contains(r.CategoryId))).FirstOrDefaultAsync();
+
+    private IQueryable<Report> Queue(string stage, bool? returned, string? words)
+    {
+        var queue = Set.Where(r => r.Stage == stage);
+        if (returned is bool back)
+            queue = queue.Where(r => (Db.WorkOrders.Where(w => w.ReportId == r.Id).OrderByDescending(w => w.Id).Select(w => w.Status).FirstOrDefault()
+                == Statuses.WorkOrderStatus.Returned) == back);
+        if (words is not null)
+            queue = queue.Where(r => r.Reference.Contains(words) || r.Title.Contains(words) || (r.Area != null && r.Area.Name.Contains(words)) || r.Category.Name.Contains(words));
+        return queue;
+    }
+
+    private static IQueryable<Report> Urgent(IQueryable<Report> queue) =>
+        queue.OrderByDescending(r => r.Priority == Statuses.ReportPriority.Critical ? 3 : r.Priority == Statuses.ReportPriority.High ? 2 : r.Priority == Statuses.ReportPriority.Medium ? 1 : 0)
+            .ThenBy(r => r.CreatedAt).ThenBy(r => r.Id);
 
     public async Task<Dictionary<string, int>> CountByStageAsync() =>
         await Set.GroupBy(r => r.Stage).Select(g => new { Stage = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Stage, x => x.Count);

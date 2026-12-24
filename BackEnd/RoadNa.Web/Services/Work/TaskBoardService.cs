@@ -28,6 +28,12 @@ public sealed record TaskList(
     public int Count(params string[] statuses) => Todo.Concat(Checking).Concat(Done).Count(c => statuses.Contains(c.Order.Status));
 }
 
+/// <summary>
+/// Every crew's jobs for the staff who only look: one page of the jobs to do and one of those waiting for a check.
+/// <see cref="Late"/> and <see cref="Crews"/> count all the jobs to do; <see cref="CrewName"/> is set when one crew is shown.
+/// </summary>
+public sealed record StaffTaskList(string? CrewName, Paged<TaskCard> Todo, Paged<TaskCard> Checking, IReadOnlyList<TaskCard> Done, int Late, int Crews);
+
 public sealed record TaskPhoto(string Url, string By, DateTime At, bool IsNew);
 public sealed record TaskNote(string Text, string By, DateTime At);
 public sealed record TaskHistoryLine(DateTime At, string By, string Text);
@@ -46,9 +52,10 @@ public sealed record TaskDetail(
 /// <summary>The read side of the crew screens (the actions are in <see cref="IWorkOrderService"/>).</summary>
 public interface ITaskBoardService
 {
-    /// <summary>A crew member's own list. With <paramref name="allCrews"/> (supervisor, manager, super admin) every crew's jobs, to look at.</summary>
-    /// <summary><paramref name="onlyTeam"/> narrows the list of every crew to one (the top-bar search); it is named in the answer.</summary>
-    Task<TaskList> GetTasksAsync(int userId, bool allCrews, int? onlyTeam = null);
+    /// <summary>A crew member's own list. With <paramref name="allCrews"/> (supervisor, manager, super admin) every crew's jobs.</summary>
+    Task<TaskList> GetTasksAsync(int userId, bool allCrews);
+    /// <summary>The staff table. <paramref name="onlyTeam"/> narrows it to one crew (the top-bar search).</summary>
+    Task<StaffTaskList> GetStaffTasksAsync(int? onlyTeam, int page, int checkingPage);
     /// <summary>One job, or null when it does not exist or belongs to another crew (unless <paramref name="allCrews"/>).</summary>
     Task<TaskDetail?> GetTaskAsync(int orderId, int userId, bool allCrews);
 }
@@ -73,7 +80,25 @@ public sealed class TaskBoardService(
 {
     private const int RecentApproved = 5;
 
-    public async Task<TaskList> GetTasksAsync(int userId, bool allCrews, int? onlyTeam = null)
+    private static readonly string[] TodoStatuses =
+    [
+        Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Assigned, Statuses.WorkOrderStatus.OnWay,
+        Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress,
+    ];
+
+    public async Task<StaffTaskList> GetStaffTasksAsync(int? onlyTeam, int page, int checkingPage)
+    {
+        // Read through the city filter, so another city's crew is never found and nothing is narrowed
+        var only = onlyTeam is int wanted ? await teams.FindAsync(wanted) : null;
+        var todo = await workOrders.PageByStatusAsync(TodoStatuses, only?.Id, newestFirst: false, page, Paging.Rows);
+        var checking = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Checking], only?.Id, newestFirst: true, checkingPage, Paging.Cards);
+        var approved = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Approved], only?.Id, newestFirst: true, 1, RecentApproved);
+        var (late, crews) = await workOrders.CountLateAndCrewsAsync(TodoStatuses, only?.Id, clock.GetUtcNow().UtcDateTime);
+        return new StaffTaskList(only?.Name, todo.With(await CardsAsync(todo.Items.ToList())), checking.With(await CardsAsync(checking.Items.ToList())),
+            await CardsAsync(approved.Items.ToList()), late, crews);
+    }
+
+    public async Task<TaskList> GetTasksAsync(int userId, bool allCrews)
     {
         var person = await users.FindAsync(userId);
         var team = allCrews ? null : await teams.FindForMemberAsync(userId);
@@ -89,18 +114,10 @@ public sealed class TaskBoardService(
             open = team is null ? [] : await workOrders.ListOpenForTeamAsync(team.Id);
             approved = team is null ? [] : await workOrders.ListAsync(w => w.TeamId == team.Id && w.Status == Statuses.WorkOrderStatus.Approved);
         }
-        // Read through the city filter, so another city's crew is never found and nothing is narrowed
-        var only = allCrews && onlyTeam is int wanted ? await teams.FindAsync(wanted) : null;
-        if (only is not null)
-        {
-            open = open.Where(w => w.TeamId == only.Id).ToList();
-            approved = approved.Where(w => w.TeamId == only.Id).ToList();
-        }
         approved = approved.OrderByDescending(w => w.Id).Take(RecentApproved).ToList();
 
         var cards = await CardsAsync(open.Concat(approved).ToList());
-        var todoStatuses = new[] { Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Assigned, Statuses.WorkOrderStatus.OnWay, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress };
-        var todo = cards.Where(c => todoStatuses.Contains(c.Order.Status))
+        var todo = cards.Where(c => TodoStatuses.Contains(c.Order.Status))
             .OrderBy(c => c.Order.Status == Statuses.WorkOrderStatus.SentBack ? 0 : 1).ThenBy(c => c.Order.QueuePosition).ThenBy(c => c.Order.CreatedAt).ToList();
 
         var department = team is null ? null : await departments.FindAsync(team.DepartmentId);
@@ -110,7 +127,7 @@ public sealed class TaskBoardService(
         // The same count as "Crews today" on the dashboard: jobs handed in since midnight in Jordan.
         var today = (await trends.ListCrewDoneAsync(AmmanTime.DayStart(clock.GetUtcNow().UtcDateTime))).Where(d => allCrews || d.TeamId == team?.Id).Sum(d => d.Done);
         return new TaskList(
-            person?.FullName ?? "", allCrews ? only?.Name ?? "All crews" : team?.Name ?? "No crew yet", department?.Name ?? "", city?.Name ?? "",
+            person?.FullName ?? "", allCrews ? "All crews" : team?.Name ?? "No crew yet", department?.Name ?? "", city?.Name ?? "",
             vehicle is null ? null : $"{vehicle.Kind} · {vehicle.Plate}", supervisor?.FullName,
             todo, cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Checking).ToList(), cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Approved).ToList(), today);
     }

@@ -20,6 +20,8 @@ public interface IVolunteerProfileService
     Task<Result> SaveAsync(int userId, ProfileInput input);
     /// <summary>Everyone the city may ask, available people first.</summary>
     Task<List<VolunteerCard>> ListForCityAsync(int municipalityId);
+    Task<Paged<VolunteerCard>> PageForCityAsync(int municipalityId, string? kind, string? day, int page);
+    Task<(int All, int Ready)> CountForCityAsync(int municipalityId);
     /// <summary>Tells a volunteer about one of the city's open ads. They still choose to apply, and the manager still accepts them.</summary>
     Task<Result> InviteAsync(int managerId, int userId, int adId);
 }
@@ -79,10 +81,21 @@ public sealed class VolunteerProfileService(
             // A person of another city who paused is not this city's business; its own residents stay listed as not available.
             .Where(r => r.Available || r.HomeCityId == municipalityId)
             .OrderByDescending(r => r.Available).ThenBy(r => r.Name)
-            .Select(r => new VolunteerCard(r.UserId, r.Name, (r.HomeCityId == municipalityId ? r.Area : r.HomeCity) ?? "", r.HomeCityId != municipalityId, r.Available,
-                r.Profile is not null, r.Profile?.CanWork ?? false, r.Profile?.CanLend ?? false, r.Profile?.Skills, Split(r.Profile?.FreeDays), Split(r.Profile?.FreeTimes)))
+            .Select(r => Card(r, municipalityId))
             .ToList();
     }
+
+    public async Task<Paged<VolunteerCard>> PageForCityAsync(int municipalityId, string? kind, string? day, int page)
+    {
+        var rows = await profiles.PageForCityAsync(municipalityId, kind, day, page, Paging.Rows);
+        return rows.With(rows.Items.Select(r => Card(r, municipalityId)).ToList());
+    }
+
+    public Task<(int All, int Ready)> CountForCityAsync(int municipalityId) => profiles.CountForCityAsync(municipalityId);
+
+    private static VolunteerCard Card(VolunteerRow r, int municipalityId) =>
+        new(r.UserId, r.Name, (r.HomeCityId == municipalityId ? r.Area : r.HomeCity) ?? "", r.HomeCityId != municipalityId, r.Available,
+            r.Profile is not null, r.Profile?.CanWork ?? false, r.Profile?.CanLend ?? false, r.Profile?.Skills, Split(r.Profile?.FreeDays), Split(r.Profile?.FreeTimes));
 
     public async Task<Result> InviteAsync(int managerId, int userId, int adId)
     {
