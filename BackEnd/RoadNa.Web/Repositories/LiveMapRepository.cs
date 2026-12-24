@@ -22,7 +22,7 @@ public interface ILiveMapRepository
     /// a crew has a job for come first, then the other open ones, then the fixed ones. With <paramref name="categoryId"/> only that
     /// kind of problem is listed, but a crew's jobs stay, or the crew would look free.
     /// </summary>
-    Task<(List<PinRow> Items, int Total)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null);
+    Task<(List<PinRow> Items, int Total, int Open)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null);
 }
 
 /// <summary>Read-only queries for the two map views. The city filter on reports and departments keeps each city to its own rows.</summary>
@@ -75,7 +75,7 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
         }).ToList();
     }
 
-    public async Task<(List<PinRow> Items, int Total)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null)
+    public async Task<(List<PinRow> Items, int Total, int Open)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null)
     {
         var onCrew = db.WorkOrders.Where(w => OpenOrder.Contains(w.Status)).Select(w => w.ReportId);
         var shown = from r in db.Reports
@@ -86,6 +86,7 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
         if (categoryId is int kind) shown = shown.Where(x => x.Report.CategoryId == kind || onCrew.Contains(x.Report.Id));
 
         var total = await shown.CountAsync();
+        var open = await shown.CountAsync(x => x.Report.Stage != Statuses.ReportStage.Closed);
         var rows = await (from x in shown
                           let r = x.Report
                           join a in db.Areas on r.AreaId equals a.Id into areas
@@ -103,6 +104,6 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
 
         return (rows.Select(r => new PinRow(r.Id, r.Reference, r.MunicipalityId, r.Title, r.Area, r.Address,
             departmentOf.GetValueOrDefault((r.MunicipalityId, r.CategoryId), "Not routed yet"),
-            r.Lat, r.Lng, r.Stage, r.Priority, r.Category, r.CreatedAt, r.ClosedAt)).ToList(), total);
+            r.Lat, r.Lng, r.Stage, r.Priority, r.Category, r.CreatedAt, r.ClosedAt)).ToList(), total, open);
     }
 }

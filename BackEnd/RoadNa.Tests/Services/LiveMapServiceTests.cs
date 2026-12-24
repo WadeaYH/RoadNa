@@ -84,7 +84,7 @@ public class LiveMapServiceTests : ServiceTest
         var theirs = await AddReportAsync(other.City, other.Resident, other.Category);
         await using var db = As(new FakeCurrentUser(w.City.Id, Statuses.AppUserRole.Supervisor, w.Supervisor.Id));
 
-        var (pins, _) = await new LiveMapRepository(db).ListPinsAsync(Clock.GetUtcNow().UtcDateTime.AddDays(-7), 500);
+        var (pins, _, _) = await new LiveMapRepository(db).ListPinsAsync(Clock.GetUtcNow().UtcDateTime.AddDays(-7), 500);
 
         Assert.Contains(pins, p => p.Id == mine.Id);
         Assert.DoesNotContain(pins, p => p.Id == theirs.Id);

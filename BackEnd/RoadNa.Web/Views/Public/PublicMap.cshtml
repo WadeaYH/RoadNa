@@ -100,7 +100,7 @@
       <p class="pm__count">@if (Model.Rows.Total > 0) {<text>@Model.Rows.Total @(Model.Rows.Total == 1 ? "report" : "reports").@(status == "resolved" ? $" Fixed ones stay here for {MapRules.FixedDays} days." : "")</text>}</p>
       @if (Model.Rows.Total > Model.Reports.Count)
       {
-        <p class="pm__count">The map shows @Model.Reports.Count.ToString("N0") of @Model.Rows.Total.ToString("N0"). Filter or search to see the rest.</p>
+        <p class="pm__count">@(Model.OnlyFixedLeftOut ?? $"The map shows {Model.Reports.Count:N0} of {Model.Rows.Total:N0}.") Filter or search to see the rest.</p>
       }
       @if (Model.Rows.Total == 0) { <p class="pm__empty">@(filtered ? "No report matches. Try another word or filter." : $"No reports in {city} yet. When a resident reports a problem, it shows here.")</p> }
       <ul class="pm__list" id="reports">

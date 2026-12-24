@@ -166,11 +166,14 @@
 .live-insight { bottom: calc(var(--gutter) + 56px + var(--gap) + 30px); margin: 0; padding: 9px var(--s18); border-radius: var(--radius-pill); white-space: nowrap; }
 .replay-bar { z-index: 27; display: flex; align-items: center; gap: var(--s16); width: min(660px, calc(100% - var(--gutter) * 2)); padding: var(--s12) var(--s18) var(--s12) var(--s14); border-radius: var(--r-panel); }
 .is-replay .live-insight { bottom: calc(var(--gutter) + 56px + var(--gap) + 90px + var(--gap)); }
-/* "7 days" and "30 days" stand just above the bar; what usually stands there moves up. */
-.live .fixed-days--float { left: 50%; bottom: calc(var(--gutter) + 56px + var(--gap)); translate: -50% 0; }
-.live:has(.fixed-days--float:not([hidden])) .replay-bar { bottom: calc(var(--gutter) + 108px + var(--gap) * 2); }
-.live:has(.fixed-days--float:not([hidden])) .live-insight { bottom: calc(var(--gutter) + 108px + var(--gap) * 2 + 4px); }
-.live.is-replay:has(.fixed-days--float:not([hidden])) .live-insight { bottom: calc(var(--gutter) + 198px + var(--gap) * 3); }
+/* "7 days" and "30 days" stand above the bar and the map credits; what usually stands there moves up. */
+.live { --days-at: calc(var(--gutter) + 56px + 4px + var(--credit-h, 44px) + 4px); }
+.live .fixed-days--float { left: 50%; bottom: var(--days-at); translate: -50% 0; }
+@media (min-width: 720.02px) { .live.has-detail .fixed-days--float { left: calc((100% - 400px - var(--gutter)) / 2); } }
+.live:has(.fixed-days--float:not([hidden])) .replay-bar { bottom: calc(var(--days-at) + 52px); }
+.live:has(.fixed-days--float:not([hidden])) .live-insight { bottom: calc(var(--days-at) + 56px); }
+.live.is-replay:has(.fixed-days--float:not([hidden])) .live-insight { bottom: calc(var(--days-at) + 146px + var(--gap)); }
+@media (max-width: 1100px) { .live:has(.fixed-days--float:not([hidden])) .live-list { max-height: calc(100% - var(--hud-top) - var(--days-at) - 44px - var(--gap)); } }
 .replay-bar__play { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-status); font: 700 14px/1 var(--font-body); cursor: pointer; }
 .replay-bar__main { flex: 1; min-width: 0; }
 .replay-bar__main p { display: flex; justify-content: space-between; gap: var(--s12); }

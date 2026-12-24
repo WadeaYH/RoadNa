@@ -1003,3 +1003,12 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Not checked:** a real phone, Firefox, Safari, a real screen reader, a real graphics card.
 - **No migration, no new table, no new package, no new route.** Pictures: `../RoadNa-before/phase-12-maps` and `../RoadNa-after/phase-12-maps`.
 - **Next:** plan, tables and routes for crews and vehicles (with "My vehicle"), after the owner's OK on the maps.
+
+### Session 2026-12-24 - phase 12: seven small map fixes (maps approved, f23fe62)
+- "Fixed" stands beside "7 days / 30 days" on the three staff maps.
+- Live map: the days switch stands above the map credits, whatever their height.
+- A full map that shows every open report says so: "All 488 open reports are shown. 34 fixed ones are not." (staff maps and public map; `MapRules.OnlyFixedLeftOut`).
+- Heat map: the opening view keeps area names clear of the filters, the key and the zoom buttons.
+- Live map: a crew drives back from a report that left the list (it used its own place). "1 crew", not "1 crews". The 30 days comment in `OverviewService`.
+- **Checked:** 493 .NET tests passed, 4 live AI skipped. Headless Edge on the copy, no script errors. Pictures: `../RoadNa-after/phase-12-maps-fixes`.
+- No migration, table, package or route.

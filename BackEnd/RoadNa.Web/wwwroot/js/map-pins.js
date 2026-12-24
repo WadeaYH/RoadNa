@@ -55,6 +55,8 @@ window.RoadNaPins = (() => {
     box.className = `segmented fixed-days ${className}`.trim();
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "Fixed in the last");
+    // Said aloud by the group's name already, so the word is for the eyes.
+    box.append(Object.assign(document.createElement("span"), { className: "fixed-days__label", ariaHidden: "true", textContent: "Fixed" }));
     const show = (days) => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.days) === days)));
     [FIXED_FIRST, 30].forEach((days) => {
       const button = Object.assign(document.createElement("button"), { type: "button", textContent: `${days} days` });

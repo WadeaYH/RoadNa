@@ -84,7 +84,9 @@ const draw = () => {
 // Two names never cover each other: the picked area keeps its place, then the busiest ones; the next one moves up or down.
 function placeNames() {
   if (!map) return;
-  const placed = [];
+  const box = map.getContainer().getBoundingClientRect();
+  // The title, the filters, the key and the zoom buttons count as taken, so no name moves behind them.
+  const placed = [...covers("top"), ...covers("foot")].map((r) => ({ x: r.left - box.left + r.width / 2, y: r.top - box.top + r.height / 2, w: r.width / 2, h: r.height / 2 }));
   [...visibleSpots()].sort((a, b) => (b.id === activeId) - (a.id === activeId) || b.count - a.count).forEach((spot) => {
     const label = spot.label?.getElement()?.firstElementChild;
     if (!label) return;
@@ -184,9 +186,22 @@ choose(period, (d) => { days = Number(d.days); });
 choose(category, (d) => { kind = d.category; });
 district.addEventListener("change", refresh);
 
-// The room the panels take on a wide screen: no area is hidden behind them.
-const sidePad = () => (window.matchMedia("(max-width: 980px)").matches ? null : { paddingTopLeft: [90, 150], paddingBottomRight: [460, 100] });
-const fitAll = () => M?.fit(map, data.areas.filter((a) => points.some((p) => p.areaId === a.id)).map((a) => [a.lat, a.lng]), sidePad() ?? 46, 14);
+// The room the panels take on a wide screen: no area is hidden behind them. What lies over the top and the
+// bottom wraps to more rows on a narrower window, so its height is measured.
+function covers(part) {
+  return [...document.querySelectorAll(`.mapwin__${part} > *`)].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+}
+const sidePad = () => {
+  if (!map || window.matchMedia("(max-width: 980px)").matches) return null;
+  const box = map.getContainer().getBoundingClientRect();
+  const top = Math.max(0, ...covers("top").map((r) => r.bottom - box.top));
+  const foot = Math.max(0, ...covers("foot").map((r) => box.bottom - r.top));
+  return { paddingTopLeft: [90, top + 32], paddingBottomRight: [460, foot + 32] };
+};
+const fitAll = () => {
+  M?.fit(map, data.areas.filter((a) => points.some((p) => p.areaId === a.id)).map((a) => [a.lat, a.lng]), sidePad() ?? 46, 14);
+  placeNames();
+};
 M?.zoom(map, document.querySelector("#map-zoom"), fitAll);
 map?.on("zoomend", placeNames);
 refresh();

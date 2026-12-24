@@ -33,9 +33,9 @@ public sealed record MapKind(int Id, string Name);
 /// The pins of a map. <see cref="Total"/> is how many reports there are to show, which is more than the list when the
 /// map is full. <see cref="Kind"/> is the kind of problem it was narrowed to, if any.
 /// </summary>
-public sealed record MapPins(IReadOnlyList<MapPin> Items, int Total, int? Kind, IReadOnlyList<MapKind> Kinds)
+public sealed record MapPins(IReadOnlyList<MapPin> Items, int Total, int Open, int? Kind, IReadOnlyList<MapKind> Kinds)
 {
-    public static readonly MapPins None = new([], 0, null, []);
+    public static readonly MapPins None = new([], 0, 0, null, []);
     /// <summary>The map has to say something: it is full, or it shows one kind only.</summary>
     public bool Narrowed => Total > Items.Count || Kind is not null;
 }
@@ -87,7 +87,7 @@ public sealed class LiveMapService(
         var lateJobs = (await figures.ListOverdueAsync(now)).Select(o => o.ReportId).ToHashSet();
         var respond = (await targets.ListAsync()).ToDictionary(t => (t.MunicipalityId, t.Priority), t => (int)t.RespondHours);
 
-        var (rows, total) = await map.ListPinsAsync(now.AddDays(-MapRules.FixedDays), MapRules.Pins, kind);
+        var (rows, total, open) = await map.ListPinsAsync(now.AddDays(-MapRules.FixedDays), MapRules.Pins, kind);
         var kinds = (await categories.ListAsync()).OrderBy(c => c.Name).Select(c => new MapKind(c.Id, c.Name)).ToList();
         var pins = rows.Select(p =>
         {
@@ -100,7 +100,7 @@ public sealed class LiveMapService(
                 esc is null ? null : new MapEscalation(esc.Id, esc.Code, esc.RaisedByName, esc.Reason, (int)Math.Max(0, (now - esc.RaisedAt).TotalMinutes),
                     due.GetValueOrDefault(esc.Code, now)));
         }).ToList();
-        return new MapPins(pins, total, kind, kinds);
+        return new MapPins(pins, total, open, kind, kinds);
     }
 
     /// <summary>The map's five stages: a job given to a crew counts as "crew on it" until the supervisor checks it.</summary>

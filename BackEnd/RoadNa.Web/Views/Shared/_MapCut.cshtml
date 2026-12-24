@@ -1,13 +1,18 @@
 @using RoadNa.Web.Services.Figures
 @model MapPins
 
+@functions {
+    static string Said(MapPins pins) =>
+        pins.Total <= pins.Items.Count ? $"Showing {pins.Total:N0} {(pins.Total == 1 ? "report" : "reports")}: one kind, and the jobs crews have now."
+        : MapRules.OnlyFixedLeftOut(pins.Items.Count, pins.Total, pins.Open, pins.Items.Count(p => p.Status != "fixed"), pins.Kind is not null)
+          ?? $"Showing {pins.Items.Count:N0} of {pins.Total:N0} reports.";
+}
+
 @* A staff map that cannot draw every report says so and offers one kind of problem at a time (?kind=). Nothing when all fit. *@
 @if (Model.Narrowed)
 {
     <form class="map-cut" method="get" data-server data-list-form data-map-cut>
-      <p role="status">@(Model.Total > Model.Items.Count
-          ? $"Showing {Model.Items.Count:N0} of {Model.Total:N0} reports."
-          : $"Showing {Model.Total:N0} {(Model.Total == 1 ? "report" : "reports")}: one kind, and the jobs crews have now.")</p>
+      <p role="status">@Said(Model)</p>
       <label><span>Kind</span>
         <select class="select" name="kind">
           <option value="">All kinds</option>

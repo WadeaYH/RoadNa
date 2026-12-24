@@ -36,7 +36,7 @@ public interface IOverviewService
     Task<List<ArchiveRow>> ListArchiveAsync(int take);
     Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page);
     Task<List<string>> ListArchiveDepartmentsAsync();
-    /// <summary>Open reports and the ones fixed in the last 7 days, as pins for the operations map, with the live position of every vehicle.</summary>
+    /// <summary>Open reports and the ones fixed in the last 30 days, as pins for the operations map, with the live position of every vehicle.</summary>
     Task<OpsMapData> GetOpsMapAsync(int? kind = null);
     Task<HeatmapData> GetHeatmapAsync();
     /// <summary>The history of one report of the signed-in person's city, oldest first; null when there is no such report.</summary>

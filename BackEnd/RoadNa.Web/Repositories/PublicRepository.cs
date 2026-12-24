@@ -41,6 +41,8 @@ public interface IPublicRepository
 {
     /// <summary>Reports the public may see: open ones, and fixed ones closed since a date, newest first. Rejected, merged and withdrawn reports never show.</summary>
     Task<List<PublicReportRow>> ListReportsAsync(int municipalityId, DateTime closedSince, int take, MapFilter? filter = null);
+    /// <summary>How many of the same reports are still open.</summary>
+    Task<int> CountOpenAsync(int municipalityId, DateTime closedSince, MapFilter filter);
     /// <summary>One page of the same reports, for the list beside the map.</summary>
     Task<Paged<PublicReportRow>> PageReportsAsync(int municipalityId, DateTime closedSince, MapFilter filter, int page, int size);
     /// <summary>The kinds of problem that have a report on the map, by name.</summary>
@@ -69,6 +71,9 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         var found = await Rows(municipalityId, closedSince, filter).ToPagedAsync(page, size);
         return found.With(found.Items.Select(Row).ToList());
     }
+
+    public Task<int> CountOpenAsync(int municipalityId, DateTime closedSince, MapFilter filter) =>
+        OnMap(municipalityId, closedSince, filter).CountAsync(r => r.Stage != Statuses.ReportStage.Closed);
 
     public Task<List<string>> ListMapKindsAsync(int municipalityId, DateTime closedSince) =>
         OnMap(municipalityId, closedSince, null).Select(r => r.Category.Name).Distinct().OrderBy(name => name).ToListAsync();

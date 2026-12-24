@@ -12,4 +12,17 @@ public static class MapRules
     /// <summary>Stages of a report that turned out not to be a problem of its own: the heat map and the busiest areas leave them out.</summary>
     public static readonly string[] NotCounted =
         [Statuses.ReportStage.Rejected, Statuses.ReportStage.Merged, Statuses.ReportStage.Withdrawn];
+
+    /// <summary>
+    /// A full map keeps the open reports before the fixed ones. When every open report is on it, it says that;
+    /// null when an open one is missing too, or nothing is.
+    /// </summary>
+    public static string? OnlyFixedLeftOut(int shown, int total, int open, int openShown, bool oneKind = false)
+    {
+        var left = total - shown;
+        if (left <= 0 || open == 0 || openShown < open) return null;
+        var also = oneKind ? " of this kind, and the jobs crews have now," : "";
+        var all = open == 1 ? $"The open report{also} is shown" : $"All {open:N0} open reports{also} are shown";
+        return $"{all}. {left:N0} fixed {(left == 1 ? "one is" : "ones are")} not.";
+    }
 }

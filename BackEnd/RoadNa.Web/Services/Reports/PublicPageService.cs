@@ -11,7 +11,7 @@ public sealed record PublicCity(int Id, string Name, string ShortName, string Co
 /// <summary>The public map: the city's open reports and recent fixes, and the categories they use.</summary>
 /// <summary><see cref="Reports"/> are the map's pins (every report that matches); <see cref="Rows"/> is one page of them for the list.</summary>
 public sealed record PublicMapPage(PublicCity? City, IReadOnlyList<PublicReportRow> Reports, Paged<PublicReportRow> Rows, IReadOnlyList<string> Categories,
-    ViewerMarks Viewer, DateTime Now);
+    ViewerMarks Viewer, DateTime Now, string? OnlyFixedLeftOut = null);
 
 /// <summary>What the visitor asked for on the public map. Status: null for all, "submitted", "progress" or "resolved". Sort: null for newest, or "votes".</summary>
 public sealed record MapQuery(string? Status = null, string? Category = null, string? Words = null, string? Sort = null, int Page = 1);
@@ -54,11 +54,14 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
             string.IsNullOrWhiteSpace(query.Category) ? null : query.Category,
             PagedQuery.Words(query.Words)?.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(6).ToList(),
             query.Sort == "votes");
-        return new PublicMapPage(city,
-            await pages.ListReportsAsync(city.Id, since, MapRules.Pins, filter),
-            await pages.PageReportsAsync(city.Id, since, filter, query.Page, Paging.Rows),
+        var pins = await pages.ListReportsAsync(city.Id, since, MapRules.Pins, filter);
+        var rows = await pages.PageReportsAsync(city.Id, since, filter, query.Page, Paging.Rows);
+        var note = rows.Total <= pins.Count ? null
+            : MapRules.OnlyFixedLeftOut(pins.Count, rows.Total, await pages.CountOpenAsync(city.Id, since, filter),
+                pins.Count(r => r.Stage != Statuses.ReportStage.Closed));
+        return new PublicMapPage(city, pins, rows,
             await pages.ListMapKindsAsync(city.Id, since),
-            viewerId is int viewer ? await pages.GetViewerMarksAsync(city.Id, viewer) : ViewerMarks.None, now);
+            viewerId is int viewer ? await pages.GetViewerMarksAsync(city.Id, viewer) : ViewerMarks.None, now, note);
     }
 
     private static readonly string[] Stages = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];

@@ -55,8 +55,8 @@ public class MapRulesTests : ServiceTest
         await using var db = AsCity(w.City.Id);
         var map = new LiveMapRepository(db);
 
-        var (two, total) = await map.ListPinsAsync(Now.AddDays(-30), 2);
-        var (ofOtherKind, narrowed) = await map.ListPinsAsync(Now.AddDays(-30), 500, other.Id);
+        var (two, total, _) = await map.ListPinsAsync(Now.AddDays(-30), 2);
+        var (ofOtherKind, narrowed, _) = await map.ListPinsAsync(Now.AddDays(-30), 500, other.Id);
 
         Assert.Equal(4, total);
         Assert.Equal(new[] { onCrew.Id, another.Id }, two.Select(p => p.Id));   // the crew's job first, then the newest open one
@@ -67,6 +67,16 @@ public class MapRulesTests : ServiceTest
         var publicPins = await new PublicRepository(db).ListReportsAsync(w.City.Id, Now.AddDays(-30), 3);
         Assert.DoesNotContain(publicPins, p => p.Id == done.Id);   // the fixed one drops out first, although it is the newest
     }
+
+    [Theory]
+    [InlineData(500, 604, 480, 480, false, "All 480 open reports are shown. 104 fixed ones are not.")]
+    [InlineData(500, 501, 500, 500, false, "All 500 open reports are shown. 1 fixed one is not.")]
+    [InlineData(500, 604, 480, 480, true, "All 480 open reports of this kind, and the jobs crews have now, are shown. 104 fixed ones are not.")]
+    [InlineData(500, 624, 560, 500, false, null)]   // open ones are missing too
+    [InlineData(500, 624, 0, 0, false, null)]       // nothing is open
+    [InlineData(64, 64, 58, 58, false, null)]       // nothing is left out
+    public void A_full_map_that_only_left_out_fixed_reports_says_so(int shown, int total, int open, int openShown, bool oneKind, string? expected) =>
+        Assert.Equal(expected, MapRules.OnlyFixedLeftOut(shown, total, open, openShown, oneKind));
 
     [Fact]
     public async Task The_heat_map_and_the_areas_leave_out_rejected_repeated_and_withdrawn_reports()

@@ -86,6 +86,7 @@
 .fixed-days[hidden], li:has(> .fixed-days)[hidden] { display: none; }
 .fixed-days--float { position: absolute; z-index: 29; background: var(--popover); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
 .fixed-days button { white-space: nowrap; }
+.fixed-days__label { align-self: center; padding: 0 6px 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 /* A map that is full, or narrowed to one kind of problem (Views/Shared/_MapCut.cshtml) */
 .map-cut { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s12); padding: 8px var(--s16); border: 1px solid var(--line); border-radius: 18px; background: var(--popover); box-shadow: var(--shadow-sm); color: var(--text); font-size: 14px; }

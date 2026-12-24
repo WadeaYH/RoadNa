@@ -144,13 +144,16 @@ function start() {
   const reportById = new Map(reports.map((r) => [r.id, r]));
 
   // --- Routing on the stored road network --------------------------------------------------------------
-  const pointOf = (muni, id) => { if (id === 'depot') return muni.depot; const r = reportById.get(id) || D.REPORTS.find((x) => x.id === id); return [r.lng, r.lat]; };
-  function route(muni, a, b) {
+  const pointOf = (muni, id) => { if (id === 'depot') return muni.depot; const r = reportById.get(id) || D.REPORTS.find((x) => x.id === id); return r ? [r.lng, r.lat] : null; };
+  // `here` is the crew's own place: it stands in for a report that has left the list since the crew went there.
+  function route(muni, a, b, here) {
     if (!a || !b || a === b) return null;
     const R = ROUTES[muni.key] || {};
     const f = R[`${a}>${b}`]; if (f) return f;
     const r = R[`${b}>${a}`]; if (r) return { dist: r.dist, dur: r.dur, coords: [...r.coords].reverse() };
-    const A = pointOf(muni, a), B = pointOf(muni, b), d = meters(A, B);
+    const A = pointOf(muni, a) ?? here, B = pointOf(muni, b) ?? here;
+    if (!A || !B) return null;
+    const d = meters(A, B);
     return { dist: d, dur: d / 8, coords: [A, B] };
   }
 
@@ -162,7 +165,7 @@ function start() {
   });
   const crewById = new Map(crews.map((c) => [c.id, c]));
   function startLeg(c, to) {
-    const r = route(c.muni, c.at, to);
+    const r = route(c.muni, c.at, to, c.pos);
     c.from = c.at; c.to = to; c.leg = path(r ? r.coords : [c.pos, c.pos]); c.d = 0; c.phase = 'drive'; c.legSpeed = r ? Math.max(5.5, r.dist / Math.max(1, r.dur)) : 7;
   }
   let simT = 0;
@@ -379,8 +382,8 @@ function start() {
   const line = (coords, props = {}) => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: coords.length > 1 ? coords : [coords[0], coords[0]] } });
   function planCoords(c) {
     const out = []; let at = c.phase === 'idle' ? c.at : (c.to ?? c.at);
-    for (const s of c.plan) { const r = route(c.muni, at, s); if (r) out.push(...r.coords); at = s; }
-    if (at !== 'depot' && c.phase !== 'idle') { const r = route(c.muni, at, 'depot'); if (r) out.push(...r.coords); }
+    for (const s of c.plan) { const r = route(c.muni, at, s, c.pos); if (r) out.push(...r.coords); at = s; }
+    if (at !== 'depot' && c.phase !== 'idle') { const r = route(c.muni, at, 'depot', c.pos); if (r) out.push(...r.coords); }
     return out.length ? out : [c.pos];
   }
   const nowCoords = (c) => (c.phase === 'drive' && c.leg ? [c.pos, ...c.leg.coords.slice((c.segI ?? 0) + 1)] : [c.pos]);
@@ -475,6 +478,9 @@ function start() {
   daysSwitch.box.hidden = true;
   daysSwitch.box.classList.add('fixed-days--float');
   document.querySelector('.live-dock').after(daysSwitch.box);
+  // The days switch stands above the map credits, however tall they are at this width.
+  const credits = app.querySelector('.maplibregl-ctrl-bottom-right');
+  if (credits) new ResizeObserver(() => app.style.setProperty('--credit-h', `${credits.offsetHeight}px`)).observe(credits);
   function showFixed() { syncMarkers(); map.getSource('heat')?.setData(heatData()); }
   function updateInsight() {
     const bits = [];
@@ -536,7 +542,7 @@ function start() {
   // --- Crew list --------------------------------------------------------------------------------------------
   function renderList() {
     const onRoad = crews.filter((c) => c.phase === 'drive').length;
-    $('#list-sum').textContent = `${crews.length} crews, ${onRoad} on the road`;
+    $('#list-sum').textContent = `${crews.length} ${crews.length === 1 ? 'crew' : 'crews'}, ${onRoad} on the road`;
     const list = $('#crew-list');
     if (!crews.length) { list.innerHTML = `<li class="crew-empty">No crews are live for ${esc(own.short)} yet.</li>`; return; }
     if (!list.querySelector('.crew-row')) {
