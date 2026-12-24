@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="RoadNa JO: a pothole is reported, a crew drives in and fixes it"><style>text{font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Inter,Helvetica,Arial,sans-serif}
+.win{animation:blink 5s ease-in-out infinite}.w1{animation-delay:1.3s}.w2{animation-delay:2.9s}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.dash{animation:run 1.1s linear infinite}@keyframes run{to{stroke-dashoffset:-60}}
+.truck{animation:truck 12s cubic-bezier(.45,0,.35,1) infinite}
+@keyframes truck{0%,8%{transform:translateX(-860px)}33%,66%{transform:translateX(0)}88%,100%{transform:translateX(900px)}}
+.hole{transform-origin:770px 336px;transform:scale(0);animation:hole 12s ease-in-out infinite}
+@keyframes hole{0%,40%{transform:scale(1)}56%,93%{transform:scale(0)}100%{transform:scale(1)}}
+.patch{animation:patch 12s ease-in-out infinite}
+@keyframes patch{0%,40%{opacity:0}56%,93%{opacity:1}100%{opacity:0}}
+.pin{opacity:0;animation:pin 12s ease-out infinite}
+@keyframes pin{0%,3%{opacity:0;transform:translateY(-70px)}9%{opacity:1;transform:translateY(8px)}12%,55%{opacity:1;transform:translateY(0)}58%,100%{opacity:0}}
+.done{transform-origin:770px 250px;animation:done 12s cubic-bezier(.3,1.6,.5,1) infinite}
+@keyframes done{0%,56%{opacity:0;transform:scale(0)}63%,92%{opacity:1;transform:scale(1)}97%,100%{opacity:0;transform:scale(1)}}
+.spark{opacity:0;animation:spark 12s ease-out infinite}
+@keyframes spark{0%,40%{opacity:0}42%,45%,49%,53%{opacity:1}43.5%,47%,51%{opacity:.1}56%,100%{opacity:0}}
+.beacon{animation:beacon .8s steps(2,end) infinite}@keyframes beacon{to{opacity:.2}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1516"/><stop offset="1" stop-color="#12302f"/></linearGradient>
+<clipPath id="card"><rect width="1200" height="400" rx="24"/></clipPath></defs>
+<g clip-path="url(#card)">
+<rect width="1200" height="400" fill="url(#sky)"/>
+<circle class="win w0" cx="468" cy="46" r="2" fill="#dcebea"/><circle class="win w1" cx="560" cy="96" r="1.5" fill="#dcebea"/><circle class="win w2" cx="620" cy="34" r="2.5" fill="#dcebea"/><circle class="win w0" cx="836" cy="56" r="1.5" fill="#dcebea"/><circle class="win w1" cx="980" cy="40" r="2" fill="#dcebea"/><circle class="win w2" cx="1110" cy="72" r="1.5" fill="#dcebea"/><circle class="win w0" cx="520" cy="178" r="1.5" fill="#dcebea"/><circle class="win w1" cx="1150" cy="150" r="2" fill="#dcebea"/><rect x="724" y="154" width="50" height="138" rx="6" fill="#163334"/><rect class="win w0" x="734" y="168" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="734" y="196" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w2" x="734" y="224" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w1" x="734" y="252" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="782" y="218" width="78" height="74" rx="6" fill="#163334"/><rect class="win w1" x="792" y="232" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="814" y="232" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="868" y="124" width="58" height="168" rx="6" fill="#163334"/><rect class="win w2" x="878" y="138" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="900" y="138" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w1" x="878" y="166" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="900" y="166" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w0" x="878" y="194" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w1" x="900" y="194" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="878" y="222" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w0" x="900" y="222" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="878" y="250" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="900" y="250" width="10" height="13" rx="2" fill="#24474a"/><rect x="934" y="180" width="74" height="112" rx="6" fill="#163334"/><rect x="944" y="194" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w0" x="966" y="194" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="944" y="222" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="966" y="222" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w1" x="944" y="250" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="966" y="250" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="1016" y="142" width="46" height="150" rx="6" fill="#163334"/><rect class="win w0" x="1026" y="156" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="1026" y="184" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w2" x="1026" y="212" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w1" x="1026" y="240" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="1070" y="204" width="82" height="88" rx="6" fill="#163334"/><rect class="win w1" x="1080" y="218" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="1102" y="218" width="10" height="13" rx="2" fill="#f7c27e"/><rect x="1124" y="218" width="10" height="13" rx="2" fill="#24474a"/><rect class="win w0" x="1080" y="246" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w1" x="1102" y="246" width="10" height="13" rx="2" fill="#f7c27e"/><rect class="win w2" x="1124" y="246" width="10" height="13" rx="2" fill="#f7c27e"/>
+<rect y="292" width="1200" height="108" fill="#2a3234"/>
+<rect y="292" width="1200" height="6" fill="#3c4a4c"/>
+<path class="dash" d="M0 372H1200" stroke="#f2a541" stroke-width="6" stroke-dasharray="34 26" fill="none"/>
+
+<g transform="translate(58,44) scale(1.35)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55" stroke="#f1f5f4" stroke-width="12"/><path d="M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55" stroke="#f2a541" stroke-width="1.9" stroke-dasharray="5 4.5"/></g>
+<text x="124" y="118" font-size="84" font-weight="800" fill="#f1f5f4" textLength="244" lengthAdjust="spacingAndGlyphs">oadNa</text>
+<text x="376" y="78" font-size="30" font-weight="700" fill="#4fd3ca">JO</text>
+<text x="70" y="184" font-size="32" font-weight="700" fill="#f1f5f4">Spot it. Snap it. Watch it get fixed.</text>
+<text x="70" y="222" font-size="21" fill="#a9c3c2">Street problems in Jordan's cities, from a photo to a checked repair.</text>
+
+<ellipse class="patch" cx="770" cy="336" rx="50" ry="15" fill="#151b1c" stroke="#4fd3ca" stroke-width="2" stroke-dasharray="6 5"/>
+<g class="hole"><ellipse cx="770" cy="336" rx="46" ry="14" fill="#070b0c"/>
+<path d="M724 336l-22 -7M816 334l24 -9M790 348l18 12M752 348l-12 14" stroke="#070b0c" stroke-width="3" fill="none"/></g>
+
+<g class="pin"><path d="M770 322C770 322 740 286 740 262a30 30 0 1 1 60 0C800 286 770 322 770 322z" fill="#f2a541"/>
+<text x="770" y="274" font-size="34" font-weight="800" text-anchor="middle" fill="#12201f">!</text></g>
+
+<g class="done"><rect x="708" y="222" width="124" height="46" rx="23" fill="#4fd3ca"/>
+<path d="M728 246l8 8 15 -17" fill="none" stroke="#0d1516" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="760" y="253" font-size="21" font-weight="800" fill="#0d1516">Fixed!</text>
+<path d="M762 268l8 12 8 -12z" fill="#4fd3ca"/></g>
+
+<g class="spark" fill="#f7c27e"><circle cx="716" cy="318" r="4"/><circle cx="730" cy="300" r="3"/><circle cx="812" cy="310" r="4"/><circle cx="826" cy="326" r="3"/><circle cx="702" cy="338" r="3"/></g>
+
+<g class="truck">
+<rect x="520" y="270" width="112" height="62" rx="8" fill="#0e7c86"/>
+<path d="M632 288h36a12 12 0 0 1 10 6l14 24v14h-60z" fill="#4fd3ca"/>
+<path d="M640 296h26l11 19h-37z" fill="#dcebea"/>
+<rect x="520" y="308" width="112" height="9" fill="#f2a541"/>
+<rect class="beacon" x="646" y="276" width="18" height="12" rx="4" fill="#f2a541"/>
+<g fill="#070b0c" stroke="#a9c3c2" stroke-width="5"><circle cx="550" cy="336" r="17"/><circle cx="660" cy="336" r="17"/></g>
+<path d="M536 270l10 -30h9l10 30z" fill="#f2a541"/><path d="M544 252h13" stroke="#fff" stroke-width="5"/>
+</g>
+</g>
+</svg>

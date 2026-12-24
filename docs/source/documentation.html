@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RoadNa JO: project documentation</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400 800; src: url("{{font}}") format("woff2"); }
+  /* Colours are the light look of wwwroot/css/base.css. */
+  :root { --page:#e6ecec; --surface:#fff; --surface-2:#f1f5f5; --line:#d9e2e1; --text:#12201f; --muted:#536260;
+          --teal:#0e7c86; --teal-ink:#00626a; --wash:#eef7f7; --amber:#f2a541; --amber-ink:#8a4b00; --green:#2e9e5b; --green-ink:#17693a; --red-ink:#a82418; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 400 10.2pt/1.5 "Inter", "Segoe UI", sans-serif; color: var(--text); background: #fff; }
+  .page { width: 210mm; height: 296.8mm; padding: 16mm 16mm 18mm; position: relative; overflow: hidden; break-after: page; }
+  .page:last-child { break-after: auto; }
+  .foot { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; justify-content: space-between; font-size: 8pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 2.5mm; }
+  h1 { font-size: 30pt; line-height: 1.1; letter-spacing: -.02em; font-weight: 800; }
+  h2 { font-size: 19pt; line-height: 1.2; letter-spacing: -.015em; font-weight: 700; margin-bottom: 3mm; }
+  h3 { font-size: 11.5pt; font-weight: 700; margin: 5mm 0 2mm; }
+  p { margin-bottom: 2.6mm; }
+  .lead { font-size: 11.5pt; color: var(--muted); max-width: 165mm; }
+  ul { padding-left: 4.5mm; }
+  li { margin-bottom: 1.4mm; }
+  li::marker { color: var(--teal); }
+  figure { margin: 3mm 0 0; }
+  figure img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 3mm; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.5mm; line-height: 1.4; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; align-items: start; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7mm; align-items: start; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 1.8mm 3mm 1.8mm 0; border-bottom: 1px solid var(--line); }
+  th { font-size: 8.8pt; color: var(--muted); font-weight: 600; }
+  td:first-child { font-weight: 600; white-space: nowrap; padding-right: 5mm; }
+  .logo { display: inline-flex; align-items: flex-end; color: var(--teal-ink); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .logo svg { width: .8em; height: .98em; margin-bottom: -.1em; }
+  .logo sup { font-size: .34em; color: var(--amber-ink); margin-left: .12em; align-self: flex-start; letter-spacing: 0; }
+
+  .cover { display: flex; flex-direction: column; }
+  .cover .logo { font-size: 40pt; margin: 14mm 0 16mm; }
+  .cover h1 { font-size: 36pt; margin-bottom: 5mm; }
+  .cover .lead { font-size: 13.5pt; max-width: 150mm; }
+  .cover figure { margin-top: 14mm; }
+  .cover .note { margin-top: auto; padding-bottom: 6mm; font-size: 9.5pt; color: var(--muted); }
+
+  .road { list-style: none; padding: 0; margin: 4mm 0 2mm; }
+  .road li { display: grid; grid-template-columns: 9mm 46mm 1fr; column-gap: 3mm; position: relative; padding: 2.4mm 0; margin: 0; align-items: start; }
+  .road li::before { content: ""; width: 4.2mm; height: 4.2mm; border-radius: 50%; background: var(--c); margin: .6mm auto 0; position: relative; z-index: 1; }
+  .road li:not(:last-child)::after { content: ""; position: absolute; left: 4.15mm; top: 6mm; bottom: -3.4mm; border-left: .7mm dashed var(--amber); }
+  .road b { font-weight: 700; }
+  .chips { display: flex; gap: 2.5mm; flex-wrap: wrap; margin: 2mm 0 2.5mm; }
+  .chip { border-radius: 99px; padding: 1mm 4mm; font-weight: 600; font-size: 9.5pt; }
+  .chip.teal { background: #dcefef; color: #0a5960; } .chip.amber { background: #fcead0; color: var(--amber-ink); }
+  .chip.green { background: #d5eddf; color: var(--green-ink); } .chip.red { background: #fce0dd; color: var(--red-ink); }
+
+  .flow { display: grid; grid-template-columns: 1fr 9mm 1.35fr 9mm 1fr; align-items: stretch; margin: 4mm 0 0; }
+  .box { border: 1px solid var(--line); border-radius: 3mm; padding: 3mm 3.5mm; background: var(--surface); font-size: 9pt; line-height: 1.45; }
+  .box b { display: block; font-size: 10.2pt; margin-bottom: 1mm; }
+  .box.main { background: var(--wash); border-color: #a9d6d8; }
+  .link { align-self: center; height: 0; border-top: .7mm dashed var(--amber); }
+  .down { display: grid; grid-template-columns: 1fr 9mm 1.35fr 9mm 1fr; }
+  .down .stem { grid-column: 3; justify-self: center; height: 6mm; border-left: .7mm dashed var(--amber); }
+  .down .box { grid-column: 3; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.6pt; }
+  pre { background: var(--surface-2); border-radius: 3mm; padding: 3mm 4mm; font: 8.4pt/1.6 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div class="logo">{{logo}}</div>
+  <h1>Project documentation</h1>
+  <p class="lead">A platform where residents report street problems, the city gives them to a crew, the crew fixes them and a supervisor checks the work.</p>
+  <figure><img src="{{img:home}}" alt="The RoadNa home page, with a drawn city street in the morning"></figure>
+  <p class="note">December 2026. The pictures were taken from a test copy of the site. The names, reports and numbers in them are sample data.</p>
+</section>
+
+<section class="page">
+  <h2>What RoadNa JO does</h2>
+  <p>A resident sends a photo of a problem (a pothole, a broken lamp, a full bin, a blocked drain) with the place where it is. The city reviews it, gives it to a maintenance crew and checks the repair before it counts as fixed. The resident can follow it the whole way.</p>
+  <p>It is made for Jordan's municipalities. The database holds 12 cities, one for each governorate: 6 are live and 6 are still being set up. Each city sees only its own people, crews and reports.</p>
+
+  <h3>How a report moves</h3>
+  <ol class="road">
+    <li style="--c:#0e7c86"><b>The resident sends it</b><span>Photo, place and details. The system suggests the kind of problem and how urgent it is.</span></li>
+    <li style="--c:#0e7c86"><b>A reviewer decides</b><span>Confirms or changes the kind and urgency, then gives it to a free crew of the right department.</span></li>
+    <li style="--c:#f2a541"><b>A crew fixes it</b><span>The team leader marks each move: on my way, arrived, start work. Before and after photos are attached.</span></li>
+    <li style="--c:#a595ff"><b>A supervisor checks it</b><span>Compares the two photos, then approves the work or sends it back with a reason.</span></li>
+    <li style="--c:#2e9e5b"><b>It is closed</b><span>The resident is told it is fixed and can rate the repair.</span></li>
+  </ol>
+
+  <h3>When it does not go straight</h3>
+  <table>
+    <tr><td>No crew is free</td><td>The report goes to a waiting list.</td></tr>
+    <tr><td>Reported twice</td><td>The reviewer joins it to the first report.</td></tr>
+    <tr><td>Not accepted</td><td>The reviewer turns it down and writes the reason the resident reads.</td></tr>
+    <tr><td>Crew cannot finish</td><td>The team leader returns the job with a reason, and it goes back to the waiting list.</td></tr>
+    <tr><td>Work is not good</td><td>The supervisor sends it back. The second time, it also goes to the city manager.</td></tr>
+    <tr><td>Repair did not hold</td><td>The resident can reopen it within 30 days.</td></tr>
+  </table>
+
+  <h3>What the resident sees</h3>
+  <div class="chips"><span class="chip teal">Received</span><span class="chip amber">In progress</span><span class="chip green">Fixed</span><span class="chip red">Rejected, with the reason</span></div>
+  <p>The steps inside the city stay with the staff. Residents never see crew names or a promised repair time.</p>
+  <div class="foot"><span>RoadNa JO</span><span>2</span></div>
+</section>
+
+<section class="page">
+  <h2>Who uses it</h2>
+  <p>There are seven roles. The server checks the role before it opens a signed-in screen.</p>
+  <table>
+    <tr><th>Role</th><th>What this person does</th></tr>
+    <tr><td>Resident</td><td>Reports problems, follows them, rates repairs, votes on city questions and volunteers.</td></tr>
+    <tr><td>Reviewer</td><td>Reviews new reports, gives them to crews, and watches the maps and the archive.</td></tr>
+    <tr><td>Team member</td><td>Sees the crew's jobs and adds photos and notes.</td></tr>
+    <tr><td>Team leader</td><td>Moves a job from step to step, sends the finished work, or returns a job.</td></tr>
+    <tr><td>Supervisor</td><td>Checks finished work, watches deadlines and can pass a late job to the manager.</td></tr>
+    <tr><td>Manager</td><td>Sees the dashboard, decides late jobs, runs community votes and volunteer work, and manages the budget.</td></tr>
+    <tr><td>Super admin</td><td>Manages cities, staff accounts and the AI documents. Can work inside any city as its manager, except for deciding late jobs. Only looks at the resident and crew screens.</td></tr>
+  </table>
+  <figure>
+    <img src="{{img:public-map}}" alt="The public map of Irbid with report pins and a list of reports">
+    <figcaption>The public map is open to everyone, without an account. It shows problems and where they stand, and does not name who reported them.</figcaption>
+  </figure>
+  <h3>Community</h3>
+  <ul>
+    <li><b>Votes.</b> The city asks a question with an end date. A resident has one vote and can change it until voting closes. Results show after closing, then the manager posts a decision: go ahead, not now or change the plan.</li>
+    <li><b>Volunteers.</b> A resident reads the city's rules, signs, and offers time or things. A city posts ads, and also answers offers. No money is involved.</li>
+  </ul>
+  <div class="foot"><span>RoadNa JO</span><span>3</span></div>
+</section>
+
+<section class="page">
+  <h2>For residents</h2>
+  <p class="lead">The resident screens are made for a phone first.</p>
+  <div class="three" style="margin-top:4mm">
+    <figure><img src="{{img:phone-home}}" alt="Resident home on a phone, showing a report in progress"><figcaption>Home shows the report that is moving, with a three-stop road.</figcaption></figure>
+    <figure><img src="{{img:phone-new}}" alt="The first step of a new report, asking for a photo"><figcaption>A new report has four steps and starts with a photo.</figcaption></figure>
+    <figure><img src="{{img:phone-fixed}}" alt="A fixed report with its timeline and five rating stars"><figcaption>A fixed report can be rated, or reopened with "It broke again".</figcaption></figure>
+  </div>
+  <h3>Rules that keep reports useful</h3>
+  <ul>
+    <li>An account is needed. A report is never anonymous.</li>
+    <li>At least one photo, and up to five.</li>
+    <li>The place comes from the phone's live location. It must be accurate to 100 metres, read in the last 3 minutes and inside Jordan.</li>
+    <li>A report can be changed or withdrawn only before the city reviews it.</li>
+    <li>Neighbours can support an open report with "Me too", follow it and comment on it.</li>
+    <li>One rating for each repair, from 1 to 5 stars.</li>
+  </ul>
+  <div class="foot"><span>RoadNa JO</span><span>4</span></div>
+</section>
+
+<section class="page">
+  <h2>Review and repair</h2>
+  <p>The reviewer reads the report with its photo and map, and sees a suggested kind and priority. They can change them, join a duplicate (the screen points one out when the same kind of problem is within 100 metres), turn the report down, or give it to a free crew. For a critical report with no free crew, the system can pull a crew that has not started working yet.</p>
+  <figure><img src="{{img:review}}" alt="Review and assign screen with the report list, the open report and who can fix it"></figure>
+  <h3>The crew's phone</h3>
+  <div style="display:grid; grid-template-columns: 53mm 53mm 1fr; gap: 6mm; align-items:start">
+    <figure style="margin-top:0"><img src="{{img:phone-today}}" alt="The crew's Today screen with one emergency job and the button On my way"></figure>
+    <figure style="margin-top:0"><img src="{{img:phone-job}}" alt="A job screen with five steps, the place on a map and directions"></figure>
+    <ul>
+      <li>The next job is the biggest thing on the screen, with one main button.</li>
+      <li>An emergency comes before the other jobs in the list.</li>
+      <li>Only the team leader moves the job to the next step.</li>
+      <li>Work cannot start without a before photo.</li>
+      <li>Work cannot be sent without an after photo.</li>
+      <li>Members add photos and notes.</li>
+      <li>A crew is on one job at a time.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>RoadNa JO</span><span>5</span></div>
+</section>
+
+<section class="page">
+  <h2>Check and manage</h2>
+  <p>The supervisor drags across the before and after photos, ticks three checks and approves, or sends the job back with a reason. With a send back, fixed rules prepare a short note about the remaining risk and priority, which the supervisor can edit.</p>
+  <figure><img src="{{img:check-work}}" alt="Check work screen comparing the before and after photos"></figure>
+  <p style="margin-top:6mm">Every job has a deadline that depends on the city and the priority. The manager's dashboard shows what needs a decision, the week in figures and the daily AI card.</p>
+  <figure><img src="{{img:dashboard}}" alt="Manager dashboard with the daily AI card and the list of things to do today"></figure>
+  <div class="foot"><span>RoadNa JO</span><span>6</span></div>
+</section>
+
+<section class="page">
+  <h2>Maps</h2>
+  <p>The same reports appear on several maps. A pin's picture shows the kind of problem, its colour shows the state, and "!" means late.</p>
+  <figure>
+    <img src="{{img:city}}" alt="City view: a three dimensional city with report pins and buildings that open drawers">
+    <figcaption>City view: a three dimensional model city that carries the real open reports and crews. Its buildings open the work of each office.</figcaption>
+  </figure>
+  <div class="two" style="margin-top:6mm">
+    <figure>
+      <img src="{{img:ops-map}}" alt="Operations map of Irbid with filters and a list of reports needing attention">
+      <figcaption>Operations map: every open report on a street map, with filters and a list of what needs attention.</figcaption>
+    </figure>
+    <figure>
+      <img src="{{img:live-map}}" alt="Live map with three dimensional buildings, crew vehicles and report pins">
+      <figcaption>Live map: buildings and roads in three dimensions. The jobs are real. The vehicle positions are drawn, because there is no vehicle GPS.</figcaption>
+    </figure>
+  </div>
+  <p style="margin-top:5mm">There is also a heat map that shows where reports gather, by area.</p>
+  <div class="foot"><span>RoadNa JO</span><span>7</span></div>
+</section>
+
+<section class="page">
+  <h2>The AI</h2>
+  <p>The AI gives advice. People make the decisions. It does three jobs:</p>
+  <div style="display:grid; grid-template-columns: 1fr 62mm; gap: 7mm; align-items:start">
+    <div>
+      <h3 style="margin-top:1mm">Suggests the kind and priority of a new report</h3>
+      <p>If the model does not answer within 4 seconds, keyword rules decide instead.</p>
+      <h3>Answers staff questions from the city's documents</h3>
+      <p>It searches by meaning and by words, only in documents this person's city and role may read, and names its source. The super admin uploads the documents. Residents do not get the chat.</p>
+      <h3>Writes the daily card at 6:00 am</h3>
+      <p>The numbers and next steps come from the program's own rules. The model writes the headline and the explanation, and a sentence that the facts do not support is removed.</p>
+    </div>
+    <figure style="margin-top:0"><img src="{{img:chat}}" alt="AI chat answering when a job is overdue, with its source"><figcaption>A real answer from the local model.</figcaption></figure>
+  </div>
+  <figure style="margin-top:5mm"><img src="{{img:ai-card}}" alt="The daily AI card with a headline, three figures and three things to do"><figcaption>The daily card on the dashboard.</figcaption></figure>
+  <h3>Where it runs</h3>
+  <p>By default every model runs on the computer that hosts the AI service: <b>qwen3.5:9B</b> writes the text (through Ollama), <b>Qwen3-Embedding-0.6B</b> searches by meaning and <b>bge-reranker-v2-m3</b> orders the results. Online providers can be chosen in the settings. If the AI service is off, the site keeps working with plain rules and plain text.</p>
+  <div class="foot"><span>RoadNa JO</span><span>8</span></div>
+</section>
+
+<section class="page">
+  <h2>How it is built</h2>
+  <div class="flow">
+    <div class="box"><b>Browser</b>Pages are made on the server, with the project's own CSS and JavaScript. Maps use Leaflet, MapLibre and Three.js.</div>
+    <div class="link"></div>
+    <div class="box main"><b>Website: ASP.NET Core MVC, .NET 10</b>Controllers take the request.<br>Services hold the rules.<br>Only repositories touch the database.</div>
+    <div class="link"></div>
+    <div class="box"><b>SQL Server</b>52 tables and 7 views, through Entity Framework Core.</div>
+  </div>
+  <div class="down">
+    <div class="stem"></div>
+    <div class="box"><b>AI service: Python, FastAPI</b>Called by the website over HTTP with a shared key. It has no access to the database.</div>
+    <div class="stem"></div>
+    <div class="box"><b>Local model: Ollama</b>Writes the answers and the daily card.</div>
+  </div>
+
+  <h3>Code</h3>
+  <table>
+    <tr><td>BackEnd/RoadNa.Web</td><td>The website. Three areas, one each for admin, resident and team, plus the public and account pages.</td></tr>
+    <tr><td>BackEnd/RoadNa.Tests</td><td>The website's tests, run against a real SQL Server.</td></tr>
+    <tr><td>AIService</td><td>The AI service and its tests.</td></tr>
+    <tr><td>DataBase</td><td>The database design: diagrams, table list and script.</td></tr>
+  </table>
+
+  <h3>Database</h3>
+  <ul>
+    <li>Designed in third normal form. Entity Framework creates it with 16 migrations.</li>
+    <li>City borders are stored as geography shapes.</li>
+    <li>A filter inside the data layer keeps each city's data apart, so a page cannot forget it.</li>
+    <li>Reports and jobs keep a history of what happened, when and by whom.</li>
+  </ul>
+
+  <h3>Design</h3>
+  <ul>
+    <li>One font, Inter, and one teal accent. Colour means the state of the work.</li>
+    <li>Staff pages have three looks: dark, light and glass. Other pages have dark and light.</li>
+    <li>Animations play once and then rest. With reduced motion, the final state shows at once.</li>
+  </ul>
+  <div class="foot"><span>RoadNa JO</span><span>9</span></div>
+</section>
+
+<section class="page">
+  <h2>Safety, tests and limits</h2>
+  <h3 style="margin-top:2mm">Safety</h3>
+  <ul>
+    <li>Passwords need 8 characters or more, with a capital letter, a small letter, a number and a symbol. Five wrong tries lock the account for 15 minutes.</li>
+    <li>Sign-in also works with Face ID or a fingerprint (passkeys). A password reset link lasts 30 minutes.</li>
+    <li>Every form that changes data carries an anti-forgery token.</li>
+    <li>Photos must be JPG or PNG, up to 10 MB. The content is checked, the file gets a random name, and only signed-in people can open it.</li>
+  </ul>
+  <h3>Tests, run on 24 December 2026</h3>
+  <table>
+    <tr><td>Website</td><td>452 passed, 4 skipped (they need a running AI service).</td></tr>
+    <tr><td>AI service</td><td>166 passed, 1 skipped.</td></tr>
+  </table>
+  <p style="margin-top:2.5mm">Not yet tested on a real phone, in Firefox or Safari, or with a screen reader.</p>
+  <h3>Limits today</h3>
+  <ul>
+    <li>The screens are in English. The AI chat can answer a question in Arabic.</li>
+    <li>There is no vehicle GPS.</li>
+    <li>At sign up a resident chooses an open city, then an area in it.</li>
+    <li>Email is off unless it is set up. The AI documents that come with the project are samples.</li>
+  </ul>
+  <h3>Run it</h3>
+  <p>It needs .NET 10, SQL Server, Python 3.12 and Ollama with <code>qwen3.5:9B</code>. Fill in the two settings files first (copy each <code>.env.example</code>). Then, from the <code>RoadNa</code> folder, start the AI service in one terminal and the website in another:</p>
+  <pre>cd AIService; .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+dotnet run --project BackEnd/RoadNa.Web --urls http://localhost:5180</pre>
+  <div class="foot"><span>RoadNa JO</span><span>10</span></div>
+</section>
+
+</body>
+</html>
