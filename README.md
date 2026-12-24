@@ -78,6 +78,8 @@ flowchart LR
     W --> D[("🗄️ SQL Server")]
     W -->|shared key| A["🧠 AI service<br/>Python, FastAPI"]
     A --> O["🦙 Ollama<br/>local model"]
+    O ~~~ S["　　　"]
+    style S fill:none,stroke:none
 ```
 
 Each city sees only its own people, crews and reports.
