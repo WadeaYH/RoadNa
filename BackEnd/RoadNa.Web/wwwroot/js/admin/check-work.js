@@ -242,4 +242,9 @@ if (!canAct) {
   boxes.forEach((box) => { box.disabled = true; });
 }
 
+// A report found by the top-bar search arrives as ?q=: its job is the one that opens.
+const wanted = new URLSearchParams(location.search).get("q")?.toUpperCase();
+const found = wanted && buttons.find((b) => b.dataset.ref.toUpperCase() === wanted);
+if (found) { tab = found.dataset.status; current = found; }
+
 render();

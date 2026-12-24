@@ -21,7 +21,7 @@ public sealed record CrewView(
 }
 
 /// <summary>What the crew shell (sidebar, top bar, bottom tabs) shows about the signed-in person.</summary>
-public sealed record CrewShell(string Name, string RoleLabel, string? TeamName, int Todo, int SentBack, bool CanAct)
+public sealed record CrewShell(string Name, string RoleLabel, string? TeamName, int Todo, int SentBack, bool CanAct, int Checking = 0)
 {
     public string Initials => CrewText.Initials(Name);
 }
@@ -33,6 +33,8 @@ public interface ICrewService
     /// <summary>A crew member gets their own crew (or none). A supervisor gets the crews they check,
     /// a manager the crews of their city and the super admin every crew, to look at.</summary>
     Task<IReadOnlyList<CrewView>> GetCrewsAsync(int userId, string? role, int? municipalityId);
+    /// <summary>How many jobs a crew has finished (checked and approved).</summary>
+    Task<int> CountFinishedAsync(int teamId);
 }
 
 public sealed class CrewService(
@@ -53,6 +55,8 @@ public sealed class CrewService(
 
     public static bool IsCrew(string? role) => role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
 
+    public Task<int> CountFinishedAsync(int teamId) => workOrders.CountAsync(w => w.TeamId == teamId && w.Status == Statuses.WorkOrderStatus.Approved);
+
     public async Task<CrewShell> GetShellAsync(int userId, string? role)
     {
         var person = await users.FindAsync(userId);
@@ -63,7 +67,8 @@ public sealed class CrewService(
         if (team is null) return new CrewShell(name, CrewText.Role(role), null, 0, 0, CanAct: true);
         var open = await workOrders.ListOpenForTeamAsync(team.Id);
         return new CrewShell(name, CrewText.Role(role), team.Name,
-            open.Count(w => TodoStatuses.Contains(w.Status)), open.Count(w => w.Status == Statuses.WorkOrderStatus.SentBack), CanAct: true);
+            open.Count(w => TodoStatuses.Contains(w.Status)), open.Count(w => w.Status == Statuses.WorkOrderStatus.SentBack), CanAct: true,
+            Checking: open.Count(w => w.Status == Statuses.WorkOrderStatus.Checking));
     }
 
     public async Task<IReadOnlyList<CrewView>> GetCrewsAsync(int userId, string? role, int? municipalityId)

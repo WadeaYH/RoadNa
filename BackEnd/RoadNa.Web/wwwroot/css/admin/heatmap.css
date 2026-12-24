@@ -2,14 +2,35 @@
    The three heat colours are also in js/map.js (the browser paints them inside the map's own drawing). */
 :root { --heat-mild: #4fd4cb; --heat-warm: #f2a541; --heat-hot: #ff6f64; }
 .page-heatmap .mapwin { --side: 360px; }
+/* The AI card stands in a narrow column here, so it is one column whatever the window's width */
+.mapwin__side .brief { display: block; margin: 0; padding: var(--s20) var(--s18); }
+.mapwin__side .brief__side { margin-top: var(--s20); }
+.mapwin__side .brief__headline { font-size: var(--f19); line-height: var(--l25); }
+.brief-toggle { display: none; }
+.side-scroll { display: grid; gap: var(--s12); align-content: start; }
+/* Beside the map: the card says its one sentence, the areas scroll under it, and the rest of the card is one press away */
+@media (min-width: 981px) {
+  .page-heatmap .mapwin__side { overflow: hidden; }
+  .ai-wrap { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--popover); box-shadow: var(--shadow-sm); overflow: hidden; }
+  .page-heatmap .mapwin__side .ai-wrap .brief { min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .ai-wrap:not(.is-open) .brief > :not(.brief__story), .ai-wrap:not(.is-open) .brief__story > :not(.brief__head, .brief__headline) { display: none; }
+  .ai-wrap.is-open .brief { overflow-y: auto; }
+  .brief-toggle { display: block; flex: none; min-height: var(--h40); border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--accent-ink); font: 600 14px/20px var(--font-body); cursor: pointer; }
+  .brief-toggle:hover { background: var(--surface-2); }
+  .brief-toggle:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
+  .ai-wrap:not(:has(.brief__side, .brief__metrics)) .brief-toggle { display: none; }
+  .page-heatmap .mapwin__side > .ai-wrap.is-open { flex: 1 1 0; }
+  .page-heatmap .mapwin__side > .side-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px; }
+  .page-heatmap .mapwin__side:has(.ai-wrap.is-open) > .side-scroll { display: none; }
+}
 
 .mapwin__group.segmented { padding: 4px; }
 .mapwin__group.segmented button { min-height: 38px; padding: 4px 13px; white-space: nowrap; }
 .heat-district { flex: none; width: 172px; }
-.heat-district .select { height: 46px; border-color: var(--line); border-radius: var(--radius-pill); padding-inline-start: 18px; background-color: var(--popover); font-weight: 600; }
+.heat-district .select { height: 46px; border-color: var(--line); border-radius: var(--radius-pill); padding-inline-start: var(--s18); background-color: var(--popover); font-weight: 600; }
 
-.heat-key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin: 0; list-style: none; font-size: 14px; line-height: 20px; }
-.heat-key li { display: flex; align-items: center; gap: 10px; }
+.heat-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s10) var(--s24); margin: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.heat-key li { display: flex; align-items: center; gap: var(--s10); }
 .heat-key__bar { width: 130px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--heat-mild) 45%, transparent), var(--heat-mild) 35%, var(--heat-warm) 68%, var(--heat-hot)); }
 
 /* One report */
@@ -18,7 +39,7 @@
 
 /* An area's name, on the map */
 .area-marker { width: auto !important; height: auto !important; }
-.area-label { display: block; width: max-content; padding: 10px 15px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--popover); color: var(--text); font: 500 14px/20px var(--font-body); text-align: center; box-shadow: var(--shadow-sm); translate: -50% calc(-50% + var(--dy, 0px)); }
+.area-label { display: block; width: max-content; padding: var(--s10) 15px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--popover); color: var(--text); font: 500 14px/20px var(--font-body); text-align: center; box-shadow: var(--shadow-sm); translate: -50% calc(-50% + var(--dy, 0px)); }
 .area-label strong { font-weight: 700; font-variant-numeric: tabular-nums; }
 .area-label small { display: none; font-size: 13px; line-height: 18px; color: var(--muted); }
 .area-marker:hover .area-label { background: var(--surface-2); }
@@ -27,11 +48,11 @@
 .area-marker:focus-visible { outline: none; }
 .area-marker:focus-visible .area-label { box-shadow: var(--focus-ring); }
 
-.heat-panel { padding: 18px 12px 14px; }
-.heat-panel h2 { padding: 0 10px 8px; font: 600 17px/24px var(--font-head); letter-spacing: -.01em; }
-.heat-note { padding: 0 10px; font-size: 13px; line-height: 19px; color: var(--muted); }
+.heat-panel { padding: var(--s18) var(--s12) var(--s14); }
+.heat-panel h2 { padding: 0 var(--s10) 8px; font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
+.heat-note { padding: 0 var(--s10); font-size: 13px; line-height: 19px; color: var(--muted); }
 .ranking { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.rank { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; width: 100%; padding: 10px; border: 0; border-radius: 14px; background: transparent; color: var(--text); font: 500 15px/20px var(--font-body); text-align: start; cursor: pointer; }
+.rank { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px var(--s12); width: 100%; padding: var(--s10); border: 0; border-radius: 14px; background: transparent; color: var(--text); font: 500 var(--f15)/20px var(--font-body); text-align: start; cursor: pointer; }
 .rank:hover, .rank.is-active { background: var(--surface-2); }
 .rank.is-active { box-shadow: inset 0 0 0 1px var(--line-strong); }
 .rank:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -43,17 +64,17 @@
 .rank[data-level="warm"] i { background: var(--heat-warm); }
 .rank small { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--muted); }
 
-.heat-trend { padding-inline: 22px; }
+.heat-trend { padding-inline: var(--s22); }
 .heat-trend :is(h2, .heat-note) { padding-inline: 0; }
 .heat-trend h2 span { font-weight: 500; }
 .heat-trend__big { font-size: 14px; line-height: 20px; color: var(--muted); }
-.heat-trend__big strong { margin-inline-end: 6px; font: 600 30px/36px var(--font-head); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
-.heat-trend ul { display: grid; gap: 6px; margin: 10px 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
-.heat-trend .btn { width: 100%; margin-top: 14px; }
+.heat-trend__big strong { margin-inline-end: 6px; font: 600 var(--f30)/var(--l36) var(--font-head); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.heat-trend ul { display: grid; gap: 6px; margin: var(--s10) 0 var(--s12); padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
+.heat-trend .btn { width: 100%; margin-top: var(--s14); }
 
 @media (max-width: 720px) {
   .mapwin__group.segmented { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
-  .mapwin__group.segmented button { flex: 1 0 auto; min-height: 44px; }
+  .mapwin__group.segmented button { flex: 1 0 auto; min-height: var(--h44); }
   .heat-district { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .heat-dot.is-landing { animation: none; } }

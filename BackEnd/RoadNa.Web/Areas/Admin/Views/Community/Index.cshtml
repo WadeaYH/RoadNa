@@ -38,7 +38,7 @@
   @await Component.InvokeAsync("AiBriefing", new { section = "community" })
 
   <div class="cols"><div class="cols__grid">
-    <div class="cols__stack span-7">
+    <div class="cols__stack @(waiting.Count > 0 ? null : "span-7")">
       @if (waiting.Count == 0)
       {
         <section class="tile" aria-labelledby="none-title"><div class="tile__head"><h2 id="none-title">Waiting for your decision</h2></div>
@@ -74,7 +74,7 @@
       }
     </div>
 
-    <section class="tile open-votes span-5" aria-labelledby="open-title">
+    <section class="tile open-votes @(waiting.Count > 0 ? null : "span-5")" aria-labelledby="open-title">
       <div class="tile__head"><h2 id="open-title">Open now</h2></div>
       <p class="tile__line">Nobody sees the count until the vote closes, not even you.</p>
       @if (open.Count == 0) { <p class="tile__empty"><strong>No open vote</strong>Ask the city a question and it shows here until it closes.</p> }

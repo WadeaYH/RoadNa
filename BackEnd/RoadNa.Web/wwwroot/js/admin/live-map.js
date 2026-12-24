@@ -835,6 +835,10 @@ function start() {
     requestAnimationFrame(loop);
   }
 
+  // A crew found by the top-bar search arrives as ?crew=. After the map's own load work, so the crew is drawn first.
+  const wanted = crewById.get(Number(new URLSearchParams(location.search).get('crew')));
+  if (wanted) map.once('load', () => selectCrew(wanted));
+
   window.RoadNaLive = { map, crews, reports, scope, selectCrew, selectReport, closeDetail, fly, setLayer, addStop, decide, step, replay, reportState };
 }
 

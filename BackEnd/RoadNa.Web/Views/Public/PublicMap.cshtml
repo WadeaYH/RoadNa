@@ -28,6 +28,7 @@
     {
       <link rel="stylesheet" href="/css/app.css">
       <link rel="stylesheet" href="/css/resident.css">
+      <link rel="stylesheet" href="/css/public/public-top.css">
     }
     <link rel="stylesheet" href="/css/map.css">
     <link rel="stylesheet" href="/css/public/public-map.css">
@@ -40,20 +41,7 @@
 
 @if (!resident)
 {
-  <header class="res-top pm-guest">
-    <a class="brand" href="/public/landing" aria-label="RoadNa JO home"><span class="brand__name">@await Html.PartialAsync("_Logo")</span></a>
-    <span class="res-top__spacer"></span>
-    @await Html.PartialAsync("_ThemeButton", "rs-square")
-    @if (guest)
-    {
-      <a class="rs-btn rs-btn--white" href="/account/login">Log in</a>
-      <a class="rs-btn rs-btn--now" href="/account/register">Sign up</a>
-    }
-    else
-    {
-      <a class="rs-btn rs-btn--now" href="@RoleHome.For(Me.Role)">Back to my home</a>
-    }
-  </header>
+  @await Html.PartialAsync("Sidebars/_PublicTopBar", "map")
 }
 
 <main class="pm" id="main" data-view="map">

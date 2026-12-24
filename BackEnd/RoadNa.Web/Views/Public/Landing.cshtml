@@ -42,6 +42,7 @@
 @section Styles {
     <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
     <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/public/public-top.css">
     <link rel="stylesheet" href="/css/public/landing.css">
 }
 @section Scripts {
@@ -51,6 +52,8 @@
     <script src="/js/public/story.js" defer></script>
     <script src="/js/public/landing.js" defer></script>
 }
+
+@await Html.PartialAsync("Sidebars/_PublicTopBar", "home")
 
 <div class="film" id="story">
   <div class="film__stage" data-chapter="0">
@@ -66,28 +69,6 @@
       <span class="film__tag" data-track="person"><b class="film__pill"><svg class="icon" width="18" height="18"><use href="#i-photo-camera"/></svg>A neighbor takes a photo</b></span>
     </div>
 
-    <header class="top">
-      <a class="top__logo" href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
-      <nav class="top__nav" aria-label="Main">
-        <a href="#about">Why RoadNa</a>
-        <a href="#how-it-works">How it works</a>
-        <a href="#recent-fixes">Near you</a>
-        <a href="#voices">Votes</a>
-        <a href="/public/public-map">Map</a>
-      </nav>
-      <div class="top__side">
-        @await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")
-        @if (home is null)
-        {
-          <a class="top__link" href="/account/login">Log in</a>
-          <a class="top__join" href="/account/register">Create an account</a>
-        }
-        else
-        {
-          <a class="top__link" href="@home">My home</a>
-        }
-      </div>
-    </header>
 
     <section class="film__copy" aria-label="The RoadNa story, from a pothole to a fixed street">
       <p class="film__clock" aria-hidden="true" data-clock>6:10 am</p>

@@ -348,8 +348,8 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ### The order now (owner, 2026-12-23; from `../RoadNa-design-pack/RoadNa-phase-11.md`)
 
-1. **Job 1:** report icons and three small fixes. Done 2026-12-23, waits for his OK.
-2. **Job 2, phase 11:** one frame for every page, smooth movement, pages that fit the screen (four stops). Starts only after he approves job 1.
+1. **Job 1:** report icons and three small fixes. Done 2026-12-23, approved and pushed.
+2. **Job 2, phase 11:** one frame for every page, smooth movement, pages that fit the screen (four stops). Parts 1 and 2 done 2026-12-24, wait for his OK.
 3. **Phase 12:** crews and vehicles, then new cities (plan in `.claude/HANDOFF.md`).
 4. **Volunteers:** time, things and the AI check. He will send that message.
 5. **Other canvas screens** that he chooses.
@@ -935,3 +935,29 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **No migration, no new table, no new package, no new route.** Pictures: `../RoadNa-before/job-1` and `../RoadNa-after/job-1`. The test database `RoadNa_Job1` is a copy made for this job and can be dropped.
 - **Tools/patterns:** one rule in one place, partial view, CSS custom properties through `<use>`. Not added: Docker, RabbitMQ, Nginx, CI/CD.
 - **Next:** job 2, after the owner's OK.
+
+### Session 2026-12-24 - phase 11, parts 1 and 2: one top bar, search, sticky bars, crew frame
+- **One top bar** for staff, crews and the four maps: small numbers by role (`TopBarService`), search, look, bell, person. It stays on screen. Numbers already in the bar are hidden in the page header. Crews have no bell (they have no notifications page).
+- **Maps:** the bar replaces their own headers; map tools stay under it. "Full map" hides bar and menu, the same button or Esc brings them back. Heat map: the AI analysis opens with "Read the whole analysis", so the busiest areas are no longer pushed off.
+- **Search:** one new route, `GET /search`, signed in staff and crews only, city filters on. A report to review or waiting opens Review and assign; under way opens the operations map (reviewer), Check work or Deadlines; finished or turned down opens the Archive. A crew or plate opens Team tasks filtered to the crew (reviewer: the live map). A crew member opens their own job. Crew phones have no search.
+- **Public bars:** one bar for guests (home, help, public map); resident and help bars stay on screen; no look button on the account pages.
+- **Crews on a computer:** the staff menu and top bar, AI button bottom right. New "My page" (the old one is in `BackEnd/archive/crew-profile-2026-12/`), greeting and vehicle card on Today.
+- **Supervisor profile:** "My crews" shows initials, name, status now and a link.
+- **Fixed on the way:** the Help heading left a pale strip under the new bar; a test found that any role got the manager's numbers; the button on Today was behind the tabs at 320 x 568.
+- **Checked:** every role at 1536, 1366, 1024, 768, 390 and 320 px: no sideways scroll, no script errors, map pages do not scroll. Light and glass on the main pages only. Search by keyboard, Full map and Esc.
+- **Not checked:** a real phone, Firefox, Safari, a real screen reader, a keyboard walk of every page.
+- **Tests:** 452 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package.** Pictures: `../RoadNa-before/job-2` and `../RoadNa-after/job-2`.
+- **Next:** parts 3 and 4, after the owner's OK. Phase 12: "Vehicle with you since" on the crew page comes from the history table.
+
+### Session 2026-12-24 - phase 11, parts 3 and 4: smooth movement, pages fit 1536 x 734
+- **Menu:** opens and closes in 0.28 s. The width moves, the words fade, the page moves with it; groups and the open button glide to their place in the strip (`js/staff-menu.js`, end of `css/staff.css`). Maps resize once, at the end.
+- **Open and close:** dialogs, menus, drawers, dropdowns, "details" and tabs (end of `css/base.css`). Page to page: `@view-transition`, only `#main` fades; menu and bars stay. Reduced motion: none of it.
+- **Size tokens** (`--s*`, `--f*`, `--l*`, `--h*`) replace fixed sizes in the styles; about a fifth smaller from 1024 px. Phones keep their sizes (every phone page is as tall as before); 12 px labels are now 13 px.
+- **Main buttons without scrolling at 1536 x 734:** dashboard has "Decide now" in the header; votes and Accounts go side by side; "Send back", "Tell everyone who voted" and "Add this person" are visible.
+- **AI button:** from 1024 px the staff pages keep a narrow lane for it. Below that, staff open the chat from the top bar, like crews.
+- **Checked:** every role at 1536 x 734, 1366 x 650, 1920 x 940, 1920 x 918, 1229 x 587 (125%), 1024 x 489 (150%), 1024, 768, 390 and 320; light and glass at 1536 (light also 390): no sideways scroll, nothing under the AI button, no script errors. Drawer, dialogs, account menu, details, reduced motion, Tab on three pages.
+- **Not checked:** a real phone, Firefox, Safari, a real screen reader, real browser zoom (matching window sizes were used).
+- **Tests:** 452 .NET passed and 4 live AI tests skipped; 166 Python passed and 1 skipped.
+- **No migration, no new table, no new package, no new route.** Pictures: `../RoadNa-before/job-2/parts-3-4` and `../RoadNa-after/job-2/parts-3-4`.
+- **Next:** parts 5 and 6, after the owner's OK.

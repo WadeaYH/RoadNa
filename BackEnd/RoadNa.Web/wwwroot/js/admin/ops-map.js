@@ -111,3 +111,13 @@ map.invalidateSize({ animate: false });
 fit();
 applyLayers();
 if (!calm.matches) fresh.forEach((id) => { const node = markers.get(`r${id}`)?.getElement(); if (node) Pins.land(node, 0.3); });
+
+// A report found by the top-bar search arrives as ?q=: its layer is shown and its card opened.
+const wanted = new URLSearchParams(location.search).get("q")?.toUpperCase();
+const found = wanted && data.reports.find((r) => r.reference.toUpperCase() === wanted);
+if (found) {
+  visible.add(found.status);
+  applyLayers();
+  M.lookAt(map, found, 15, sidePad());
+  showReport(found);
+}

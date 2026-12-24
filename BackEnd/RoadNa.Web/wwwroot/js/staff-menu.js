@@ -1,12 +1,14 @@
 "use strict";
 
-// The staff menu (Views/Shared/Sidebars/_AdminSidebar.cshtml). Loaded right after the menu, before the first paint.
+// The menu of the staff screens, and of the crew's computer screens (Views/Shared/Sidebars/_AdminSidebar.cshtml).
+// Loaded right after the menu, before the first paint.
 // 1. Keeps only the pages of the signed-in role: the list is NAV in access.js, which must be loaded first.
 // 2. One group is open at a time. The page you are on opens its own group; nothing is remembered.
 //    A group left with one page is a plain link.
 // 3. The strip of icons: on maps, or when the person makes the menu small. A group opens in a small box beside its icon.
 // 4. The drawer: the whole menu over the page, below 1024 px and on maps.
-// 5. Ctrl K goes to the search: in the top bar, or in the drawer where there is no top bar.
+// 5. Ctrl K or "/" goes to the search: in the top bar, or in the drawer where there is no top bar.
+// 6. "Full map" on a map hides the top bar and this menu; the same button or Esc brings them back.
 (() => {
   const menu = document.getElementById("app-sidebar");
   if (!menu) return;
@@ -120,43 +122,113 @@
 
   // ---------- 4: the drawer ----------
   let before = null;
+  let leaving = 0;
   function setDrawer(open) {
     if (open === drawer) return;
     if (open) before = document.activeElement;
     drawer = open;
-    draw();
+    clearTimeout(leaving);
+    root.classList.remove("menu-leaving");
+    // Closing: it slides away first, then it is taken down
+    if (open || matchMedia("(prefers-reduced-motion: reduce)").matches) draw();
+    else { root.classList.add("menu-leaving"); leaving = setTimeout(() => { root.classList.remove("menu-leaving"); draw(); }, 200); }
     document.querySelectorAll("[data-menu-open]").forEach((b) => b.setAttribute("aria-expanded", String(open)));
-    document.querySelectorAll(".app-main, .staff-bar, .city, .live").forEach((el) => { el.inert = open; });
+    document.querySelectorAll(".app-main, .staff-bar, body > .staff-top, .city, .live").forEach((el) => { el.inert = open; });
     if (open) { menu.setAttribute("role", "dialog"); menu.setAttribute("aria-modal", "true"); sizeButton.focus(); }
     else { menu.removeAttribute("role"); menu.removeAttribute("aria-modal"); before?.focus(); }
   }
   sizeButton.addEventListener("click", () => {
     if (drawer) setDrawer(false);
     else if (onMap) setDrawer(true);   // beside a map the full menu opens over the page instead of pushing it
-    else { small = !small; store.set("roadna-menu-small", small ? "1" : ""); draw(); }
+    else { small = !small; store.set("roadna-menu-small", small ? "1" : ""); move(); }
   });
+
+  // Open and close in 0.28 s: the width moves, the words fade ("menu-tight" in css/staff.css), and each group glides to where
+  // it will stand, so no icon jumps. The strip is drawn when it has arrived.
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let moving = 0, glides = [];
+  const rows = () => groups.map((g) => (isSingle(g) ? g.querySelector(".menu-link") : headOf(g)));
+  const spots = () => [...rows(), sizeButton].map((el) => el.getBoundingClientRect());
+  const shift = (a, b) => `${a.left - b.left}px ${a.top - b.top}px`;
+  function rest() {
+    clearTimeout(moving);
+    for (const glide of glides) glide.cancel();
+    glides = [];
+    root.classList.remove("menu-tight", "menu-still");
+  }
+  const glide = (frames) => { glides = [...groups, sizeButton].map((el, i) => el.animate(frames(i), { duration: 280, easing: "cubic-bezier(.2, .7, .2, 1)", fill: "forwards" })); };
+  // The open menu in the strip's width, with every group folded: where the rows stand just before the strip
+  function fold() {
+    root.classList.remove("menu-strip");
+    for (const g of groups) boxOf(g).removeAttribute("popover");
+    root.classList.add("menu-narrow", "menu-tight");
+  }
+  function move() {
+    rest();
+    if (still.matches || bar.matches) { draw(); return; }
+    closeFly();
+    root.classList.add("menu-still");   // measure first, without moving
+    if (small) {
+      fold();
+      const from = spots();
+      root.classList.remove("menu-tight");
+      draw();
+      const to = spots();
+      root.classList.remove("menu-strip", "menu-narrow");
+      for (const g of groups) boxOf(g).removeAttribute("popover");
+      void menu.offsetWidth;
+      root.classList.remove("menu-still");
+      root.classList.add("menu-narrow", "menu-tight");
+      glide((i) => [{ translate: "0 0" }, { translate: shift(to[i], from[i]) }]);
+      moving = setTimeout(() => { rest(); root.classList.add("menu-still"); draw(); void menu.offsetWidth; root.classList.remove("menu-still"); dispatchEvent(new Event("resize")); }, 280);
+    } else {
+      const from = spots();
+      fold();
+      const to = spots();
+      glide((i) => [{ translate: shift(from[i], to[i]) }, { translate: "0 0" }]);
+      void menu.offsetWidth;
+      root.classList.remove("menu-still");
+      draw();
+      root.classList.remove("menu-tight");
+      moving = setTimeout(() => { rest(); dispatchEvent(new Event("resize")); }, 280);
+    }
+  }
+
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-menu-open]")) setDrawer(true);
     else if (e.target.closest("[data-menu-close]")) setDrawer(false);
   });
 
   // ---------- 5: the keyboard ----------
-  function goToSearch() {
+  // The search in the top bar, or in the drawer where there is no top bar. The crew's phone and tablet screens have neither.
+  function searchBox() {
     const inBar = document.querySelector(".staff-top .menu-search input");
-    if (inBar?.checkVisibility()) { inBar.focus(); inBar.select(); return; }
-    setDrawer(true);
-    $(".menu-search input").focus();
+    if (inBar?.checkVisibility()) return inBar;
+    const inMenu = $(".menu-search input");
+    return inMenu && !inMenu.closest(".crew") ? inMenu : null;
+  }
+  function goToSearch(box) {
+    setFull(false);
+    if (!box.closest(".staff-top")) setDrawer(true);
+    box.focus();
+    box.select();
   }
   document.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
     const search = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k";
-    if (search && !(fullScreen && phone.matches)) { e.preventDefault(); goToSearch(); }   // City and Live map have no menu on phones
+    const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input, textarea, select, [contenteditable]");
+    if ((search || slash) && !(fullScreen && phone.matches)) {   // City and Live map have no menu on phones
+      const box = searchBox();
+      if (box) { e.preventDefault(); goToSearch(box); }
+    }
     if (e.key === "Escape" && !e.defaultPrevented) {
       if (fly) {
         const group = fly;
         if (boxOf(group).contains(document.activeElement)) headOf(group).focus();
         closeFly();
       } else if (drawer) setDrawer(false);
+      // A map with something open over it closes that first
+      else if (!document.querySelector(".has-drawer, .has-detail, .is-replay, .places[open], #new-menu:not([hidden]), .ai-chat.is-open")) setFull(false);
     }
     if (e.key === "Tab" && drawer) {
       const stops = [...menu.querySelectorAll("a[href], button, input")].filter((el) => el.checkVisibility() && !el.disabled);
@@ -164,8 +236,21 @@
       if (document.activeElement === from) { e.preventDefault(); to.focus(); }
     }
   });
-  for (const size of [bar, phone]) size.addEventListener("change", () => { setDrawer(false); draw(); });
+  // ---------- 6: full map ----------
+  // The map changes size once: every map library here redraws itself on "resize"
+  function setFull(on) {
+    if (root.classList.contains("full-map") === on) return;
+    root.classList.toggle("full-map", on);
+    for (const b of document.querySelectorAll("[data-full-map]")) b.setAttribute("aria-pressed", String(on));
+    dispatchEvent(new Event("resize"));
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-full-map]")) setFull(!root.classList.contains("full-map")); });
+  const wide = matchMedia("(min-width: 1024px)");
+  wide.addEventListener("change", () => { if (!wide.matches) setFull(false); });
+
+  for (const size of [bar, phone]) size.addEventListener("change", () => { setDrawer(false); clearTimeout(leaving); root.classList.remove("menu-leaving"); rest(); draw(); });
   draw();
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("menu-ready")));
 
   // A menu taller than its place scrolls, and fades out where there is more to see
   const scroller = $(".staff-menu__scroll");

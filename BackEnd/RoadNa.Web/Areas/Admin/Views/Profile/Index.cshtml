@@ -77,7 +77,15 @@
         <section class="panel" aria-labelledby="crews-h">
           <h2 class="panel__title" id="crews-h">My crews</h2>
           @if (Model.Crews.Count == 0) { <p class="me__sub">No crew is under you yet.</p> }
-          else { <ul class="me__crews" role="list">@foreach (var crew in Model.Crews) {<li><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(crew)</span>@crew</li>}</ul> }
+          else
+          {
+            <ul class="me__crews" role="list">
+              @foreach (var crew in Model.Crews)
+              {
+                <li><a href="/team/crew#crew-@crew.Id"><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(crew.Name)</span><span class="me__text"><strong>@crew.Name</strong><span>@(crew.Busy ? "Out on a job" : "Free now")</span></span>@Ui.Icon("i-chevron-right", 20)</a></li>
+              }
+            </ul>
+          }
         </section>
       }
       <a class="btn btn--danger btn--block btn--lg" href="/account/logout">@Ui.Icon("i-logout", 18)Log out</a>

@@ -47,7 +47,8 @@ public sealed record TaskDetail(
 public interface ITaskBoardService
 {
     /// <summary>A crew member's own list. With <paramref name="allCrews"/> (supervisor, manager, super admin) every crew's jobs, to look at.</summary>
-    Task<TaskList> GetTasksAsync(int userId, bool allCrews);
+    /// <summary><paramref name="onlyTeam"/> narrows the list of every crew to one (the top-bar search); it is named in the answer.</summary>
+    Task<TaskList> GetTasksAsync(int userId, bool allCrews, int? onlyTeam = null);
     /// <summary>One job, or null when it does not exist or belongs to another crew (unless <paramref name="allCrews"/>).</summary>
     Task<TaskDetail?> GetTaskAsync(int orderId, int userId, bool allCrews);
 }
@@ -72,7 +73,7 @@ public sealed class TaskBoardService(
 {
     private const int RecentApproved = 5;
 
-    public async Task<TaskList> GetTasksAsync(int userId, bool allCrews)
+    public async Task<TaskList> GetTasksAsync(int userId, bool allCrews, int? onlyTeam = null)
     {
         var person = await users.FindAsync(userId);
         var team = allCrews ? null : await teams.FindForMemberAsync(userId);
@@ -88,6 +89,13 @@ public sealed class TaskBoardService(
             open = team is null ? [] : await workOrders.ListOpenForTeamAsync(team.Id);
             approved = team is null ? [] : await workOrders.ListAsync(w => w.TeamId == team.Id && w.Status == Statuses.WorkOrderStatus.Approved);
         }
+        // Read through the city filter, so another city's crew is never found and nothing is narrowed
+        var only = allCrews && onlyTeam is int wanted ? await teams.FindAsync(wanted) : null;
+        if (only is not null)
+        {
+            open = open.Where(w => w.TeamId == only.Id).ToList();
+            approved = approved.Where(w => w.TeamId == only.Id).ToList();
+        }
         approved = approved.OrderByDescending(w => w.Id).Take(RecentApproved).ToList();
 
         var cards = await CardsAsync(open.Concat(approved).ToList());
@@ -102,7 +110,7 @@ public sealed class TaskBoardService(
         // The same count as "Crews today" on the dashboard: jobs handed in since midnight in Jordan.
         var today = (await trends.ListCrewDoneAsync(AmmanTime.DayStart(clock.GetUtcNow().UtcDateTime))).Where(d => allCrews || d.TeamId == team?.Id).Sum(d => d.Done);
         return new TaskList(
-            person?.FullName ?? "", allCrews ? "All crews" : team?.Name ?? "No crew yet", department?.Name ?? "", city?.Name ?? "",
+            person?.FullName ?? "", allCrews ? only?.Name ?? "All crews" : team?.Name ?? "No crew yet", department?.Name ?? "", city?.Name ?? "",
             vehicle is null ? null : $"{vehicle.Kind} · {vehicle.Plate}", supervisor?.FullName,
             todo, cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Checking).ToList(), cards.Where(c => c.Order.Status == Statuses.WorkOrderStatus.Approved).ToList(), today);
     }

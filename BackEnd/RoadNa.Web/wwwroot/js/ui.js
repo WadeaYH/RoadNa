@@ -34,14 +34,12 @@ window.RoadNaTenants?.flush();
   document.querySelectorAll("[data-preview-action]").forEach((button) => {
     button.addEventListener("click", () => window.RoadNaUI.preview(button.dataset.previewAction));
   });
-  // Top-bar search opens the matching list with the query filled in:
-  // staff search the incident queue, residents search their own reports.
-  document.querySelectorAll(".topbar__search input, .menu-search input").forEach((input) => {
+  // A resident's top-bar search opens their reports with the query filled in (the staff search is js/search.js).
+  document.querySelectorAll(".topbar__search input").forEach((input) => {
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      const staff = Boolean(input.closest(".menu-search"));
-      const target = new URL(staff ? "/admin/review-assign" : "/resident/my-reports", window.location.href);
+      const target = new URL("/resident/my-reports", window.location.href);
       if (input.value.trim()) target.searchParams.set("q", input.value.trim());
       window.location.assign(target);
     });
@@ -265,7 +263,7 @@ window.RoadNaTenants?.flush();
         sub = [...chip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() || "Operations console";
         initials = trigger.querySelector(".avatar")?.textContent.trim() || "";
         // The sidebar already lists the work screens, so the sign keeps only the account lines
-        links = [signedIn ? { label: "Your profile", href: "/admin/profile", icon: "profile" } : null, HELP, SWITCH].filter(Boolean);
+        links = [signedIn ? { label: "Your profile", href: trigger.closest(".staff-person").dataset.profile || "/admin/profile", icon: "profile" } : null, HELP, SWITCH].filter(Boolean);
       } else {
         const p = teamPerson();
         who = p.name; sub = p.sub; initials = p.initials;

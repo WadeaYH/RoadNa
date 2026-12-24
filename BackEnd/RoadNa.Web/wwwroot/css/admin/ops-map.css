@@ -1,19 +1,25 @@
 /* Operations map: the picked report or crew, and the list of what needs someone. Shared: map-window.css, map-pins.css */
-.ops-card { padding: 20px; }
-.ops-card__tag { display: inline-block; margin-bottom: 10px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--pin-review); color: var(--pin-review-ink); font: 600 13px/18px var(--font-body); }
+.ops-card { padding: var(--s20); }
+.ops-card__tag { display: inline-block; margin-bottom: var(--s10); padding: 6px var(--s12); border-radius: var(--radius-pill); background: var(--pin-review); color: var(--pin-review-ink); font: 600 13px/18px var(--font-body); }
 .ops-card__tag[data-state="waiting"] { background: var(--pin-waiting); color: var(--on-status); }
 .ops-card__tag[data-state="progress"] { background: var(--pin-progress); color: var(--on-status); }
 .ops-card__tag[data-state="check"] { background: var(--pin-check); color: var(--on-status); }
 .ops-card__tag[data-state="fixed"] { background: var(--pin-fixed); color: var(--on-status); }
-.ops-card h2 { font: 600 20px/26px var(--font-head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
-.ops-card p { margin-top: 4px; font-size: 14px; line-height: 21px; color: var(--muted); }
+.ops-card h2 { font: 600 var(--f20)/var(--l26) var(--font-head); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.ops-card p { margin-top: 4px; font-size: 14px; line-height: var(--l21); color: var(--muted); }
 .ops-card p bdi { white-space: nowrap; }
-.ops-card .btn { width: 100%; margin-top: 16px; }
+.ops-card .btn { width: 100%; margin-top: var(--s16); }
 
-.attn-panel { padding: 18px 12px 12px; }
-.attn-panel h2 { padding: 0 8px 10px; font: 600 15px/20px var(--font-body); color: var(--muted); }
+.attn-panel { padding: var(--s18) var(--s12) var(--s12); }
+/* Beside the map only this list scrolls: the picked report above it stays in place */
+@media (min-width: 981px) {
+  .page-ops-map .mapwin__side { overflow: hidden; }
+  .page-ops-map .mapwin__side > .attn-panel { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 140px; }
+  .attn-panel .attn { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; grid-auto-rows: max-content; }
+}
+.attn-panel h2 { padding: 0 8px var(--s10); font: 600 var(--f15)/20px var(--font-body); color: var(--muted); }
 .attn { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.attn__item { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 0 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.attn__item { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 0 var(--s12); width: 100%; padding: var(--s10) var(--s12); border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .attn__item:hover { background: var(--surface-3); }
 .attn__item[aria-current="true"] { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .attn__item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -23,5 +29,5 @@
 .attn__item .icon { width: 17px; height: 17px; }
 .attn__words strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; }
 .attn__words > span { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-.attn__empty { padding: 4px 8px 10px; font-size: 14px; line-height: 21px; color: var(--muted); }
+.attn__empty { padding: 4px 8px var(--s10); font-size: 14px; line-height: var(--l21); color: var(--muted); }
 @media (max-width: 980px) and (min-width: 721px) { .page-ops-map .mapwin__side { display: grid; grid-template-columns: 1fr 1fr; align-items: start; } }

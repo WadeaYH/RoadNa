@@ -46,6 +46,7 @@
       <li><button type="button" class="map-chip" data-layer="pins" aria-pressed="true">Incidents</button></li>
       <li><button type="button" class="map-chip" data-layer="crews" aria-pressed="false">Crews</button></li>
     </ul>
+    <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
   </header>
 
   <div class="rn-map mapwin__map" id="heat-map"></div>
@@ -59,8 +60,12 @@
   </div>
 
   <aside class="mapwin__side">
-    @await Component.InvokeAsync("AiBriefing", new { section = "places" })
+    <div class="ai-wrap">
+      @await Component.InvokeAsync("AiBriefing", new { section = "places" })
+      <button class="brief-toggle" type="button" data-brief-toggle aria-expanded="false">Read the whole analysis</button>
+    </div>
 
+    <div class="side-scroll">
     <section class="panel heat-panel" aria-labelledby="rank-title">
       <h2 id="rank-title">Busiest areas</h2>
       <ol class="ranking" id="ranking"></ol>
@@ -74,6 +79,7 @@
       <p class="heat-note">Counted from the reports on this map. No prediction is made.</p>
       <a class="btn btn--outline" href="/admin/ops-map">See crews</a>
     </section>
+    </div>
   </aside>
   <script type="application/json" id="heat-data">@Ui.Json(Model)</script>
 </main>

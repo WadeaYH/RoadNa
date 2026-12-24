@@ -1,22 +1,22 @@
 /* Budget and costs. Shared: base.css, app.css, staff.css (.tile, .cols, .bars, .sheet). */
 
 /* ---------- Spent so far: the one teal card ---------- */
-.spent { display: flex; flex-direction: column; min-width: 0; padding: 22px 24px 16px; border-radius: 26px; background: var(--hero); color: var(--on-brand); }
-.spent__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
-.spent h2 { font: 500 15px/20px var(--font-body); }
-.spent__number { font-size: 18px; }
-.spent__number strong { font: 600 46px/52px var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.spent { display: flex; flex-direction: column; min-width: 0; padding: var(--s22) var(--s24) var(--s16); border-radius: 26px; background: var(--hero); color: var(--on-brand); }
+.spent__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s12) var(--s24); }
+.spent h2 { font: 500 var(--f15)/20px var(--font-body); }
+.spent__number { font-size: var(--f18); }
+.spent__number strong { font: 600 var(--f46)/var(--l52) var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .spent__range { display: flex; gap: 2px; padding: 4px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 20%); }
-.spent__range button { min-height: 36px; padding: 4px 14px; border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.spent__range button { min-height: 36px; padding: 4px var(--s14); border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; }
 .spent__range [aria-pressed="true"] { background: #fff; color: #0a5960; font-weight: 600; }
 .spent :is(button, summary):focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
 .spent__note, .spent__legend { font-size: 13px; line-height: 18px; }
-.spent__legend { display: flex; gap: 16px; margin-top: 10px; }
+.spent__legend { display: flex; gap: var(--s16); margin-top: var(--s10); }
 .spent__legend li { display: flex; align-items: center; gap: 7px; }
 .spent__legend li::before { content: ""; width: 18px; height: 3px; border-radius: 3px; background: #fff; }
 .spent__legend .is-plan::before { height: 0; border-top: 2px dashed #ffe3a8; border-radius: 0; background: none; }
-.spent__chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; flex: 1; min-height: 300px; margin: 18px 0 8px; }
-.spent__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0 28px; font-size: 12px; line-height: 16px; text-align: end; font-variant-numeric: tabular-nums; }
+.spent__chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--s10); flex: 1; min-height: 300px; margin: var(--s18) 0 8px; }
+.spent__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0 var(--s28); font-size: 13px; line-height: 16px; text-align: end; font-variant-numeric: tabular-nums; }
 .spent__plot { position: relative; }
 .spent__plot svg { position: absolute; inset: 0; width: 100%; height: calc(100% - 36px); background: linear-gradient(rgb(255 255 255 / 20%) 1px, transparent 1px) 0 0 / 100% 25%; border-bottom: 1px solid rgb(255 255 255 / 45%); overflow: visible; }
 .spent__line { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -27,9 +27,9 @@
 .spent__months button:focus-visible { outline-offset: -2px; }
 .spent__col { position: relative; display: block; }
 .spent__col i { position: absolute; left: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid #0e7c86; border-radius: 50%; background: #fff; }
-.spent__tip { position: absolute; top: 24%; left: calc(50% + 16px); z-index: 2; display: none; gap: 4px; padding: 11px 14px; border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
+.spent__tip { position: absolute; top: 24%; left: calc(50% + 16px); z-index: 2; display: none; gap: 4px; padding: 11px var(--s14); border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
 .is-end .spent__tip { left: auto; right: calc(50% + 16px); }
-.spent__tip > span { display: flex; justify-content: space-between; gap: 20px; }
+.spent__tip > span { display: flex; justify-content: space-between; gap: var(--s20); }
 .spent__tip b { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Shown only when asked for: a hidden box would still make the page wider on a small phone. */
 .spent__months button:is(:hover, :focus-visible) .spent__tip { display: grid; }
@@ -37,9 +37,9 @@
 .spent__label { display: flex; align-items: center; justify-content: center; }
 
 /* The first month of the year: two columns side by side */
-.spent__pair { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: space-evenly; gap: 16px; }
+.spent__pair { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: space-evenly; gap: var(--s16); }
 .spent__plot:has(.spent__pair) { background: linear-gradient(rgb(255 255 255 / 20%) 1px, transparent 1px) 0 0 / 100% calc((100% - 48px) / 4) no-repeat, linear-gradient(rgb(255 255 255 / 45%), rgb(255 255 255 / 45%)) 0 calc(100% - 48px) / 100% 1px no-repeat; }
-.spent__chart--one .spent__axis { margin-bottom: 40px; }
+.spent__chart--one .spent__axis { margin-bottom: var(--s40); }
 .spent__pair-col { display: grid; grid-template-rows: minmax(0, 1fr) 48px; min-width: 0; font-size: 14px; line-height: 20px; text-align: center; }
 .spent__pair-col > span:last-child { padding-top: 6px; }
 .spent__pair-col b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -48,22 +48,22 @@
 .spent__pair-bar .is-plan { border: 2px dashed #ffe3a8; border-bottom: 0; background: none; }
 
 /* The same figures as a table */
-.numbers { margin-top: 14px; }
-.numbers summary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 14px; font-weight: 500; list-style: none; cursor: pointer; border-radius: 8px; }
+.numbers { margin-top: var(--s14); }
+.numbers summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h40); font-size: 14px; font-weight: 500; list-style: none; cursor: pointer; border-radius: 8px; }
 .numbers summary::-webkit-details-marker { display: none; }
 .numbers summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .numbers[open] summary .icon { rotate: 180deg; }
 .numbers .table-wrap { margin-top: 8px; overflow-x: auto; }
 .numbers .table { min-width: 0; }
-.numbers :is(th, td) { padding: 8px 10px; font-size: 14px; }
+.numbers :is(th, td) { padding: 8px var(--s10); font-size: 14px; }
 .numbers th[scope="row"] { font-weight: 400; text-align: start; }
 .num { text-align: end !important; font-variant-numeric: tabular-nums; }
 .spent .numbers .table { border-radius: 14px; background: var(--popover); color: var(--text); overflow: hidden; }
 .spent .numbers { margin-top: 0; }
 
 /* ---------- Departments ---------- */
-.depts { display: grid; gap: 22px; margin-top: 18px; }
-.depts li { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr) minmax(200px, auto); align-items: center; gap: 4px 20px; }
+.depts { display: grid; gap: var(--s22); margin-top: var(--s18); }
+.depts li { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr) minmax(200px, auto); align-items: center; gap: 4px var(--s20); }
 .depts li > strong { font-weight: 500; }
 .depts__say { grid-column: 1; font-size: 13px; line-height: 18px; color: var(--muted); }
 .depts__say.is-risk { color: var(--amber-ink); }
@@ -72,14 +72,14 @@
 .depts__track .progress { display: block; height: 20px; border-radius: 8px; }
 .depts__track i { position: absolute; inset-block: -5px; width: 3px; margin-inline-start: -3px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); }
 .depts__sum { grid-column: 3; grid-row: 1 / span 2; font-size: 14px; color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.depts__sum b { display: inline-block; min-width: 52px; font-size: 17px; font-weight: 600; color: var(--text); }
+.depts__sum b { display: inline-block; min-width: 52px; font-size: var(--f17); font-weight: 600; color: var(--text); }
 
 /* ---------- Repairs ---------- */
 .ledger__head { flex-wrap: wrap; align-items: flex-start; }
 .ledger__head .search-field { flex: 0 1 270px; }
-.ledger { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.ledger { width: 100%; margin-top: var(--s12); border-collapse: collapse; font-size: 14px; line-height: 20px; }
 .ledger[hidden] { display: none; }
-.ledger :is(th, td) { padding: 10px 8px; text-align: start; }
+.ledger :is(th, td) { padding: var(--s10) 8px; text-align: start; }
 .ledger :is(th, td):first-child { padding-inline-start: 0; }
 .ledger :is(th, td):last-child { padding-inline-end: 0; }
 .ledger thead th { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -88,7 +88,7 @@
 .ledger tbody th span { display: block; overflow-wrap: anywhere; }
 .ledger small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--muted); }
 .ledger strong { font-weight: 600; white-space: nowrap; }
-.ledger__more { align-self: center; margin-top: 10px; }
+.ledger__more { align-self: center; margin-top: var(--s10); }
 .help { align-self: start; }
 .help .bars li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .help .bars small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
@@ -105,20 +105,20 @@
   .spent__months button { position: static; }
   .spent__tip { top: 0; left: auto; right: 0; }
   .is-end .spent__tip { right: auto; left: 0; }
-  .spent { padding: 18px 16px 10px; border-radius: var(--radius-lg); }
+  .spent { padding: var(--s18) var(--s16) var(--s10); border-radius: var(--radius-lg); }
   .spent__range { width: 100%; }
-  .spent__range button { flex: 1; min-height: 44px; padding-inline: 6px; }
+  .spent__range button { flex: 1; min-height: var(--h44); padding-inline: 6px; }
   .spent__months button:nth-last-child(even) .spent__label { visibility: hidden; }
   .ledger__head .search-field { flex-basis: 100%; }
   .ledger, .ledger tbody { display: block; }
   .ledger thead { display: none; }
   .ledger tbody { display: grid; gap: 8px; }
-  .ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
+  .ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--s12); padding: var(--s14); border-radius: 16px; background: var(--surface-2); }
   .ledger tbody tr { border: 0; }
   .ledger :is(td, th) { padding: 0; }
   .ledger th { grid-column: 1 / -1; }
   .ledger td { text-align: start !important; font-size: 13px; color: var(--muted); }
-  .ledger td:last-child { font-size: 15px; color: var(--text); text-align: end !important; }
+  .ledger td:last-child { font-size: var(--f15); color: var(--text); text-align: end !important; }
   .ledger td[data-label="Days"]::after { content: " days"; }
 }
 @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {

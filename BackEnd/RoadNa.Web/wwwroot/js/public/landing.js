@@ -13,6 +13,10 @@
     elements.forEach((el) => watch.observe(el));
   };
 
+  // ---- the top bar is clear over the film and solid once the film is passed ----
+  const bar = document.querySelector(".pub-top--home"), film = document.querySelector("#story");
+  if (bar && film) new IntersectionObserver(([e]) => bar.classList.toggle("is-solid", !e.isIntersecting), { rootMargin: "-78px 0px 0px 0px" }).observe(film);
+
   // ---- the numbers count up once ----
   if (!calm) seen($$("[data-count]"), (el) => {
     const end = Number(el.dataset.count), after = el.dataset.after ?? "", began = performance.now();

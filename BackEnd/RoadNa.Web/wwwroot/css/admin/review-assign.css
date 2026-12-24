@@ -1,51 +1,51 @@
 /* Review and assign: the reports, the report that is open, and the crews. Shared pieces: base.css, app.css, staff.css. */
 
-.page-triage .page-head + .notice, .page-triage .notice + .notice { margin-bottom: 14px; }
+.page-triage .page-head + .notice, .page-triage .notice + .notice { margin-bottom: var(--s14); }
 .triage-box { container-type: inline-size; }
-.triage { display: grid; grid-template-columns: minmax(250px, 3fr) minmax(0, 6fr) minmax(258px, 3fr); gap: 14px; align-items: start; }
+.triage { display: grid; grid-template-columns: minmax(250px, 3fr) minmax(0, 6fr) minmax(258px, 3fr); gap: var(--s14); align-items: start; }
 
 /* ---------- The reports ---------- */
-.queue, .crews-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.queue, .crews-panel { display: flex; flex-direction: column; gap: var(--s10); padding: var(--s14); }
 .queue .panel__title, .crews-panel .panel__title { padding: 4px 6px 2px; }
 .queue__tabs { display: grid; grid-template-columns: repeat(3, auto); border-radius: var(--radius-md); }
 .queue__tabs button { min-width: 0; padding-inline: 2px; border-radius: 11px; font-size: 13px; letter-spacing: -.01em; white-space: nowrap; }
 .queue__tabs span { font-variant-numeric: tabular-nums; }
 .queue__list { position: relative; display: flex; flex-direction: column; gap: 4px; max-height: 720px; margin: 0 -6px; padding: 2px 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .queue__list[hidden], .queue__list li[hidden] { display: none; }
-.q-item { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px; border: 1px solid transparent; border-radius: 17px; background: none; color: var(--text); text-align: start; cursor: pointer; transition: background-color .16s ease; }
+.q-item { display: flex; align-items: flex-start; gap: var(--s12); width: 100%; padding: var(--s10); border: 1px solid transparent; border-radius: 17px; background: none; color: var(--text); text-align: start; cursor: pointer; transition: background-color .16s ease; }
 .q-item:hover { background: var(--surface-2); }
 .q-item.is-selected { border-color: var(--line); background: var(--surface-3); }
 .q-item.is-selected .sq { background: var(--card); --ri-back: var(--surface); }
 .q-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .q-item__main { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
-.q-item__main strong { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.q-item__main strong { font-size: var(--f15); line-height: 20px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
 .q-item__flag { color: var(--amber-ink); }
-.queue__empty { padding: 28px 12px; }
+.queue__empty { padding: var(--s28) var(--s12); }
 
 /* ---------- The open report ---------- */
-.detail { display: flex; flex-direction: column; gap: 16px; padding: 14px; }
+.detail { display: flex; flex-direction: column; gap: var(--s16); padding: var(--s14); }
 .detail[hidden] { display: none; }
-.detail__pics { display: flex; gap: 10px; height: 300px; }
+.detail__pics { display: flex; gap: var(--s10); height: 300px; }
 .detail__photo { flex: 1.35 1 0; width: 0; min-width: 0; height: 100%; border-radius: 16px; object-fit: cover; background: var(--surface-3); }
 .detail__photo[hidden] { display: none; }
 .detail__map.rn-map { flex: 1 1 0; width: 0; min-height: 0; overflow: hidden; border-radius: 16px; }
 .detail__text { display: grid; gap: 6px; padding-inline: 6px; }
-.detail__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.detail__head h2 { min-width: 0; font: 600 25px/31px var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.detail__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s12); }
+.detail__head h2 { min-width: 0; font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .detail__head h2:focus { outline: none; }
 .detail__head .chip { flex: none; margin-top: 3px; }
 .detail__meta { font-size: 14px; line-height: 20px; color: var(--muted); }
-.detail__desc { max-width: 68ch; margin-top: 4px; font-size: 15px; line-height: 23px; overflow-wrap: anywhere; }
+.detail__desc { max-width: 68ch; margin-top: 4px; font-size: var(--f15); line-height: var(--l23); overflow-wrap: anywhere; }
 .detail__flags { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--amber-ink); }
 .detail__flags[hidden] { display: none; }
 .detail .helpers { margin-block: 0; }
-.detail__set { display: grid; gap: 16px; padding: 0 6px 6px; }
+.detail__set { display: grid; gap: var(--s16); padding: 0 6px 6px; }
 .detail__set .select { max-width: 420px; }
 .prio { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.prio button { --c: var(--slate); min-height: 60px; padding: 10px 12px; border: 2px solid transparent; border-radius: 15px; background: var(--surface-2); color: var(--text); text-align: start; cursor: pointer; }
+.prio button { --c: var(--slate); min-height: var(--h60); padding: var(--s10) var(--s12); border: 2px solid transparent; border-radius: 15px; background: var(--surface-2); color: var(--text); text-align: start; cursor: pointer; }
 .prio button:hover { background: var(--surface-3); }
 .prio button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.prio b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
+.prio b { display: block; font-size: var(--f15); line-height: 20px; font-weight: 600; }
 .prio span { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
 .prio [data-prio="critical"] { --c: var(--red); }
 .prio [data-prio="high"] { --c: var(--amber); }
@@ -56,7 +56,7 @@
 /* ---------- The crews ---------- */
 .crew-list { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .crew-list:empty { display: none; }
-.crew-opt { position: relative; display: flex; align-items: center; gap: 11px; min-height: 62px; padding: 7px 10px; border: 2px solid transparent; border-radius: 17px; background: var(--surface-2); }
+.crew-opt { position: relative; display: flex; align-items: center; gap: 11px; min-height: var(--h62); padding: 7px var(--s10); border: 2px solid transparent; border-radius: 17px; background: var(--surface-2); }
 .crew-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .crew-opt input:disabled { cursor: default; }
 .crew-opt:has(input:enabled:hover) { background: var(--surface-3); }
@@ -65,7 +65,7 @@
 .crew-opt .sq { width: 42px; height: 42px; }
 .crew-opt:has(input:disabled) .sq { background: var(--surface-3); color: var(--muted); }
 .crew-opt__text { display: grid; min-width: 0; }
-.crew-opt__text strong { font-size: 15px; line-height: 20px; font-weight: 500; }
+.crew-opt__text strong { font-size: var(--f15); line-height: 20px; font-weight: 500; }
 .crew-opt:has(input:disabled) strong { color: var(--muted); }
 .crew-opt__text small { font-size: 13px; line-height: 18px; color: var(--muted); }
 .crew-opt__text small.is-free { color: var(--green-ink); }
@@ -74,10 +74,10 @@
 .crew-act[hidden], .crew-others[hidden] { display: none; }
 .crew-note { padding: 2px 6px; font-size: 14px; line-height: 20px; color: var(--muted); }
 .crew-note.is-urgent { color: var(--red-ink); }
-#confirm-btn { padding-inline: 12px; }
+#confirm-btn { padding-inline: var(--s12); }
 .crew-others { display: grid; gap: 8px; margin-top: 6px; }
 .crew-others h3 { padding: 6px 6px 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--muted); }
-.reject-box { display: grid; justify-items: start; gap: 8px; padding: 14px; border-radius: 15px; background: var(--surface-2); }
+.reject-box { display: grid; justify-items: start; gap: 8px; padding: var(--s14); border-radius: 15px; background: var(--surface-2); }
 .reject-box[hidden] { display: none; }
 
 @container (min-width: 961px) { .crews-panel { grid-column: 3; } } /* it stays on the right when no report is open */
@@ -93,6 +93,6 @@
 @container (max-width: 520px) {
   .detail__pics { flex-direction: column; height: auto; }
   .detail__photo, .detail__map.rn-map { flex: none; width: 100%; height: 210px; }
-  .detail__head h2 { font-size: 22px; line-height: 28px; }
+  .detail__head h2 { font-size: var(--f22); line-height: var(--l28); }
   .prio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -1,9 +1,10 @@
 @*
-    The crew's own frame (design 04-01 to 04-07 and 13-03). Phones and tablets: a top bar and four round tabs at the bottom.
-    From 1024 px the tabs become a side menu. The AI chat opens from the top bar on every size and never floats over the work.
+    The crew's own frame (design 04-01 to 04-07, 16-01 and 13-03). Phones and tablets: a top bar and four round tabs at the bottom,
+    and the AI chat opens from the top bar so it never floats over the work. From 1024 px: the same menu and top bar as staff,
+    with the AI button at the bottom right.
     Each crew view sets ViewData["CrewTab"] to "today", "tasks", "crew" or "profile" (a job page counts as "tasks").
     A job page also sets ViewData["CrewBar"]: back, the job number and a call to the supervisor instead of the person's name.
-    Crew pages load base.css + crew.css (not the staff console's app.css); page CSS comes after them.
+    Crew pages load base.css, the parts shared with staff (app.css, staff.css), then crew.css, which wins; page CSS comes last.
 *@
 @inject RoadNa.Web.Services.Work.ICrewService CrewService
 @inject RoadNa.Web.Services.Auth.ICurrentUser CurrentUser
@@ -19,14 +20,21 @@
     ViewData["ThemeColor"] ??= "#e6ecec";
     var home = RoadNa.Web.Services.Auth.RoleHome.For(CurrentUser.Role);
     var tabs = new[] { ("today", "/team/today", "i-dashboard", "Today"), ("tasks", "/team/tasks", "i-list-alt", "My tasks"), ("crew", "/team/crew", "i-groups", "My crew"), ("profile", "/team/profile", "i-account-circle", "My page") };
+    // The computer menu and top bar read these
+    ViewData["Active"] = $"/team/{tab}";
+    ViewData["CrewTodo"] = shell.Todo;
+    ViewData["BarFigures"] = RoadNa.Web.Services.Figures.TopBarFigures.ForCrew(shell.Todo, shell.SentBack, shell.Checking);
 }
 @section Styles {
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/staff.css">
   <link rel="stylesheet" href="/css/crew.css">
   <link rel="stylesheet" href="/css/ai-chat.css">
   @await RenderSectionAsync("Styles", required: false)
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
+  <script src="/js/search.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
   <script src="/js/ai-chat.js" defer></script>
 }
@@ -34,17 +42,9 @@
   @await RenderSectionAsync("AfterShell", required: false)
 }
 <div class="crew">
-  <aside class="crew-side" aria-label="Field crew">
-    <a class="logo" href="/" dir="ltr" aria-label="RoadNa JO home page">@await Html.PartialAsync("_Logo")</a>
-    <nav aria-label="Field crew pages">
-      @foreach (var (key, url, icon, label) in tabs)
-      {
-          <a class="crew-side__item" href="@url" aria-current="@Cur(key)">@Ui.Icon(icon, 22)<span>@label</span>@if (key == "tasks" && shell.Todo > 0) {<span class="crew-side__count"><bdi>@shell.Todo</bdi><span class="sr-only"> to do</span></span>}</a>
-      }
-    </nav>
-    <a class="crew-side__user" href="/team/profile"><span class="face" aria-hidden="true">@shell.Initials</span><span><strong>@shell.Name</strong><small>@shell.RoleLabel</small></span></a>
-  </aside>
+  @await Html.PartialAsync("Sidebars/_AdminSidebar")
   <div class="crew__col">
+    @await Html.PartialAsync("Sidebars/_StaffTopBar")
     @if (!shell.CanAct)
     {
         <div class="viewonly-bar" role="status">@Ui.Icon("i-lock", 18)<p class="viewonly-bar__text"><strong>View only.</strong> You are looking at the crew screens as @shell.Name (@shell.RoleLabel.ToLowerInvariant()). Crew actions are turned off.</p><a href="@home">Back to your work</a></div>

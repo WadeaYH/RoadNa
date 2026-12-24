@@ -1,6 +1,6 @@
 /* Admin dashboard. The page is a grid of 12 columns; the AI card stands above it (ai-briefing.css). */
 .dash { container-type: inline-size; }
-.dash__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.dash__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s14); }
 .week, .dash__crews { grid-column: span 8; }
 .decisions, .dash__load, .dash__back { grid-column: span 4; }
 .dash__open, .dash__where, .dash__rating { grid-column: span 5; }
@@ -12,27 +12,27 @@
 .columns__track { background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 8px); }
 
 /* ---------- Reports this week: the one teal card ---------- */
-.week { display: flex; flex-direction: column; min-width: 0; padding: 22px 24px 12px; border-radius: 26px; background: var(--hero); color: var(--on-brand); }
-.week__top { display: flex; flex-wrap: wrap; gap: 12px 40px; }
-.week__name { font-size: 15px; line-height: 20px; font-weight: 500; }
-.week__number { display: flex; align-items: center; gap: 10px; }
-.week__number strong { font: 600 46px/52px var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.week { display: flex; flex-direction: column; min-width: 0; padding: var(--s22) var(--s24) var(--s12); border-radius: 26px; background: var(--hero); color: var(--on-brand); }
+.week__top { display: flex; flex-wrap: wrap; gap: var(--s12) var(--s40); }
+.week__name { font-size: var(--f15); line-height: 20px; font-weight: 500; }
+.week__number { display: flex; align-items: center; gap: var(--s10); }
+.week__number strong { font: 600 var(--f46)/var(--l52) var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .week__figure--fixed strong { color: #ffe0a3; }
 .week__versus { padding: 4px 11px; border-radius: var(--radius-pill); background: #fff; color: #0a5960; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; }
-.week__legend { display: flex; gap: 16px; margin-inline-start: auto; font-size: 13px; line-height: 20px; }
+.week__legend { display: flex; gap: var(--s16); margin-inline-start: auto; font-size: 13px; line-height: 20px; }
 .week__legend li { display: flex; align-items: center; gap: 7px; }
 .week__legend li::before { content: ""; width: 16px; height: 3px; border-radius: 3px; background: #fff; }
 .week__legend .is-fixed::before { background: var(--now); }
 .week__note { margin-top: 4px; font-size: 13px; line-height: 18px; }
-.week__chart { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(240px, 1fr); gap: 0 10px; flex: 1; max-height: 500px; margin-top: 14px; }
-.week__caption { grid-column: 1 / -1; margin-bottom: 14px; font-size: 13px; line-height: 18px; }
-.week__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0 32px; font-size: 12px; line-height: 16px; text-align: end; font-variant-numeric: tabular-nums; }
+.week__chart { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(240px, 1fr); gap: 0 var(--s10); flex: 1; max-height: 500px; margin-top: var(--s14); }
+.week__caption { grid-column: 1 / -1; margin-bottom: var(--s14); font-size: 13px; line-height: 18px; }
+.week__axis { display: flex; flex-direction: column; justify-content: space-between; margin: -8px 0 var(--s32); font-size: 13px; line-height: 16px; text-align: end; font-variant-numeric: tabular-nums; }
 .week__plot { position: relative; }
 .week__plot svg { position: absolute; inset: 0; width: 100%; height: calc(100% - 40px); background: linear-gradient(rgb(255 255 255 / 20%) 1px, transparent 1px) 0 0 / 100% 25%; border-bottom: 1px solid rgb(255 255 255 / 45%); overflow: visible; }
 .week__line { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .week__line--fixed { stroke: var(--now); }
 .week__hatch { stroke: #fff; stroke-opacity: .28; stroke-width: 1; }
-.week__empty { position: absolute; top: calc(50% - 38px); inset-inline: 0; z-index: 1; width: fit-content; max-width: 90%; margin-inline: auto; padding: 8px 14px; border-radius: var(--radius-md); background: #0a5960; font-size: 14px; line-height: 20px; text-align: center; }
+.week__empty { position: absolute; top: calc(50% - 38px); inset-inline: 0; z-index: 1; width: fit-content; max-width: 90%; margin-inline: auto; padding: 8px var(--s14); border-radius: var(--radius-md); background: #0a5960; font-size: 14px; line-height: 20px; text-align: center; }
 .week__days { position: absolute; inset: 0; display: flex; }
 .week__day { flex: 1 1 0; display: grid; grid-template-rows: minmax(0, 1fr) 40px; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 13px; }
 .week__day:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
@@ -40,7 +40,7 @@
 .week__col::before { content: ""; position: absolute; inset-block: 0; left: 50%; width: min(26px, 100%); translate: -50% 0; background: rgb(255 255 255 / 16%); }
 .week__dot { position: absolute; left: 50%; width: 14px; height: 14px; margin: -7px; border: 3px solid #0e7c86; border-radius: 50%; background: #fff; }
 .week__dot--fixed { background: var(--now); }
-.week__tip { position: absolute; top: 30%; left: calc(50% + 20px); z-index: 2; display: grid; gap: 4px; padding: 11px 14px; border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
+.week__tip { position: absolute; top: 30%; left: calc(50% + 20px); z-index: 2; display: grid; gap: 4px; padding: 11px var(--s14); border-radius: 14px; background: #0b0e0f; color: #fff; font-size: 13px; line-height: 18px; text-align: start; white-space: nowrap; pointer-events: none; }
 .week__day--end .week__tip { left: auto; right: calc(50% + 20px); }
 .week__tip b { font-weight: 600; }
 /* On a very narrow phone the day's box wraps, so it never hangs past the chart and pushes the page sideways. */
@@ -48,16 +48,16 @@
   .week__tip { left: calc(50% + 8px); width: max-content; max-width: 112px; white-space: normal; }
   .week__day--end .week__tip { left: auto; right: calc(50% + 8px); }
 }
-.week__tip span { display: flex; justify-content: space-between; gap: 20px; }
+.week__tip span { display: flex; justify-content: space-between; gap: var(--s20); }
 .week__day:not(:hover, :focus-visible, [aria-pressed="true"]) :is(.week__dot, .week__tip), .week__day:not(:hover, :focus-visible, [aria-pressed="true"]) .week__col::before { opacity: 0; }
 .week__days:has(.week__day:is(:hover, :focus-visible)) .week__day:not(:hover, :focus-visible) .week__tip { opacity: 0; }
 .week__label { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
 .week__day[aria-pressed="true"] .week__label { font-weight: 700; }
 
 /* ---------- Decisions ---------- */
-.decisions__list { display: grid; gap: 10px; margin-top: 14px; }
+.decisions__list { display: grid; gap: var(--s10); margin-top: var(--s14); }
 .decisions__list:empty { display: none; }
-.decision { padding: 14px; border-radius: 16px; background: var(--amber-tint); }
+.decision { padding: var(--s14); border-radius: 16px; background: var(--amber-tint); }
 .decision--old { background: var(--red-tint); }
 .decision__title { display: flex; gap: 8px; line-height: 20px; }
 .decision__title strong { font-weight: 600; }
@@ -65,20 +65,20 @@
 .decision--old .decision__title .icon { color: var(--red-ink); }
 .decision__reason { margin-top: 6px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .decision__who { margin-top: 4px; font-size: 13px; line-height: 18px; }
-.decision__actions { display: flex; gap: 8px; margin-top: 12px; }
-.decision__actions .btn { flex: 1; padding-inline: 12px; white-space: nowrap; }
-.decision__form { display: grid; gap: 10px; margin-top: 12px; }
+.decision__actions { display: flex; gap: 8px; margin-top: var(--s12); }
+.decision__actions .btn { flex: 1; padding-inline: var(--s12); white-space: nowrap; }
+.decision__form { display: grid; gap: var(--s10); margin-top: var(--s12); }
 .decision__form[hidden], .decision__form label[hidden] { display: none; }
 .decision__form label { display: grid; gap: 4px; font-size: 13px; line-height: 18px; }
-.decisions__status { margin-top: 10px; font-size: 13px; line-height: 18px; }
+.decisions__status { margin-top: var(--s10); font-size: 13px; line-height: 18px; }
 .decisions__status:empty { margin: 0; }
 
 /* ---------- Where the open reports are ---------- */
-.columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: var(--s16); }
 .columns li { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 18px; }
 .columns__track { display: flex; align-items: flex-end; height: 186px; border-radius: var(--radius-md); }
-.columns__track b { padding: 9px 12px; font: 600 24px/30px var(--font-head); font-variant-numeric: tabular-nums; }
-.columns__bar { position: relative; width: 100%; min-height: 48px; color: var(--on-status); }
+.columns__track b { padding: 9px var(--s12); font: 600 var(--f24)/var(--l30) var(--font-head); font-variant-numeric: tabular-nums; }
+.columns__bar { position: relative; width: 100%; min-height: var(--h48); color: var(--on-status); }
 .columns__bar b { position: absolute; inset: 0; border-radius: var(--radius-md); background: var(--fill); }
 .columns__bar--review { --fill: var(--chart-main); color: var(--nav-active-text); }
 .columns__bar--waiting { --fill: var(--red); }
@@ -86,21 +86,21 @@
 .columns__bar--check { --fill: var(--violet); }
 
 /* ---------- Fixed on time ---------- */
-.gauge { position: relative; margin: 14px auto; width: 100%; max-width: 260px; }
+.gauge { position: relative; margin: var(--s14) auto; width: 100%; max-width: 260px; }
 .gauge svg { width: 100%; }
 .gauge path { fill: none; stroke-width: 3.4; stroke-linecap: round; }
 .gauge__filled { stroke: var(--accent); }
 .gauge__rest { stroke: var(--surface-3); }
 .gauge .gauge__sweep { stroke: #fff; stroke-width: 34; stroke-linecap: butt; stroke-dasharray: 100; }
-.gauge p { position: absolute; inset: auto 0 2px; text-align: center; font: 600 34px/40px var(--font-head); letter-spacing: -.03em; }
+.gauge p { position: absolute; inset: auto 0 2px; text-align: center; font: 600 var(--f34)/var(--l40) var(--font-head); letter-spacing: -.03em; }
 .facts { display: grid; gap: 6px; margin-top: auto; padding-top: 8px; font-size: 13px; line-height: 18px; }
-.facts div { display: flex; justify-content: space-between; gap: 12px; }
+.facts div { display: flex; justify-content: space-between; gap: var(--s12); }
 .facts dt { color: var(--muted); }
 .facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Load by department ---------- */
 .load { margin-top: 6px; }
-.load li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 9px 0; }
+.load li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s12); padding: 9px 0; }
 .load li + li { border-top: 1px solid var(--line); }
 .load__icon { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); }
 .load__name { font-size: 14px; line-height: 20px; }
@@ -111,8 +111,8 @@
 .load__crews--full .is-out::before { background: var(--red); }
 
 /* ---------- Tables ---------- */
-.tile .table-wrap { margin-top: 10px; }
-.tile .table :is(th, td) { padding-inline: 12px; }
+.tile .table-wrap { margin-top: var(--s10); }
+.tile .table :is(th, td) { padding-inline: var(--s12); }
 .tile .table :is(th, td):first-child { padding-inline-start: 0; }
 .tile .table :is(th, td):last-child { padding-inline-end: 0; }
 .tile .table tbody tr:hover { background: none; }
@@ -125,31 +125,31 @@
 .table .due__when { width: 26%; min-width: 200px; }
 .due__hours { position: relative; display: block; height: 18px; }
 .due__hours i { position: absolute; font-style: normal; translate: -50% 0; white-space: nowrap; }
-.due__line { position: relative; display: block; height: 44px; margin-block: -14px; background: linear-gradient(90deg, transparent 34%, var(--chart-main) 34% calc(34% + 2px), transparent calc(34% + 2px) 56%, var(--line) 56% calc(56% + 1px), transparent calc(56% + 1px) 78%, var(--line) 78% calc(78% + 1px), transparent calc(78% + 1px)); }
+.due__line { position: relative; display: block; height: 44px; margin-block: calc(-1 * var(--s14)); background: linear-gradient(90deg, transparent 34%, var(--chart-main) 34% calc(34% + 2px), transparent calc(34% + 2px) 56%, var(--line) 56% calc(56% + 1px), transparent calc(56% + 1px) 78%, var(--line) 78% calc(78% + 1px), transparent calc(78% + 1px)); }
 .due__line i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 5px var(--amber-tint); }
 .is-late .due__line i { background: var(--red); box-shadow: 0 0 0 5px var(--red-tint); }
 .crews { min-width: 620px; }
 .crews td:first-child { min-width: 190px; }
 .crews .chip { white-space: nowrap; }
-.crews__who { display: flex; align-items: center; gap: 12px; }
+.crews__who { display: flex; align-items: center; gap: var(--s12); }
 .crews__who .avatar { width: 40px; height: 40px; border-radius: 12px; }
 .crews__none { color: var(--muted); }
 
 /* ---------- Work that came back ---------- */
-.back { display: grid; gap: 8px; margin-top: 12px; }
-.back li { display: grid; padding: 11px 12px; border-radius: var(--radius-md); background: var(--surface-2); font-size: 13px; line-height: 18px; }
+.back { display: grid; gap: 8px; margin-top: var(--s12); }
+.back li { display: grid; padding: 11px var(--s12); border-radius: var(--radius-md); background: var(--surface-2); font-size: 13px; line-height: 18px; }
 .back strong { font-size: 14px; line-height: 20px; font-weight: 500; }
 .back span { color: var(--muted); }
 .back em { font-style: normal; color: var(--amber-ink); }
 .back--again em { color: var(--red-ink); }
 
 /* ---------- Stars ---------- */
-.stars { display: grid; gap: 10px; margin-top: 14px; }
-.stars li { display: grid; grid-template-columns: 12px minmax(0, 1fr) minmax(24px, auto); align-items: center; gap: 12px; font-size: 13px; line-height: 18px; }
+.stars { display: grid; gap: var(--s10); margin-top: var(--s14); }
+.stars li { display: grid; grid-template-columns: 12px minmax(0, 1fr) minmax(24px, auto); align-items: center; gap: var(--s12); font-size: 13px; line-height: 18px; }
 .stars strong { font-weight: 500; font-variant-numeric: tabular-nums; text-align: end; }
 
 /* ---------- When people report ---------- */
-.times { width: 100%; margin-top: 12px; border-collapse: separate; border-spacing: 4px; table-layout: fixed; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.times { width: 100%; margin-top: var(--s12); border-collapse: separate; border-spacing: 4px; table-layout: fixed; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .times th { padding: 0; font-weight: 400; color: var(--muted); text-align: center; }
 .times tr > :first-child { width: 34px; text-align: start; }
 .times abbr { text-decoration: none; }
@@ -175,25 +175,25 @@
 }
 @container (max-width: 600px) {
   .dash__grid > section { grid-column: 1 / -1; }
-  .tile { padding: 18px 16px; }
-  .week { padding: 18px 16px 8px; border-radius: var(--radius-lg); }
+  .tile { padding: var(--s18) var(--s16); }
+  .week { padding: var(--s18) var(--s16) 8px; border-radius: var(--radius-lg); }
   .week__legend { margin-inline-start: 0; }
-  .week__label { font-size: 12px; }
+  .week__label { font-size: 13px; }
   .columns__track { height: 140px; }
   /* Tables become a list of cards */
   .tile .table { display: block; min-width: 0; }
   .tile .table thead, .tile .table .due__when { display: none; }
-  .tile .table tbody { display: grid; gap: 10px; }
-  .tile .table tr { display: grid; gap: 6px; padding: 14px; border-radius: var(--radius-md); background: var(--surface-2); }
+  .tile .table tbody { display: grid; gap: var(--s10); }
+  .tile .table tr { display: grid; gap: 6px; padding: var(--s14); border-radius: var(--radius-md); background: var(--surface-2); }
   .tile .table tbody tr:hover { background: var(--surface-2); }
-  .tile .table td { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; padding: 0; border: 0; text-align: end; }
+  .tile .table td { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); min-width: 0; padding: 0; border: 0; text-align: end; }
   .tile .table td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 13px; }
   .tile .table .cell-main { display: block; margin-bottom: 4px; text-align: start; }
   .tile .table .cell-main::before { content: none; }
   .tile .table .cell-action { margin-top: 6px; }
   .tile .table .cell-action::before { content: none; }
   .cell-action .btn { width: 100%; }
-  .times { border-spacing: 2px; font-size: 12px; }
+  .times { border-spacing: 2px; font-size: 13px; }
 }
 @media (max-width: 720px) {
   .dash .segmented { width: 100%; }
@@ -205,7 +205,7 @@
 @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .week__drawing { animation: draw-right .9s cubic-bezier(.45, .1, .25, 1) backwards paused; }
   /* A column is uncovered from below. Until then the same number stands behind it in the text colour, so it can always be read. */
-  .columns__bar::before { content: attr(data-n) / ""; position: absolute; inset: 0; padding: 9px 12px; font: 600 24px/30px var(--font-head); font-variant-numeric: tabular-nums; color: var(--text); }
+  .columns__bar::before { content: attr(data-n) / ""; position: absolute; inset: 0; padding: 9px var(--s12); font: 600 var(--f24)/var(--l30) var(--font-head); font-variant-numeric: tabular-nums; color: var(--text); }
   .columns__bar b { animation: grow-up .6s cubic-bezier(.2, .7, .2, 1) backwards paused; }
   .columns li:nth-child(2) b { animation-delay: .07s; }
   .columns li:nth-child(3) b { animation-delay: .14s; }

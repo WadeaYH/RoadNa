@@ -8,6 +8,9 @@
     ViewData["BodyClass"] = "page-sla";
     ViewData["Active"] = "/admin/sla-orders";
     var total = Model.Lines.Count;
+    // The numbers the top bar of this role already shows are left out here, from 1024 px
+    var lateInBar = User.IsInRole(Statuses.AppUserRole.Supervisor) ? " fig--in-bar" : "";
+    var onTimeInBar = Model.OnTimePercent is null || User.IsInRole(Statuses.AppUserRole.Reviewer) ? "" : " fig--in-bar";
     var culture = System.Globalization.CultureInfo.InvariantCulture;
     (string Value, string Label)[] reasons =
     [
@@ -35,8 +38,8 @@
     <ul class="figs" aria-label="Open jobs now">
       <li class="fig">On track <strong>@Model.Count("ok")</strong></li>
       <li class="fig">Close <strong>@Model.Count("risk")</strong></li>
-      <li class="fig">Late <strong>@Model.Count("breach")</strong></li>
-      <li class="fig">On time, last 30 days <strong>@(Model.OnTimePercent is null ? "No data yet" : $"{Model.OnTimePercent.Value.ToString("0.#", culture)}%")</strong></li>
+      <li class="fig@(lateInBar)">Late <strong>@Model.Count("breach")</strong></li>
+      <li class="fig@(onTimeInBar)">On time, last 30 days <strong>@(Model.OnTimePercent is null ? "No data yet" : $"{Model.OnTimePercent.Value.ToString("0.#", culture)}%")</strong></li>
     </ul>
   </header>
   <p class="notice notice--green" id="esc-done" role="status" hidden>@Ui.Icon("i-check-circle", 18)<span id="esc-done-text"></span> <a id="esc-done-link" href="/admin/dashboard">See it on the dashboard</a></p>

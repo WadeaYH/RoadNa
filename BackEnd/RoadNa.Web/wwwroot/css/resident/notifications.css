@@ -1,22 +1,22 @@
 /* News for you: new messages are white cards with a dot, the ones already read rest on the page. */
 .page-notifications .app-content { max-width: 824px; }
-.news-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.news-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s10); }
 .news-tools[hidden] { display: none; }
 .news-tools .rs-strip { min-width: 230px; }
-@media (max-width: 720px) { .news-tools { flex-wrap: nowrap; } .news-tools .rs-strip { flex: 1; min-width: 0; } .news-tools .rs-btn { flex: none; padding-inline: 14px; } }
-.news-day { margin: 22px 12px 8px; font: 600 15px/21px var(--font-body); color: var(--muted); }
+@media (max-width: 720px) { .news-tools { flex-wrap: nowrap; } .news-tools .rs-strip { flex: 1; min-width: 0; } .news-tools .rs-btn { flex: none; padding-inline: var(--s14); } }
+.news-day { margin: var(--s22) var(--s12) 8px; font: 600 var(--f15)/var(--l21) var(--font-body); color: var(--muted); }
 .news { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.note { position: relative; display: flex; align-items: center; gap: 15px; padding: 13px 42px 13px 12px; border: 1px solid transparent; border-radius: 22px; }
+.note { position: relative; display: flex; align-items: center; gap: 15px; padding: 13px 42px 13px var(--s12); border: 1px solid transparent; border-radius: 22px; }
 .note[hidden] { display: none; }
 .note:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
 .note > div { min-width: 0; }
-.note h3 { font: 500 16px/22px var(--font-body); overflow-wrap: anywhere; }
+.note h3 { font: 500 var(--f16)/var(--l22) var(--font-body); overflow-wrap: anywhere; }
 .note h3 a { color: inherit; }
 .note h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
 .note h3 a:hover { text-decoration: none; }
 .note h3 a:focus-visible { box-shadow: none; }
 .note h3 a:focus-visible::after { box-shadow: var(--focus-ring); }
-.note p { margin-top: 1px; font-size: 15px; line-height: 21px; color: var(--muted); overflow-wrap: anywhere; }
+.note p { margin-top: 1px; font-size: var(--f15); line-height: var(--l21); color: var(--muted); overflow-wrap: anywhere; }
 .note time { display: block; margin-top: 3px; font-size: 14px; line-height: 19px; color: var(--muted); }
 .note.is-unread { border-color: var(--rs-line); background: var(--surface); }
 .note.is-unread h3 { font-weight: 600; }

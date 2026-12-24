@@ -1,22 +1,22 @@
 /* Profile: who you are and two switches, then a list. "My details" and "Change password" open inside the list. */
-.me { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+.me { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--s16); align-items: start; }
 .me > input { display: none; }
-.me__side { display: grid; gap: 16px; }
-.me-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 20px 16px; padding: 24px; border-radius: 32px; background: var(--hero); color: #fff; }
-.me-card__tile { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 23px; background: #ffc95c; color: #241400; font-size: 27px; font-weight: 700; }
-.me-card h1 { font: 600 25px/31px var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
-.me-card p { color: #f4fcfc; line-height: 23px; }
-.me-card__sum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: baseline; }
-.me-card__sum strong { font-size: 27px; font-weight: 600; line-height: 34px; letter-spacing: -.02em; color: #fff; }
-.me-privacy { display: grid; gap: 6px; padding: 12px 18px; }
-.me-privacy label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; cursor: pointer; }
-.me-privacy strong { display: block; font-size: 16px; font-weight: 500; line-height: 22px; }
-.me-look { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.me-look legend { float: left; padding: 0; font-size: 16px; font-weight: 500; line-height: 22px; }
+.me__side { display: grid; gap: var(--s16); }
+.me-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s20) var(--s16); padding: var(--s24); border-radius: 32px; background: var(--hero); color: #fff; }
+.me-card__tile { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 23px; background: #ffc95c; color: #241400; font-size: var(--f27); font-weight: 700; }
+.me-card h1 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.me-card p { color: #f4fcfc; line-height: var(--l23); }
+.me-card__sum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px var(--s28); align-items: baseline; }
+.me-card__sum strong { font-size: var(--f27); font-weight: 600; line-height: var(--l34); letter-spacing: -.02em; color: #fff; }
+.me-privacy { display: grid; gap: 6px; padding: var(--s12) var(--s18); }
+.me-privacy label { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); min-height: var(--h62); cursor: pointer; }
+.me-privacy strong { display: block; font-size: var(--f16); font-weight: 500; line-height: var(--l22); }
+.me-look { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); min-height: var(--h62); margin: 0; padding: 0; border: 0; min-width: 0; }
+.me-look legend { float: left; padding: 0; font-size: var(--f16); font-weight: 500; line-height: var(--l22); }
 .me-look__pick { display: inline-flex; margin-inline-start: auto; padding: 4px; border-radius: 16px; background: var(--surface-2); }
-.me-privacy .me-look__pick label { position: relative; min-height: 44px; }
+.me-privacy .me-look__pick label { position: relative; min-height: var(--h44); }
 .me-look__pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.me-look__pick span { display: grid; place-items: center; min-width: 68px; min-height: 44px; padding: 0 14px; border-radius: 12px; color: var(--muted); font-size: 15px; font-weight: 500; }
+.me-look__pick span { display: grid; place-items: center; min-width: 68px; min-height: var(--h44); padding: 0 var(--s14); border-radius: 12px; color: var(--muted); font-size: var(--f15); font-weight: 500; }
 .me-look__pick input:checked + span { background: var(--accent); color: var(--on-accent); }
 .me-look__pick input:focus-visible + span { box-shadow: var(--focus-ring); }
 .me-privacy small { display: block; color: var(--muted); font-size: 14px; line-height: 20px; }
@@ -25,20 +25,20 @@
 .me .switch__track::after { top: 5px; inset-inline-start: 5px; width: 28px; height: 28px; background: #fff; }
 .me .switch input:checked + .switch__track { background: var(--teal); }
 .me .switch input:checked + .switch__track::after { transform: translateX(26px); background: #fff; }
-.me-list { padding: 4px 18px; }
+.me-list { padding: 4px var(--s18); }
 .me-list > * + * { border-top: 1px solid var(--rs-divider); }
-.me-list > a, .me-list summary { display: flex; align-items: center; gap: 14px; min-height: 58px; color: var(--text); font-size: 16px; font-weight: 500; cursor: pointer; list-style: none; border-radius: 12px; }
+.me-list > a, .me-list summary { display: flex; align-items: center; gap: var(--s14); min-height: var(--h58); color: var(--text); font-size: var(--f16); font-weight: 500; cursor: pointer; list-style: none; border-radius: 12px; }
 .me-list summary::-webkit-details-marker { display: none; }
 .me-list > a:hover, .me-list summary:hover { color: var(--rs-soft-ink); text-decoration: none; }
 .me-list > :is(a, details) span { flex: 1; }
 .me-list .icon:first-child { color: var(--accent-ink); }
 .me-list > a > .icon:last-child, .me-list summary > .icon:last-child { color: var(--muted); transition: transform .2s ease; }
 .me-list details[open] summary > .icon:last-child { transform: rotate(90deg); }
-.me-form { display: grid; gap: 18px; padding: 8px 0 24px; }
+.me-form { display: grid; gap: var(--s18); padding: 8px 0 var(--s24); }
 .me-form .rs-muted { font-size: 14px; line-height: 20px; }
 .me-form .rs-input[readonly] { background: var(--rs-well); }
-.me-form .rs-btn { justify-self: start; min-height: 54px; padding: 0 28px; }
-.me .input-wrap .rs-input { padding-right: 56px; }
+.me-form .rs-btn { justify-self: start; min-height: var(--h54); padding: 0 var(--s28); }
+.me .input-wrap .rs-input { padding-right: var(--s56); }
 @media (max-width: 1023.98px) { .me { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 720px) { .me, .me__side { gap: 12px; } .me-form .rs-btn { justify-self: stretch; } }
+@media (max-width: 720px) { .me, .me__side { gap: var(--s12); } .me-form .rs-btn { justify-self: stretch; } }
 @media (prefers-reduced-motion: reduce) { .me-list .icon { transition: none; } }

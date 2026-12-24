@@ -72,8 +72,16 @@
 .ai-orb__new { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--amber); color: var(--on-now); font-size: 14px; line-height: 1; font-weight: 700; }
 .ai-chat.is-offline .rai-r { background: var(--slate-line); color: var(--slate-ink); }
 .ai-chat.is-offline .rai-r__lane { stroke: currentColor; }
-.ai-hint { position: absolute; inset-inline-end: calc(100% + 12px); bottom: 14px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--popover); color: var(--text); font-size: 14px; line-height: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .16s ease; }
+.ai-hint { position: absolute; inset-inline-end: calc(100% + 12px); bottom: 14px; padding: var(--s10) var(--s16); border: 1px solid var(--line); border-radius: 14px; background: var(--popover); color: var(--text); font-size: 14px; line-height: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .16s ease; }
 .ai-chat:not(.is-open) .ai-orb:is(:hover, :focus-visible) + .ai-hint { opacity: 1; }
+
+/* A computer: a smaller button, inside the lane the staff pages keep for it (staff.css) */
+@media (min-width: 1024px) {
+  .ai-chat { inset-inline-end: 10px; bottom: 16px; }
+  .ai-orb { width: 52px; height: 52px; border-radius: 17px; }
+  .ai-panel { bottom: 66px; inset-inline-end: 6px; height: min(690px, calc(100dvh - 100px)); }
+  .ai-chat.is-wide .ai-panel { height: calc(100dvh - 100px); }
+}
 
 /* ---------- The panel ---------- */
 .ai-panel {
@@ -87,73 +95,73 @@
 @media (prefers-reduced-transparency: reduce) { .ai-panel { background: var(--chat-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ai-panel { background: var(--chat-solid); } }
 
-.rai-head { display: flex; align-items: center; gap: 10px; flex: none; padding: 14px 14px 14px 16px; border-bottom: 1px solid var(--chat-hairline); }
+.rai-head { display: flex; align-items: center; gap: var(--s10); flex: none; padding: var(--s14) var(--s14) var(--s14) var(--s16); border-bottom: 1px solid var(--chat-hairline); }
 .rai-head .rai-r { width: 48px; height: 48px; border-radius: 16px; }
 .rai-head__text { flex: 1; min-width: 0; }
-.rai-head h2 { margin: 0; font-size: 18px; line-height: 23px; font-weight: 700; letter-spacing: -.01em; }
+.rai-head h2 { margin: 0; font-size: var(--f18); line-height: var(--l23); font-weight: 700; letter-spacing: -.01em; }
 .rai-head p { margin: 0; overflow: hidden; color: var(--chat-muted); font-size: 14px; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
 .rai-icon-btn { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: var(--chat-button); color: var(--chat-text); cursor: pointer; }
 .rai-icon-btn:active { transform: scale(.95); }
 
 /* ---------- The conversation ---------- */
 .rai-stage { position: relative; display: flex; flex: 1; min-height: 120px; }
-.rai-log { flex: 1; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 16px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--chat-button) transparent; }
+.rai-log { flex: 1; display: flex; flex-direction: column; gap: var(--s14); min-width: 0; padding: var(--s18) var(--s16) var(--s12); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--chat-button) transparent; }
 .rai-row { display: flex; max-width: 100%; }
 .rai-row--me { justify-content: flex-end; }
 .rai-bubble { overflow-wrap: anywhere; white-space: pre-wrap; }
-.rai-row--me .rai-bubble { max-width: 84%; padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--chat-question); color: var(--chat-question-text); font-size: 16px; line-height: 23px; }
-.rai-row--ai .rai-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; padding: 17px 16px 14px; border-radius: 22px 22px 22px 6px; background: var(--chat-answer); color: var(--chat-answer-text); }
-.rai-row--ai .rai-bubble { font-size: 16px; line-height: 24px; }
-.rai-row.is-thinking .rai-body { flex-direction: row; align-items: center; gap: 12px; padding: 0; background: none; color: var(--chat-text); }
-.rai-row.is-thinking .rai-bubble { font-size: 15px; line-height: 21px; }
+.rai-row--me .rai-bubble { max-width: 84%; padding: 11px var(--s16); border-radius: 20px 20px 6px 20px; background: var(--chat-question); color: var(--chat-question-text); font-size: var(--f16); line-height: var(--l23); }
+.rai-row--ai .rai-body { display: flex; flex-direction: column; gap: var(--s14); min-width: 0; max-width: 100%; padding: 17px var(--s16) var(--s14); border-radius: 22px 22px 22px 6px; background: var(--chat-answer); color: var(--chat-answer-text); }
+.rai-row--ai .rai-bubble { font-size: var(--f16); line-height: var(--l24); }
+.rai-row.is-thinking .rai-body { flex-direction: row; align-items: center; gap: var(--s12); padding: 0; background: none; color: var(--chat-text); }
+.rai-row.is-thinking .rai-bubble { font-size: var(--f15); line-height: var(--l21); }
 .rai-av { display: none; width: 44px; height: 44px; border-radius: 15px; }
 .rai-row.is-thinking .rai-av { display: grid; }
 
 /* Under an answer: the documents it used, then Copy */
 .rai-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rai-sources { display: grid; gap: 4px; width: 100%; margin: 0; padding: 10px 0 0; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); list-style: none; }
+.rai-sources { display: grid; gap: 4px; width: 100%; margin: 0; padding: var(--s10) 0 0; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); list-style: none; }
 .rai-sources li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--chat-link); font-size: 14px; line-height: 20px; font-weight: 500; }
 .rai-sources svg.rai-icon { width: 17px; height: 17px; }
 .rai-sources span { min-width: 0; overflow-wrap: anywhere; }
-.rai-tool { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--chat-answer-button); color: var(--chat-answer-text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.rai-tool { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h44); padding: 0 var(--s14); border: 0; border-radius: 13px; background: var(--chat-answer-button); color: var(--chat-answer-text); font-size: 14px; font-weight: 600; cursor: pointer; }
 .rai-tool svg.rai-icon { width: 17px; height: 17px; }
 .rai-tool:active { transform: scale(.98); }
 .ai-panel .rai-tool:focus-visible { outline-color: var(--chat-link); }
-.rai-jump { position: absolute; left: 50%; bottom: 10px; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--popover); color: var(--text); cursor: pointer; box-shadow: var(--shadow-md); }
+.rai-jump { position: absolute; left: 50%; bottom: 10px; display: grid; place-items: center; width: 44px; height: 44px; margin-left: calc(-1 * var(--s22)); padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--popover); color: var(--text); cursor: pointer; box-shadow: var(--shadow-md); }
 
 /* ---------- The first screen ---------- */
 .rai-welcome { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-block: auto; }
 .rai-welcome .rai-r { width: 76px; height: 76px; margin-bottom: 8px; border-radius: 24px; }
-.rai-welcome h3 { margin: 0; font-size: 28px; line-height: 1.12; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
-.rai-welcome p { margin: 0; color: var(--chat-muted); font-size: 15px; line-height: 22px; }
-.rai-starters { display: grid; gap: 8px; width: 100%; margin-top: 12px; }
+.rai-welcome h3 { margin: 0; font-size: var(--f28); line-height: 1.12; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
+.rai-welcome p { margin: 0; color: var(--chat-muted); font-size: var(--f15); line-height: var(--l22); }
+.rai-starters { display: grid; gap: 8px; width: 100%; margin-top: var(--s12); }
 .rai-starter, .rai-chip { border: 1px solid var(--chat-edge); border-radius: 15px; background: var(--chat-chip); color: var(--chat-text); text-align: start; cursor: pointer; }
 :root[data-theme="glass"] :is(.rai-starter, .rai-chip) { border-color: var(--chat-field-edge); }
 .rai-starter:hover, .rai-chip:hover, .rai-icon-btn:hover { background: color-mix(in srgb, var(--chat-text) 22%, transparent); }
-.rai-starter { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 14px; }
+.rai-starter { display: flex; align-items: center; gap: var(--s12); width: 100%; min-height: var(--h58); padding: 8px var(--s14); }
 .rai-starter__text { display: grid; flex: 1; min-width: 0; }
-.rai-starter b { font-size: 15px; line-height: 21px; font-weight: 600; }
+.rai-starter b { font-size: var(--f15); line-height: var(--l21); font-weight: 600; }
 .rai-starter small { color: var(--chat-text); font-size: 14px; line-height: 19px; }
 .rai-starter svg.rai-icon { width: 17px; height: 17px; }
 .rai-starter:active, .rai-chip:active { transform: scale(.985); }
 
 /* Follow-up questions: one row that scrolls sideways, so it never pushes the answer out of view */
-.rai-chips { display: flex; flex: none; gap: 8px; padding: 6px 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.rai-chips { display: flex; flex: none; gap: 8px; padding: 6px var(--s16); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .rai-chips:empty { display: none; }
-.rai-chip { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.rai-chip { flex: none; min-height: var(--h44); padding: 0 var(--s14); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .ai-panel .rai-chip:focus-visible { outline-offset: -3px; }
 
 /* ---------- The message box ---------- */
-.rai-form { flex: none; margin: 0; padding: 8px 14px 12px; }
-.rai-box { display: flex; align-items: flex-end; gap: 8px; min-height: 58px; padding: 6px 6px 6px 16px; border: 1px solid var(--chat-field-edge); border-radius: 20px; background: var(--chat-field); }
+.rai-form { flex: none; margin: 0; padding: 8px var(--s14) var(--s12); }
+.rai-box { display: flex; align-items: flex-end; gap: 8px; min-height: var(--h58); padding: 6px 6px 6px var(--s16); border: 1px solid var(--chat-field-edge); border-radius: 20px; background: var(--chat-field); }
 .rai-box:focus-within { outline: 3px solid var(--chat-text); outline-offset: 2px; }
-.rai-box textarea { flex: 1; min-width: 0; max-height: 128px; padding: 10px 0; border: 0; resize: none; background: none; color: var(--chat-field-text); font-size: 16px; line-height: 24px; }
+.rai-box textarea { flex: 1; min-width: 0; max-height: 128px; padding: var(--s10) 0; border: 0; resize: none; background: none; color: var(--chat-field-text); font-size: var(--f16); line-height: var(--l24); }
 .ai-panel .rai-box textarea:focus-visible { outline: none; box-shadow: none; }
 .rai-box textarea::placeholder { color: var(--chat-field-muted); opacity: 1; }
 .rai-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 15px; background: var(--chat-send); color: var(--chat-send-icon); cursor: pointer; }
 .rai-send:active:not(:disabled) { transform: scale(.94); }
 .rai-send:disabled { opacity: .55; cursor: default; }
-.rai-note { display: flex; justify-content: space-between; gap: 10px; margin: 8px 4px 0; color: var(--chat-muted); font-size: 13px; line-height: 18px; }
+.rai-note { display: flex; justify-content: space-between; gap: var(--s10); margin: 8px 4px 0; color: var(--chat-muted); font-size: 13px; line-height: 18px; }
 .rai-count { flex: none; font-variant-numeric: tabular-nums; }
 
 /* ---------- Motion: each one answers an action. Nothing moves by itself. ---------- */
@@ -176,20 +184,25 @@
 @media (max-width: 560px) {
   .ai-chat { inset-inline-end: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
   .ai-panel, .ai-chat.is-wide .ai-panel { position: fixed; inset: 0; width: auto; height: auto; border-width: 1px 0 0; border-radius: 0; }
-  .rai-head { padding-top: max(14px, env(safe-area-inset-top)); }
-  .rai-form { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .rai-head { padding-top: max(var(--s14), env(safe-area-inset-top)); }
+  .rai-form { padding-bottom: max(var(--s12), env(safe-area-inset-bottom)); }
   .rai-icon-btn[data-act="wide"] { display: none; }
   .ai-chat.is-open .ai-orb { visibility: hidden; }
 }
 
-/* ---------- The crew's chat: opened from the top bar, full screen up to 1279 px, beside the page on wide screens ---------- */
+/* The button in the staff screens' bar on phones and tablets (the crew's own is in crew.css) */
+.staff-bar__ai { position: relative; flex: none; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 16px; background: var(--teal); cursor: pointer; }
+.staff-bar__ai .rai-r { width: 100%; height: 100%; border-radius: inherit; }
+.staff-bar__ai:active { transform: scale(.95); }
+
+/* ---------- The chat of a top bar: full screen up to 1279 px, beside the page on wide screens ---------- */
 .ai-chat--bar .ai-orb, .ai-chat--bar .ai-hint, .ai-chat--bar .rai-icon-btn[data-act="wide"] { display: none; }
 .ai-chat--bar .rai-icon-btn, .ai-chat--bar .rai-send, .ai-chat--bar .rai-chip, .ai-chat--bar .rai-tool, .ai-chat--bar .rai-jump { min-width: var(--tap); min-height: var(--tap); }
 .ai-chat--bar .rai-note { justify-content: center; font-size: 14px; }
 @media (max-width: 1279.98px) {
   .ai-chat--bar .ai-panel { position: fixed; inset: 0; width: auto; height: auto; border-width: 0; border-radius: 0; background: var(--chat-solid); transform-origin: 100% 0; }
-  .ai-chat--bar .rai-head { padding-top: max(14px, env(safe-area-inset-top)); }
-  .ai-chat--bar .rai-form { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .ai-chat--bar .rai-head { padding-top: max(var(--s14), env(safe-area-inset-top)); }
+  .ai-chat--bar .rai-form { padding-bottom: max(var(--s12), env(safe-area-inset-bottom)); }
   .ai-chat--bar :is(.rai-log, .rai-chips, .rai-form) { width: 100%; max-width: 760px; margin-inline: auto; }
 }
 @media (min-width: 1280px) {

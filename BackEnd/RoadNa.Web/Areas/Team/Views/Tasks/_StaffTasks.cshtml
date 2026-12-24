@@ -5,14 +5,17 @@
     var list = Model.List;
     var now = Model.Now;
     var crews = list.Todo.Select(c => c.TeamName).Distinct().Count();
+    // The supervisor's top bar shows "Late" already, from 1024 px
+    var lateInBar = User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Supervisor) ? " fig--in-bar" : "";
 }
 <header class="page-head"><div class="page-head__text">
   <h1>Team tasks</h1>
   <p>What every crew is doing now. Only the crews change their jobs, from their phones.</p>
+  @if (Model.OnlyCrew is not null) { <p class="only-crew">Showing <strong>@list.TeamName</strong> only. <a href="/team/tasks">Show all crews</a></p> }
 </div>
 <ul class="figs" aria-label="Jobs now">
   <li class="fig">Open <strong>@list.Todo.Count</strong></li>
-  <li class="fig">Late <strong>@list.Todo.Count(c => c.Order.DueAt < now)</strong></li>
+  <li class="fig@(lateInBar)">Late <strong>@list.Todo.Count(c => c.Order.DueAt < now)</strong></li>
   <li class="fig">Crews with jobs <strong>@crews</strong></li>
 </ul></header>
 

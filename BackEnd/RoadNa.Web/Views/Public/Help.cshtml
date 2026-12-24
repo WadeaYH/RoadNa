@@ -12,24 +12,21 @@
     var arrow = "<svg class=\"icon\" width=\"18\" height=\"18\" aria-hidden=\"true\" focusable=\"false\"><use href=\"#i-chevron-right\"/></svg>";
 }
 @section Styles {
+    <link rel="stylesheet" href="/css/public/public-top.css">
     <link rel="stylesheet" href="/css/public/help.css">
 }
 @section Scripts {
     <script src="/js/public/help.js" defer></script>
 }
 
-<header class="hp-top">
+@await Html.PartialAsync("Sidebars/_PublicTopBar", "help")
+<div class="hp-top">
   <div class="hp-wrap">
-    <div class="hp-bar">
-      <a class="hp-logo" href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
-      @await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")
-      @if (Me.IsSignedIn) {<a class="hp-link" href="@RoleHome.For(Me.Role)">Back to my home</a>} else {<a class="hp-link" href="/account/login">Log in</a>}
-    </div>
     <h1>How can we help?</h1>
     <label class="hp-search"><svg class="icon" width="24" height="24" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><input type="search" id="help-search" placeholder="Search, for example: change my vote" aria-label="Search the questions" autocomplete="off"></label>
     <p class="sr-only" id="help-count" role="status"></p>
   </div>
-</header>
+</div>
 
 <div class="hp-wrap hp-grid">
   <main id="main" tabindex="-1">

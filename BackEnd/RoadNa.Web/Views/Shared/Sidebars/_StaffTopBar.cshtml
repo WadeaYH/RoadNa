@@ -1,14 +1,17 @@
-@* The top bar of a staff page from 1024 px: search, the look, the bell and the person. Maps have no top bar: these stand at the foot
-   of their narrow menu. Smaller screens have the bar with the menu button (_AdminSidebar) instead. *@
-@if (ViewData["MapPage"] is not true)
-{
-    <div class="staff-top">
-      <label class="menu-search">
-        <span class="sr-only">Search for a report</span>
-        <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
-        <input type="search" placeholder="Search for a report" autocomplete="off" aria-keyshortcuts="Control+K">
-        <kbd aria-hidden="true">Ctrl K</kbd>
-      </label>
-      @await Html.PartialAsync("Sidebars/_StaffTools")
-    </div>
+@* The top bar of every staff and crew screen from 1024 px, maps too: today's numbers, search, the look, the bell and the person.
+   Smaller screens have the bar with the menu button (_AdminSidebar) or the crew's own bar (_TeamLayout) instead.
+   A crew screen passes its own numbers in ViewData["BarFigures"]; every other screen reads them here. *@
+@inject RoadNa.Web.Services.Figures.ITopBarService TopBar
+@{
+    var figures = ViewData["BarFigures"] as IReadOnlyList<RoadNa.Web.Services.Figures.BarFigure> ?? await TopBar.GetAsync();
 }
+<div class="staff-top">
+  <ul class="bar-figs" aria-label="Numbers now">
+    @foreach (var f in figures)
+    {
+        <li class="bar-fig" data-fig="@f.Key">@f.Label <strong>@f.Value</strong></li>
+    }
+  </ul>
+  @await Html.PartialAsync("Sidebars/_Search", "find-top")
+  @await Html.PartialAsync("Sidebars/_StaffTools")
+</div>

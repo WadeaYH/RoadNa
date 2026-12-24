@@ -1,15 +1,15 @@
 /* My reports: the tabs, search and sort, then one row for each report. */
-.mr-tools { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 12px; margin-bottom: 18px; }
+.mr-tools { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: var(--s12); margin-bottom: var(--s18); }
 .mr-find { position: relative; }
 .mr-find .icon { position: absolute; top: 17px; left: 17px; color: var(--muted); pointer-events: none; }
 .mr-find .rs-input { padding-left: 47px; }
-.mr-sort .rs-input { width: auto; padding-right: 40px; }
-.mr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.mr { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 14px; align-content: start; padding: 18px 18px 20px; border-radius: 24px; }
+.mr-sort .rs-input { width: auto; padding-right: var(--s40); }
+.mr-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s12); margin: 0; padding: 0; list-style: none; }
+.mr { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--s14); align-content: start; padding: var(--s18) var(--s18) var(--s20); border-radius: 24px; }
 .mr[hidden] { display: none; }
 .mr:hover { border-color: var(--teal-line); }
 .mr .rs-tile { width: 48px; height: 48px; border-radius: 16px; }
-.mr h2 { font: 600 17px/22px var(--font-head); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.mr h2 { font: 600 var(--f17)/var(--l22) var(--font-head); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .mr h2 a { color: inherit; }
 .mr h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 24px; }
 .mr h2 a:hover { text-decoration: none; }
@@ -17,18 +17,18 @@
 .mr h2 a:focus-visible::after { box-shadow: var(--focus-ring); }
 .mr__line { margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--muted); }
 .mr__ref { grid-column: 2 / -1; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--muted); }
-.mr .road { grid-column: 1 / -1; margin-top: 14px; }
-.mr__again { grid-column: 2 / -1; position: relative; justify-self: start; min-height: 44px; }
-.mr-foot { margin-top: 18px; color: var(--muted); font-size: 14px; text-align: center; }
+.mr .road { grid-column: 1 / -1; margin-top: var(--s14); }
+.mr__again { grid-column: 2 / -1; position: relative; justify-self: start; min-height: var(--h44); }
+.mr-foot { margin-top: var(--s18); color: var(--muted); font-size: 14px; text-align: center; }
 @media (max-width: 1023.98px) {
   .mr-tools { grid-template-columns: minmax(0, 1fr) auto; }
   .mr-tools .rs-strip { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .mr-tools { gap: 10px; margin-bottom: 14px; }
+  .mr-tools { gap: var(--s10); margin-bottom: var(--s14); }
   .mr-list { grid-template-columns: minmax(0, 1fr); }
-  .mr { padding: 15px 16px 17px; }
-  .mr-sort .rs-input { width: 162px; padding-inline: 14px 26px; }
+  .mr { padding: 15px var(--s16) 17px; }
+  .mr-sort .rs-input { width: 162px; padding-inline: var(--s14) var(--s26); }
   .mr > .st--ended { grid-column: 2 / -1; justify-self: start; margin-top: 8px; }   /* its long words must not squeeze the title */
   .mr:has(> .st--ended) > div { grid-column: 2 / -1; }
 }

@@ -1,44 +1,51 @@
 /* Community votes (manager). Shared: base.css, app.css, staff.css (.tile, .cols, .sheet, .ask). */
 
 /* ---------- A vote waiting for the manager's decision ---------- */
-.vote { gap: 6px; padding: 24px; }
+.vote { gap: 6px; padding: var(--s24); }
 .vote__title { margin-top: 6px; font: 600 clamp(1.375rem, 1.1rem + 1vw, 1.75rem)/1.2 var(--font-head); letter-spacing: -.025em; text-wrap: balance; }
 .vote__meta, .vote__text { max-width: 68ch; color: var(--muted); }
-.vote__text { font-size: 15px; line-height: 22px; }
+.vote__text { font-size: var(--f15); line-height: var(--l22); }
 
 /* Each answer is a road that fills as far as its share of the votes (markup: _ProposalResults) */
-.results { display: grid; gap: 8px; margin-top: 10px; }
-.result { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 54px; padding: 8px 18px; overflow: hidden; border-radius: 16px; background: var(--surface-2); }
+.results { display: grid; gap: 8px; margin-top: var(--s10); }
+.result { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: var(--s16); min-height: var(--h54); padding: 8px var(--s18); overflow: hidden; border-radius: 16px; background: var(--surface-2); }
 .result__bar { position: absolute; inset: 0; z-index: -1; }
 .result__bar i { display: block; height: 100%; border-radius: 16px; background: var(--surface-3); transform-origin: left; }
 .result.is-top .result__bar i { background: color-mix(in srgb, var(--accent) 34%, transparent); }
 .result.is-top .result__label { font-weight: 600; }
-.result > strong { font: 600 18px/24px var(--font-head); font-variant-numeric: tabular-nums; }
+.result > strong { font: 600 var(--f18)/var(--l24) var(--font-head); font-variant-numeric: tabular-nums; }
 
-.decide { display: grid; gap: 14px; margin-top: 14px; }
+.decide { display: grid; gap: var(--s14); margin-top: var(--s14); }
 .decide__pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .decide__pick legend { margin-bottom: 8px; padding: 0; }
-.decide__pick label { position: relative; display: grid; place-items: center; min-height: 52px; padding: 8px 12px; border: 2px solid transparent; border-radius: 16px; background: var(--surface-2); font-weight: 500; text-align: center; transition: background-color .16s ease, border-color .16s ease; }
+.decide__pick label { position: relative; display: grid; place-items: center; min-height: var(--h52); padding: 8px var(--s12); border: 2px solid transparent; border-radius: 16px; background: var(--surface-2); font-weight: 500; text-align: center; transition: background-color .16s ease, border-color .16s ease; }
 .decide__pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .decide__pick label:hover { background: var(--surface-3); }
 .decide__pick label:has(:checked) { border-color: var(--accent); background: var(--teal-tint); color: var(--teal-ink); }
 .decide__pick label:has(:focus-visible) { box-shadow: var(--focus-ring); }
 
+/* On a wide card the result is on the left and the decision beside it, so its button is on screen without scrolling */
+@container (min-width: 900px) {
+  .vote:has(.decide) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s32); align-content: start; }
+  .vote:has(.decide) > * { grid-column: 1; justify-self: stretch; }
+  .vote:has(.decide) > .decide { grid-column: 2; grid-row: 1 / span 8; align-self: start; margin-top: 0; }
+}
+
 /* ---------- Open now ---------- */
 .open-votes { align-self: start; }
-.open-votes__list { display: grid; gap: 8px; margin-top: 14px; }
-.open-votes__list li { padding: 16px; border-radius: 16px; background: var(--surface-2); font-size: 13px; line-height: 18px; color: var(--muted); }
-.open-votes__list h3 { font: 500 16px/22px var(--font-body); color: var(--text); }
+.open-votes__list { display: grid; gap: 8px; margin-top: var(--s14); }
+.open-votes__list li { padding: var(--s16); border-radius: 16px; background: var(--surface-2); font-size: 13px; line-height: 18px; color: var(--muted); }
+.open-votes__list h3 { font: 500 var(--f16)/var(--l22) var(--font-body); color: var(--text); }
 .open-votes__list p + p { margin-top: 4px; }
 .open-votes__choices { color: var(--text); }
 /* The time that has passed, cut into short pieces like lane marks */
-.tile .steps { display: block; height: 8px; margin: 14px 0 8px; border-radius: 0; background: var(--surface-3); mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 24 - 3px), transparent 0 calc(100% / 24)); }
+.tile .steps { display: block; height: 8px; margin: var(--s14) 0 8px; border-radius: 0; background: var(--surface-3); mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 24 - 3px), transparent 0 calc(100% / 24)); }
 .steps > span { border-radius: 0; background: var(--accent); }
 
 /* ---------- Decided ---------- */
-.past { display: grid; gap: 8px; margin-top: 14px; }
+.past { display: grid; gap: 8px; margin-top: var(--s14); }
 .past details { border-radius: 16px; background: var(--surface-2); }
-.past summary { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 16px; border-radius: 16px; list-style: none; cursor: pointer; }
+.past summary { display: flex; align-items: center; gap: var(--s14); min-height: var(--h60); padding: var(--s10) var(--s16); border-radius: 16px; list-style: none; cursor: pointer; }
 .past summary::-webkit-details-marker { display: none; }
 .past summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .past summary > .icon { flex: none; color: var(--muted); transition: rotate .2s ease; }
@@ -46,10 +53,10 @@
 .past__q { flex: 1; min-width: 0; }
 .past__q strong { display: block; font-weight: 500; }
 .past__q small { font-size: 13px; line-height: 18px; color: var(--muted); }
-.past__body { display: grid; gap: 12px; max-width: 760px; padding: 0 16px 18px; }
+.past__body { display: grid; gap: var(--s12); max-width: 760px; padding: 0 var(--s16) var(--s18); }
 .past .results { margin: 0; }
-.past .result { min-height: 44px; background: var(--card); }
-.past__say { max-width: 68ch; font-size: 15px; line-height: 22px; }
+.past .result { min-height: var(--h44); background: var(--card); }
+.past__say { max-width: 68ch; font-size: var(--f15); line-height: var(--l22); }
 .past__say strong { display: block; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
 .past__next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
 
@@ -59,9 +66,9 @@
 .answers .btn { justify-self: start; }
 
 @media (max-width: 560px) {
-  .vote { padding: 18px 16px; }
+  .vote { padding: var(--s18) var(--s16); }
   .decide__pick { grid-template-columns: minmax(0, 1fr); }
-  .past summary { flex-wrap: wrap; gap: 8px 14px; }
+  .past summary { flex-wrap: wrap; gap: 8px var(--s14); }
   .past__q { flex-basis: calc(100% - 40px); }
   .past summary > .chip { order: 1; }
 }

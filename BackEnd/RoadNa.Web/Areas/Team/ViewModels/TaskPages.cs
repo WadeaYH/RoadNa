@@ -5,7 +5,7 @@ using RoadNa.Web.Services.Work;
 namespace RoadNa.Web.Areas.Team.ViewModels;
 
 /// <summary>The crew's list. <see cref="CanAct"/> is false for people who only look (supervisor, manager, super admin).</summary>
-public sealed record TasksPage(TaskList List, DateTime Now, bool IsLeader, bool CanAct);
+public sealed record TasksPage(TaskList List, DateTime Now, bool IsLeader, bool CanAct, int? OnlyCrew = null);
 
 /// <summary>One job. <see cref="IsLeader"/> decides who may submit the work or give the job back.</summary>
 public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct);
@@ -45,7 +45,8 @@ public sealed record TodayPage(TaskList List, CrewView? Crew, DateTime Now, bool
 public sealed record CrewPage(IReadOnlyList<CrewView> Crews, bool CanAct, int Me = 0);
 
 /// <summary>The crew member's own account page.</summary>
-public sealed record CrewProfilePage(StaffProfileView Profile);
+/// <summary>The crew member's own page. <see cref="Crew"/> is null for someone who is in no crew.</summary>
+public sealed record CrewProfilePage(StaffProfileView Profile, RoadNa.Web.Services.Work.CrewView? Crew = null, int Finished = 0);
 
 /// <summary>One card on a crew list: the job, the time line under it ("Today, 3:00 pm", "Sent 2 hr ago") and an optional flag ("Next up").</summary>
 public sealed record TaskCardModel(TaskCard Card, string When, bool Late = false, string? Flag = null, bool Directions = true)

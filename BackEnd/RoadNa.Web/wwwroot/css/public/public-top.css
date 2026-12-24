@@ -1,0 +1,51 @@
+/* The public top bar (Views/Shared/Sidebars/_PublicTopBar.cshtml). One bar, the same parts, on three grounds:
+   over the home page film (clear, then solid once the film is passed), on the help page's teal, and floating on the map. */
+.pub-top { --ink: #fff; --edge: max(40px, (100% - 1440px) / 2 + 40px); box-sizing: border-box; display: flex; align-items: center; gap: var(--s28); z-index: var(--z-header); padding: var(--s12) var(--edge); color: var(--ink); }
+.pub-top a { color: var(--ink); }
+.pub-top__logo { display: inline-flex; align-items: center; min-height: var(--h44); font: 700 var(--f32)/1 var(--font-head); letter-spacing: -.04em; white-space: nowrap; }
+.pub-top__logo:hover { text-decoration: none; }
+.pub-top .logo-jo { color: #f2a541; }
+.pub-top__nav { display: flex; gap: var(--s26); margin-inline-start: var(--s18); }
+.pub-top__nav a, .pub-top__link { display: inline-flex; align-items: center; min-height: var(--h44); font-size: 16.5px; font-weight: 500; white-space: nowrap; }
+.pub-top__nav a[aria-current="page"] { font-weight: 700; }
+.pub-top__side { display: flex; align-items: center; gap: var(--s18); margin-inline-start: auto; }
+.pub-top__look { background: transparent; border-color: rgb(255 255 255 / 35%); color: #fff; }
+.pub-top__look:hover { border-color: #fff; }
+.pub-top__join { display: inline-flex; align-items: center; min-height: var(--h46); padding: 0 var(--s20); border-radius: 15px; background: #2a3638; font-size: var(--f16); font-weight: 600; white-space: nowrap; }
+.pub-top__join:hover { background: #37474a; text-decoration: none; }
+.pub-top__short { display: none; }
+.pub-top :is(a, .theme-btn):focus-visible { outline: 3px solid #ffc95c; outline-offset: 3px; border-radius: 12px; box-shadow: none; }
+
+.pub-top--home { position: fixed; inset: 0 0 auto; transition: background-color .25s ease, box-shadow .25s ease; }
+.pub-top--home.is-solid { background: #0b1420; box-shadow: 0 6px 22px rgb(4 10 16 / 28%); }
+.pub-top--help { position: sticky; top: 0; background: #0e7c86; }
+.pub-top--help .logo-jo { color: #ffc95c; }
+
+.page-map .pub-top--map { --ink: var(--text); position: fixed; top: 20px; left: 24px; right: 24px; padding: var(--s10) var(--s12) var(--s10) var(--s24); border-radius: 28px; background: light-dark(rgb(238 244 244 / 96%), rgb(20 25 26 / 96%)); box-shadow: 0 12px 34px rgb(8 20 20 / 14%); }
+.pub-top--map .pub-top__logo { color: var(--rs-soft-ink); }
+.pub-top--map .pub-top__look { border-color: var(--line); color: var(--text); }
+.pub-top--map .pub-top__join { background: var(--now); color: var(--on-now); }
+.pub-top--map :is(a, .theme-btn):focus-visible { outline-color: var(--accent); }
+
+@media (max-width: 1180px) {
+  .pub-top__nav { gap: var(--s20); margin-inline-start: 6px; }
+  .pub-top__nav a:nth-child(3), .pub-top__nav a:nth-child(4) { display: none; }
+}
+@media (max-width: 900px), (max-aspect-ratio: 4/5) { .pub-top__nav { display: none; } }
+@media (max-width: 700px) {
+  .pub-top { --edge: 20px; gap: var(--s12); }
+  .pub-top__logo { font-size: var(--f28); }
+  .pub-top__side { gap: var(--s12); }
+  .pub-top__join { padding-inline: var(--s14); }
+  .pub-top__long { display: none; }
+  .pub-top__short { display: inline; }
+  .page-map .pub-top--map { top: 12px; left: 12px; right: 12px; padding: 6px 6px 6px var(--s16); border-radius: 24px; }
+}
+@media (max-width: 400px) {
+  .pub-top { --edge: 12px; gap: 8px; }
+  .pub-top__logo { font-size: var(--f22); }
+  .pub-top__side { gap: 8px; }
+  .pub-top__join { padding-inline: 11px; font-size: 14px; }
+  .pub-top__link { font-size: var(--f15); }
+  .page-map .pub-top--map { padding-inline-start: var(--s12); }
+}

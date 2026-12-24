@@ -1,0 +1,31 @@
+@* The one top bar of the public pages (home, help and the public map for people who are not residents).
+   The model is the page it stands on: "home", "help" or "map". css/public/public-top.css colours it for each. *@
+@model string
+@using RoadNa.Web.Services.Auth
+@inject ICurrentUser Me
+@{
+    // On the home page the links jump within the page; from elsewhere they open it first
+    var home = Model == "home" ? "" : "/public/landing";
+}
+<header class="pub-top pub-top--@Model">
+  <a class="pub-top__logo" href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
+  <nav class="pub-top__nav" aria-label="Main">
+    <a href="@home#about">Why RoadNa</a>
+    <a href="@home#how-it-works">How it works</a>
+    <a href="@home#recent-fixes">Near you</a>
+    <a href="@home#voices">Votes</a>
+    <a href="/public/public-map" aria-current="@(Model == "map" ? "page" : null)">Map</a>
+  </nav>
+  <div class="pub-top__side">
+    @await Html.PartialAsync("_ThemeButton", "pub-top__look")
+    @if (Me.IsSignedIn)
+    {
+      <a class="pub-top__join" href="@RoleHome.For(Me.Role)">My home</a>
+    }
+    else
+    {
+      <a class="pub-top__link" href="/account/login">Log in</a>
+      <a class="pub-top__join" href="/account/register"><span class="pub-top__long">Create an account</span><span class="pub-top__short">Sign up</span></a>
+    }
+  </div>
+</header>

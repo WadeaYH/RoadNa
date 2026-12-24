@@ -21,6 +21,10 @@
     <script type="module" src="/js/admin/city.js"></script>
 }
 
+  @{
+      // The manager's top bar shows the open reports and the on-time share already, from 1024 px
+      var barHasCity = User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Manager) || User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Admin) ? " fig--in-bar" : "";
+  }
   <div class="city" id="city" data-state="loading">
     <canvas class="city__canvas" id="city-canvas" aria-label="A 3D model of the city with its open reports and crews. Use the list of places to open a building." role="img"></canvas>
     <div class="city__layer" id="city-layer"></div>
@@ -37,7 +41,7 @@
       </nav>
       <p class="city-top__where"><strong>@Model.CityName</strong> <span>Real reports and crews, <time id="city-clock">--:--</time></span></p>
       <form class="city-search" id="city-search" role="search">
-        <label class="sr-only" for="city-q">Find a place or a report</label>
+        <label class="sr-only" for="city-q">Find a place or a report on this map</label>
         <svg class="icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#i-find"/></svg>
         <input id="city-q" type="search" placeholder="@(Model.CanAssign ? "RN-2026-0001, Crew Depot…" : "Treasury, RN-2026-0001, Crew Depot…")" autocomplete="off" aria-describedby="city-q-msg">
         <p class="city-search__msg" id="city-q-msg" role="status"></p>
@@ -50,15 +54,16 @@
           <li><button type="button" data-action="budget"><svg class="icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-finance"/></svg><span><strong>Move budget</strong>Between departments</span></button></li>
         </ul>
       </div>
+      <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
       @await Html.PartialAsync("_ThemeButton", "")
       <p class="city-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span></p>
     </header>
 
     <section class="city-hud" aria-label="Key numbers">
       <ul class="city-hud__stats">
-        <li class="hud-stat"><span>Open incidents</span><strong data-kpi="open">@Model.OpenText</strong></li>
+        <li class="hud-stat@(barHasCity)"><span>Open incidents</span><strong data-kpi="open">@Model.OpenText</strong></li>
         <li class="hud-stat"><span>Avg fix time, 30 days</span><strong data-kpi="response">@Model.ResponseText</strong></li>
-        <li class="hud-stat"><span>On time, 30 days</span><strong data-kpi="sla">@Model.SlaText</strong></li>
+        <li class="hud-stat@(barHasCity)"><span>On time, 30 days</span><strong data-kpi="sla">@Model.SlaText</strong></li>
         <li class="hud-stat"><span>Satisfaction</span><strong data-kpi="rating">@Model.RatingText</strong></li>
         <li class="hud-stat hud-stat--alert@(Model.Escalated == 0 ? " is-clear" : "")" hidden="@Model.CanAssign"><button type="button" id="hud-escalated" aria-describedby="hud-escalated-note"><span>Escalated to you</span><strong data-kpi="escalated">@Model.Escalated</strong></button><span class="sr-only" id="hud-escalated-note">Opens City Hall</span></li>
       </ul>

@@ -54,7 +54,7 @@ public interface IOverviewRepository
     Task<int> CountReceivedSinceAsync(DateTime since);
     Task<List<DepartmentLoad>> ListDepartmentLoadAsync();
     Task<RatingSummary> GetRatingSummaryAsync(DateTime since);
-    Task<List<ArchiveRow>> ListArchiveAsync(int take);
+    Task<List<ArchiveRow>> ListArchiveAsync(int take, string? reference = null);
     /// <summary>Every report received since a date, newest first, as a point (at most <paramref name="take"/>).</summary>
     Task<List<ReportPoint>> ListReportPointsAsync(DateTime since, int take);
 }
@@ -161,10 +161,10 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         return new RatingSummary(stars.Count == 0 ? null : stars.Average(), stars.Count);
     }
 
-    public async Task<List<ArchiveRow>> ListArchiveAsync(int take)
+    public async Task<List<ArchiveRow>> ListArchiveAsync(int take, string? reference = null)
     {
         var rows = await (from r in db.Reports
-                          where !Statuses.OpenReportStages.Contains(r.Stage)
+                          where !Statuses.OpenReportStages.Contains(r.Stage) && (reference == null || r.Reference == reference)
                           join c in db.ReportClosed on r.Id equals c.ReportId into closed
                           from c in closed.DefaultIfEmpty()
                           join a in db.Areas on r.AreaId equals a.Id into areas

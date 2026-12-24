@@ -1,8 +1,8 @@
 /* "Volunteers on this report": the same list on the review, check work, archive and crew task screens */
-.helpers { container-type: inline-size; display: grid; gap: 10px; margin-block: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.helpers { container-type: inline-size; display: grid; gap: var(--s10); margin-block: var(--s14); padding: var(--s14) var(--s16); border: 1px solid var(--line); border-radius: 12px; }
 .helpers__title { font-size: 14px; font-weight: 700; }
-.helpers__list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.helper { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; align-items: start; gap: 10px; font-size: 14px; }
+.helpers__list { display: grid; gap: var(--s12); margin: 0; padding: 0; list-style: none; }
+.helper { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; align-items: start; gap: var(--s10); font-size: 14px; }
 .helper__kind { justify-self: start; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; }
 .helper__kind--work { background: var(--teal-tint); color: var(--accent-ink); }
 .helper__kind--resources { background: var(--amber-tint); color: var(--amber-ink); }

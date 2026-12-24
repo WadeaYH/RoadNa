@@ -13,7 +13,7 @@
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const MAX = 500;
-  // On the crew's phone the chat opens from a button in the top bar, not from the floating one: it must never lie over the work.
+  // On a phone or tablet the chat opens from a button in the top bar, not from the floating one: it must never lie over the work.
   const opener = document.querySelector("[data-ai-open]");
   const crew = role.startsWith("team_");
   // Starter questions: [question, what it is about]. Crews do not get the volunteer policy, so they are not offered it.
@@ -80,8 +80,6 @@
       </form>
     </section>`;
   document.body.append(root);
-  if (opener) root.classList.add("ai-chat--bar");
-  else document.documentElement.classList.add("has-ai-dock"); // app.css keeps room at the bottom of the page for the button
 
   const orb = root.querySelector(".ai-orb"), panel = root.querySelector(".ai-panel"), log = root.querySelector("#ai-log");
   const chipsBox = root.querySelector("#ai-chips"), form = root.querySelector("#ai-form"), input = root.querySelector("#ai-q");
@@ -90,8 +88,19 @@
     opener.setAttribute("aria-controls", "ai-panel");
     opener.setAttribute("aria-expanded", "false");
   }
-  const launcher = opener || orb;
-  const newBadge = launcher.querySelector(".ai-orb__new"), state = root.querySelector(".rai-state");
+  // A page with its own button (the top bar of a crew or staff screen) uses it up to 1023 px; on a computer the chat has its usual round button,
+  // bottom right, like every other page.
+  const computer = window.matchMedia("(min-width: 1024px)");
+  const inBar = () => root.classList.contains("ai-chat--bar");
+  const place = () => {
+    root.classList.toggle("ai-chat--bar", Boolean(opener) && !computer.matches);
+    document.documentElement.classList.toggle("has-ai-dock", !inBar()); // the page keeps room at its bottom for the button
+  };
+  place();
+  const launchers = opener ? [opener, orb] : [orb];
+  const launcher = () => (inBar() ? opener : orb);
+  const answered = (yes) => launchers.forEach((l) => { l.querySelector(".ai-orb__new").hidden = !yes; });
+  const state = root.querySelector(".rai-state");
   const sendBtn = root.querySelector(".rai-send"), jump = root.querySelector(".rai-jump"), count = root.querySelector(".rai-count");
 
   // ---------- Scrolling: follow new text unless the person scrolled up to read ----------
@@ -205,7 +214,7 @@
     const offline = !navigator.onLine;
     root.classList.toggle("is-offline", offline);
     root.classList.toggle("is-busy", busy);
-    state.textContent = offline ? "No connection" : busy ? "Looking it up" : opener ? `For ${opener.dataset.aiFor}` : "City rules and policies";
+    state.textContent = offline ? "No connection" : busy ? "Looking it up" : opener?.dataset.aiFor ? `For ${opener.dataset.aiFor}` : "City rules and policies";
   };
   window.addEventListener("online", showState);
   window.addEventListener("offline", showState);
@@ -251,21 +260,21 @@
     busy = false;
     showState();
     update();
-    if (panel.hidden || root.classList.contains("is-closing")) newBadge.hidden = false;   // answered after the chat was closed
+    if (panel.hidden || root.classList.contains("is-closing")) answered(true);   // answered after the chat was closed
     else input.focus({ preventScroll: true });
   };
 
   // ---------- Open and close ----------
   let opened = false;
-  // The crew's chat fills the screen up to 1279 px, so the page behind it is out of reach; on wide screens it stands beside the page.
-  const behind = document.querySelector(".crew"), beside = window.matchMedia("(min-width: 1280px)");
+  // A chat opened from a top bar fills the screen up to 1279 px, so the page behind it is out of reach; on wide screens it stands beside the page.
+  const behind = document.querySelector(".crew, .app-shell"), beside = window.matchMedia("(min-width: 1280px)");
   const open = (question) => {
     if (panel.hidden) {
       panel.hidden = false;
       root.classList.add("is-open");
-      launcher.setAttribute("aria-expanded", "true");
-      if (opener && !beside.matches) behind.inert = true;
-      newBadge.hidden = true;
+      launchers.forEach((l) => l.setAttribute("aria-expanded", "true"));
+      if (inBar() && !beside.matches && behind) behind.inert = true;
+      answered(false);
     }
     if (!opened) { opened = true; welcome(); }
     if (question) window.setTimeout(() => ask(question), reduce ? 0 : 300);
@@ -275,13 +284,15 @@
     if (panel.hidden) return;
     root.classList.remove("is-open");
     root.classList.add("is-closing");
-    launcher.setAttribute("aria-expanded", "false");
-    if (opener) behind.inert = false;
+    launchers.forEach((l) => l.setAttribute("aria-expanded", "false"));
+    if (opener && behind) behind.inert = false;
     window.setTimeout(() => { panel.hidden = true; root.classList.remove("is-closing"); }, reduce ? 0 : 200);
-    launcher.focus({ preventScroll: true });
+    launcher().focus({ preventScroll: true });
   };
+  // The window crossed 1024 px: an open chat closes, and the button changes places
+  computer.addEventListener("change", () => { close(); place(); });
 
-  launcher.addEventListener("click", () => (panel.hidden ? open() : close()));
+  launchers.forEach((l) => l.addEventListener("click", () => (panel.hidden ? open() : close())));
   root.querySelector('[data-act="close"]').addEventListener("click", close);
   root.querySelector('[data-act="wide"]').addEventListener("click", (e) => { e.currentTarget.setAttribute("aria-pressed", String(root.classList.toggle("is-wide"))); });
   root.querySelector('[data-act="fresh"]').addEventListener("click", () => { if (busy) return; welcome(); input.value = ""; grow(); update(); input.focus({ preventScroll: true }); });

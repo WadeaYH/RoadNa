@@ -21,7 +21,7 @@
     @await Html.PartialAsync("_CityLamps")
   </div>
   <div class="acct__side">
-    <div class="acct__bar"><a href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>@await Html.PartialAsync("_ThemeButton", "theme-btn--on-teal")</div>
+    <div class="acct__bar"><a href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a></div>
     <div>
       <p class="acct__headline">@ViewData["Headline"]</p>
       @if (ViewData["Lead"] is string lead) {<p class="acct__lead">@lead</p>}

@@ -16,6 +16,7 @@
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
+  <script src="/js/search.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
   @if (tenants)
   {
@@ -26,4 +27,5 @@
   @await RenderSectionAsync("AfterShell", required: false)
 }
 @await Html.PartialAsync("Sidebars/_AdminSidebar")
+@await Html.PartialAsync("Sidebars/_StaffTopBar")
 @RenderBody()

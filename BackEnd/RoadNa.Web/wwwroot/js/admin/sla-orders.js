@@ -50,6 +50,8 @@ filters.forEach((button) => button.addEventListener("click", () => {
   apply();
 }));
 $("orders-search").addEventListener("input", apply);
+// A report found by the top-bar search arrives as ?q=.
+$("orders-search").value = new URLSearchParams(location.search).get("q") ?? $("orders-search").value;
 apply();
 
 // ----- Windows -----

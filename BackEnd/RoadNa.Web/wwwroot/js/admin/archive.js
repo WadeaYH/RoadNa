@@ -67,4 +67,6 @@ async function show(card) {
 $("cards").addEventListener("click", (e) => { if (e.target.closest(".arch-card__open")) show(e.target.closest(".arch-card")); });
 $("detail-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+// A report found by the top-bar search arrives as ?q=.
+$("q").value = new URLSearchParams(location.search).get("q") ?? $("q").value;
 render();

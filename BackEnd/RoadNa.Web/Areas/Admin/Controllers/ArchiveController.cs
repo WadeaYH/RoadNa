@@ -11,8 +11,14 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager, Statuses.AppUserRole.Reviewer)]
 public class ArchiveController(IOverviewService overview, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(new ArchivePage((await overview.ListArchiveAsync()).Select(r => new ArchiveLine(r)).OrderByDescending(l => l.Finished).ToList(), clock.GetUtcNow().UtcDateTime, false));
+    // ?q= is a report number from the top-bar search: that report is shown even when it is older than the latest ones.
+    public async Task<IActionResult> Index(string? q)
+    {
+        var rows = await overview.ListArchiveAsync();
+        if (!string.IsNullOrWhiteSpace(q) && !rows.Any(r => r.Reference.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase)))
+            rows.AddRange(await overview.ListArchiveAsync(1, q.Trim()));
+        return View(new ArchivePage(rows.Select(r => new ArchiveLine(r)).OrderByDescending(l => l.Finished).ToList(), clock.GetUtcNow().UtcDateTime, false));
+    }
 
     [HttpGet]
     public async Task<IActionResult> History(int id)

@@ -30,7 +30,7 @@ public interface IOverviewService
     /// <summary>The dashboard. <paramref name="days"/> is the period of the chart and the category list (7, 14 or 30).</summary>
     Task<DashboardPage> GetDashboardAsync(int staffId, int days);
     Task<List<OrderRow>> ListOpenOrdersAsync();
-    Task<List<ArchiveRow>> ListArchiveAsync(int take = 300);
+    Task<List<ArchiveRow>> ListArchiveAsync(int take = 300, string? reference = null);
     /// <summary>Open reports and the ones fixed in the last 7 days, as pins for the operations map, with the live position of every vehicle.</summary>
     Task<OpsMapData> GetOpsMapAsync();
     Task<HeatmapData> GetHeatmapAsync();
@@ -68,7 +68,7 @@ public sealed class OverviewService(
 
     public Task<List<OrderRow>> ListOpenOrdersAsync() => overview.ListOpenOrdersAsync();
 
-    public Task<List<ArchiveRow>> ListArchiveAsync(int take = 300) => overview.ListArchiveAsync(take);
+    public Task<List<ArchiveRow>> ListArchiveAsync(int take = 300, string? reference = null) => overview.ListArchiveAsync(take, reference);
 
     public async Task<OpsMapData> GetOpsMapAsync() =>
         new(await map.ListPinsAsync(), await fleet.GetLiveAsync());

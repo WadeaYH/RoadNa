@@ -1,0 +1,22 @@
+@* The staff and crew search: the box and the list of what it finds (/js/search.js asks GET /search). It stands in the top bar
+   and, for the small screens, in the drawer menu. The model is a short id that keeps the two apart. *@
+@model string
+@using RoadNa.Web.Infrastructure
+@{
+    var crew = User.IsInRole(Statuses.AppUserRole.TeamMember) || User.IsInRole(Statuses.AppUserRole.TeamLeader);
+    var label = crew ? "Search your crew's jobs" : "Search reports, crews and plates";
+}
+<div class="find" data-find>
+  <label class="menu-search">
+    <span class="sr-only">@label</span>
+    <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
+    <input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="@(Model)-list"
+           placeholder="@(crew ? "Search your jobs" : "Search a report, crew or plate")" autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K /" maxlength="80">
+    <kbd aria-hidden="true">Ctrl K</kbd>
+  </label>
+  <div class="find__box" hidden>
+    <p class="find__state" hidden></p>
+    <div class="find__list" id="@(Model)-list" role="listbox" aria-label="Search results"></div>
+  </div>
+  <p class="sr-only" role="status" data-find-status></p>
+</div>

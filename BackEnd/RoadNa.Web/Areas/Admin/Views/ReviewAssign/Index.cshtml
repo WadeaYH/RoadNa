@@ -9,6 +9,8 @@
     ViewData["BodyClass"] = "page-triage";
     ViewData["Active"] = "/admin/review-assign";
     var board = Model.Board;
+    // The reviewer's top bar shows these three already, from 1024 px
+    var inBar = User.IsInRole(Statuses.AppUserRole.Reviewer) ? " fig--in-bar" : "";
     var now = Model.Now;
     var emergency = board.Emergency;
     var freeMatch = board.FreeTeamWithWaitingReport();
@@ -39,9 +41,9 @@
       @if (!Model.CanAct) { <p class="look-only">@Ui.Icon("i-visibility", 16) You can look here. Only the reviewer gives reports to crews.</p> }
     </div>
     <ul class="figs" aria-label="Reports now">
-      <li class="fig">To review <strong id="stat-review">@board.Count(ReviewTab.Review)</strong></li>
-      <li class="fig">Waiting for a crew <strong id="stat-waiting">@(board.Count(ReviewTab.Waiting) + board.Count(ReviewTab.Returned))</strong></li>
-      <li class="fig">Sent out today <strong id="stat-assigned">@board.AssignedToday</strong></li>
+      <li class="fig@(inBar)">To review <strong id="stat-review">@board.Count(ReviewTab.Review)</strong></li>
+      <li class="fig@(inBar)">Waiting for a crew <strong id="stat-waiting">@(board.Count(ReviewTab.Waiting) + board.Count(ReviewTab.Returned))</strong></li>
+      <li class="fig@(inBar)">Sent out today <strong id="stat-assigned">@board.AssignedToday</strong></li>
     </ul>
   </header>
 

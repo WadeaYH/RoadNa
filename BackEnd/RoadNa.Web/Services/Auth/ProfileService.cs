@@ -18,7 +18,10 @@ public sealed record ProfileView(string FullName, string Email, string Phone, in
 
 /// <summary>What a staff or crew member's own profile shows: who they are, where they work, and how they sign in.
 /// <see cref="JobTitle"/> is their main job (their trade), set by the super admin on the accounts screen.</summary>
-public sealed record StaffProfileView(string FullName, string Email, string Phone, string Role, string RoleLabel, string? JobTitle, string Line, int Passkeys, IReadOnlyList<string> Crews)
+/// <summary>A crew a supervisor looks after, and whether it is out on a job now.</summary>
+public sealed record SupervisedCrew(int Id, string Name, bool Busy);
+
+public sealed record StaffProfileView(string FullName, string Email, string Phone, string Role, string RoleLabel, string? JobTitle, string Line, int Passkeys, IReadOnlyList<SupervisedCrew> Crews)
 {
     public string Initials => CrewText.Initials(FullName);
 }
@@ -46,6 +49,7 @@ public sealed class ProfileService(
     IRepository<StaffMember> staffMembers,
     IRepository<Department> departments,
     IRepository<Municipality> municipalities,
+    IFigureRepository figures,
     IUnitOfWork unitOfWork) : IProfileService
 {
     public async Task<ProfileView?> GetAsync(int userId)
@@ -72,7 +76,9 @@ public sealed class ProfileService(
         // "Irbid, Roads Crew 4, Roads Department": the city, the crew and the department, whichever the person has.
         var line = string.Join(", ", new[] { city ?? (user.Role == Statuses.AppUserRole.Admin ? "All cities" : null), team?.Name, department?.Name }.Where(p => !string.IsNullOrEmpty(p)));
         // The crews a supervisor looks after.
-        var crews = (await teams.ListAsync(t => t.SupervisorId == userId)).Select(t => t.Name).Order().ToList();
+        var supervised = await teams.ListAsync(t => t.SupervisorId == userId);
+        var busy = supervised.Count == 0 ? [] : (await figures.ListTeamStatusAsync()).Where(s => s.Status == "busy").Select(s => s.TeamId).ToHashSet();
+        var crews = supervised.OrderBy(t => t.Name).Select(t => new SupervisedCrew(t.Id, t.Name, busy.Contains(t.Id))).ToList();
         var passkeys = (await userManager.GetPasskeysAsync(user)).Count;
         var role = team?.LeaderId == userId ? Statuses.AppUserRole.TeamLeader : user.Role;
         return new StaffProfileView(user.FullName, user.Email ?? "", user.PhoneNumber ?? "", role, CrewText.Role(role), CrewText.JobTitle(staff?.JobTitle), line, passkeys, crews);

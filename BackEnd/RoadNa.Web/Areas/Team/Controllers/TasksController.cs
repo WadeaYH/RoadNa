@@ -11,10 +11,11 @@ namespace RoadNa.Web.Areas.Team.Controllers;
 [AllowRoles(Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class TasksController(ITaskBoardService board, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index()
+    // ?crew= shows the staff one crew only (the top-bar search).
+    public async Task<IActionResult> Index(int? crew)
     {
         var inCrew = user.Role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
-        var list = await board.GetTasksAsync(user.UserId ?? 0, allCrews: !inCrew);
-        return View(new TasksPage(list, clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.TeamLeader, inCrew));
+        var list = await board.GetTasksAsync(user.UserId ?? 0, allCrews: !inCrew, onlyTeam: crew);
+        return View(new TasksPage(list, clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.TeamLeader, inCrew, !inCrew && list.TeamName != "All crews" ? crew : null));
     }
 }

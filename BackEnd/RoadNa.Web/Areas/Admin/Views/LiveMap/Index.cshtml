@@ -45,6 +45,7 @@
         <button type="button" data-fly="area" aria-pressed="false">Municipality</button>
         <button type="button" data-fly="streets" aria-pressed="true">Streets</button>
       </div>
+      <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
       @await Html.PartialAsync("_ThemeButton", "")
       <p class="live-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(Model.Role)</span></p>
     </header>

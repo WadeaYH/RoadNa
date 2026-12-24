@@ -57,6 +57,7 @@ escList?.addEventListener("submit", async (event) => {
     item.remove();
     escCount.textContent = escList.children.length;
     document.querySelector("#esc-empty").hidden = escList.children.length > 0;
+    if (!escList.children.length) document.querySelector("#esc-jump")?.remove();
     escStatus.textContent = "Decision sent. The supervisor has been told.";
   } catch {
     escStatus.textContent = "We could not reach the server.";

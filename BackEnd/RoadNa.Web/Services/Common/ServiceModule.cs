@@ -42,6 +42,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ICheckBoardService, CheckBoardService>();
         services.AddScoped<ITaskBoardService, TaskBoardService>();
         services.AddScoped<ICrewService, CrewService>();
+        services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<IReassessmentAdvisor, RuleReassessmentAdvisor>(); // plain rules today; an AI version replaces this line
         services.AddScoped<IProposalService, ProposalService>();
         services.AddScoped<IProposalBoardService, ProposalBoardService>();
@@ -59,6 +60,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ITrendService, TrendService>();
         services.AddScoped<ILiveMapService, LiveMapService>();
         services.AddScoped<IStaffBadgeService, StaffBadgeService>();
+        services.AddScoped<ITopBarService, TopBarService>();
         services.AddScoped<IPlatformService, PlatformService>();
         services.AddScoped<IFleetService, FleetService>();
     }

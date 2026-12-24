@@ -10,9 +10,12 @@
     var fullScreen = ViewData["FullScreen"] as bool? ?? false;
     var strip = ViewData["MapPage"] is true;   // maps get the room
     // Live counts for this city (never typed into the page): a count shows only when there is something to do.
-    var badges = await BadgeService.GetAsync();
-    var bellText = badges.UnreadNotes == 0 ? "Notifications" : $"{badges.UnreadNotes} unread notification{(badges.UnreadNotes == 1 ? "" : "s")}";
     var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+    // The crew's computer menu is the same card with their four pages; phones and tablets keep the crew's own bar and tabs.
+    var crew = role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
+    var badges = crew ? new RoadNa.Web.Services.Figures.StaffBadges(0, 0, 0, 0, "", "", 0) : await BadgeService.GetAsync();
+    var todo = ViewData["CrewTodo"] as int? ?? 0;
+    var bellText = badges.UnreadNotes == 0 ? "Notifications" : $"{badges.UnreadNotes} unread notification{(badges.UnreadNotes == 1 ? "" : "s")}";
     var isAdmin = role == Statuses.AppUserRole.Admin;
 
     var groups = new List<(string Id, string Name, string Icon, List<(string Href, string Text, string Icon, int Count, string What)> Pages)>
@@ -37,6 +40,16 @@
         ("votes", "Votes and volunteers", "vote", [("/admin/community", "Community votes", "vote", 0, ""), ("/admin/volunteers", "Volunteer work", "vote", 0, "")]),
         ("money", "Budget and costs", "coin", [("/admin/finance", "Budget and costs", "coin", 0, "")]),
     };
+    if (crew)
+    {
+        groups =
+        [
+            ("crew-today", "Today", "grid", [("/team/today", "Today", "grid", 0, "")]),
+            ("crew-tasks", "My tasks", "inbox", [("/team/tasks", "My tasks", "inbox", todo, "to do")]),
+            ("crew-crew", "My crew", "crew", [("/team/crew", "My crew", "crew", 0, "")]),
+            ("crew-page", "My page", "person", [("/team/profile", "My page", "person", 0, "")]),
+        ];
+    }
     if (isAdmin)
     {
         groups.Add(("platform", "Platform", "cog", [("/admin/municipalities", "Cities", "cog", 0, ""), ("/admin/accounts", "Accounts and teams", "cog", 0, ""), ("/admin/ai-documents", "AI documents", "cog", 0, "")]));
@@ -50,17 +63,20 @@
   <symbol id="m-vote" viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-5"/></symbol>
   <symbol id="m-coin" viewBox="0 0 24 24"><rect x="3.500" y="6" width="17" height="12.500" rx="2.500"/><path d="M3.500 10h17M7 15h3"/></symbol>
   <symbol id="m-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900 18 18M18 6l-2.100 2.100M8.100 15.900 6 18"/></symbol>
+  <symbol id="m-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c.6-4 3.200-6 7-6s6.400 2 7 6"/></symbol>
   <symbol id="m-city" viewBox="0 0 24 24"><path d="M4 20V9l6-3v14M10 20V4.500l9 4V20M3 20h18M13 10h3M13 13.500h3M13 17h3"/></symbol>
   <symbol id="m-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/></symbol>
   <symbol id="m-bell" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4"/></symbol>
   <symbol id="m-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   <symbol id="m-lines" viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></symbol>
 </svg>
-@if (!fullScreen)
+@if (!fullScreen && !crew)
 {
     <div class="staff-bar">
       <button class="menu-round" type="button" data-menu-open aria-expanded="false" aria-controls="app-sidebar" aria-label="Open the menu"><svg class="menu-icon"><use href="#m-lines"/></svg></button>
       <a class="staff-bar__brand" href="/" aria-label="RoadNa JO home page">@await Html.PartialAsync("_Logo")</a>
+      @* Filled by ai-chat.js: on a phone or tablet the chat opens from here, so it never floats over the page *@
+      <button class="staff-bar__ai" type="button" data-ai-open aria-label="Ask RoadNa AI" title="Ask RoadNa AI"></button>
       <a class="menu-round menu-bell" href="/admin/notifications" aria-label="@bellText"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
     </div>
 }
@@ -69,12 +85,10 @@
     <a class="staff-menu__brand" href="/" aria-label="RoadNa JO home page"><span class="staff-menu__logo">@await Html.PartialAsync("_Logo")</span><span class="staff-menu__tile">@await Html.PartialAsync("_LogoMark")</span></a>
     <button class="menu-round" type="button" data-menu-size aria-controls="app-sidebar" aria-label="Make the menu small" title="Make the menu small"><svg class="menu-icon"><use href="#m-right"/></svg></button>
   </div>
-  <label class="menu-search">
-    <span class="sr-only">Search for a report</span>
-    <svg class="menu-icon" aria-hidden="true"><use href="#m-find"/></svg>
-    <input type="search" placeholder="Search for a report" autocomplete="off" aria-keyshortcuts="Control+K">
-    <kbd aria-hidden="true">Ctrl K</kbd>
-  </label>
+  @if (!crew)
+  {
+      @await Html.PartialAsync("Sidebars/_Search", "find-menu")
+  }
   @if (isAdmin)
   {
       @await Html.PartialAsync("Sidebars/_CitySwitcher")
@@ -127,7 +141,10 @@
         </section>
     }
   </div>
-  <div class="staff-menu__foot">@await Html.PartialAsync("Sidebars/_StaffTools")</div>
+  @if (!crew)
+  {
+      <div class="staff-menu__foot">@await Html.PartialAsync("Sidebars/_StaffTools")</div>
+  }
 </aside>
 <button class="menu-scrim" type="button" aria-label="Close the menu" data-menu-close tabindex="-1"></button>
 @* Right after the menu, so the role filter and the strip are in place before the first paint. *@

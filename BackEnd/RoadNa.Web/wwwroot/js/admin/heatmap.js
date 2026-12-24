@@ -185,4 +185,11 @@ M?.zoom(map, document.querySelector("#map-zoom"), fitAll);
 map?.on("zoomend", placeNames);
 refresh();
 map?.invalidateSize({ animate: false });
+
+// The AI card shows its one sentence until asked for the rest
+document.querySelector("[data-brief-toggle]")?.addEventListener("click", (e) => {
+  const open = e.currentTarget.parentElement.classList.toggle("is-open");
+  e.currentTarget.setAttribute("aria-expanded", String(open));
+  e.currentTarget.textContent = open ? "Show less" : "Read the whole analysis";
+});
 fitAll();

@@ -7,13 +7,36 @@
     var after = list.After;
     var checking = list.Checking.Count;
     var boss = CrewText.ShortName(list.SupervisorName);
+    // The crew's own day has a greeting and its vehicle; staff looking at every crew get only the count
+    var mine = Model.CanAct ? Model.Crew : null;
+    var first = list.PersonName.Split(' ')[0];
+    var today = AmmanTime.ToLocal(Model.Now).ToString("dddd d MMMM", System.Globalization.CultureInfo.InvariantCulture);
+}
+@functions {
+    async Task VehicleAsync(RoadNa.Web.Services.Work.CrewView crew)
+    {
+        if (crew.VehicleKind is { } kind)
+        {
+            var (name, picture) = CrewText.Vehicle(kind);
+            <section class="truck@(picture is null ? " truck--plain" : "")" aria-label="Your vehicle"><div><strong>@name</strong><span class="ltr nowrap" dir="ltr">@crew.VehiclePlate</span></div>@if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">}</section>
+        }
+        else { <p class="empty-line">No vehicle is given to your crew yet.</p> }
+        await Task.CompletedTask;
+    }
 }
 @section Scripts {
   <script src="/js/crew/crew.js" defer></script>
   <script src="/js/crew/photos.js" defer></script>
 }
 
-<header class="crew-head"><h1>@(Model.IsEmpty ? "Today" : Model.Headline)</h1></header>
+@if (Model.CanAct)
+{
+    <header class="hello"><h1>@AmmanTime.Greeting(Model.Now), @first</h1><p>@today. @(Model.IsEmpty ? "No jobs yet" : Model.Headline).</p></header>
+}
+else
+{
+    <header class="crew-head"><h1>@(Model.IsEmpty ? "Today" : Model.Headline)</h1></header>
+}
 
 @if (Model.IsEmpty)
 {
@@ -23,10 +46,11 @@
       <p>@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : $"When a reviewer gives a job to {list.TeamName}, it appears here with its place and time.")</p>
       <a class="btn btn--secondary" href="/team/today">@Ui.Icon("i-refresh", 20)Look again</a>
     </section>
+    if (mine is not null) { await VehicleAsync(mine); }
     return;
 }
 
-<div class="day@(Model.Focus is null || (after.Count == 0 && checking == 0) ? " day--one" : "")">
+<div class="day@(mine is null && (Model.Focus is null || (after.Count == 0 && checking == 0)) ? " day--one" : "")">
   @if (Model.Focus is { } focus)
   {
       @await Html.PartialAsync("_FocusJob", (focus, Model.LeaderFirstName))
@@ -54,5 +78,6 @@
     {
         <a class="note-link" href="/team/tasks#wait-h">@Ui.Icon("i-hourglass", 22)<span>@checking @(checking == 1 ? "job waits" : "jobs wait") for @(Model.CanAct ? boss : "a check")</span>@Ui.Icon("i-chevron-right", 20)</a>
     }
+    @if (mine is not null) { await VehicleAsync(mine); }
   </div>
 </div>
