@@ -348,7 +348,7 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ### The order now (owner, 2026-12-24; same as the table in `../RoadNa-design-pack/RoadNa-next.md`)
 
-Done and approved: job 1, phase 11 parts 1 to 6, and steps 1 to 3 below (2234f58). Step 4 is built (2026-12-25) and waits for his OK.
+Done and approved: job 1, phase 11 parts 1 to 6, and steps 1 to 3 below (2234f58). Step 4 is done too (f409eb9). Now: step 5, new cities.
 
 1. **Small fixes and the city at sign up** (city view "-23.3 h", staff notification links, no more `DefaultCityCode`). Stop.
 2. **Phase 11 parts 5 and 6:** pages for long lists, dropdowns. Stop.
@@ -360,7 +360,7 @@ Done and approved: job 1, phase 11 parts 1 to 6, and steps 1 to 3 below (2234f58
 8. **Volunteers:** time, things and the AI check. He will send that message.
 9. **Last check** of every page, role and look.
 
-**"My vehicle" (phase 12 part A, added 2026-12-24):** for the crew, on phone and computer, drawing `04-04-PhoneVehicle`. Only real data: picture, kind, plate, department, state, and "with you since" from the history table. The crew can only look. With no vehicle, the page says so clearly. The drawing shows a check before leaving (Good/Problem rows, AI advice, "Fixed, start driving"): that part is not built.
+**"My vehicle" (phase 12 part A, added 2026-12-24):** for the crew, on phone and computer. **Built** (`/team/vehicle`, stop 2 of part A), after the drawings `04-08-PhoneMyVehicle` and `04-09-PhoneNoVehicle`, not 04-04. Only real data: picture, kind, plate, department, state, and "with you since" from the history table. The crew can only look. With no vehicle, the page says so clearly. Drawing 04-04 shows a check before leaving (Good/Problem rows, AI advice, "Fixed, start driving"): that part is not built.
 
 Every step: scan first, short plan and questions, then build; test on a database copy with no real email; before and after pictures; log in section 16. Parts 5 to 8 of phase 11 are described in `RoadNa-phase-11.md`.
 

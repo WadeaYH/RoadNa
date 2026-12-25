@@ -1,6 +1,7 @@
 // The home page story: a short, silent film of one day in the city. It plays once by itself, then rests on its last picture with "Watch again".
 // The first picture is in the page. The film is added after the page has loaded, starts while it plays, and pauses while it is off the screen.
 // The words, the clock, the tags and the truck follow the time of the film. The stops and the truck move to another moment.
+// When a phone is turned, the film made for the new shape takes over at the same moment.
 // Reduced motion or data saving, or a film that cannot load: only the five still pictures, with the same stops.
 (() => {
   const root = document.getElementById("story");
@@ -38,10 +39,11 @@
   };
 
   let still = calm || Boolean(saving);                           // pictures only
-  let film = null;                                               // the <video>, once it can be shown
+  let film = null;                                               // the <video> that is shown, once it can be
+  let coming = null;                                             // the <video> that is loading, until it can take over
   let at = 0;                                                    // the place on the road, 0 to 1
   let playing = !still;                                          // it plays by itself, unless the reader pauses it first
-  let visible = false, frame = 0;
+  let visible = false, started = false, frame = 0;
 
   // ---- drawing one moment ----
   const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
@@ -69,9 +71,11 @@
     text($("[data-cars]"), fixed ? `Fixed at ${clockAt(0.72)}` : `${cars} ${cars === 1 ? "car" : "cars"} waiting`);
     hole.classList.toggle("is-fixed", fixed);
     const photo = p > 0.432 && p < 0.508;
+    // While a turned phone still shows the film of the other shape, the places do not fit it, so there are no tags.
+    const fits = film?.dataset.shape === shape();
     // On a phone the two tags would cover each other, so the photo tag goes first.
-    place(hole, hx, hy, Boolean(film) && (fixed ? x < EDGES[3] : cars > 0 && p < 0.7) && !(photo && tall.matches));
-    place(person, px, py, Boolean(film) && photo);
+    place(hole, hx, hy, fits && (fixed ? x < EDGES[3] : cars > 0 && p < 0.7) && !(photo && tall.matches));
+    place(person, px, py, fits && photo);
 
     card.classList.toggle("is-on", x >= EDGES[1] + 0.02 && x < EDGES[3]);
     card.dataset.step = fixed ? "fixed" : crew ? "crew" : "sent";
@@ -105,15 +109,21 @@
   }
 
   // ---- the film ----
-  const end = () => film.duration - 0.05;
+  const shape = () => (tall.matches ? "tall" : "wide");
+  const end = (video = film) => video.duration - 0.05;
   let wanted = null;                                             // the moment to seek to, while the film is still seeking to another
   function seek(x) {
     if (!film) return;
     wanted = map(x, ROAD, FILM) * end();
     if (!film.seeking) { film.currentTime = wanted; wanted = null; }
   }
+  function drop(video) { video.pause(); video.remove(); video.replaceChildren(); video.load(); }   // also stops a download that is still running
+  // Loads the film for the shape of the screen, unless it is shown already.
   function loadFilm() {
-    const video = document.createElement("video");
+    if (coming) { drop(coming); coming = null; run(); }                // turned back before it was ready: the shown film goes on
+    if (still || film?.dataset.shape === shape()) return;
+    const video = coming = document.createElement("video");
+    video.dataset.shape = shape();
     video.muted = true; video.playsInline = true; video.preload = "auto"; video.tabIndex = -1;
     video.className = "film__video";
     // The size is chosen by the real pixels it covers, so it is never stretched on a sharp screen when a larger one exists.
@@ -126,14 +136,28 @@
       source.type = `video/${kind}; codecs="${codec}"`;
       video.append(source);
     }
-    video.lastElementChild.addEventListener("error", () => { still = true; playing = false; video.remove(); label(); });   // no film: the stills
-    video.addEventListener("seeked", () => { if (wanted !== null) { video.currentTime = wanted; wanted = null; } });
-    video.addEventListener("ended", () => { playing = false; draw(1); label(); });
+    video.lastElementChild.addEventListener("error", () => {
+      if (video !== coming) return;
+      coming = null;
+      video.remove();
+      if (!film) { still = true; playing = false; label(); }     // no film: the stills
+    });
+    video.addEventListener("seeked", () => { if (video === film && wanted !== null) { video.currentTime = wanted; wanted = null; } });
+    video.addEventListener("ended", () => { if (video === film) { playing = false; draw(1); label(); } });
     video.addEventListener("loadeddata", () => {
-      const ready = () => { film = video; video.classList.add("is-on"); draw(at); run(); };
+      if (video !== coming) return;
+      const ready = () => {
+        if (video !== coming) return;
+        const before = film;
+        film = video; coming = null; wanted = null;
+        video.classList.add("is-on");
+        if (before) setTimeout(() => drop(before), 350);         // the new one fades in over it
+        draw(at); run();
+      };
+      film?.pause();                                             // it waits at this moment, so nothing is skipped or shown twice
       if (at === 0) { ready(); return; }                         // its first picture is the one already shown
       video.addEventListener("seeked", ready, { once: true });
-      video.currentTime = map(at, ROAD, FILM) * (video.duration - 0.05);
+      video.currentTime = map(at, ROAD, FILM) * end(video);
     }, { once: true });
     scene.append(video);
   }
@@ -173,11 +197,10 @@
   let held = false;                                              // it was playing when the truck was taken
   drag.addEventListener("input", () => { held ||= playing; playing = false; run(); go(Number(drag.value) / 1000); });
   drag.addEventListener("change", () => { playing = held && at < 0.999; held = false; run(); });
-  tall.addEventListener("change", () => draw(at));
-
   // ---- start ----
   draw(0);
   label();
+  tall.addEventListener("change", () => { draw(at); if (started) loadFilm(); });
   if (still) return;
   const loaded = new Promise((done) => (document.readyState === "complete" ? done() : addEventListener("load", done, { once: true })));
   // The first visit starts with the RoadNa splash (js/splash.js). The film waits until it is gone.
@@ -185,7 +208,7 @@
   let asked = false;
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (visible && !asked) { asked = true; Promise.all([loaded, uncovered]).then(loadFilm); }
+    if (visible && !asked) { asked = true; Promise.all([loaded, uncovered]).then(() => { started = true; loadFilm(); }); }
     run();
   }).observe(root);
 })();

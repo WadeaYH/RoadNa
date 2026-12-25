@@ -227,22 +227,26 @@ const sendButton = document.querySelector("#send-btn");
 const sendError = document.querySelector("#send-error");
 form.addEventListener("submit", (event) => { event.preventDefault(); window.RoadNa.sending(sendReport(), sendButton); });
 // Sends the form and says how much of the photos is really on its way. Answers what the server said.
+// Everything sent but no answer: the city may already have the report, so the error is marked "unsure".
 const STALLED = 45000;   // nothing moved for this long: stop waiting and say so
 const way = document.querySelector("#send-way"), track = way.querySelector("[role=progressbar]");
 const upload = (body) => new Promise((resolve, reject) => {
   const xhr = new XMLHttpRequest();
-  let timer;
+  let timer, sent = false;
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => xhr.abort(), STALLED); };
+  const unsure = () => reject(Object.assign(new Error("Your report may already be with the city."), { unsure: true }));
   const show = (part) => {
     const percent = Math.floor(part * 100);
     way.style.setProperty("--part", part);
     track.setAttribute("aria-valuenow", String(percent));
     say("#send-way-text", part < 1 ? `Sending your ${files.length > 1 ? "photos" : "photo"}, ${percent}%` : "Almost done");
   };
-  const lost = () => reject(new Error("The internet is too slow or gone."));
+  const lost = () => (sent ? unsure() : reject(new Error("The internet is too slow or gone.")));
   xhr.upload.addEventListener("progress", (event) => { alive(); if (event.lengthComputable) show(event.loaded / event.total); });
+  xhr.upload.addEventListener("load", () => { sent = true; });
   xhr.addEventListener("load", () => {
-    try { resolve(JSON.parse(xhr.responseText)); } catch { resolve({ ok: false, error: "Something went wrong. Please try again." }); }
+    try { resolve(JSON.parse(xhr.responseText)); }
+    catch { if (xhr.status >= 500) unsure(); else resolve({ ok: false, error: "Something went wrong. Please try again." }); }
   });
   xhr.addEventListener("error", lost);
   xhr.addEventListener("abort", lost);
@@ -279,6 +283,8 @@ async function sendReport() {
   } catch (error) {
     way.hidden = true;
     sendError.querySelector("strong").textContent = error.message;
+    document.querySelector("#send-again").hidden = Boolean(error.unsure);
+    document.querySelector("#send-look").hidden = !error.unsure;
     sendError.hidden = false;
     return false;
   }
