@@ -15,6 +15,8 @@ public sealed record MunicipalitiesPage(IReadOnlyList<MunicipalityCard> Cities, 
     /// <summary>Live cities, the best on time first; a city with no finished job comes last.</summary>
     public IEnumerable<MunicipalityCard> ByOnTime => Live.OrderByDescending(c => c.OnTimePercent ?? -1).ThenBy(c => c.ShortName);
 
+    public static string SetupLink(MunicipalityCard city) => $"/admin/municipalities/setup/{city.Id}";
+
     // The drawing of Jordan's main roads is 460 by 800. A city that is not on it still has its row in the lists.
     private static readonly Dictionary<string, (int X, int Y)> Spots = new()
     {

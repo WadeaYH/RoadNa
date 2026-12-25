@@ -68,7 +68,7 @@
 }
 
 <main class="pm" id="main" data-view="map">
-  <div class="rn-map" id="guest-map" data-picked="@picked" data-center="@(Model.City is null ? "" : CityCenters.For(Model.City.Code))"></div>
+  <div class="rn-map" id="guest-map" data-picked="@picked" data-center="@(Model.City is null ? "" : Model.City.Center)"></div>
 
   <section class="pm__panel" aria-labelledby="panel-title">
     <div class="pm__head">

@@ -1,0 +1,36 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model CitySetupPage
+@* Step 5: the same checks the server makes when the city opens, and keeps making for its sign up. *@
+@{ var city = Model.City!; }
+<h2 id="step-title">@(city.Live ? "Is everything still right?" : "Is everything ready?")</h2>
+<p class="setup__lead">@(city.Live ? "Sign up closes by itself while something here is missing. Residents who have an account can still report." : "Residents can sign up and send reports as soon as it is open.")</p>
+<ul class="checks" role="list">
+  @foreach (var check in Model.Checks)
+  {
+    <li class="check check--@(check.Ok ? "ok" : "left")">
+      <span class="check__sign">@Ui.Icon(check.Ok ? "i-check" : "i-warning", 18)<span class="sr-only">@(check.Ok ? "Ready:" : "Missing:")</span></span>
+      <div class="named"><div><strong>@check.Name</strong><small>@check.About</small></div></div>
+      @if (!check.Ok) {<a class="btn btn--outline btn--sm" href="@Model.Link(check.Step)" aria-label="Go to @check.Name">Go there</a>}
+    </li>
+  }
+</ul>
+@if (city.Live)
+{
+  <p class="setup__source">
+    @if (city.OpenedAt is DateTime day) {<text>Opened on @AmmanTime.ToLocal(day).ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)@(city.OpenedBy is null ? "" : $" by {city.OpenedBy}"). </text>}
+    @(city.Reports > 0 ? $"It has {CitySetupPage.Count(city.Reports, "report", "reports")}, so it cannot go back to getting ready." : "It has no reports yet, so it can still go back to getting ready.")
+  </p>
+}
+<p class="form-error" role="alert" data-error hidden></p>
+<div class="setup__move">
+  <a class="btn btn--outline" href="@Model.Link(4)">Back</a>
+  @if (!city.Live)
+  {
+    <button class="btn btn--now" type="button" data-open-city disabled="@(!city.Check.CanOpen)">Open @city.ShortName</button>
+  }
+  else if (city.Reports == 0)
+  {
+    <button class="btn btn--danger" type="button" data-close-city data-residents="@city.Residents">Back to getting ready</button>
+  }
+</div>

@@ -1,0 +1,40 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model CitySetupPage
+@* Step 3: a department for every kind of problem, and the hours for each priority. "Next" saves both. *@
+@{
+    var city = Model.City!;
+    var suggested = city.Kinds.Any(k => !k.Saved && k.Department.Length > 0) || city.Deadlines.Any(d => !d.Saved);
+}
+<h2 id="step-title">Who fixes what?</h2>
+<p class="setup__lead">Every kind of problem needs a department. Write the same name twice when one department fixes both.@(suggested ? " These are the usual ones, saved when you press Next." : "")</p>
+<form class="setup__form" data-server data-departments novalidate>
+  <datalist id="department-names">@foreach (var name in city.Kinds.Select(k => k.Department).Where(n => n.Length > 0).Distinct()) {<option value="@name"></option>}</datalist>
+  <div class="kinds">
+    @foreach (var kind in city.Kinds)
+    {
+      <div class="kind">
+        <label for="kind-@kind.CategoryId">@Ui.Icon(CategoryLook.Icon(kind.Kind), 28)<span>@kind.Kind</span></label>
+        <input type="hidden" name="KindId" value="@kind.CategoryId">
+        <input class="input" id="kind-@kind.CategoryId" name="Department" maxlength="120" list="department-names" autocomplete="off" value="@kind.Department">
+      </div>
+    }
+  </div>
+  <h3>How fast?</h3>
+  <p class="setup__lead">Hours to answer a report, and hours to fix it. The manager can change them later.</p>
+  <div class="hours">
+    <div class="hours__head" aria-hidden="true"><span></span><span>Answer</span><span>Fix</span></div>
+    @foreach (var row in city.Deadlines)
+    {
+      var label = char.ToUpperInvariant(row.Priority[0]) + row.Priority[1..];
+      <div class="hours__row">
+        <span>@label</span>
+        <input type="hidden" name="Priority" value="@row.Priority">
+        <input class="input" type="number" name="Respond" min="1" max="2160" value="@row.Respond" aria-label="@label, hours to answer">
+        <input class="input" type="number" name="Fix" min="1" max="2160" value="@row.Fix" aria-label="@label, hours to fix">
+      </div>
+    }
+  </div>
+  <p class="form-error" role="alert" hidden></p>
+  <div class="setup__move"><a class="btn btn--outline" href="@Model.Link(2)">Back</a><button class="btn btn--primary" type="submit">Next</button></div>
+</form>

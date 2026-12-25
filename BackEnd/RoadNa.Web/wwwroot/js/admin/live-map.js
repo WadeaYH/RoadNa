@@ -4,7 +4,7 @@
 // a crew on site stays there, the others wait at the depot. No vehicle sends GPS yet.
 // The reviewer can give a report to a free crew; the manager decides escalations. Both post to the server, and the
 // page asks the server again every few seconds, so a job moves only when its team leader moves it.
-// City outlines and depots come from /js/data/live-data.js, stored routes from /js/data/live-routes.js.
+// City borders, centres and depots come from the server too (the saved ones), stored routes from /js/data/live-routes.js.
 // Map data © OpenStreetMap contributors, tiles by OpenFreeMap, buildings © Microsoft (ODbL).
 import * as THREE from '/js/cityworld/three.js';
 
@@ -17,6 +17,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isPhone = () => window.innerWidth < 720;
 const KIND_COLOR = { roads: '#e0862f', lighting: '#d6a72a', sanitation: '#3f9a6d', parks: '#5aa86f', drainage: '#4f86c0' };
 const VEHICLE = { patch: 'Asphalt patch truck', bucket: 'Bucket truck', compactor: 'Compactor truck', jetter: 'Jetter tanker' };
+const FILE_KEYS = { IR: 'irbid', AM: 'amman', ZA: 'zarqa' }; // the name a city has in the stored files, by its code
 const BUILDINGS = ['irbid', 'amman', 'zarqa']; // municipalities with stored building footprints
 const SPEED = 8; // a van on the way is drawn eight times faster than real time
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
@@ -51,11 +52,11 @@ function scopeFor(D, DB) {
     const m = D.MUNICIPALITIES.find((x) => x.key === acting);
     return { role, all: !m, munis: m ? [m] : D.MUNICIPALITIES };
   }
-  return { role, all: false, munis: [D.MUNICIPALITIES.find((x) => x.id === DB.municipalityId) ?? D.MUNICIPALITIES[0]] };
+  return { role, all: false, munis: [D.MUNICIPALITIES.find((x) => x.id === DB.municipalityId)] };
 }
 
 // The server's rows in the shapes the map code uses (report numbers are the ids on the map).
-function fromServer(BASE, DB) {
+function fromServer(MUNICIPALITIES, DB) {
   const REPORTS = DB.reports.map((r) => ({
     id: r.ref, dbId: r.id, municipality_id: r.municipalityId, title: r.title, place: r.place || r.category, dept: r.dept,
     lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, icon: r.icon, late: r.late, createdAt: r.createdAt, closedAt: r.closedAt,
@@ -66,28 +67,29 @@ function fromServer(BASE, DB) {
     id: c.id, municipality_id: c.municipalityId, name: c.name, kind: c.kind, vehicle: c.vehicle, plate: !c.plate ? '' : c.vehicleNote ? `${c.plate}, out of work` : c.plate, vehicleNote: c.vehicleNote,
     leader: c.leader, members: c.members, supervisor: c.supervisor, dept: c.dept, doing: c.doing, emergency: c.emergency, plan: c.plan.filter((ref) => known.has(ref)),
   }));
-  return { MUNICIPALITIES: BASE.MUNICIPALITIES, CREWS, REPORTS };
+  return { MUNICIPALITIES, CREWS, REPORTS };
 }
 
 // --- The dark style: grey ground, lighter roads, black extruded buildings ------------------------------
 // English where OSM has it, Arabic otherwise (shaped by the right-to-left text plugin, stored locally).
 const name = ['coalesce', ['get', 'name:en'], ['get', 'name']];
 function style(scope) {
-  const area = { type: 'MultiPolygon', coordinates: scope.munis.flatMap((m) => m.boundary.coordinates) };
+  const bordered = scope.munis.filter((m) => m.boundary); // a city without a saved border has no line and no shade around it
+  const area = { type: 'MultiPolygon', coordinates: bordered.flatMap((m) => m.boundary.coordinates) };
   const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
   const mask = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [world, ...area.coordinates.map((p) => p[0])] } };
   const withBuildings = scope.munis.filter((m) => BUILDINGS.includes(m.key));
   const sources = {
     omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://openfreemap.org">OpenFreeMap</a>' },
-    mask: { type: 'geojson', data: mask },
-    bounds: { type: 'geojson', data: { type: 'FeatureCollection', features: scope.munis.map((m) => ({ type: 'Feature', properties: { name: m.short, id: m.id }, geometry: m.boundary })) } },
+    mask: { type: 'geojson', data: bordered.length ? mask : { type: 'FeatureCollection', features: [] } },
+    bounds: { type: 'geojson', data: { type: 'FeatureCollection', features: bordered.map((m) => ({ type: 'Feature', properties: { name: m.short, id: m.id }, geometry: m.boundary })) } },
   };
   // OpenStreetMap has few buildings mapped in these cities, so footprints come from Microsoft's open dataset (ODbL),
   // stored per municipality: a municipality loads only its own.
   for (const m of withBuildings) sources[`b-${m.key}`] = { type: 'geojson', data: `/data/buildings/${m.key}.geojson`, maxzoom: 15, tolerance: 0.5, buffer: 16, attribution: m.key === 'irbid' ? 'Buildings © <a href="https://overturemaps.org">Overture Maps</a> (OpenStreetMap, Microsoft; ODbL)' : 'Buildings © <a href="https://github.com/microsoft/GlobalMLBuildingFootprints">Microsoft</a> (ODbL)' };
   // OpenStreetMap's own buildings only where there is no footprint file, so no building is drawn twice.
-  const others = scope.munis.filter((m) => !BUILDINGS.includes(m.key));
-  const osmFilter = others.length ? ['within', { type: 'MultiPolygon', coordinates: others.flatMap((m) => m.boundary.coordinates) }] : ['==', ['zoom'], -1];
+  const others = bordered.filter((m) => !BUILDINGS.includes(m.key));
+  const osmFilter = others.length ? ['within', { type: 'MultiPolygon', coordinates: others.flatMap((m) => m.boundary.coordinates) }] : withBuildings.length ? ['==', ['zoom'], -1] : ['>', ['zoom'], -1];
   const ext = (id, source, sourceLayer, height, extra = {}) => ({ id, type: 'fill-extrusion', source, ...(sourceLayer ? { 'source-layer': sourceLayer } : {}), minzoom: 12.5, ...extra,
     paint: { 'fill-extrusion-color': ['interpolate', ['linear'], height, 4, '#050606', 20, '#0d0f10'], 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14.2, height], 'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': true } });
   return {
@@ -125,11 +127,12 @@ function style(scope) {
 function start() {
   let DB = null;
   try { DB = JSON.parse($('#live-db')?.textContent || 'null'); } catch { DB = null; }
-  const BASE = window.RoadNaLiveData, ROUTES = window.RoadNaLiveRoutes, ML = window.maplibregl;
-  if (!DB || !BASE || !ROUTES || !ML) { fallback('The map files did not load. The 2D operations map shows the same crews.'); return; }
+  const ROUTES = window.RoadNaLiveRoutes, ML = window.maplibregl;
+  if (!DB?.cities?.length || !ROUTES || !ML) { fallback('The map files did not load. The 2D operations map shows the same crews.'); return; }
   if (!webglAvailable()) { fallback(); return; }
 
-  const D = fromServer(BASE, DB);
+  const CITIES = DB.cities.map((c) => ({ ...c, key: FILE_KEYS[c.code] ?? c.code.toLowerCase() }));
+  const D = fromServer(CITIES, DB);
   // The reviewer gives reports to crews; the manager decides escalations. Each only watches the other's work.
   const canAssign = DB.canAssign === true, canDecide = DB.canDecide === true;
   const scope = scopeFor(D, DB), ids = new Set(scope.munis.map((m) => m.id));
@@ -242,7 +245,7 @@ function start() {
   const placeOf = (id) => (id === 'depot' ? 'Depot' : reportById.get(id)?.place ?? id);
 
   // --- Map --------------------------------------------------------------------------------------------
-  const own = scope.munis[0], fitBox = scope.all ? [[34.9, 29.2], [39.3, 33.4]] : bboxOf(own.boundary);
+  const own = scope.munis[0], fitBox = scope.all ? [[34.9, 29.2], [39.3, 33.4]] : own.boundary ? bboxOf(own.boundary) : [[own.center[0] - 0.08, own.center[1] - 0.06], [own.center[0] + 0.08, own.center[1] + 0.06]];
   // How far the camera may go: the city and every report, also one outside the city's outline.
   const pad = 0.06, reach = [fitBox[0], fitBox[1], ...reports.map((r) => [r.lng, r.lat])], lngs = reach.map((p) => p[0]), lats = reach.map((p) => p[1]);
   const maxBounds = scope.all ? [[33.9, 28.6], [40.2, 33.9]] : [[Math.min(...lngs) - pad, Math.min(...lats) - pad], [Math.max(...lngs) + pad, Math.max(...lats) + pad]];
@@ -793,7 +796,7 @@ function start() {
     try {
       const res = await fetch(`/admin/city/live${location.search}`, { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
-      data = fromServer(BASE, await res.json());
+      data = fromServer(CITIES, await res.json());
     } catch { return; } // the next poll tries again
     let changed = false;
     for (const row of data.REPORTS) {

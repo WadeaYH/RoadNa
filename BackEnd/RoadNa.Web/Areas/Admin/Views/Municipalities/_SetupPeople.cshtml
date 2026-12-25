@@ -1,0 +1,45 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Cities
+@model CitySetupPage
+@* Step 4: the people who start. Adding someone makes a real account and emails the link to choose a password. *@
+@{ var city = Model.City!; }
+<h2 id="step-title">Who runs it?</h2>
+<p class="setup__lead">Each person gets an email to choose a password. Only the manager is needed now.</p>
+@if (!Model.EmailOn) { @await Html.PartialAsync("_SetupEmailOff", Model) }
+@if (city.People.Count > 0)
+{
+  <ul class="people" role="list">
+    @foreach (var person in city.People)
+    {
+      <li>
+        <div class="named"><div><strong>@person.Name</strong><small>@CitySetupPage.RoleName(person.Role), @person.Email</small></div></div>
+        @if (person.SignedIn) {<span class="chip chip--resolved">Has signed in</span>}
+        else {<button class="btn btn--outline btn--sm" type="button" data-resend="@person.Id" data-label="@person.Name">Send link again</button>}
+      </li>
+    }
+  </ul>
+  <p class="setup__source">The link works for 30 minutes. After that, send it again.</p>
+}
+<h3>@(city.People.Count == 0 ? "Add the manager" : "Add a person")</h3>
+<form class="setup__form" data-server data-person novalidate>
+  <div class="setup__two">
+    <div class="field">
+      <label class="field__label" for="person-name">Full name</label>
+      <input class="input" id="person-name" name="name" maxlength="120" autocomplete="off">
+    </div>
+    <div class="field">
+      <label class="field__label" for="person-email">Work email</label>
+      <input class="input" id="person-email" name="email" type="email" maxlength="160" autocomplete="off">
+    </div>
+    <div class="field">
+      <label class="field__label" for="person-role">What they do</label>
+      <select class="select" id="person-role" name="role">
+        @foreach (var role in CitySetupService.FirstRoles) {<option value="@role" selected="@(role == (city.Check.HasManager ? CitySetupService.FirstRoles[1] : CitySetupService.FirstRoles[0]))">@CitySetupPage.RoleName(role)</option>}
+      </select>
+    </div>
+  </div>
+  <p class="form-error" role="alert" hidden></p>
+  <button class="btn btn--outline setup__add" type="submit">Add person</button>
+</form>
+<div class="setup__move"><a class="btn btn--outline" href="@Model.Link(3)">Back</a><a class="btn btn--primary" href="@Model.Link(5)">Next</a></div>

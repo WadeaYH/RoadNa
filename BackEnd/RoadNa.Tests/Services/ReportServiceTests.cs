@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Services.Common;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Notifications;
@@ -209,5 +210,34 @@ public class ReportServiceTests : ServiceTest
 
         Assert.False(result.Succeeded);
         Assert.Contains("30 days", result.Error);
+    }
+
+    [Fact]
+    public async Task A_place_outside_the_border_is_refused_and_one_near_it_is_not()
+    {
+        var w = await SetUpWorldAsync();
+        await ChangeAsync(db => { var city = db.Municipalities.Single(m => m.Id == w.City.Id); city.Name = "Greater Irbid Municipality"; city.Boundary = Square(); });
+        Task<Result<Report>> Send(decimal lng, int accuracy) => Get<IReportService>().CreateAsync(w.Resident.Id,
+            Spot("Deep pothole on the road", "The hole is growing.", 32m, lng, w.Category.Id, accuracy: accuracy));
+
+        Assert.True((await Send(36.05m, 12)).Succeeded);
+        Assert.True((await Send(36.1005m, 60)).Succeeded);      // 47 m outside, but the phone is only sure to 60 m
+        var refused = await Send(36.1005m, 20);
+        Assert.Equal("This place is outside Greater Irbid. RoadNa is not open there yet.", refused.Error);
+        Assert.Equal(2, await Fresh().Reports.CountAsync(r => r.MunicipalityId == w.City.Id));
+    }
+
+    [Fact]
+    public async Task A_place_in_another_open_city_is_not_called_closed()
+    {
+        var w = await SetUpWorldAsync();
+        var other = await AddCityAsync("TB", live: true);
+        await ChangeAsync(db =>
+        {
+            db.Municipalities.Single(m => m.Id == w.City.Id).Boundary = Square();
+            db.Municipalities.Single(m => m.Id == other.Id).Boundary = Square(lng: 36.5);
+        });
+        var refused = await Get<IReportService>().CreateAsync(w.Resident.Id, Spot("Deep pothole on the road", "The hole is growing.", 32m, 36.5m, w.Category.Id));
+        Assert.Equal("This place is in Test city TB. For now you can only report in Test city TA.", refused.Error);
     }
 }

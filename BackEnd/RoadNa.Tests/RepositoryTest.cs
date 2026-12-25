@@ -47,10 +47,11 @@ public abstract class RepositoryTest : IAsyncLifetime
 
     // ---- small builders: each one saves a row and returns it ----
 
-    protected async Task<Municipality> AddCityAsync(string code)
+    /// <summary>A city that is getting ready, or an open one with <paramref name="live"/>.</summary>
+    protected async Task<Municipality> AddCityAsync(string code, bool live = false)
     {
         await using var db = As();
-        var city = new Municipality { Code = code, Name = $"Test city {code}" };
+        var city = new Municipality { Code = code, Name = $"Test city {code}", Status = live ? Statuses.MunicipalityLive : Statuses.MunicipalitySetup };
         db.Municipalities.Add(city);
         await db.SaveChangesAsync();
         return city;

@@ -1,0 +1,92 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Cities
+@model CitySetupPage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = Model.Title + " | RoadNa JO Admin";
+    ViewData["Description"] = "Super admin: open a city on RoadNa in five steps.";
+    ViewData["BodyClass"] = "page-city-setup";
+    ViewData["Active"] = "/admin/municipalities";
+    var city = Model.City;
+    var onMap = city is not null && Model.Step == 2;
+    var part = Model.Step switch { 2 => "_SetupPlace", 3 => "_SetupDepartments", 4 => "_SetupPeople", 5 => "_SetupOpen", _ => "_SetupCity" };
+}
+@section Styles {
+    @if (onMap)
+    {
+      <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+      <link rel="stylesheet" href="/css/map.css">
+    }
+    <link rel="stylesheet" href="/css/admin/city-setup.css">
+}
+@section Scripts {
+    @if (onMap)
+    {
+      <script src="/lib/leaflet/leaflet.js" defer></script>
+      <script src="/js/map.js" defer></script>
+      <script type="application/json" id="setup-data">@Ui.Json(Model.MapData)</script>
+      <script src="/js/admin/city-border.js" defer></script>
+    }
+    <script src="/js/admin/city-setup.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-city="@city?.Id" data-name="@city?.ShortName" data-step="@Model.Step">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>@Model.Title</h1>
+      <p>@Model.Intro</p>
+    </div>
+    <div class="page-head__actions"><a class="btn btn--outline" href="/admin/municipalities">@(city is null ? "All cities" : "Close")</a></div>
+  </header>
+
+  <div class="cols"><div class="setup">
+    <nav class="steps" aria-label="Steps">
+      <ol role="list">
+        @foreach (var step in Model.Steps)
+        {
+          var state = step.Done ? "done" : step.Number == Model.Step ? "now" : "later";
+          <li class="step step--@state">
+            @if (city is null && step.Number > 1)
+            {
+              <span class="step__in"><span class="step__no" aria-hidden="true">@step.Number</span><span class="step__text"><strong>@step.Name</strong><small>@step.About</small></span></span>
+            }
+            else
+            {
+              <a class="step__in" href="@(city is null ? "/admin/municipalities/new" : Model.Link(step.Number))" aria-current="@(step.Number == Model.Step ? "step" : null)">
+                <span class="step__no">@if (step.Done) {@Ui.Icon("i-check", 18)<span class="sr-only">Done:</span>} else {<text>@step.Number</text>}</span>
+                <span class="step__text"><strong>@step.Name</strong><small>@step.About</small></span>
+              </a>
+            }
+          </li>
+        }
+      </ol>
+    </nav>
+
+    <section class="tile setup__card" aria-labelledby="step-title">
+      @await Html.PartialAsync(part, Model)
+    </section>
+
+    <aside class="setup__side" aria-label="This city">
+      @if (city is not null)
+      {
+        <div class="setup__hero">
+          <p>@(city.Live ? "Open" : "Getting ready")</p>
+          <strong>@city.ShortName</strong>
+          @if (city.NameAr is not null) {<span lang="ar" dir="rtl">@city.NameAr</span>}
+        </div>
+      }
+      @if (city is null or { Live: false })
+      {
+        <div class="tile">
+          <div class="tile__head"><h2>What opens with it</h2></div>
+          <ul class="opens">
+            <li>Sign up for residents of this city</li>
+            <li>Its own reports, crews and budget</li>
+            <li>Its place on the home page road</li>
+          </ul>
+        </div>
+      }
+    </aside>
+  </div></div>
+</main>

@@ -1,0 +1,9 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model CitySetupPage
+@* Shown before a city is made and where its people are added, while RoadNa cannot send email. *@
+<div class="notice notice--amber" role="note">
+  @Ui.Icon("i-warning", 20)
+  <p><strong>Email is off.</strong> The manager will not get the link to choose a password, and a city can only open after its manager has signed in. You can still prepare everything.
+  @if (Model.IsDevelopment && Model.Step == 4) {<text>On this computer, open "Forgot password" on the log in page in a private window and write their email. The link is shown there.</text>}</p>
+</div>

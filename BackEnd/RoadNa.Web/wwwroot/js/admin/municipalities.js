@@ -1,7 +1,7 @@
 "use strict";
 
 // Cities (super admin). The server draws everything. This script shows the card of the city that was picked,
-// and "Open this city" makes it the working city (the same POST as the switcher in the menu) and opens its dashboard.
+// and "Work in this city" makes it the working city (the same POST as the switcher in the menu) and opens its dashboard.
 const { post } = window.RoadNa;
 const page = document.getElementById("cities");
 

@@ -27,6 +27,7 @@
         <li class="fig">Staff <strong>@Model.Staff.ToString("N0")</strong></li>
       </ul>
     </div>
+    <div class="page-head__actions"><a class="btn btn--primary" href="/admin/municipalities/new">Open a new city</a></div>
   </header>
 
   <div class="cols" id="cities"><div class="cols__grid">
@@ -56,7 +57,9 @@
             <div class="here__top">
               <div><p>@(city.Live ? "Live" : "Getting ready"), on RoadNa since @MunicipalitiesPage.Month(city.Joined)</p><h2 id="m-@(city.Id)-name">@city.ShortName</h2>@if (city.NameAr is not null) {<p class="here__ar" lang="ar" dir="rtl">@city.NameAr</p>}<p>In charge: @city.Manager</p></div>
               @if (city.Live) {
-                <div class="here__open">@if (city.Id == Model.WorkingIn) {<p>You work here now</p>}<button class="btn here__btn" type="button" data-open="@city.Id">Open this city</button></div>
+                <div class="here__open">@if (city.Id == Model.WorkingIn) {<p>You work here now</p>}<button class="btn here__btn" type="button" data-open="@city.Id">Work in this city</button></div>
+              } else {
+                <div class="here__open"><a class="btn here__btn" href="@MunicipalitiesPage.SetupLink(city)">Continue setup</a></div>
               }
             </div>
             <dl class="here__figures">
@@ -69,6 +72,11 @@
               }
               <div><dt>Staff</dt><dd>@city.StaffAccounts.ToString("N0")</dd></div>
             </dl>
+            @if (city.Live)
+            {
+              @if (!city.SignUpOpen) {<p class="here__note"><strong>Sign up is closed.</strong> @string.Join(" ", city.Missing!) Residents who have an account can still report.</p>}
+              <a class="here__link" href="@MunicipalitiesPage.SetupLink(city)?step=@(city.SignUpOpen ? 2 : 5)">@(city.SignUpOpen ? "Border, areas and departments" : "See what is missing")</a>
+            }
           </section>
         }
       </div>
@@ -100,7 +108,7 @@
           <ul class="ready" role="list">
             @foreach (var city in Model.GettingReady)
             {
-              <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")"><strong>@city.ShortName</strong>@if (city.NameAr is not null) {<small lang="ar" dir="rtl">@city.NameAr</small>}<span>@(city.StaffAccounts == 0 ? "No staff yet" : $"{city.StaffAccounts} staff")</span></button></li>
+              <li><button type="button" data-city="@city.Id" aria-pressed="@(city.Id == Model.Chosen?.Id ? "true" : "false")"><strong>@city.ShortName</strong>@if (city.NameAr is not null) {<small lang="ar" dir="rtl">@city.NameAr</small>}<span>@(city.StaffAccounts == 0 ? "No staff yet" : $"{city.StaffAccounts} staff")</span></button><a href="@MunicipalitiesPage.SetupLink(city)">Continue setup<span class="sr-only"> of @city.ShortName</span></a></li>
             }
           </ul>
         </section>

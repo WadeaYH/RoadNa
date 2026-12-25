@@ -1,12 +1,13 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Figures;
 
 namespace RoadNa.Web.Services.Reports;
 
 /// <summary>The city a public page is about: the visitor's own city when signed in, otherwise the first live city.</summary>
-public sealed record PublicCity(int Id, string Name, string ShortName, string Code);
+public sealed record PublicCity(int Id, string Name, string ShortName, string Code, string Center);
 
 /// <summary>The public map: the city's open reports and recent fixes, and the categories they use.</summary>
 /// <summary><see cref="Reports"/> are the map's pins (every report that matches); <see cref="Rows"/> is one page of them for the list.</summary>
@@ -37,7 +38,7 @@ public interface IPublicPageService
     Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null);
 }
 
-public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, TimeProvider clock) : IPublicPageService
+public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, ICityMapService maps, TimeProvider clock) : IPublicPageService
 {
     private const int NearLimit = 4;
 
@@ -73,7 +74,8 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
         var city = await CityAsync(municipalityId);
         var kinds = await KindsAsync(city?.Id);
         // The road on the page runs from the north of Jordan to the south.
-        var road = (await cities.ListAsync()).OrderByDescending(c => CityCenters.Latitude(c.Code)).ThenBy(c => c.Id)
+        var centers = await maps.CentersAsync();
+        var road = (await cities.ListAsync()).OrderByDescending(c => centers[c.Id].Lat).ThenBy(c => c.Id)
             .Select(c => new CityStop(ShortName(c), c.Status == Statuses.MunicipalityLive)).ToList();
         if (city is null) return new LandingPage(null, new PublicFigures(0, null, null, 0), local.Year, [], [], null, null, kinds, road, now);
 
@@ -117,7 +119,7 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
         var city = all.FirstOrDefault(c => c.Id == municipalityId)
             ?? all.Where(c => c.Status == Statuses.MunicipalityLive).OrderBy(c => c.Id).FirstOrDefault()
             ?? all.OrderBy(c => c.Id).FirstOrDefault();
-        return city is null ? null : new PublicCity(city.Id, city.Name, ShortName(city), city.Code);
+        return city is null ? null : new PublicCity(city.Id, city.Name, ShortName(city), city.Code, await maps.CenterAsync(city.Id));
     }
 
     // "Greater Irbid Municipality" is "Irbid" in a sentence, and "Aqaba (ASEZA)" is "Aqaba".

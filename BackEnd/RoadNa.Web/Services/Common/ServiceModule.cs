@@ -1,6 +1,7 @@
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Ai;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Community;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Finance;
@@ -32,6 +33,9 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IReportAnalyzer, AiReportAnalyzer>();
         services.AddScoped<IAiAssistantService, AiAssistantService>();
         services.AddScoped<IWorkingCityService, WorkingCityService>();
+        services.AddScoped<ICityCheckService, CityCheckService>();
+        services.AddScoped<ICityMapService, CityMapService>();
+        services.AddScoped<ICitySetupService, CitySetupService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IReportDetailsService, ReportDetailsService>();
         services.AddScoped<IPublicPageService, PublicPageService>();

@@ -25,4 +25,9 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The outlines of Jordan's 12 governorates (OpenStreetMap), read by Services/Cities/CityOutlines.cs -->
+    <EmbeddedResource Include="Data\Seed\governorates.json" LogicalName="governorates.json" />
+  </ItemGroup>
+
 </Project>

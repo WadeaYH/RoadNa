@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Services.Cities;
 
 namespace RoadNa.Web.Data.Seed;
 
 /// <summary>
-/// Greater Irbid is the city with sample data in the frontend, so it also gets its districts and its depot.
+/// Greater Irbid is the city with sample data in the frontend, so it also gets its districts, its depot and its border.
 /// The positions are the ones the frontend map uses (FrontEnd/shared/tenants.js and ops-data.js).
 /// </summary>
 public sealed class IrbidPlacesSeeder : ISeeder
@@ -32,6 +33,13 @@ public sealed class IrbidPlacesSeeder : ISeeder
 
         if (!await db.Depots.AnyAsync(d => d.MunicipalityId == irbid.Id))
             db.Depots.Add(new Depot { MunicipalityId = irbid.Id, Name = "Irbid Central Depot", Lat = 32.5547m, Lng = 35.8566m });
+
+        // Until the super admin gives Irbid its own border, it is the governorate's. A border that is there is never touched.
+        if (irbid.Boundary is null && CityOutlines.Find(IrbidCode) is { } outline)
+        {
+            irbid.Boundary = outline.Border;
+            irbid.BorderSource = outline.Source;
+        }
 
         await db.SaveChangesAsync();
     }

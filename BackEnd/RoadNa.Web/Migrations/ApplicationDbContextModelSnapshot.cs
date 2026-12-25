@@ -819,6 +819,11 @@ namespace RoadNa.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BorderSource")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("border_source");
+
                     b.Property<Geometry>("Boundary")
                         .HasColumnType("geography")
                         .HasColumnName("boundary");
@@ -846,6 +851,14 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("nvarchar(120)")
                         .HasColumnName("name_ar");
 
+                    b.Property<DateTime?>("OpenedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("opened_at");
+
+                    b.Property<int?>("OpenedById")
+                        .HasColumnType("int")
+                        .HasColumnName("opened_by");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(8)
@@ -863,6 +876,8 @@ namespace RoadNa.Web.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("UQ_municipality_code");
+
+                    b.HasIndex("OpenedById");
 
                     b.ToTable("municipality", null, t =>
                         {
@@ -2911,6 +2926,15 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("DecidedBy");
 
                     b.Navigation("Escalation");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.Municipality", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OpenedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_municipality_opened_by");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.Notification", b =>

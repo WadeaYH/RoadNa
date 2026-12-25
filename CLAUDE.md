@@ -7,14 +7,15 @@ ASP.NET Core MVC (.NET 10) on SQL Server, plus a Python AI service that uses a l
 - Build: `dotnet build BackEnd/RoadNa.Tests -c Release`
 - Test: `dotnet test BackEnd/RoadNa.Tests -c Release` (4 live AI tests are skipped)
 - AI tests: `cd AIService; .\.venv\Scripts\python -m pytest -q`
-- Website: `dotnet run -c Release --project BackEnd/RoadNa.Web --urls http://localhost:5180`
+- Website: `dotnet run -c Release --project BackEnd/RoadNa.Web --urls http://localhost:5180` (this opens the real `RoadNa` database; for tests set `DB_CONNECTION` to a copy first, see `.claude/HANDOFF.md`)
 - AI service: `cd AIService; .\.venv\Scripts\python -m uvicorn app.main:app --port 8000` (Ollama must be running)
 - New migration (unverified): `cd BackEnd/RoadNa.Web; dotnet ef migrations add <Name>`
 
 The owner's own site runs from the Debug build on port 5197 and his AI service on 8000. Use Release and other ports, and leave his running.
 
 ## Working with the owner
-- He commits and pushes. Do no git actions and do not offer to commit; just say what is not committed.
+- Call him SE.Wadea.
+- He commits and pushes. Do no git actions and do not offer to commit; just say what is not committed. Never add co-author or attribution lines for Claude.
 - Ask his choices with the question card: up to 4 questions, the recommended option first.
 - Simple first, in simple words. Stop after each phase and wait for his OK.
 - Notes: `.claude/HANDOFF.md` is the current state. Section 16 of `PROJECT-HANDOFF.md` is the history; add to it when a phase is finished. No other planning files.

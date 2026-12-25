@@ -1,6 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Work;
@@ -50,6 +51,7 @@ public sealed class ReportService(
     IRepository<AppUser> users,
     IRepository<Category> categories,
     IRepository<Area> areas,
+    IMunicipalityRepository cities,
     IRepository<ReportEvent> reportEvents,
     IRepository<ReportFlag> flagRows,
     IRepository<ReportPhoto> photoRows,
@@ -102,6 +104,7 @@ public sealed class ReportService(
         if (request.LocationAccuracyMeters is null || request.LocationTakenAt is null) return Result<Report>.Fail("Turn on location so we can see where you are.");
         if (request.LocationAccuracyMeters > MaxAccuracyMeters) return Result<Report>.Fail("Your location is not accurate enough yet. Go outside or wait a few seconds, then try again.");
         if ((now - request.LocationTakenAt.Value).Duration() > MaxLocationAge) return Result<Report>.Fail("Your location is out of date. Refresh it and send again.");
+        if (await RefusePlaceAsync(cityId, request.Lat, request.Lng, request.LocationAccuracyMeters.Value) is { } refused) return Result<Report>.Fail(refused);
 
         var allCategories = await categories.ListAsync();
         var analysis = await analyzer.AnalyzeAsync(title, description, flags, allCategories);
@@ -240,6 +243,20 @@ public sealed class ReportService(
 
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
+    }
+
+    // Why the resident's city cannot take a report from this place, or null when it can. A phone is never exact, so someone who may be inside is not refused.
+    private async Task<string?> RefusePlaceAsync(int cityId, decimal lat, decimal lng, int accuracyMeters)
+    {
+        var city = await cities.FindAsync(cityId);
+        var name = CityName.Greater(city!.Name);
+        if (city.Status != Statuses.MunicipalityLive) return $"RoadNa is not open in {name} yet.";
+        if (city.Boundary is null || CityBorder.MayContain(city.Boundary, lat, lng, accuracyMeters)) return null;
+        var other = (await cities.ListAsync(c => c.Status == Statuses.MunicipalityLive && c.Id != cityId && c.Boundary != null))
+            .FirstOrDefault(c => CityBorder.Contains(c.Boundary!, lat, lng));
+        return other is null
+            ? $"This place is outside {name}. RoadNa is not open there yet."
+            : $"This place is in {CityName.Greater(other.Name)}. For now you can only report in {name}.";
     }
 
     // The nearest district centre of the city: the resident never picks an area, the place decides it.

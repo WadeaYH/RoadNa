@@ -1,0 +1,40 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model CitySetupPage
+@* Step 1: choose a city that is getting ready, or add one. On a city that was chosen: its names. *@
+@{ var city = Model.City; }
+<h2 id="step-title">@(city is null ? "Which city?" : "What is it called?")</h2>
+@if (city is null)
+{
+  @if (!Model.EmailOn) { @await Html.PartialAsync("_SetupEmailOff", Model) }
+  @if (Model.Waiting.Count > 0)
+  {
+    <p class="setup__lead">These cities are already in RoadNa, but not open.</p>
+    <ul class="picks" role="list">
+      @foreach (var one in Model.Waiting)
+      {
+        <li><a class="pick" href="/admin/municipalities/setup/@one.Id"><strong>@one.Name</strong>@if (one.Started) {<small>Started</small>}</a></li>
+      }
+    </ul>
+    <h3>Add another city</h3>
+  }
+}
+<form class="setup__form" data-server data-names novalidate data-email="@(Model.EmailOn ? "on" : "off")">
+  <div class="setup__two">
+    <div class="field">
+      <label class="field__label" for="city-name">Name in English</label>
+      <input class="input" id="city-name" name="name" maxlength="120" autocomplete="off" value="@city?.Name">
+    </div>
+    <div class="field">
+      <label class="field__label" for="city-ar">Name in Arabic</label>
+      <input class="input" id="city-ar" name="nameAr" maxlength="120" autocomplete="off" lang="ar" dir="rtl" value="@city?.NameAr">
+    </div>
+    <div class="field">
+      <label class="field__label" for="city-code">Short code</label>
+      <input class="input setup__code" id="city-code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="@city?.Code" disabled="@(city is not null)" aria-describedby="code-hint">
+      <span class="field__hint" id="code-hint">@(city is null ? "2 to 4 English letters. It cannot be changed later." : "The code stays the same.")</span>
+    </div>
+  </div>
+  <p class="form-error" role="alert" hidden></p>
+  <div class="setup__move"><span></span><button class="btn btn--primary" type="submit">@(city is null ? "Add city" : "Next")</button></div>
+</form>

@@ -348,23 +348,25 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ### The order now (owner, 2026-12-24; same as the table in `../RoadNa-design-pack/RoadNa-next.md`)
 
-Done and approved: job 1, phase 11 parts 1 to 6, and steps 1 to 3 below (2234f58). Step 4 is done too (f409eb9). Now: step 5, new cities.
+Steps 1 to 4 below are done, approved and pushed (f409eb9). Next is step 5, new cities: no code yet, the plan waits for the owner's OK. The full plan, his answers and the routes are in `.claude/HANDOFF.md` (only on his computer); a short copy is the last entry of section 16.
 
 1. **Small fixes and the city at sign up** (city view "-23.3 h", staff notification links, no more `DefaultCityCode`). Stop.
 2. **Phase 11 parts 5 and 6:** pages for long lists, dropdowns. Stop.
 3. **Phase 12 part A:** crews and vehicles, plus a "My vehicle" page for the crew (plan in `.claude/HANDOFF.md`). Stop.
 4. **Phase 11 parts 7 and 8:** the new home film, big icons. Stop. Use the new files in `images/story-sharp` (replaced 2026-12-24), with the extra rules in RoadNa-next.md (there under "Step 3").
-5. **Phase 12 part B:** new cities (plan in `.claude/HANDOFF.md`). First: Amman, Zarqa, Aqaba, Salt and Madaba go back to "getting ready" before anyone can add areas, because sign up opens for any live city with one area. One that must stay live (reports, residents or staff) keeps sign up closed until every opening check passes. Stop.
+5. **Phase 12 part B:** new cities (plan in `.claude/HANDOFF.md`). First: Amman, Zarqa, Aqaba, Salt and Madaba go back to "getting ready" before anyone can add areas, because sign up opens for any live city with one area. One that must stay live (reports, residents or staff) keeps sign up closed until every opening check passes. Counted 2026-12-25: none of the five has any, and Irbid gets the OpenStreetMap governorate outline as its border, so its sign up stays open. Stop.
 6. **Phase 13:** saved AI chats, the full AI page, "For you" (one migration approved, show the tables first). Stop after each part.
 7. **Phase 14:** what is on the canvas and not in the project. With the notifications work: team leaders get messages but have no page to read them, so they need one. Stop.
-8. **Volunteers:** time, things and the AI check. He will send that message.
+8. **Volunteers:** time, things and the AI check. The message is in `../RoadNa-design-pack/RoadNa-volunteers.md`; not before steps 5 to 7 are finished.
 9. **Last check** of every page, role and look.
 
 **"My vehicle" (phase 12 part A, added 2026-12-24):** for the crew, on phone and computer. **Built** (`/team/vehicle`, stop 2 of part A), after the drawings `04-08-PhoneMyVehicle` and `04-09-PhoneNoVehicle`, not 04-04. Only real data: picture, kind, plate, department, state, and "with you since" from the history table. The crew can only look. With no vehicle, the page says so clearly. Drawing 04-04 shows a check before leaving (Good/Problem rows, AI advice, "Fixed, start driving"): that part is not built.
 
 Every step: scan first, short plan and questions, then build; test on a database copy with no real email; before and after pictures; log in section 16. Parts 5 to 8 of phase 11 are described in `RoadNa-phase-11.md`.
 
-### Next phase (parked by the owner on 2026-11-23, come back to it): Phase 3, Identity and roles
+**Everything below in this section is from November and December 2026 and is kept as history. Most of it is built (sign in, roles, city filter, services, AI). The order above wins.**
+
+### Old plan, built since: Phase 3, Identity and roles
 Goal: real sign-in replaces the preview role picker. Details are item A3 below; the steps in order:
 1. Decide how Identity relates to the `app_user` table (extend it, or a separate Identity table linked by id). Ask the owner first.
 2. Add ASP.NET Core Identity, the 7 roles (`resident`, `reviewer`, `team_member`, `team_leader`, `supervisor`, `manager`, `admin`); the super admin has no city.
@@ -1050,3 +1052,22 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Motion and Loading compared with the code. Added:** the real percent while a resident's report is sent, the road inside the resident buttons, grey shapes when a list needs longer than 0.4 s (`js/list.js`), only the changed digit rolls (`RoadNa.roll`), before and after wipes once on the home page. **Removed:** numbers counting up, the shaking form, the login card sliding up, unused effects. Not built: pull to refresh (his choice, the phone has its own).
 - **Checked:** 522 .NET tests (4 live AI skipped) and 166 Python tests passed (1 skipped). On a copy in headless Edge: the page and the film are equally sharp at 1536 x 734 with 125%, 1920 x 1080 and 2560 x 1440; all roles at six widths from 1536 to 320 with no sideways scroll. Not checked: a real phone, Firefox, Safari, a screen reader. Pictures: `../RoadNa-after/phase-11-film`.
 - **Next:** after his OK, step 5: phase 12 part B, new cities.
+
+### Session 2026-12-25 - step 5, new cities: three small fixes and the plan (no city code yet)
+- **Small fixes, pushed in a6a0ebe:** the home film changes to the film of the other shape when a phone is turned and goes on from the same moment, playing or paused as it was, and tags show only when they fit the film (`story.js`). When the connection is lost after everything was sent, the page says "Your report may already be with the city" and links to My reports (`create-report.js`). "My vehicle" in section 13 names drawings 04-08 and 04-09.
+- **What the data has now** (`RoadNa`, only read): Amman, Zarqa, Aqaba, Salt and Madaba are live without a report, resident, staff member, crew or area. Irbid has 10 reports, 6 areas and a manager who has signed in. No city has a border, and a report is only checked to be inside Jordan.
+- **Owner's answers:** Irbid gets the OpenStreetMap governorate outline and its sign up stays open; the super admin can replace it later and old reports stay; the source of a border is saved and the credit stays visible; a report outside says "This place is outside Greater Irbid. RoadNa is not open there yet." and keeps the photo and text; the phone's accuracy counts near the border. Report numbers stay RN. One migration on `municipality`: `opened_at`, `opened_by`, `border_source`.
+- **Plan shown, waits for his OK:** five saved steps on `/admin/municipalities/new` and `/setup/{id}`, super admin only; a city opens, and its sign up stays open, only while it has a border, an area inside it, all 6 kinds with a department, deadlines, and an active manager who has signed in.
+- **Found:** signing in with a passkey does not save `last_login_at`; it must, for that check.
+- **Checked:** 522 .NET tests passed, 4 live AI skipped. Headless Edge on a copy: phone turned while playing, paused, at the end and on a slow line; connection lost before and after 100%. Not checked: a real phone, Firefox, Safari.
+- **Next:** his OK, then build step 5.
+
+### Session 2026-12-25 - step 5, stop 1: opening a new city
+- **His choice:** two stops. First new cities; reports to another open city only after his OK, because that changes the city filter of `Report`.
+- **Built:** `/admin/municipalities/new` and `/setup/{id}` (super admin only) in five saved steps, as in drawing 16-03 without "Report numbers look like". A border is a governorate outline, a drawn line or a GeoJSON file, and its source is saved and shown. One list of checks (`Services/Cities/CityCheckService.cs`) decides if a city can open and if its sign up stays open. While email is off, a box says what that means before the city is created.
+- **Reports** are accepted only inside the border, with the phone's accuracy counted. The photo and the text stay when a place is refused.
+- **Migration `20261225001902_CityOpening`:** three columns, and once: Amman, Zarqa, Aqaba, Salt and Madaba back to getting ready (only without reports and accounts). Irbid gets the outline of its governorate at the first start.
+- **Also:** a passkey sign in saves `last_login_at` and refuses a turned off account; a renamed department does not come back at the next start; the Live map draws the saved border; "Open this city" is now "Work in this city". `live-data.js` is in `BackEnd/archive/live-data-2026-12`.
+- **Mistake, repaired:** `dotnet ef migrations remove` with `--no-build` removed the files of `CrewsAndVehicles`; they were put back exactly from the last commit. The real database was not touched, the test copy `RoadNa_Crews_Mig` may have lost that migration.
+- **Checked:** 570 .NET tests passed, 4 live AI skipped. On a fresh copy of the real database in headless Edge: Zarqa opened from start to end with a manager and a resident, every staff page of the new city, refused and accepted reports, three looks, 1536 to 320 px. Not checked: a real phone, Firefox, Safari, a screen reader, dragging a border corner, email switched on. Pictures: `../RoadNa-after/phase-12-cities`.
+- **Next:** his OK, then stop 2.

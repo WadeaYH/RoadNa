@@ -257,7 +257,7 @@
       }
     </div>
     <div class="near__grid">
-      <div class="near__map"><div class="rn-map" id="near-map" data-center="@(Model.City is null ? "" : CityCenters.For(Model.City.Code))"></div></div>
+      <div class="near__map"><div class="rn-map" id="near-map" data-center="@(Model.City is null ? "" : Model.City.Center)"></div></div>
       <div>
         @if (Model.Near.Count == 0)
         {

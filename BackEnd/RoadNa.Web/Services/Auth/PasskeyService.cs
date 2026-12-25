@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using RoadNa.Web.Data.Entities;
 
@@ -24,7 +25,7 @@ public interface IPasskeyService
     Task<IdentityResult> RemoveAsync(AppUser user, string id);
 }
 
-public sealed class PasskeyService(SignInManager<AppUser> signIn, UserManager<AppUser> users) : IPasskeyService
+public sealed class PasskeyService(SignInManager<AppUser> signIn, UserManager<AppUser> users, TimeProvider clock) : IPasskeyService
 {
     public async Task<string> StartRegistrationAsync(AppUser user)
     {
@@ -46,8 +47,30 @@ public sealed class PasskeyService(SignInManager<AppUser> signIn, UserManager<Ap
 
     public async Task<bool> SignInAsync(string credentialJson)
     {
+        // A person whose account is turned off cannot sign in, whichever way they try.
+        var user = await OwnerAsync(credentialJson);
+        if (user is not { IsActive: true }) return false;
         var result = await signIn.PasskeySignInAsync(credentialJson);
-        return result.Succeeded;
+        if (!result.Succeeded) return false;
+
+        user.LastLoginAt = clock.GetUtcNow().UtcDateTime;
+        await users.UpdateAsync(user);
+        return true;
+    }
+
+    // Whose passkey the browser answered with. It only names the account: the signature is checked by PasskeySignInAsync.
+    private async Task<AppUser?> OwnerAsync(string credentialJson)
+    {
+        try
+        {
+            using var answer = JsonDocument.Parse(credentialJson);
+            return answer.RootElement.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } text
+                ? await users.FindByPasskeyIdAsync(FromBase64Url(text)) : null;
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     public async Task<List<PasskeyInfo>> ListAsync(AppUser user)

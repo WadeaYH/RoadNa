@@ -66,7 +66,7 @@ public abstract class ServiceTest : RepositoryTest
 
     protected async Task<World> SetUpWorldAsync(string cityCode = "TA", int fixHours = 48, int respondHours = 4)
     {
-        var city = await AddCityAsync(cityCode);
+        var city = await AddCityAsync(cityCode, live: true);   // reports are only taken in an open city
         var category = await AddCategoryAsync();
         var department = await AddDepartmentAsync(city);
         var resident = await AddUserAsync(city);
@@ -86,6 +86,11 @@ public abstract class ServiceTest : RepositoryTest
         await db.SaveChangesAsync();
         return new World(city, category, department, team, resident, reviewer, leader, member, supervisor, manager);
     }
+
+    /// <summary>A square border around a place, two tenths of a degree wide unless told otherwise.</summary>
+    protected static NetTopologySuite.Geometries.Geometry Square(double lat = 32, double lng = 36, double half = 0.1) =>
+        RoadNa.Web.Services.Cities.CityBorder.Read(FormattableString.Invariant(
+            $"{{\"type\":\"Polygon\",\"coordinates\":[[[{lng - half},{lat - half}],[{lng + half},{lat - half}],[{lng + half},{lat + half}],[{lng - half},{lat + half}],[{lng - half},{lat - half}]]]}}")).Value;
 
     /// <summary>A report as the wizard sends it: sent from the spot (fresh, accurate GPS) with a photo.</summary>
     protected NewReport Spot(string title, string description, decimal lat, decimal lng, int? categoryId = null,

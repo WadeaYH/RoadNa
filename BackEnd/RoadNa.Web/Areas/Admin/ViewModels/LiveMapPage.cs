@@ -1,5 +1,6 @@
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Figures;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
@@ -9,7 +10,7 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 /// <see cref="CanAssign"/> is true for the reviewer, who gives reports to crews. The manager decides escalations and
 /// only watches the crews; the super admin looks.
 /// </summary>
-public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName, bool CanAssign)
+public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName, bool CanAssign, IReadOnlyList<MapCity> Cities)
 {
     public string ClassicHome => CanAssign ? "/admin/review-assign" : "/admin/dashboard";
 
@@ -26,5 +27,6 @@ public sealed record LiveMapPage(LiveMapData Map, string Role, string ViewerName
         now = Map.Now,
         crews = Map.Crews,
         reports = Map.Reports,
+        cities = Cities,
     };
 }

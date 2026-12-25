@@ -4,6 +4,7 @@ using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Infrastructure.Options;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Email;
 using RoadNa.Web.Services.Reports;
 
@@ -15,7 +16,7 @@ public enum SignInStatus { Success, WrongLogin, LockedOut, Disabled }
 
 public sealed record SignUpArea(int Id, string Name);
 public sealed record SignUpCity(int Id, string Name, List<SignUpArea> Areas);
-/// <summary>The cities a new resident can join (live, with areas), and the ones we cannot take reports from yet.</summary>
+/// <summary>The cities a new resident can join (live, and every opening check still passes), and the ones they cannot join now.</summary>
 public sealed record SignUpPlaces(List<SignUpCity> Open, List<string> NotYet);
 
 public sealed record SignInOutcome(SignInStatus Status, string? Role);
@@ -36,7 +37,7 @@ public sealed class AuthService(
     UserManager<AppUser> users,
     SignInManager<AppUser> signIn,
     IMunicipalityRepository municipalities,
-    IAreaRepository areas,
+    ICityCheckService checks,
     IRepository<UserSetting> settings,
     IUnitOfWork unitOfWork,
     IEmailService email,
@@ -44,16 +45,17 @@ public sealed class AuthService(
 {
     private static readonly IdentityError LinkTooOld = new() { Code = nameof(IdentityErrorDescriber.InvalidToken), Description = "This link does not work any more. Ask for a new one." };
 
-    // A city opens here by itself once it is live and has areas. Nobody is signed in on this page, so every city is seen.
+    // Sign up closes by itself when something the city needs is missing (its manager was turned off, say).
+    // Nobody is signed in on this page, so every city is seen.
     public async Task<SignUpPlaces> GetSignUpPlacesAsync()
     {
-        var byCity = (await areas.ListAsync()).ToLookup(a => a.MunicipalityId);
+        var check = await checks.ListAsync();
         var cities = (await municipalities.ListAsync())
-            .Select(c => (Id: c.Id, Name: PublicPageService.ShortName(c), Open: c.Status == Statuses.MunicipalityLive && byCity[c.Id].Any()))
+            .Select(c => (Id: c.Id, Name: PublicPageService.ShortName(c), Open: check[c.Id].SignUpOpen))
             .OrderBy(c => c.Name)
             .ToList();
         return new SignUpPlaces(
-            cities.Where(c => c.Open).Select(c => new SignUpCity(c.Id, c.Name, byCity[c.Id].OrderBy(a => a.Name).Select(a => new SignUpArea(a.Id, a.Name)).ToList())).ToList(),
+            cities.Where(c => c.Open).Select(c => new SignUpCity(c.Id, c.Name, check[c.Id].OpenAreas.Select(a => new SignUpArea(a.Id, a.Name)).ToList())).ToList(),
             cities.Where(c => !c.Open).Select(c => c.Name).ToList());
     }
 

@@ -1,6 +1,7 @@
 @* Tells map.js where this person's city is, so every map opens on it. Put inside <head> (a layout's Scripts section). *@
-@inject RoadNa.Web.Services.Auth.IWorkingCityService WorkingCities
+@inject RoadNa.Web.Services.Auth.ICurrentUser Viewer
+@inject RoadNa.Web.Services.Cities.ICityMapService Maps
 @{
-    var info = await WorkingCities.GetAsync();
+    var center = await Maps.CenterAsync(Viewer.WorkingCityId);
 }
-<meta name="roadna-city-center" content="@RoadNa.Web.Infrastructure.CityCenters.For(info.Current?.Code)">
+<meta name="roadna-city-center" content="@center">

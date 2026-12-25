@@ -1,0 +1,76 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Cities
+@model CitySetupPage
+@* Step 2: the border and the areas. city-border.js draws both on the map; the server checks every border and every place again. *@
+@{ var city = Model.City!; }
+<h2 id="step-title">Where does it begin and end?</h2>
+<p class="setup__lead">Reports are accepted only inside the border. Areas help people choose where they live.</p>
+
+<div class="setup__map">
+  <div class="rn-map" id="setup-map" role="application" aria-label="Map of @city.ShortName with its border and areas. Move it with the arrow keys."></div>
+</div>
+
+<div class="setup__tools" data-tools>
+  <button class="btn btn--outline" type="button" data-upload>Upload a border file</button>
+  <button class="btn btn--outline" type="button" data-draw>@(city.Border is null ? "Draw the border" : "Draw it again")</button>
+  <input type="file" accept=".json,.geojson,application/geo+json,application/json" data-file hidden aria-label="Border file">
+</div>
+
+<form class="setup__draft" data-server data-draft novalidate hidden>
+  <p data-draft-text role="status"></p>
+  <div class="field" data-draft-from hidden>
+    <label class="field__label" for="border-from">Where is this file from?</label>
+    <input class="input" id="border-from" name="from" maxlength="150" autocomplete="off" aria-describedby="from-hint">
+    <span class="field__hint" id="from-hint">For example the office or website that made it. It is shown next to the border.</span>
+  </div>
+  <div class="setup__draftrow">
+    <button class="btn btn--primary" type="submit">Save border</button>
+    <button class="btn btn--outline" type="button" data-undo hidden>Undo last corner</button>
+    <button class="btn btn--ghost" type="button" data-cancel>Cancel</button>
+  </div>
+</form>
+
+<form class="setup__outline" data-server data-outline novalidate>
+  <div class="field">
+    <label class="field__label" for="outline">Or use the outline of a governorate</label>
+    <select class="select" id="outline" name="outline">
+      @foreach (var one in CityOutlines.All.OrderBy(o => o.Code != city.Code).ThenBy(o => o.Name)) {<option value="@one.Code">@one.Name</option>}
+    </select>
+  </div>
+  <button class="btn btn--outline" type="submit">Use outline</button>
+</form>
+<p class="setup__source">@(city.Border is null ? "No border yet." : $"This border: {city.BorderSource ?? "source not known"}.")</p>
+
+<div class="areas" role="group" aria-labelledby="areas-title">
+  <div class="areas__head"><h3 id="areas-title">Areas</h3><span>@CitySetupPage.Count(city.Areas.Count, "area", "areas")</span></div>
+  @if (city.Areas.Count == 0)
+  {
+    <p class="setup__source">@(city.Border is null ? "Save a border first, then add the areas inside it." : "No areas yet. Residents choose one when they sign up.")</p>
+  }
+  else
+  {
+    <ul class="areas__list" role="list">
+      @foreach (var area in city.Areas)
+      {
+        <li class="area@(area.Inside ? "" : " area--out")"><span>@area.Name@if (!area.Inside) {<small>outside the border</small>}</span><button type="button" data-remove="@area.Id" data-label="@area.Name" aria-label="Remove @area.Name">@Ui.Icon("i-close", 16)</button></li>
+      }
+    </ul>
+  }
+  <button class="btn areas__add" type="button" data-add disabled="@(city.Border is null)">@Ui.Icon("i-plus", 18) Add an area</button>
+  <form class="setup__draft" data-server data-area novalidate hidden>
+    <div class="field">
+      <label class="field__label" for="area-name">Name of the area</label>
+      <input class="input" id="area-name" name="name" maxlength="80" autocomplete="off">
+    </div>
+    <p data-area-text role="status">Now click its place on the map.</p>
+    <div class="setup__draftrow">
+      <button class="btn btn--primary" type="submit">Save area</button>
+      <button class="btn btn--outline" type="button" data-middle>Use the middle of the map</button>
+      <button class="btn btn--ghost" type="button" data-area-cancel>Cancel</button>
+    </div>
+  </form>
+</div>
+
+<p class="form-error" role="alert" data-error hidden></p>
+<div class="setup__move"><a class="btn btn--outline" href="@Model.Link(1)">Back</a><a class="btn btn--primary" href="@Model.Link(3)">Next</a></div>

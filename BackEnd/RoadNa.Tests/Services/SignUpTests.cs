@@ -32,8 +32,21 @@ public class SignUpTests : ServiceTest
     private async Task<(Municipality City, Area Area)> CityAsync(string code, string status = Statuses.MunicipalityLive, bool withArea = true)
     {
         var city = new Municipality { Code = code, Name = $"Greater {code} Municipality", Status = status };
-        var area = new Area { Municipality = city, Name = $"{code} centre", CenterLat = 32m, CenterLng = 35m };
-        await ChangeAsync(db => { db.Municipalities.Add(city); if (withArea) db.Areas.Add(area); });
+        city.Boundary = Square();
+        var area = new Area { Municipality = city, Name = $"{code} centre", CenterLat = 32m, CenterLng = 36m };
+        await ChangeAsync(db =>
+        {
+            db.Municipalities.Add(city);
+            if (withArea) db.Areas.Add(area);
+            // Everything else an open city needs: hours for each priority and a manager who has signed in. (These cities have no kinds of problem.)
+            db.SlaTargets.AddRange(Statuses.SlaTargetPriority.All.Select(p => new SlaTarget { Municipality = city, Priority = p, RespondHours = 1, FixHours = 4 }));
+            var email = $"manager-{code}@roadna.test";
+            db.Users.Add(new AppUser
+            {
+                Municipality = city, Role = Statuses.AppUserRole.Manager, FullName = "Test manager", LastLoginAt = DateTime.UtcNow,
+                UserName = email, Email = email, NormalizedUserName = email.ToUpperInvariant(), NormalizedEmail = email.ToUpperInvariant(),
+            });
+        });
         return (city, area);
     }
 
@@ -80,6 +93,36 @@ public class SignUpTests : ServiceTest
         Assert.False((await Get<IAuthService>().RegisterResidentAsync(Request(closed.Id, closedArea.Id))).Succeeded);
         Assert.False((await Get<IAuthService>().RegisterResidentAsync(Request(bare.Id, closedArea.Id))).Succeeded);
         Assert.False(await Fresh().Users.AnyAsync(u => u.Email == "new.resident@roadna.test"));
+    }
+
+    [Fact]
+    public async Task Sign_up_closes_by_itself_when_something_the_city_needs_is_gone_and_opens_again()
+    {
+        var (city, area) = await CityAsync("Q1");
+        async Task<bool> Open() => (await Get<IAuthService>().GetSignUpPlacesAsync()).Open.Count == 1;
+        Assert.True(await Open());
+
+        await ChangeAsync(db => db.Users.Single(u => u.MunicipalityId == city.Id).IsActive = false);
+        Assert.False(await Open());
+        Assert.False((await Get<IAuthService>().RegisterResidentAsync(Request(city.Id, area.Id))).Succeeded);
+
+        await ChangeAsync(db => db.Users.Single(u => u.MunicipalityId == city.Id).IsActive = true);
+        Assert.True(await Open());
+
+        await ChangeAsync(db => db.SlaTargets.Remove(db.SlaTargets.First(t => t.MunicipalityId == city.Id)));
+        Assert.False(await Open());
+    }
+
+    [Fact]
+    public async Task Only_areas_inside_the_border_are_offered()
+    {
+        var (city, inside) = await CityAsync("Q1");
+        var outside = new Area { MunicipalityId = city.Id, Name = "Far away", CenterLat = 30m, CenterLng = 36m };
+        await ChangeAsync(db => db.Areas.Add(outside));
+
+        var open = Assert.Single((await Get<IAuthService>().GetSignUpPlacesAsync()).Open);
+        Assert.Equal([inside.Id], open.Areas.Select(a => a.Id));
+        Assert.False((await Get<IAuthService>().RegisterResidentAsync(Request(city.Id, outside.Id))).Succeeded);
     }
 
     [Fact]
