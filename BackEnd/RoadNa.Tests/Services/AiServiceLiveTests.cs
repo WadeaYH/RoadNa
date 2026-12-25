@@ -56,17 +56,17 @@ public class AiServiceLiveTests
     [LiveFact]
     public async Task Chat_answers_staff_from_their_own_city_and_refuses_residents()
     {
-        var staff = await Client().ChatAsync(new AiChatRequest(1, "reviewer", "How fast must a critical report get a crew on site?"));
+        var staff = await Client().ChatAsync(new AiChatRequest(1, "reviewer", "How fast must a critical report get a crew on site?", []));
         Assert.NotNull(staff);
         Assert.Contains("1 hour", staff.Text);                  // data/1/response-times-irbid.md
 
-        Assert.Null(await Client().ChatAsync(new AiChatRequest(1, "resident", "How fast must a critical report get a crew on site?")));
+        Assert.Null(await Client().ChatAsync(new AiChatRequest(1, "resident", "How fast must a critical report get a crew on site?", [])));
     }
 
     [LiveFact]
     public async Task A_wrong_key_gives_null_so_the_plain_text_is_used()
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AI_SERVICE_LIVE_KEY"))) return;   // service has no key check
-        Assert.Null(await Client("wrong-key").ChatAsync(new AiChatRequest(1, "reviewer", "Anything at all?")));
+        Assert.Null(await Client("wrong-key").ChatAsync(new AiChatRequest(1, "reviewer", "Anything at all?", [])));
     }
 }

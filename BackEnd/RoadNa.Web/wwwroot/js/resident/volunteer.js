@@ -64,7 +64,7 @@ function joinButton(a, cls, label) {
 function renderHero() {
   // The big one: an ad with free places, the resident's own city first
   const a = [...data.ads].sort((x, y) => (y.cityId === data.cityId) - (x.cityId === data.cityId)).find((x) => !x.full);
-  $("hero").innerHTML = !a ? '<h2>No open ads right now</h2><p>You can still offer your own help, or tell the cities which days you are free.</p>'
+  $("hero").innerHTML = !a ? '<h2>No open ads right now</h2><p>You can still offer your own help, or tell the cities which days you are free.</p><img class="ad-hero__pic" src="/images/public/scenes/volunteers.webp" width="1440" height="960" alt="">'
     : `<h2>${esc(a.title)}</h2><p>${esc(a.when)}, ${esc(where(a))}.${a.details ? ` ${esc(a.details)}` : ""}</p>`
     + (a.spots > 1 && a.spots <= 40 ? `<div class="ad-hero__spots" aria-hidden="true">${Array.from({ length: a.spots }, (_, i) => `<span class="${i < a.filled ? "is-in" : ""}">${icon("i-account-circle", 22)}</span>`).join("")}</div>` : "")
     + `<div class="ad-hero__foot">${joinButton(a, "rs-btn--now", "Join them")}<p>${joined(a)}${a.kind === "work" ? " joined" : ""}</p></div>`;

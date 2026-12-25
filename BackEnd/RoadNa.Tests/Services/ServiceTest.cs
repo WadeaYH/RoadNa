@@ -40,6 +40,13 @@ public abstract class ServiceTest : RepositoryTest
         return signedIn[^1];
     }
 
+    /// <summary>The super admin, working in this city.</summary>
+    protected IServiceProvider SignedInTo(AppUser person, int cityId)
+    {
+        signedIn.Add(BuildProvider(new FakeCurrentUser(cityId, person.Role, person.Id)));
+        return signedIn[^1];
+    }
+
     private ServiceProvider BuildProvider(FakeCurrentUser? person)
     {
         var services = new ServiceCollection();

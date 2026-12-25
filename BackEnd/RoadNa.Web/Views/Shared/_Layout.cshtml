@@ -10,6 +10,7 @@
     and fills the sections Styles (page CSS), Scripts (page JS) and AfterShell (dialogs and toasts after the page frame).
 *@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject RoadNa.Web.Services.Auth.ICurrentUser Who
 @{
     var showSkip = ViewData["SkipLink"] as bool? ?? true;
     var showIcons = ViewData["Icons"] as bool? ?? true;
@@ -36,6 +37,8 @@
   <title>@ViewData["Title"]</title>
   @if (staff)
   {
+    @* Whose tab this is, in which city: ai-chat.js keeps the open chat of this tab for this person only *@
+    <meta name="roadna-user" content="@($"{Who.UserId}-{Who.MunicipalityId}")">
     <meta name="roadna-glass" content="yes">
   }
   <link rel="icon" type="image/svg+xml" href="/images/@(staff ? "logo-staff.svg" : "logo.svg")">

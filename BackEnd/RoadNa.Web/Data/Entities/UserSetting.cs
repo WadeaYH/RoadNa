@@ -13,6 +13,8 @@ public class UserSetting
     public bool NotifyPush { get; set; } = true;
     public bool NotifySmsCritical { get; set; }
     public bool NotifyWeeklyDigest { get; set; }
+    /// <summary>"Keep things ready for me": off means nothing this person opens or asks is counted.</summary>
+    public bool ForYou { get; set; } = true;
 
     public AppUser User { get; set; } = null!;
 }

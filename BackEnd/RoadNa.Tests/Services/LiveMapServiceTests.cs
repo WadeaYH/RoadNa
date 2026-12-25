@@ -34,6 +34,27 @@ public class LiveMapServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task A_crew_shows_only_a_vehicle_the_city_really_has()
+    {
+        var w = await SetUpWorldAsync();
+        await ChangeAsync(db => db.Teams.Single(t => t.Id == w.Team.Id).VehicleId = null);
+
+        Assert.Null((await CrewAsync(w)).Vehicle);   // no invented truck
+        Assert.NotNull((await CrewAsync(w)).VehicleNote);
+
+        await ChangeAsync(db =>
+        {
+            var team = db.Teams.Single(t => t.Id == w.Team.Id);
+            team.Vehicle = new Vehicle { DepartmentId = team.DepartmentId, Plate = $"LM-{w.Team.Id}", Kind = Statuses.VehicleKind.Jetter };
+        });
+        var crew = await CrewAsync(w);
+        Assert.Equal((Statuses.VehicleKind.Jetter, $"LM-{w.Team.Id}", null), (crew.Vehicle, crew.Plate, crew.VehicleNote));
+    }
+
+    private async Task<MapCrew> CrewAsync(World w) =>
+        Assert.Single((await Get<ILiveMapService>().GetAsync(w.Manager.Id, w.City.Id)).Crews, c => c.Id == w.Team.Id);
+
+    [Fact]
     public async Task An_escalation_shows_on_its_report_pin_with_the_job_deadline()
     {
         var w = await SetUpWorldAsync();

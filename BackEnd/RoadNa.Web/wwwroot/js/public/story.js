@@ -1,4 +1,5 @@
-// The home page story: a short, silent film of one day in the city. It plays once by itself, then rests on its last picture with "Watch again".
+// The home page story: a short, silent film of one day in the city. It plays by itself, rests a moment on its last picture,
+// fades back to the morning and plays again, until the reader pauses it.
 // The first picture is in the page. The film is added after the page has loaded, starts while it plays, and pauses while it is off the screen.
 // The words, the clock, the tags and the truck follow the time of the film. The stops and the truck move to another moment.
 // When a phone is turned, the film made for the new shape takes over at the same moment.
@@ -12,7 +13,7 @@
   const $$ = (selector) => [...root.querySelectorAll(selector)];
   const stage = $(".film__stage"), scene = $("[data-scene]"), button = $("[data-play]"), drag = $("[data-drag]"), card = $("[data-card]");
   const stills = $$(".film__still"), chapters = $$(".film__chapter"), stops = $$("[data-stop]"), ticks = $$(".film__ticks li");
-  const road = $(".film__road");
+  const road = $(".film__road"), places = $(".film__places");
   const hole = $('[data-track="hole"]'), person = $('[data-track="person"]');
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -44,6 +45,8 @@
   let at = 0;                                                    // the place on the road, 0 to 1
   let playing = !still;                                          // it plays by itself, unless the reader pauses it first
   let visible = false, started = false, frame = 0;
+  let resting = 0;                                               // the timer of the rest between the end and the next morning
+  const REST = 3500;
 
   // ---- drawing one moment ----
   const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
@@ -129,7 +132,7 @@
     // The size is chosen by the real pixels it covers, so it is never stretched on a sharp screen when a larger one exists.
     const large = scene.clientWidth * devicePixelRatio > 1920;
     const name = tall.matches ? "phone" : large ? "computer-large" : "computer";
-    const [av1, avc] = name === "computer-large" ? ["av01.0.12M.08", "avc1.640032"] : ["av01.0.08M.08", name === "phone" ? "avc1.640028" : "avc1.640032"];
+    const [av1, avc] = name === "computer-large" ? ["av01.0.12M.08", "avc1.640033"] : name === "phone" ? ["av01.0.12M.08", "avc1.640032"] : ["av01.0.09M.08", "avc1.640032"];
     for (const [kind, codec] of [["webm", av1], ["mp4", avc]]) {
       const source = document.createElement("source");
       source.src = `${scene.dataset.scene}/${name}.${kind}`;
@@ -143,7 +146,7 @@
       if (!film) { still = true; playing = false; label(); }     // no film: the stills
     });
     video.addEventListener("seeked", () => { if (video === film && wanted !== null) { video.currentTime = wanted; wanted = null; } });
-    video.addEventListener("ended", () => { if (video === film) { playing = false; draw(1); label(); } });
+    video.addEventListener("ended", () => { if (video === film) { draw(1); if (playing) rest(); label(); } });
     video.addEventListener("loadeddata", () => {
       if (video !== coming) return;
       const ready = () => {
@@ -163,13 +166,28 @@
   }
   function tick() {
     if (!film.seeking) draw(map(clamp(film.currentTime / end()), FILM, ROAD));
-    frame = playing && visible ? requestAnimationFrame(tick) : 0;
+    frame = playing && visible && !resting ? requestAnimationFrame(tick) : 0;
+  }
+  // The end: the last picture stays a moment. While the reader is on one of its links it stays longer. Then the morning fades in.
+  function rest(wait = REST) { clearTimeout(resting); resting = setTimeout(again, wait); }
+  function stopRest() { clearTimeout(resting); resting = 0; }
+  function again() {
+    if (places.matches(":hover, :focus-within")) { rest(1000); return; }
+    const video = film;
+    showStill(0);
+    video.classList.remove("is-on");                             // the first still lies under the film
+    resting = setTimeout(() => {
+      if (video !== film) { film.classList.add("is-on"); return stopRest(); }
+      video.addEventListener("seeked", () => { video.classList.add("is-on"); stopRest(); run(); }, { once: true });
+      go(0, true);
+    }, 350);
   }
   // Makes the film do what it should do now: play while it is wanted and on the screen, else rest.
   function run() {
     label();
     if (!film) return;
     if (!playing || !visible) { film.pause(); return; }
+    if (resting) return;                                         // the last picture stays until the rest is over
     if (!frame) frame = requestAnimationFrame(tick);
     film.play().catch((error) => { if (error.name === "NotAllowedError") { playing = false; label(); } });   // the browser wants a press first
   }
@@ -181,11 +199,12 @@
     button.classList.toggle("is-playing", playing);
     button.classList.toggle("is-over", over);
   }
-  function go(x) { draw(x); seek(x); label(); }
+  function go(x, looping = false) { if (!looping) { stopRest(); film?.classList.add("is-on"); } draw(x); seek(x); label(); }
 
   button.addEventListener("click", () => {
     if (still) { go(ROAD[(Number(stage.dataset.chapter) + 1) % ROAD.length]); return; }
     playing = !playing;
+    if (!playing) { stopRest(); film?.classList.add("is-on"); }
     if (playing && at >= 0.999) go(0);
     run();
   });

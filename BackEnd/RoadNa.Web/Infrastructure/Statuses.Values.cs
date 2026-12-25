@@ -23,6 +23,20 @@ public static partial class Statuses
         public static readonly string[] All = [Resident, Reviewer, TeamMember, TeamLeader, Supervisor, Manager, Admin];
     }
 
+    /// <summary>What a row of user_activity counts.</summary>
+    public static class UserActivityKind
+    {
+        public const string Page = "page";
+        public const string Subject = "subject";
+    }
+
+    /// <summary>What a person decided about a "For you" card. No choice (null): RoadNa decides.</summary>
+    public static class ForYouCardChoice
+    {
+        public const string Always = "always";
+        public const string Never = "never";
+    }
+
     /// <summary>What a row of crew_history records (column "what").</summary>
     public static class CrewChange
     {
@@ -250,6 +264,16 @@ public static partial class Statuses
         public const string Active = "active";
         public const string Blocked = "blocked";
         public static readonly string[] All = [Active, Blocked];
+    }
+
+    /// <summary>One question to the AI: the answer is being written, is there, was stopped by the person, or did not come.</summary>
+    public static class AiChatMessageState
+    {
+        public const string Writing = "writing";
+        public const string Done = "done";
+        public const string Stopped = "stopped";
+        public const string Failed = "failed";
+        public static readonly string[] All = [Writing, Done, Stopped, Failed];
     }
 
     /// <summary>The staff roles a document can be opened to (residents never use the AI chat).</summary>

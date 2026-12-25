@@ -117,7 +117,45 @@ class BriefingReply(Camel):
 
 
 # ---------- /chat ----------
+class ChatTurn(Camel):
+    """An earlier question of the same chat with its answer."""
+    question: str = Field(min_length=1, max_length=1000)
+    answer: str = Field(max_length=4000)
+
+
 class ChatRequest(Camel):
     municipality_id: int = Field(ge=0)
     role: str = Field(min_length=1, max_length=40)
     question: str = Field(min_length=1, max_length=1000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=6)   # oldest first; empty for the first question
+
+
+class ChatSource(Camel):
+    """The part of a document an answer used. `number` is the [n] in the answer."""
+    number: int
+    title: str
+    section: str
+    passage: str
+    document_id: int | None   # a document the web app manages
+    file_name: str | None     # or a hand-made file of this service
+
+
+class ChatReply(Camel):
+    text: str
+    sources: list[ChatSource] = []
+
+
+# ---------- /for-you (one sentence for each card on one person's dashboard) ----------
+class ForYouCard(Camel):
+    key: str = Field(min_length=1, max_length=40)
+    title: str = Field(max_length=100)
+    about: str = Field(max_length=200)
+
+
+class ForYouRequest(Camel):
+    role: str = Field(max_length=20)
+    cards: list[ForYouCard] = Field(min_length=1, max_length=3)
+
+
+class ForYouReply(Camel):
+    sentences: dict[str, str]

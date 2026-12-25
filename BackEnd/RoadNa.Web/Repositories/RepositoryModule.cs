@@ -37,5 +37,7 @@ public sealed class RepositoryModule : IFeatureModule
         services.AddScoped<IPublicRepository, PublicRepository>();
         services.AddScoped<IAiDocumentRepository, AiDocumentRepository>();
         services.AddScoped<IAiBriefingRepository, AiBriefingRepository>();
+        services.AddScoped<IAiChatRepository, AiChatRepository>();
+        services.AddScoped<IUserActivityRepository, UserActivityRepository>();
     }
 }

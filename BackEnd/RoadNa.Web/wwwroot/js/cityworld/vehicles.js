@@ -1,123 +1,12 @@
 import * as THREE from './three.js';
-import { Builder, C, rng, clamp } from './kit.js';
+import { rng, clamp } from './kit.js';
+import { vehicle, carMaterials, PAINT, SIZE } from './cars.js';
 
-// Low-poly vehicles drawn with a few instanced meshes per model, and a light traffic model:
-// car following, adaptive signals, hesitation at potholes and routed municipal crew vans.
+// The traffic: car following, adaptive signals, hesitation at potholes and routed municipal crews.
+// How the vehicles look is in cars.js. Here each model is drawn with a few instanced meshes, and its wheels roll and steer.
 
-const MODELS = {
-  compact: { len: 1.45, wid: 0.72 },
-  sedan: { len: 1.66, wid: 0.74 },
-  taxi: { len: 1.62, wid: 0.74 },
-  suv: { len: 1.62, wid: 0.8 },
-  van: { len: 1.8, wid: 0.8 },
-  bus: { len: 3.1, wid: 0.9 },
-  patch: { len: 2.1, wid: 0.84 },
-  bucket: { len: 2.15, wid: 0.84 },
-  compactor: { len: 2.2, wid: 0.88 },
-  jetter: { len: 2.1, wid: 0.84 },
-};
-const TRUCKS = ['patch', 'bucket', 'compactor', 'jetter'];
-
-// Municipal trucks share a cab and chassis; the rear body tells you what each crew can fix.
-function buildTruck(b, name) {
-  const m = MODELS[name], L = m.len, W = m.wid, glass = '#28414a';
-  const P = { kind: 'paint' }, T = { kind: 'trim' };
-  for (const x of [L * 0.33, -L * 0.28]) for (const z of [W / 2 - 0.03, -W / 2 + 0.16]) wheel(b, x, z, 0.17);
-  b.box(L - 0.08, 0.12, W - 0.12, '#3a4448', -0.04, 0.16, 0, T);
-  const cx = L / 2 - 0.3;
-  b.box(0.6, 0.6, W, '#ffffff', cx, 0.17, 0, { ...P, r: 0.1 });
-  b.box(0.05, 0.24, W - 0.14, glass, cx + 0.29, 0.5, 0, T);
-  b.box(0.3, 0.22, W + 0.01, glass, cx + 0.06, 0.5, 0, { ...T, r: 0.03 });
-  b.box(0.44, 0.07, 0.42, '#3a3a3a', cx, 0.77, 0, { ...T, r: 0.03 });
-  b.box(0.14, 0.06, 0.16, '#fff', cx, 0.78, 0.12, { kind: 'beacon' }); b.box(0.14, 0.06, 0.16, '#fff', cx, 0.78, -0.12, { kind: 'beacon' });
-  b.box(0.34, 0.16, 0.012, C.teal, cx - 0.02, 0.36, W / 2 + 0.002, T); b.box(0.34, 0.16, 0.012, C.teal, cx - 0.02, 0.36, -W / 2 - 0.002, T);
-  const rx = -0.32, rl = L - 0.72;
-  if (name === 'patch') {
-    // Hot-box asphalt bed with an orange hopper and a hand roller on the back.
-    b.box(rl, 0.42, W - 0.04, '#4a5357', rx, 0.28, 0, { ...T, r: 0.05 });
-    b.box(rl * 0.6, 0.22, W - 0.16, C.orange, rx + 0.12, 0.7, 0, { ...T, r: 0.04 });
-    b.box(rl + 0.02, 0.07, W, C.orange, rx, 0.5, 0, T);
-    b.cyl(0.11, W - 0.2, '#2b3438', -L / 2 + 0.08, 0.2, -(W - 0.2) / 2, { rx: Math.PI / 2, seg: 10, kind: 'trim' });
-  } else if (name === 'bucket') {
-    // Flatbed, turret and a raised boom with a white bucket.
-    b.box(rl, 0.1, W - 0.02, '#e9ecea', rx, 0.28, 0, T);
-    b.cyl(0.16, 0.22, '#3a4448', rx + 0.3, 0.38, 0, { seg: 10, kind: 'trim' });
-    b.box(1.25, 0.11, 0.13, '#ffffff', rx - 0.05, 0.6, 0, { ...P, rz: 0.55 });
-    b.box(1.0, 0.09, 0.11, '#ffffff', rx - 0.45, 0.95, 0, { ...P, rz: -0.35 });
-    b.box(0.3, 0.26, 0.3, C.white, rx - 0.95, 0.93, 0, { ...T, r: 0.04 });
-  } else if (name === 'compactor') {
-    // Rounded refuse body with a darker rear hopper.
-    b.box(rl, 0.74, W, '#ffffff', rx + 0.04, 0.26, 0, { ...P, r: 0.14 });
-    b.box(0.3, 0.6, W - 0.04, '#2f5f48', -L / 2 + 0.12, 0.22, 0, { ...T, r: 0.06 });
-    for (const y of [0.45, 0.7]) b.box(rl - 0.1, 0.04, W + 0.012, '#e9ecea', rx + 0.04, y, 0, T);
-  } else if (name === 'jetter') {
-    // Water tank with a hose reel: vacuum and jetting for blocked drains.
-    b.cyl(0.33, rl, '#ffffff', rx + rl / 2, 0.62, 0, { rz: Math.PI / 2, seg: 16, kind: 'paint' });
-    b.cyl(0.34, 0.05, '#3a4448', rx + rl / 2, 0.62, 0, { rz: Math.PI / 2, seg: 16, kind: 'trim' });
-    b.torus(0.18, 0.05, '#2b3438', rx - rl / 2 + 0.2, 0.62, W / 2 - 0.02, { seg: 16, kind: 'trim' });
-    b.box(rl, 0.1, W - 0.1, '#3a4448', rx, 0.27, 0, T);
-  }
-  return b;
-}
 export const ROAD_Y = 0.06;
 
-function wheel(b, x, z, r = 0.15) {
-  b.cyl(r, 0.11, '#273236', x, r, z - 0.055, { rx: Math.PI / 2, seg: 12, kind: 'trim' });
-  b.cyl(r * 0.5, 0.115, '#c9d2cf', x, r, z - 0.0575, { rx: Math.PI / 2, seg: 8, kind: 'trim' });
-}
-
-function buildModel(name) {
-  const b = new Builder(), glass = '#28414a', bumper = '#d9dedb';
-  const P = { kind: 'paint' }, T = { kind: 'trim' };
-  if (name === 'bus') {
-    for (const x of [-1.0, 1.0]) for (const z of [0.47, -0.36]) wheel(b, x, z, 0.18);
-    b.box(3.1, 0.82, 0.9, '#ffffff', 0, 0.14, 0, { ...P, r: 0.12 });
-    b.box(3.12, 0.3, 0.92, glass, 0, 0.6, 0, { ...T, r: 0.08 });
-    b.box(0.04, 0.42, 0.7, glass, 1.56, 0.5, 0, T);
-    b.box(3.0, 0.07, 0.86, '#f2f2ee', 0, 0.96, 0, { ...T, r: 0.03 });
-    b.box(0.5, 0.2, 0.5, '#e8ebe8', -0.8, 1.02, 0, { ...T, r: 0.04 });
-    b.box(0.5, 0.52, 0.03, '#2a3a40', 0.85, 0.2, 0.455, T);
-    b.box(3.05, 0.08, 0.93, C.orange, 0, 0.45, 0, T);
-    for (const z of [-0.3, 0.3]) { b.box(0.03, 0.08, 0.14, '#fff', 1.556, 0.3, z, { kind: 'head' }); b.box(0.03, 0.1, 0.12, '#fff', -1.556, 0.32, z, { kind: 'tail' }); }
-    return b;
-  }
-  const m = MODELS[name], L = m.len, W = m.wid;
-  const r = name === 'suv' ? 0.17 : 0.15;
-  if (TRUCKS.includes(name)) buildTruck(b, name);
-  else for (const x of [L * 0.32, -L * 0.32]) for (const z of [W / 2 - 0.04, -W / 2 + 0.15]) wheel(b, x, z, r);
-  if (TRUCKS.includes(name)) { /* body built above */ }
-  else if (name === 'van') {
-    b.box(L, 0.66, W, '#ffffff', -0.05, 0.13, 0, { ...P, r: 0.1 });
-    b.box(0.5, 0.38, W, '#ffffff', L / 2 - 0.25, 0.13, 0, { ...P, r: 0.12 });
-    b.box(0.05, 0.26, W - 0.12, glass, L / 2 - 0.29, 0.5, 0, T);
-    b.box(0.34, 0.24, W + 0.01, glass, L / 2 - 0.45, 0.5, 0, { ...T, r: 0.03 });
-    b.box(L - 0.1, 0.09, W + 0.012, C.orange, -0.05, 0.38, 0, T);
-    b.box(0.36, 0.2, 0.012, C.teal, -0.3, 0.52, W / 2 + 0.002, T);
-    b.box(0.36, 0.2, 0.012, C.teal, -0.3, 0.52, -W / 2 - 0.002, T);
-    b.box(L * 0.7, 0.04, 0.05, '#9aa5a8', -0.2, 0.8, 0.25, T); b.box(L * 0.7, 0.04, 0.05, '#9aa5a8', -0.2, 0.8, -0.25, T);
-    b.box(0.42, 0.08, 0.5, '#3a3a3a', 0.35, 0.79, 0, { ...T, r: 0.03 });
-    b.box(0.16, 0.07, 0.18, '#fff', 0.35, 0.8, 0.13, { kind: 'beacon' }); b.box(0.16, 0.07, 0.18, '#fff', 0.35, 0.8, -0.13, { kind: 'beacon' });
-  } else {
-    const bodyH = name === 'suv' ? 0.36 : 0.3, cabH = name === 'suv' ? 0.3 : 0.27, cabL = name === 'compact' ? 0.82 : name === 'suv' ? 1.0 : 0.9;
-    const cabX = name === 'compact' ? -0.06 : -0.1;
-    b.box(L, bodyH, W, '#ffffff', 0, 0.12, 0, { ...P, r: 0.11 });
-    b.box(cabL, cabH, W - 0.08, '#ffffff', cabX, 0.12 + bodyH - 0.02, 0, { ...P, r: 0.1 });
-    b.box(cabL + 0.03, cabH * 0.62, W - 0.06, glass, cabX, 0.12 + bodyH + 0.015, 0, { ...T, r: 0.05 });
-    if (name === 'taxi') { b.box(0.3, 0.12, 0.22, '#fff8d8', cabX, 0.12 + bodyH + cabH - 0.03, 0, { ...T, r: 0.03 }); for (let i = 0; i < 4; i++) b.box(0.4, 0.04, 0.012, i % 2 ? '#222' : '#fff', 0.05, 0.2 + bodyH * 0.55, (W / 2 + 0.002) * (i < 2 ? 1 : -1), T); }
-  }
-  const fx = L / 2;
-  b.box(0.06, 0.1, W - 0.06, bumper, fx - 0.02, 0.12, 0, { ...T, r: 0.03 });
-  b.box(0.06, 0.1, W - 0.06, bumper, -fx + 0.02, 0.12, 0, { ...T, r: 0.03 });
-  for (const z of [W / 2 - 0.13, -W / 2 + 0.13]) {
-    b.box(0.04, 0.07, 0.13, '#fff', fx + 0.005, 0.27, z, { kind: 'head' });
-    b.box(0.04, 0.07, 0.12, '#fff', -fx - 0.005, 0.28, z, { kind: 'tail' });
-    const truck = TRUCKS.includes(name);
-    b.box(0.06, 0.05, 0.06, '#2b3438', truck ? L / 2 - 0.1 : L * 0.12, name === 'van' ? 0.52 : truck ? 0.56 : 0.45, z > 0 ? W / 2 + 0.03 : -W / 2 - 0.03, T);
-  }
-  return b;
-}
-
-const PAINT = { compact: ['#fafaf6', '#c94f45', '#7fa7b5', '#d9d3c4', '#9bbcae'], sedan: ['#e6e8e3', '#46525a', '#b9c3c8', '#5f7f99'], suv: ['#3f4c55', '#e9e3d6', '#7d8f74'], taxi: ['#f2c443'], van: ['#ffffff'], bus: ['#2f8e88'], patch: ['#f4f1ea'], bucket: ['#f2c443'], compactor: ['#3f8a62'], jetter: ['#4f78a8'] };
 const MIX = ['compact', 'compact', 'sedan', 'taxi', 'compact', 'suv', 'sedan', 'taxi', 'compact', 'bus', 'sedan', 'compact', 'suv', 'taxi', 'compact', 'sedan', 'compact', 'suv', 'taxi', 'sedan'];
 
 export function createTraffic(world, opts = {}) {
@@ -125,27 +14,20 @@ export function createTraffic(world, opts = {}) {
   const R = rng(opts.seed ?? 42);
   const group = new THREE.Group(); group.name = 'traffic';
   world.root.add(group);
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.25, envMapIntensity: 1.1 });
-  const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+  const { paint, fit } = carMaterials({ light: opts.quality === 'low' });
   const lightMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
   const capacity = { compact: 12, sedan: 8, taxi: 6, suv: 5, van: 4, bus: 2, patch: 4, bucket: 3, compactor: 3, jetter: 3 };
   const pools = {};
   for (const name of Object.keys(capacity)) {
-    const b = buildModel(name), meshes = {};
-    for (const kind of ['paint', 'trim', 'head', 'tail', 'beacon']) {
-      const { geometry, kinds } = b.toGeometry([kind]);
-      if (!kinds.length) { geometry.dispose(); continue; }
-      geometry.clearGroups();
-      const mat = kind === 'paint' ? paint : kind === 'trim' ? trim : lightMat;
-      const mesh = new THREE.InstancedMesh(geometry, mat, capacity[name]);
-      mesh.count = 0; mesh.castShadow = kind === 'paint' || kind === 'trim'; mesh.receiveShadow = kind === 'paint';
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      const white = new THREE.Color(1, 1, 1);
-      for (let i = 0; i < capacity[name]; i++) mesh.setColorAt(i, white);
-      group.add(mesh); meshes[kind] = mesh;
-    }
-    pools[name] = { meshes, used: 0, cars: [] };
+    const model = vehicle(name, opts.detail ?? 2), meshes = {}, white = new THREE.Color(1, 1, 1);
+    const add = (geometry, mat, n) => {
+      const mesh = new THREE.InstancedMesh(geometry, mat, n);
+      mesh.count = 0; mesh.castShadow = mat !== lightMat; mesh.receiveShadow = mat === paint; mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.setColorAt(0, white); for (let i = 1; i < n; i++) mesh.setColorAt(i, white);
+      group.add(mesh); return mesh;
+    };
+    for (const [kind, geometry] of Object.entries(model.parts)) meshes[kind] = add(geometry, kind === 'paint' ? paint : kind === 'fit' ? fit : lightMat, capacity[name]);
+    pools[name] = { meshes, wheels: add(model.wheel, fit, capacity[name] * model.wheels.length), model, used: 0, cars: [] };
   }
 
   const cars = [];
@@ -170,10 +52,11 @@ export function createTraffic(world, opts = {}) {
   function create(type, o = {}) {
     const pool = pools[type];
     if (pool.used >= capacity[type]) return null;
-    const car = { id: nextId++, type, slot: pool.used++, len: MODELS[type].len, color: new THREE.Color(o.color ?? R.pick(PAINT[type])) };
+    const car = { id: nextId++, type, slot: pool.used++, len: SIZE[type].len, color: new THREE.Color(o.color ?? R.pick(PAINT[type])) };
     reset(car, { ...o, color: null });
     pool.cars.push(car); cars.push(car);
     for (const mesh of Object.values(pool.meshes)) mesh.count = pool.used;
+    pool.wheels.count = pool.used * pool.model.wheels.length;
     paintCar(car);
     return car;
   }
@@ -361,6 +244,16 @@ export function createTraffic(world, opts = {}) {
 
   const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion(), euler = new THREE.Euler(), scl = new THREE.Vector3(), pos = new THREE.Vector3();
   const headCol = new THREE.Color(), tailCol = new THREE.Color(), beaconCol = new THREE.Color(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const wheel = new THREE.Matrix4(), turn = new THREE.Matrix4();
+  // Wheels turn with the distance the car really moved, and the front ones follow its bend.
+  function roll(car, model) {
+    if (car.px === undefined) { car.px = car.x; car.pz = car.z; car.ph = car.h; car.spin = car.steer = 0; }
+    const dx = car.x - car.px, dz = car.z - car.pz, d = dx * Math.cos(car.h) - dz * Math.sin(car.h); let dh = car.h - car.ph; while (dh > Math.PI) dh -= Math.PI * 2; while (dh < -Math.PI) dh += Math.PI * 2;
+    car.px = car.x; car.pz = car.z; car.ph = car.h;
+    if (Math.abs(d) > 2) return; // it was put somewhere else
+    car.spin -= d / model.r;
+    if (Math.abs(d) > 0.002) car.steer += (clamp(Math.atan((dh / d) * model.len * 0.62), -0.55, 0.55) - car.steer) * 0.25;
+  }
   function render(time, night) {
     headCol.setRGB(0.6 + night * 1.6, 0.57 + night * 1.45, 0.47 + night * 1.0);
     for (const name in pools) {
@@ -374,10 +267,18 @@ export function createTraffic(world, opts = {}) {
           matrix.compose(pos, quat, scl); M = matrix;
         }
         for (const mesh of Object.values(ms)) mesh.setMatrixAt(car.slot, M);
+        const list = pool.model.wheels; if (M !== zero) roll(car, pool.model);
+        for (let i = 0; i < list.length; i++) {
+          const w = list[i];
+          if (M === zero) { pool.wheels.setMatrixAt(car.slot * list.length + i, zero); continue; }
+          wheel.makeRotationY((w.s > 0 ? 0 : Math.PI) + (w.x > pool.model.len * 0.2 ? car.steer : 0)).setPosition(w.x, pool.model.r, w.z).multiply(turn.makeRotationZ(car.spin * w.s));
+          pool.wheels.setMatrixAt(car.slot * list.length + i, wheel.premultiply(M));
+        }
         if (ms.head) ms.head.setColorAt(car.slot, headCol);
         if (ms.tail) { const b = car.brake ? 1.9 : 0.5 + night * 0.7; tailCol.setRGB(b, b * 0.12, b * 0.1); ms.tail.setColorAt(car.slot, tailCol); }
         if (ms.beacon) { const on = car.beacon && Math.sin(time * 9 + car.id) > 0; beaconCol.setRGB(on ? 2.4 : 0.5, on ? 1.15 : 0.32, on ? 0.15 : 0.1); ms.beacon.setColorAt(car.slot, beaconCol); }
       }
+      pool.wheels.instanceMatrix.needsUpdate = true;
       for (const mesh of Object.values(ms)) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
     }
   }
@@ -411,6 +312,6 @@ export function createTraffic(world, opts = {}) {
     get flow() { return flow; }, get flowRaw() { return flowRaw; },
     jammed() { return cars.filter((c) => c.mode === 'traffic' && !c.hidden && c.stuck > 2.0); },
     count() { return cars.filter((c) => c.mode === 'traffic' && !c.hidden).length; },
-    dispose() { group.traverse((o) => o.geometry?.dispose()); paint.dispose(); trim.dispose(); lightMat.dispose(); },
+    dispose() { group.traverse((o) => o.isInstancedMesh && o.dispose()); paint.dispose(); fit.dispose(); lightMat.dispose(); },
   };
 }

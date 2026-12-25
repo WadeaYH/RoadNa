@@ -1,11 +1,12 @@
 import * as THREE from './three.js';
-import { clamp, lerp, easeOutBack } from './kit.js';
+import { clamp, lerp, ease, easeOutBack } from './kit.js';
 import { buildWorld } from './world.js';
 import { createTraffic } from './vehicles.js';
 import { createPeople } from './people.js';
 import { createFx, createGlows } from './fx.js';
 import { createIssues } from './issues.js';
 import { createRig } from './camera.js';
+import { createLand } from './land.js';
 
 // The shared CityWorld engine. Pages add their own story or simulation through hooks.
 export async function createEngine(canvas, opts = {}) {
@@ -35,22 +36,19 @@ export async function createEngine(canvas, opts = {}) {
   const sun = new THREE.DirectionalLight('#fff0d8', 2.7);
   sun.position.set(-26, 52, 30);
   sun.castShadow = true;
-  const sm = quality === 'low' ? 1024 : 2048;
+  const sm = quality === 'low' ? 1024 : 3072;
   sun.shadow.mapSize.set(sm, sm);
-  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 36, bottom: -36, near: 20, far: 135 });
-  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035;
   const fill = new THREE.DirectionalLight('#dfe8ff', 0.4);
   fill.position.set(34, 18, -24);
   scene.add(hemi, sun, sun.target, fill);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ color: '#2f4038', opacity: 0.16 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.64; floor.receiveShadow = true;
-  scene.add(floor);
+  scene.fog = new THREE.Fog('#e3eee8', 100, 300);
 
   const world = await buildWorld(scene, opts);
+  const land = createLand(world.root, world.mats, { small: quality === 'low' });
   if (opts.storyLanes) for (const id of opts.storyLanes) { const l = world.net.byId.get(id); if (l) l.reserved = true; }
-  const traffic = createTraffic(world, opts);
-  const people = createPeople(world, { count: opts.people ?? (quality === 'low' ? 16 : 28) });
+  const traffic = createTraffic(world, { ...opts, quality });
+  const people = createPeople(world, { count: opts.people ?? (quality === 'low' ? 16 : 28), detail: opts.detail });
   const fx = createFx(world.root);
   const glows = createGlows(world.root, world.lamps);
   const issues = createIssues(world, traffic, people, fx);
@@ -59,24 +57,43 @@ export async function createEngine(canvas, opts = {}) {
 
   // --- Daylight -----------------------------------------------------------------------------
   const SKY = {
-    day: { sun: '#fff0d8', sunI: 2.7, sky: '#fff7ea', ground: '#b8c9b0', hemiI: 1.0, env: 0.75, top: '#f6f4ec', bottom: '#e3eee8' },
-    dusk: { sun: '#ffb26a', sunI: 1.7, sky: '#ffe0c2', ground: '#a69a8a', hemiI: 0.8, env: 0.5, top: '#f6dfc4', bottom: '#e8d3cf' },
-    night: { sun: '#9bb2e0', sunI: 0.42, sky: '#4a5d86', ground: '#1f2b2c', hemiI: 0.45, env: 0.16, top: '#172235', bottom: '#2a3b50' },
+    day: { sun: '#fff0d8', sunI: 2.5, sky: '#f6f7f4', ground: '#b4bfae', hemiI: 0.86, env: 0.66, top: '#f6f4ec', bottom: '#e3eee8' },
+    dusk: { sun: '#ff9d4d', sunI: 4.4, sky: '#e2c6da', ground: '#ad917c', hemiI: 0.86, env: 0.46, top: '#f6d3b0', bottom: '#eec3b4' },
+    night: { sun: '#8fb0f0', sunI: 0.42, sky: '#3a5596', ground: '#1b2b38', hemiI: 0.68, env: 0.08, top: '#172235', bottom: '#2a3b50' },
   };
   const ca = new THREE.Color(), cb = new THREE.Color(), cc = new THREE.Color();
   const mix3 = (key, n, w) => { ca.set(SKY.day[key]).lerp(cc.set(SKY.dusk[key]), w); cb.set(SKY.night[key]); return ca.lerp(cb, n); };
-  const daylight = { night: 0, warm: 0 };
+  const daylight = { alt: 40, az: 180, homes: 1, night: 0, warm: 0, lamps: 0 };
+  const sunDir = new THREE.Vector3(), MOON = new THREE.Vector3(-0.5, 0.78, 0.38).normalize();
   let skyListener = null;
-  function setDaylight(night, warm = 0) {
-    daylight.night = clamp(night, 0, 1); daylight.warm = clamp(warm, 0, 1);
-    const n = daylight.night, w = daylight.warm * (1 - n);
-    sun.color.copy(mix3('sun', n, w)); sun.intensity = lerp(lerp(SKY.day.sunI, SKY.dusk.sunI, w), SKY.night.sunI, n);
+  // The light of the city for a sun at alt degrees over the horizon and az degrees from north. homes: how many people are awake, 0 to 1.
+  function setSun(alt, az, homes = 1) {
+    const n = 0.96 * ease(-alt, -2, 10), w = ease(alt, -9, -1) * (1 - ease(alt, 5, 21)) * (1 - n * 0.55);
+    Object.assign(daylight, { alt, az, homes, night: n, warm: w, lamps: ease(-alt, -1.5, 3.5) });
+    const moon = alt < -4, high = Math.max(alt, 15) * Math.PI / 180, a = az * Math.PI / 180;      // the lowest sun still leaves shadows that can be read
+    if (moon) sunDir.copy(MOON); else sunDir.set(Math.sin(a) * Math.cos(high), Math.sin(high), -Math.cos(a) * Math.cos(high));
+    sun.color.copy(mix3('sun', n, w));
+    sun.intensity = moon ? 0.6 * ease(-alt, 4, 11) : lerp(SKY.day.sunI, SKY.dusk.sunI, w) * ease(alt, -3, 4);
     hemi.color.copy(mix3('sky', n, w)); hemi.groundColor.copy(mix3('ground', n, w)); hemi.intensity = lerp(lerp(SKY.day.hemiI, SKY.dusk.hemiI, w), SKY.night.hemiI, n);
+    fill.intensity = 0.4 * (1 - n * 0.6);
     scene.environmentIntensity = lerp(lerp(SKY.day.env, SKY.dusk.env, w), SKY.night.env, n);
-    const lowSun = Math.max(w, n);
-    sun.position.set(-26 - lowSun * 16, 52 - lowSun * 24, 30 - lowSun * 6);
-    floor.material.opacity = 0.16 * (1 - n * 0.6);
-    skyListener?.({ top: cssMix('top', n, w), bottom: cssMix('bottom', n, w), night: n, warm: w });
+    const sky = { top: cssMix('top', n, w), bottom: cssMix('bottom', n, w), night: n, warm: w };
+    scene.fog.color.set(sky.bottom);
+    skyListener?.(sky);
+  }
+  // Shadows are drawn for what the camera looks at: sharp when it is near, wide when it is far. The box moves in whole pixels, so edges do not shimmer.
+  const sx = new THREE.Vector3(), sy = new THREE.Vector3(), aim = new THREE.Vector3();
+  function placeSun() {
+    const r = Math.ceil(clamp(rig.cur.dist * 0.5, 16, 84) / 4) * 4, cam = sun.shadow.camera, px = 2 * r / sm;
+    if (cam.right !== r) { Object.assign(cam, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 300 }); cam.updateProjectionMatrix(); }
+    sx.set(sunDir.z, 0, -sunDir.x).normalize(); sy.crossVectors(sunDir, sx);
+    aim.copy(rig.cur.target); aim.y = 0;
+    const u = aim.dot(sx), v = aim.dot(sy);
+    aim.addScaledVector(sx, Math.round(u / px) * px - u).addScaledVector(sy, Math.round(v / px) * px - v);
+    sun.target.position.copy(aim); sun.target.updateMatrixWorld(); sun.position.copy(aim).addScaledVector(sunDir, 140);
+    // A little air between the camera and the far hills, more of it around sunrise.
+    const mist = daylight.az < 180 ? ease(daylight.alt, -6, 2) * (1 - ease(daylight.alt, 4, 16)) : 0;
+    scene.fog.near = rig.cur.dist * lerp(1.15, 0.95, mist) + 12; scene.fog.far = rig.cur.dist * 1.25 + lerp(165, 100, mist);
   }
   // Page backgrounds blend in sRGB so dusk passes through rich blues, not grey.
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -84,14 +101,6 @@ export async function createEngine(canvas, opts = {}) {
     const a = hex(SKY.day[key]), b = hex(SKY.dusk[key]), c = hex(SKY.night[key]);
     return '#' + a.map((v, i) => Math.round(lerp(lerp(v, b[i], w), c[i], n)).toString(16).padStart(2, '0')).join('');
   }
-  // 0..1440 minutes → night and warmth, with dusk and dawn transitions.
-  function daylightFromClock(min) {
-    const h = min / 60;
-    const night = h >= 19.4 || h < 5.0 ? 1 : h > 17.6 ? (h - 17.6) / 1.8 : h < 6.6 ? 1 - (h - 5.0) / 1.6 : 0;
-    const warm = Math.max(0, 1 - Math.abs(h - 18.4) / 1.4) + Math.max(0, 1 - Math.abs(h - 6.0) / 1.2);
-    return { night: clamp(night, 0, 1) ** 0.8, warm: clamp(warm, 0, 1) };
-  }
-
   // --- Assembly: the city builds itself when it first appears ------------------------------------
   let assembleStart = -1;
   const items = world.assembly;
@@ -132,8 +141,8 @@ export async function createEngine(canvas, opts = {}) {
     get time() { return time; }, get size() { return size; }, get frames() { return frames; }, get daylight() { return daylight; },
     onFrame(fn) { before.add(fn); return () => before.delete(fn); },
     afterFrame(fn) { after.add(fn); return () => after.delete(fn); },
-    onSky(fn) { skyListener = fn; setDaylight(daylight.night, daylight.warm); },
-    setDaylight, daylightFromClock, assemble, resize, pickPlace, groundPoint, project,
+    onSky(fn) { skyListener = fn; setSun(daylight.alt, daylight.az, daylight.homes); },
+    setSun, assemble, resize, pickPlace, groundPoint, project,
     start() { if (running) return; running = true; last = 0; raf = requestAnimationFrame(frame); },
     stop() { running = false; cancelAnimationFrame(raf); raf = 0; },
     renderOnce() { step(1 / 60); },
@@ -146,13 +155,14 @@ export async function createEngine(canvas, opts = {}) {
     const sdt = api.motion && !api.frozen ? dt * api.simScale : 0;
     for (const fn of before) fn(dt, time, sdt);
     if (assembleStart >= 0) { const t = time - assembleStart; setAssembly(t); if (t > 3.2) assembleStart = -1; }
-    world.update(time, dt, { night: daylight.night, clock: api.clock });
-    traffic.update(sdt, time, daylight.night);
+    world.update(time, dt, { night: daylight.night, lamps: daylight.lamps, homes: daylight.homes, clock: api.clock });
+    traffic.update(sdt, time, daylight.lamps);
     people.update(sdt, time);
     issues.update(sdt, time);
     fx.update(api.motion ? dt : 0);
-    glows.update(time, daylight.night, size.h * renderer.getPixelRatio(), camera.fov);
+    for (const g of [glows, land.glows]) g.update(time, daylight.lamps, size.h * renderer.getPixelRatio(), camera.fov);
     rig.update(dt, api.motion);
+    placeSun();
     fx.setScale(size.h * renderer.getPixelRatio(), camera.fov);
     if (draw) { renderer.render(scene, camera); frames++; }
     for (const fn of after) fn(dt, time);
@@ -177,11 +187,11 @@ export async function createEngine(canvas, opts = {}) {
   ro.observe(canvas);
   function dispose() {
     api.stop(); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', onVisibility);
-    issues.dispose(); traffic.dispose(); people.dispose(); fx.dispose(); glows.dispose(); world.dispose();
-    envTex.dispose(); floor.geometry.dispose(); floor.material.dispose(); renderer.dispose();
+    issues.dispose(); traffic.dispose(); people.dispose(); fx.dispose(); glows.dispose(); land.dispose(); world.dispose();
+    envTex.dispose(); renderer.dispose();
   }
   resize();
-  setDaylight(0, 0);
+  setSun(40, 180);
   return api;
 }
 

@@ -33,7 +33,7 @@
     string[] words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
     string Word(int n) => n < words.Length ? words[n] : n.ToString(CultureInfo.InvariantCulture);
 
-    const string Film = "/images/public/home-film-2";   // a new film needs a new folder name: browsers keep this one for a year (Program.cs)
+    const string Film = "/images/public/home-film-5";   // a new film needs a new folder name: browsers keep a film for a year (Program.cs)
 
     // The road through Jordan: one wave, and a stop for each city on it.
     const int step = 114;
@@ -174,10 +174,10 @@
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp group</span>
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-thumb-up"/></svg>Facebook post</span>
       <ol class="why__stops">
-        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-photo-camera"/></svg></i><span><b>One report</b>A photo, where you stand</span></li>
-        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-groups"/></svg></i><span><b>A crew</b>The city sends one</span></li>
-        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-clock"/></svg></i><span><b>One clear status</b>Received, in progress, fixed</span></li>
-        <li><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-done"/></svg></i><span><b>Proof</b>Before and after photos</span></li>
+        <li><img class="why__who" src="/images/people/resident.webp" width="159" height="420" alt="" loading="lazy"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-photo-camera"/></svg></i><span><b>One report</b>A photo, where you stand</span></li>
+        <li><img class="why__who" src="/images/people/member.webp" width="180" height="420" alt="" loading="lazy"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-groups"/></svg></i><span><b>A crew</b>The city sends one</span></li>
+        <li><img class="why__who" src="/images/people/reviewer.webp" width="182" height="420" alt="" loading="lazy"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-clock"/></svg></i><span><b>One clear status</b>Received, in progress, fixed</span></li>
+        <li><img class="why__who" src="/images/people/supervisor.webp" width="149" height="420" alt="" loading="lazy"><i><svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-done"/></svg></i><span><b>Proof</b>Before and after photos</span></li>
       </ol>
     </div>
   </section>
@@ -201,7 +201,7 @@
           var k = kinds[i];
           var (title, picture) = PublicText.Example(k.Name);
           <figure class="broken__one@(i == 0 ? " is-on" : "")" data-kind="@i">
-            <img src="/images/public/home/@(picture).webp" width="1200" height="800" alt="" loading="lazy">
+            <img src="/images/public/scenes/@(picture).webp" srcset="/images/public/scenes/@(picture).webp 1200w, /images/public/scenes/@(picture)-large.webp 2400w" sizes="(max-width: 1000px) 100vw, 1100px" width="1200" height="800" alt="" loading="lazy">
             <figcaption><span><b>@title</b>@(k.Department ?? $"{city} has not chosen the team yet")</span>@if (k.Vehicle is not null) {<span>Comes with<b>@k.Vehicle</b></span>}</figcaption>
           </figure>
         }
@@ -218,7 +218,7 @@
     <h2 class="how__title">Three steps, and you can watch every one.</h2>
     <div class="how">
       <article class="how__card how__card--photo">
-        <img src="/images/public/home/roads.webp" width="1200" height="800" alt="A pothole with cones around it, seen through a phone camera" loading="lazy">
+        <img src="/images/public/scenes/roads.webp" srcset="/images/public/scenes/roads.webp 1200w, /images/public/scenes/roads-large.webp 2400w" sizes="(max-width: 1000px) 100vw, 1100px" width="1200" height="800" alt="A pothole with cones around it, seen through a phone camera" loading="lazy">
         <span class="how__finder" aria-hidden="true"></span>
         <div><h3>Show us</h3><p>One photo, from where you stand. It takes about a minute.</p></div>
       </article>
@@ -302,6 +302,11 @@
           </ul>
         }
       </div>
+      <div class="vote-side">
+      <div class="voters" aria-hidden="true">
+        @{ int[] widths = [103, 93, 110, 113, 101]; }
+        @for (var i = 0; i < widths.Length; i++) {<img src="/images/people/voter-@(i + 1).webp" width="@widths[i]" height="420" alt="" loading="lazy">}
+      </div>
       @if (Model.Proposal is { } p)
       {
         var closes = AmmanTime.ToLocal(p.ClosesAt).ToString("d MMMM", CultureInfo.InvariantCulture);
@@ -342,12 +347,14 @@
           @if (resident) {<a class="vote__go" href="/resident/community">See past votes</a>}
         </div>
       }
+      </div>
     </div>
   </section>
 
   <section class="wrap help" id="volunteer">
     <h2>Two free hours fix a lot.</h2>
     <p class="lead">Cities post small jobs, and residents of any city can join. You read and sign the volunteer policy first.</p>
+    <img class="help__scene" src="/images/public/scenes/volunteers.webp" srcset="/images/public/scenes/volunteers.webp 1200w, /images/public/scenes/volunteers-large.webp 2400w" sizes="(max-width: 1440px) 100vw, 1440px" width="1200" height="800" alt="Volunteers plant a tree, paint a bench and bring boxes to a small park" loading="lazy">
     <ul class="help__list">
       <li><i><svg class="icon" width="30" height="30" aria-hidden="true"><use href="#i-hand"/></svg></i><h3>Give your time</h3><p>Planting, painting, cleaning, or a skill like electrics.</p></li>
       <li><i><svg class="icon" width="30" height="30" aria-hidden="true"><use href="#i-truck"/></svg></i><h3>Lend something</h3><p>A pickup truck, tools, materials, or a space.</p></li>
@@ -370,6 +377,7 @@
       </div>
       <figure class="team__screen">
         <img src="/images/public/home/dashboard-example.webp" width="1440" height="900" alt="The manager's dashboard: today's advice, the reports of the week and the decisions that wait" loading="lazy">
+        <div class="team__who" aria-hidden="true"><img src="/images/people/manager.webp" width="166" height="420" alt="" loading="lazy"><img src="/images/people/supervisor.webp" width="149" height="420" alt="" loading="lazy"></div>
         <figcaption>Example. The names and numbers are not real.</figcaption>
       </figure>
     </div>
@@ -399,6 +407,7 @@
             <text class="cities__state" x="@Num(x)" y="@Num(up ? y - 37 - away : y + 79 + away)">@(c.Live ? "Live" : "Soon")</text>
           </g>
         }
+        <g class="cities__truck"><image href="/images/vehicles/patch-top.webp" x="-44" y="-20" width="88" height="40"/></g>
       </g></svg></svg>
     </div>
   </section>
@@ -415,14 +424,16 @@
       <details><summary>Who can see my name?<span class="plus" aria-hidden="true"></span></summary><p>Only the city sees who sent a report. Your first name can show next to a rating, and you can turn that off in your profile.</p></details>
       <details><summary>How long does a repair take?<span class="plus" aria-hidden="true"></span></summary><p>It depends on how urgent it is. You see each step on your report, and we tell you when it is fixed.</p></details>
       <details><summary>What if it breaks again?<span class="plus" aria-hidden="true"></span></summary><p>Open the same report again within 30 days. The city checks it and can send a crew back.</p></details>
-      <details><summary>Can I report for another city?<span class="plus" aria-hidden="true"></span></summary><p>Not yet. Your report goes to the city on your account. You can volunteer in any city.</p></details>
+      <details><summary>Can I report for another city?<span class="plus" aria-hidden="true"></span></summary><p>Yes, if that city is open on RoadNa. Put the place on the map, and the report goes to that city.</p></details>
     </div>
   </section>
 
   @if (canReport)
   {
   <section class="last">
-    <div class="wrap"><h2>What is broken on your street?</h2><a class="btn-now" href="/resident/create-report">Report an issue</a></div>
+    <div class="wrap"><h2>What is broken on your street?</h2><a class="btn-now" href="/resident/create-report">Report an issue</a>
+      <div class="last__art" aria-hidden="true"><img class="last__truck" src="/images/vehicles/patch.webp" width="1000" height="600" alt="" loading="lazy"><img class="last__who" src="/images/people/member.webp" width="180" height="420" alt="" loading="lazy"><img class="last__who" src="/images/people/resident.webp" width="159" height="420" alt="" loading="lazy"></div>
+    </div>
   </section>
   }
 </main>

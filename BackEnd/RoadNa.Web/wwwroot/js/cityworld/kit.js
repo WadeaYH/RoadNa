@@ -212,22 +212,48 @@ export class Builder {
   }
 }
 
+// Surfaces drawn by the graphics card, so they cost no extra shapes. ext on a solid piece picks one:
+// 1 cut stone in courses, 2 roof tiles, 3 plain wall. Walls are a little darker near the ground, as real ones are.
+const SURFACE = {
+  stone: `if (vExt > .5) {
+    vec3 f = abs(vFace); float wall = step(f.y, .5);
+    vec2 p = wall > .5 ? vec2(f.x > f.z ? vAt.z : vAt.x, vAt.y) : vAt.xz;
+    bool tiles = vExt > 1.5 && vExt < 2.5, plain = vExt > 2.5 || (vExt < 1.5 && wall < .5) || (tiles && wall > .5);
+    if (!plain) {
+      vec2 size = tiles ? vec2(.46, .46) : vec2(.44, .2), g = p / size;
+      if (!tiles) g.x += mod(floor(g.y), 2.) * .5 + fract(sin(floor(g.y) * 12.99) * 43.75) * .24;
+      vec2 e = fwidth(g), q = fract(g), j = min(q, 1. - q) * size;
+      float near = 1. - smoothstep(.22, .75, max(e.x, e.y)), soft = max(e.y * size.y, .004);
+      float joint = 1. - smoothstep(.007, .007 + soft * 1.6, min(j.x, j.y));
+      float block = fract(sin(dot(floor(g), vec2(127.1, 311.7))) * 43758.55);
+      diffuseColor.rgb *= 1. + near * ((block - .5) * (tiles ? .07 : .15) - joint * (tiles ? .13 : .2));
+    }
+    if (wall > .5) diffuseColor.rgb *= mix(.8, 1., smoothstep(.1, 1.3, vAt.y));
+  }`,
+  // The top of a window mirrors the sky; the lower part shows the darker room.
+  glass: `if (abs(vFace.y) < .5) {
+    float up = fract(vAt.y - .5), side = abs(vFace.x) > abs(vFace.z) ? vAt.z : vAt.x;
+    float streak = smoothstep(.42, .5, fract(side * .32 + vAt.y * .4)) * (1. - smoothstep(.62, .7, fract(side * .32 + vAt.y * .4)));
+    diffuseColor.rgb = mix(diffuseColor.rgb * .74, diffuseColor.rgb * 1.2 + vec3(.05, .1, .13), smoothstep(.0, .75, up)) + vec3(.05, .07, .08) * streak * (1. - uNight);
+  }`,
+};
+
 // ---------------------------------------------------------------------------------------
 // Materials. A few shader patches add wind to foliage and lights to windows at night.
 export function createMaterials(signTexture) {
-  const uniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uNight: { value: 0 }, uHomes: { value: 0 } };   // uHomes: how many of the lit windows are on, 0 to 1
   const patch = (material, mode) => {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = uniforms.uTime;
-      shader.uniforms.uNight = uniforms.uNight;
-      shader.vertexShader = 'attribute float aExt;\nvarying float vExt;\nuniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vExt = aExt;
+      shader.uniforms.uNight = uniforms.uNight; shader.uniforms.uHomes = uniforms.uHomes;
+      shader.vertexShader = 'attribute float aExt;\nvarying float vExt;\nvarying vec3 vAt;\nvarying vec3 vFace;\nuniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vExt = aExt; vAt = position; vFace = normal;
         ${mode === 'sway' ? `vec4 swayW = modelMatrix * vec4(transformed, 1.0);
         float swayP = swayW.x * .31 + swayW.z * .23;
         transformed.x += sin(uTime * 1.35 + swayP) * .05 * aExt;
         transformed.z += cos(uTime * 1.07 + swayP * 1.3) * .035 * aExt;` : ''}`);
-      shader.fragmentShader = 'varying float vExt;\nuniform float uNight;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${mode === 'glass' ? 'totalEmissiveRadiance += vec3(1.0, .72, .40) * vExt * uNight * 1.45 + vec3(.05, .09, .13) * uNight;' : ''}
+      shader.fragmentShader = 'varying float vExt;\nvarying vec3 vAt;\nvarying vec3 vFace;\nuniform float uNight;\nuniform float uHomes;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (SURFACE[mode] ?? '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${mode === 'glass' ? 'totalEmissiveRadiance += vec3(1.0, .72, .40) * smoothstep(.0, .05, vExt * .72 + uHomes * .74 - .74) * (.45 + .55 * uNight) * 1.45 + vec3(.05, .09, .13) * uNight;' : ''}
         ${mode === 'sign' ? 'totalEmissiveRadiance += diffuseColor.rgb * uNight * .55;' : ''}`);
     };
     material.customProgramCacheKey = () => 'roadna-' + mode;
@@ -235,7 +261,7 @@ export function createMaterials(signTexture) {
   };
   const m = {
     uniforms,
-    solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }),
+    solid: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), 'stone'),
     glass: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.3, envMapIntensity: 1.35 }), 'glass'),
     foliage: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true }), 'sway'),
     facet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }),
@@ -244,5 +270,7 @@ export function createMaterials(signTexture) {
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55 }),
     sign: patch(new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.7 }), 'sign'),
   };
+  // Each landmark has its own copy, so that one building can change without the others.
+  m.ownSolid = () => patch(m.solid.clone(), 'stone');
   return m;
 }

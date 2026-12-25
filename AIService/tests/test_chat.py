@@ -5,15 +5,16 @@ from app.roles import STAFF_ROLES
 from app.services.chat import NOT_FOUND
 
 
-def ask(client, role="manager", city=1, question="How fast must a critical report get a crew on site?"):
-    return client.post("/chat", json={"municipalityId": city, "role": role, "question": question})
+def ask(client, role="manager", city=1, question="How fast must a critical report get a crew on site?", history=()):
+    return client.post("/chat", json={"municipalityId": city, "role": role, "question": question, "history": list(history)})
 
 
 def test_shape(client):
     reply = ask(client)
     assert reply.status_code == 200
-    assert set(reply.json()) == {"text"}
-    assert "Sources:" in reply.json()["text"]
+    assert set(reply.json()) == {"text", "sources"}
+    assert "Sources: [" not in reply.json()["text"]   # a list now, not a line in the text
+    assert set(reply.json()["sources"][0]) == {"number", "title", "section", "passage", "documentId", "fileName"}
 
 
 @pytest.mark.parametrize("role", STAFF_ROLES)
@@ -73,9 +74,65 @@ def test_nothing_related_does_not_call_the_model(client, llm):
 
 def test_model_answer_is_used_with_sources(make_client):
     client = make_client(FakeLlmProvider({"chat": "Four hours."}))
-    text = ask(client).json()["text"]
-    assert text.startswith("Four hours.") and "Sources: [1] Response times Irbid" in text
+    reply = ask(client).json()
+    assert reply["text"] == "Four hours."
+    first = reply["sources"][0]   # no [n] in the answer: every part it was given is listed
+    assert (first["number"], first["title"], first["section"]) == (1, "Response times Irbid", "Times")
+    assert "4 hours" in first["passage"] and first["documentId"] is None and first["fileName"] == "times.md"
 
+
+def test_only_the_cited_parts_come_back(make_client):
+    question = "Which critical report transfer needs the approval of the city council?"
+    everything = ask(make_client(FakeLlmProvider({"chat": "Yes."})), question=question).json()["sources"]
+    assert len(everything) >= 2
+    cited = ask(make_client(FakeLlmProvider({"chat": "Yes [2]. Also [9]."})), question=question).json()["sources"]
+    assert cited == [everything[1]]
+
+
+EARLIER = [{"question": "How fast must a critical report get a crew on site?", "answer": "Within 4 hours. [1]"}]
+
+
+def test_a_follow_up_becomes_a_full_question_first(make_client):
+    llm = FakeLlmProvider({"rewrite": "Which budget transfer needs the approval of the city council?", "chat": "Above 20,000 JOD. [1]"})
+    reply = ask(make_client(llm), question="And who approves it?", history=EARLIER).json()
+    assert [task for task, _, _ in llm.calls] == ["rewrite", "chat"]
+    assert "4 hours" in llm.calls[0][2] and "And who approves it?" in llm.calls[0][2]
+    assert "Which budget transfer" in llm.calls[1][2]
+    assert reply["sources"][0]["title"] == "Budget rules Irbid"
+
+
+def test_a_first_question_is_not_rewritten(client, llm):
+    ask(client)
+    assert [task for task, _, _ in llm.calls] == ["chat"]
+
+
+def test_a_follow_up_without_the_model_uses_the_question_before(make_client):
+    reply = ask(make_client(FakeLlmProvider({"rewrite": LlmError("down"), "chat": LlmError("down")})), question="And if not?", history=EARLIER).json()
+    assert "4 hours" in reply["text"] and reply["sources"][0]["title"] == "Response times Irbid"
+
+
+def test_a_rewrite_that_finds_nothing_falls_back_to_the_persons_words(make_client):
+    llm = FakeLlmProvider({"rewrite": "zzzz qqqq", "chat": "Four hours. [1]"})
+    assert ask(make_client(llm), history=EARLIER).json()["text"].startswith("Four hours.")
+
+
+def test_a_follow_up_never_opens_another_roles_document(make_client):
+    llm = FakeLlmProvider({"rewrite": "Which transfers need the approval of the city council?"})
+    reply = ask(make_client(llm), role="team_leader", question="And who approves it?", history=EARLIER).json()
+    assert reply["text"] == NOT_FOUND and reply["sources"] == []
+
+
+def test_only_the_last_turns_are_sent_and_long_answers_are_cut(make_client):
+    llm = FakeLlmProvider({"rewrite": "x"})
+    history = [{"question": f"Number {n}?", "answer": "a" * 3000} for n in range(6)]
+    ask(make_client(llm), history=history)
+    prompt = llm.calls[0][2]
+    assert "Number 2?" not in prompt and "Number 3?" in prompt and len(prompt) < 2500
+
+
+def test_too_much_history_is_rejected(client, llm):
+    assert ask(client, history=EARLIER * 7).status_code == 422
+    assert llm.calls == []
 
 def test_special_spaces_become_normal_ones(make_client):
     client = make_client(FakeLlmProvider({"chat": "Within 1\u202fhour, or 24\u00a0hours. [1]"}))

@@ -53,7 +53,7 @@ Real roads have detours. So do reports:
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/cast-dark.svg">
-  <img src="docs/readme/cast-light.svg" alt="The seven roles as small toy people. They pass one report on from head to head: resident, reviewer, team leader, team member, supervisor, and back to the resident as good news." width="100%">
+  <img src="docs/readme/cast-light.svg" alt="The seven roles as 3D people. They pass one report on from head to head: resident, reviewer, team leader, team member, supervisor, and back to the resident as good news." width="100%">
 </picture>
 </p>
 

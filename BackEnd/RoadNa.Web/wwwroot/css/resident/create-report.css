@@ -131,7 +131,7 @@
   .scene--send.is-active .sc-check { transform-box: fill-box; transform-origin: center; animation: sc-pop .45s 1.2s cubic-bezier(.34, 1.5, .64, 1) backwards; }
 }
 /* The letter travels the dashed arc to the municipality door; without motion it waits at the door */
-.sc-letter { offset-path: path("M40 232C90 120 190 96 262 182"); offset-rotate: 0deg; offset-distance: 100%; }
+.sc-letter { offset-path: path("M118 226C126 150 176 96 228 146"); offset-rotate: 0deg; offset-distance: 100%; }
 @keyframes sc-snap { from { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
 @keyframes sc-focus { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
 @keyframes sc-flash { 0% { opacity: 0; } 25% { opacity: .75; } 100% { opacity: 0; } }

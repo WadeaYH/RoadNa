@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Sample photo: the pothole cut square and filled level with fresh asphalt">
+  <rect width="320" height="200" fill="#4a5258"/>
+  <path d="M0 150H320" stroke="#e9e2cf" stroke-width="5" stroke-dasharray="26 18"/>
+  <rect x="64" y="58" width="176" height="76" rx="2" fill="#40474d"/>
+  <rect x="64" y="58" width="176" height="76" rx="2" fill="none" stroke="#565e64" stroke-width="2"/>
+  <rect x="8" y="176" width="112" height="18" rx="4" fill="#000" opacity=".45"/>
+  <text x="14" y="189" font-family="Arial, sans-serif" font-size="11" fill="#fff">Sample photo</text>
+</svg>

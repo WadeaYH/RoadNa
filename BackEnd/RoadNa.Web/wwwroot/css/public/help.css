@@ -4,6 +4,8 @@
 .hp-top { display: flow-root; position: relative; background: #0e7c86; color: #fff; }   /* the heading's top space stays inside the teal */
 .hp-top::after { content: ""; position: absolute; inset: auto 0 0; height: 10px; background: repeating-linear-gradient(90deg, #ffc95c 0 64px, transparent 64px 108px); }
 .hp-top > .hp-wrap { padding-block: 0 78px; }
+.hp-who { position: absolute; right: max(var(--s40), calc((100% - var(--container)) / 2 + 100px)); bottom: 10px; width: auto; height: 236px; }
+@media (max-width: 1000px) { .hp-who { display: none; } }
 .hp-top h1 { margin-top: var(--s46); font: 600 clamp(40px, 5vw, 64px)/1.05 var(--font-head); letter-spacing: -.045em; }
 .hp-search { display: flex; align-items: center; gap: var(--s14); max-width: 720px; height: 68px; margin-top: var(--s28); padding: 0 var(--s22); border-radius: 22px; background: light-dark(#fff, #14191a); color: var(--muted); }
 .hp-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--f18); }

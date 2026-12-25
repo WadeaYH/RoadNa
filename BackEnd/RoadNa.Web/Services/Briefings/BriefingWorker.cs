@@ -2,6 +2,7 @@ using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.ForYou;
 
 namespace RoadNa.Web.Services.Briefings;
 
@@ -20,7 +21,11 @@ public sealed class BriefingWorker(IServiceScopeFactory scopes, TimeProvider clo
         await Task.Delay(TimeSpan.FromSeconds(5), stop);
         while (!stop.IsCancellationRequested)
         {
-            foreach (var cityId in await ListCitiesAsync()) await TryWriteAsync(cityId, stop);
+            foreach (var cityId in await ListCitiesAsync())
+            {
+                await TryWriteAsync(cityId, stop);
+                await TryForYouAsync(cityId, stop);
+            }
             await Task.Delay(NextLook(clock.GetUtcNow().UtcDateTime), stop);
         }
     }
@@ -62,6 +67,21 @@ public sealed class BriefingWorker(IServiceScopeFactory scopes, TimeProvider clo
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Could not write the daily analysis of city {CityId}; will try again.", cityId);
+        }
+    }
+
+    /// <summary>"For you": once a week, everybody's own three cards. It never touches the daily analysis.</summary>
+    private async Task TryForYouAsync(int cityId, CancellationToken stop)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            scope.ServiceProvider.GetRequiredService<ActingCity>().Id = cityId;
+            await scope.ServiceProvider.GetRequiredService<IForYouService>().ChooseWeekAsync(cityId, stop);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not choose the For you cards of city {CityId}; will try again.", cityId);
         }
     }
 }

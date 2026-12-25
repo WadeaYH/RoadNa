@@ -1,12 +1,15 @@
 // Live map (manager): a dark 3D map of Jordan with black buildings and 3D crew vans on real roads.
 // The crews, their jobs, the reports and the escalations are real (the server puts them in #live-db, already
-// limited to the viewer's city). Only the van positions are drawn on the page: a crew on the way drives to its job,
+// limited to the viewer's city). Only the crew positions are drawn on the page: a crew on the way drives to its job,
 // a crew on site stays there, the others wait at the depot. No vehicle sends GPS yet.
 // The reviewer can give a report to a free crew; the manager decides escalations. Both post to the server, and the
 // page asks the server again every few seconds, so a job moves only when its team leader moves it.
 // City borders, centres and depots come from the server too (the saved ones), stored routes from /js/data/live-routes.js.
 // Map data © OpenStreetMap contributors, tiles by OpenFreeMap, buildings © Microsoft (ODbL).
 import * as THREE from '/js/cityworld/three.js';
+import { vehicleGroup, carMaterials } from '/js/cityworld/cars.js';
+import { figureGroup, makeLook, poseOf } from '/js/cityworld/figure.js';
+import { rng } from '/js/cityworld/kit.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,6 +22,7 @@ const KIND_COLOR = { roads: '#e0862f', lighting: '#d6a72a', sanitation: '#3f9a6d
 const VEHICLE = { patch: 'Asphalt patch truck', bucket: 'Bucket truck', compactor: 'Compactor truck', jetter: 'Jetter tanker' };
 const FILE_KEYS = { IR: 'irbid', AM: 'amman', ZA: 'zarqa' }; // the name a city has in the stored files, by its code
 const BUILDINGS = ['irbid', 'amman', 'zarqa']; // municipalities with stored building footprints
+const drives = (c) => Boolean(c.vehicle && !c.vehicleNote);
 const SPEED = 8; // a van on the way is drawn eight times faster than real time
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 const NOW_MIN = nowMin(), DAY_START = NOW_MIN; // Replay and Coverage cover the time since the map was opened
@@ -174,7 +178,7 @@ function start() {
   let simT = 0;
   function advance(c, sdt, live) {
     if (c.phase === 'drive') {
-      const v = c.legSpeed * (0.85 + 0.15 * Math.sin(simT / 30 + c.id));
+      const v = (drives(c) ? c.legSpeed : 1.6) * (0.85 + 0.15 * Math.sin(simT / 30 + c.id));
       c.speedMs = v; c.d += v * sdt;
       // A crew "on the way" has not arrived until its leader says so: the drawn van stops short and waits.
       if (c.doing === 'on_way' && c.to !== 'depot') { const stop = c.leg.length * 0.9; if (c.d >= stop) { c.d = stop; c.speedMs = 0; } }
@@ -258,42 +262,23 @@ function start() {
   } catch (error) { console.warn('Live map:', error); fallback(); return; }
   map.on('error', (e) => { if (/fetch|network|Failed/i.test(String(e?.error?.message))) $('#live-loading').textContent = 'Map tiles need an internet connection.'; });
 
-  // --- 3D vans: each vehicle has its own shape; cones and a worker appear on site ------------------------
+  // --- 3D trucks: the vehicles and people of the 3D city; cones and a worker appear on site ---------------
   const ORIGIN = ML.MercatorCoordinate.fromLngLat(home.center, 0), UNIT = ORIGIN.meterInMercatorCoordinateUnits();
   const local = (lng, lat) => { const m = ML.MercatorCoordinate.fromLngLat([lng, lat], 0); return [(m.x - ORIGIN.x) / UNIT, (m.y - ORIGIN.y) / UNIT]; };
   const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1, ...o });
+  const METRES = 3; // one city unit is three metres
+  const mats = carMaterials({ plain: true, light: true });
   function makeVan(c) {
-    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const box = (w, h, d, m, x, y, z, parent = body) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; };
-    const cyl = (r, len, m, x, y, z, axis = 'x', parent = body) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 18), m); if (axis === 'x') b.rotation.z = Math.PI / 2; if (axis === 'z') b.rotation.x = Math.PI / 2; b.position.set(x, y, z); parent.add(b); return b; };
-    const white = mat('#eef1f0'), dark = mat('#1d2226'), tint = mat(c.color), glass = mat('#1f2f38', { metalness: 0.6, roughness: 0.2 });
-    box(6.2, 0.45, 2.3, dark, -0.2, 0.7, 0);
-    box(1.8, 1.8, 2.3, white, 2.0, 1.8, 0); box(0.08, 0.8, 1.9, glass, 2.92, 2.1, 0);
-    let boom = null;
-    if (c.vehicle === 'patch') {            // asphalt patch truck: a hopper on a dark bed
-      box(3.9, 0.9, 2.3, dark, -1.2, 1.4, 0);
-      const hop = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.7, 1.4, 4, 1), tint); hop.rotation.y = Math.PI / 4; hop.position.set(-1.3, 2.55, 0); body.add(hop);
-      box(3.95, 0.16, 2.35, mat('#f2a33a'), -1.2, 1.9, 0);
-    } else if (c.vehicle === 'bucket') {    // bucket truck: a boom arm with a basket, raised on site
-      box(3.9, 0.5, 2.3, tint, -1.2, 1.2, 0);
-      boom = new THREE.Group(); boom.position.set(-2.4, 1.6, 0); body.add(boom);
-      cyl(0.35, 0.6, dark, 0, 0.3, 0, 'y', boom);
-      const arm = box(4.6, 0.28, 0.28, white, 2.2, 0.6, 0, boom); arm.rotation.z = 0.12;
-      box(0.9, 0.8, 0.9, tint, 4.5, 1.1, 0, boom);
-    } else if (c.vehicle === 'compactor') { // compactor: a rounded refuse body
-      box(3.9, 2.2, 2.3, tint, -1.2, 2.0, 0);
-      cyl(1.15, 3.9, tint, -1.2, 3.05, 0, 'x');
-      box(0.6, 2.0, 2.2, mat('#2b3a33'), -3.25, 1.9, 0);
-    } else {                                 // jetter: a tank and a hose reel
-      cyl(1.05, 3.9, tint, -1.2, 2.05, 0, 'x');
-      cyl(0.55, 0.5, mat('#cfd6d8'), 0.65, 2.2, 0, 'z');
-      box(3.9, 0.3, 2.3, dark, -1.2, 1.05, 0);
+    // Only a real vehicle that works is drawn. A crew without one is two people on foot.
+    const g = new THREE.Group(), truck = drives(c) ? vehicleGroup(VEHICLE[c.vehicle] ? c.vehicle : 'patch', c.color, mats, 2) : null;
+    let foot = null;
+    if (truck) { truck.scale.setScalar(METRES); g.add(truck); }
+    else {
+      const vest = (i) => ({ look: makeLook(rng(c.id * 7 + i), { female: false, vest: true, hat: true, shirt: '#46698f', pants: '#39454d', shoe: '#6d5140', backpack: false }), z: i ? 0.32 : -0.32, x: i ? -0.2 : 0.15, h: i ? 0.25 : -0.1 });
+      const pair = [vest(0), vest(1)]; foot = figureGroup(pair, { detail: 2 }); foot.scale.setScalar(METRES * 1.5); g.add(foot);
+      foot.userData.walk = (far) => { pair.forEach((p, i) => { p.phase = (p.phase ?? i * 2) + far * 5; p.pose = poseOf({ mode: 'idle', id: i, stride: far > 0 ? 0.8 : 0, phase: p.phase }, 0); }); foot.userData.update(); };
+      foot.userData.walk(0);
     }
-    box(2.0, 0.12, 2.32, mat(c.color), 2.0, 1.12, 0);
-    const beacon = box(0.5, 0.22, 1.2, mat('#ffb020', { emissive: '#ff9a00', emissiveIntensity: 1.2 }), 2.0, 2.82, 0);
-    for (const [x, z] of [[2.0, 1.12], [2.0, -1.12], [-1.6, 1.12], [-1.6, -1.12], [-2.7, 1.12], [-2.7, -1.12]]) cyl(0.48, 0.34, mat('#0b0c0d'), x, 0.48, z, 'z');
-    const head = mat('#fff6d8', { emissive: '#ffe9a8', emissiveIntensity: 1.4 });
-    box(0.06, 0.25, 0.5, head, 2.94, 1.1, 0.75); box(0.06, 0.25, 0.5, head, 2.94, 1.1, -0.75);
     const glow = new THREE.Mesh(new THREE.CircleGeometry(4.4, 28), new THREE.MeshBasicMaterial({ color: c.color, transparent: true, opacity: 0.2, depthWrite: false }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; g.add(glow);
     // The work site: cones around the van and a worker in a hi-vis vest
@@ -303,13 +288,10 @@ function start() {
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 12), coneM); cone.position.set(x, 0.48, z); site.add(cone);
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 12), band); b.position.set(x, 0.55, z); site.add(b);
     }
-    const worker = new THREE.Group(); worker.position.set(1.0, 0, 3.4); site.add(worker);
-    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.0, 12), mat('#ff8a1f', { emissive: '#7a3300', emissiveIntensity: 0.25 })); vest.position.y = 1.2; worker.add(vest);
-    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.8, 10), mat('#2c3e50')); legs.position.y = 0.4; worker.add(legs);
-    const headM = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), mat('#c68e62')); headM.position.y = 1.92; worker.add(headM);
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#ffd21f')); hat.position.y = 1.98; worker.add(hat);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.14), mat('#ff8a1f')); arm.position.set(0.42, 1.25, 0); worker.add(arm);
-    g.userData = { beacon, glow, site, worker, arm, boom };
+    const person = { look: makeLook(rng(c.id + 3), { female: false, vest: true, hat: true, shirt: '#46698f', pants: '#39454d', shoe: '#6d5140', backpack: false }) }, worker = figureGroup([person], { detail: 2 });
+    worker.scale.setScalar(METRES); worker.position.set(0.6, 0, 3.9); worker.rotation.y = 0.5; site.add(worker);
+    const work = (t) => { person.pose = poseOf({ mode: 'worker', id: c.id }, t); worker.userData.update(); }; work(0);
+    g.userData = { truck: truck?.userData, foot: foot?.userData, glow, site, work };
     return g;
   }
 
@@ -332,6 +314,7 @@ function start() {
       this.scene.add(new THREE.AmbientLight('#cfd8dc', 1.1));
       const sun = new THREE.DirectionalLight('#ffffff', 2.2); sun.position.set(60, 140, 80); this.scene.add(sun);
       for (const c of crews) { c.van = makeVan(c); this.scene.add(c.van); }
+      this.swap = (c) => { this.scene.remove(c.van); c.van = makeVan(c); this.scene.add(c.van); };
       this.renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true });
       this.renderer.autoClear = false;
       this.base = new THREE.Matrix4().makeTranslation(ORIGIN.x, ORIGIN.y, ORIGIN.z).scale(new THREE.Vector3(UNIT, -UNIT, UNIT)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
@@ -343,11 +326,13 @@ function start() {
         const [x, z] = local(shown.pos[0], shown.pos[1]);
         const v = c.van, u = v.userData;
         v.position.set(x, 0, z); v.rotation.y = shown.heading; v.scale.setScalar(2.6 * k); v.visible = state.layers.crews;
-        u.beacon.material.emissiveIntensity = c.phase !== 'idle' ? 1.8 : 0.1; // steady: on while the crew is out
+        u.truck?.lights.beacon.color.set(c.phase !== 'idle' ? '#ffb23a' : '#7a5620'); // steady: on while the crew is out
+        if (u.x !== undefined && !reduced) { const d = Math.hypot(x - u.x, z - u.z); if (d < 40) { u.truck?.roll(d / v.scale.x / METRES); u.foot?.walk(d / v.scale.x / METRES); } }
+        u.x = x; u.z = z;
         u.glow.material.opacity = state.selected === c ? 0.45 : 0.18;
         u.site.visible = shown.working && k < 6;
-        if (u.site.visible && !reduced) { u.worker.rotation.y = Math.sin(t * 0.8 + c.id) * 0.6; u.arm.rotation.z = Math.sin(t * 4 + c.id) * 0.7; }
-        if (u.boom) u.boom.rotation.z = shown.working ? 0.55 : 0;
+        if (u.site.visible && !reduced) u.work(t);
+        u.truck?.lift?.(shown.working ? 1 : 0);
       }
       this.camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix).multiply(this.base);
       this.renderer.resetState();
@@ -369,7 +354,7 @@ function start() {
   const crewMarkers = crews.map((c) => {
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'van-tag';
-    el.innerHTML = Pins.crewHtml(c.name);
+    el.innerHTML = Pins.crewHtml(c.name, drives(c));
     el.addEventListener('click', (e) => { e.stopPropagation(); selectCrew(c); });
     return { c, el, marker: new ML.Marker({ element: el, anchor: 'bottom', offset: [0, -34] }).setLngLat(c.pos) };
   });
@@ -552,7 +537,7 @@ function start() {
       list.replaceChildren(...crews.map((c) => {
         const li = document.createElement('li'), b = document.createElement('button');
         b.type = 'button'; b.className = 'crew-row'; b.dataset.crew = c.id;
-        b.innerHTML = `<span class="crew-row__mark">${icon('pin-truck', 20)}</span><span class="crew-row__main"><strong>${esc(c.name)}</strong><span class="crew-row__status"></span></span>`;
+        b.innerHTML = `<span class="crew-row__mark">${icon(drives(c) ? 'pin-truck' : 'groups', 20)}</span><span class="crew-row__main"><strong>${esc(c.name)}</strong><span class="crew-row__status"></span></span>`;
         b.addEventListener('click', () => selectCrew(c));
         li.append(b); return li;
       }));
@@ -592,7 +577,7 @@ function start() {
     }).join('');
     const done = c.done.map((s) => `<li class="stop is-done"><span class="stop__dot"></span><span><strong>${esc(reportById.get(s)?.title ?? s)}</strong><small>Fixed today, ${esc(reportById.get(s)?.place ?? '')}</small></span></li>`).join('');
     const back = c.phase !== 'idle' && c.to !== 'depot' ? '<li class="stop"><span class="stop__dot"></span><span><strong>Back to the depot</strong><small>When the route is done</small></span></li>' : '';
-    return `<div><p class="live-status" data-go="${goOf(c)}">${esc(statusText(c))}</p><p class="d-muted">The van's position is drawn. There is no GPS yet.</p></div>
+    return `<div><p class="live-status" data-go="${goOf(c)}">${esc(statusText(c))}</p><p class="d-muted">${drives(c) ? 'The place of the vehicle is drawn.' : 'This crew has no working vehicle, so it is shown on foot. Its place is drawn.'} There is no GPS yet.</p></div>
       <div class="d-stats">${stat('Going to', c.phase === 'idle' ? 'Waiting at the depot' : placeOf(c.to), dest ? dest.id : '')}${stat('Status', c.phase === 'drive' ? 'On the way' : c.phase === 'work' ? (c.doing === 'arrived' ? 'Arrived' : 'Working') : c.plan.length ? 'Not left yet' : 'Free')}${stat('Jobs waiting', String(c.plan.length))}</div>
       ${dest ? `<section class="d-card"><p class="d-card__eyebrow">Destination</p><p class="d-card__title">${esc(dest.title)}</p><p class="d-muted">${esc(dest.id)}, ${esc(dest.place)}</p><div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-report="${esc(dest.id)}">${icon('pin', 16)}Show the report</button></div></section>` : ''}
       <section class="d-section"><div class="d-section__head"><h3 class="d-h">Jobs in order</h3>${canAssign && !busy(c) ? '<button class="btn btn--outline btn--sm" type="button" data-add-stop>+ Give a job</button>' : ''}</div><ol class="stops">${done}${cur}${planned}${back}</ol></section>
@@ -602,7 +587,7 @@ function start() {
   function updateFollowBtn() { const b = $('#follow-btn'); if (b) { b.setAttribute('aria-pressed', String(state.follow)); b.querySelector('span').textContent = state.follow ? 'Following' : 'Follow'; } }
   function selectCrew(c, o = {}) {
     state.selected = c; state.report = null; state.follow = o.follow ?? true;
-    showDetail({ eyebrow: c.dept, title: c.name, iconHtml: `<span class="crew-badge">${icon('pin-truck', 22)}</span>`, body: crewBody(c), foot: followBtn() });
+    showDetail({ eyebrow: c.dept, title: c.name, iconHtml: `<span class="crew-badge">${icon(drives(c) ? 'pin-truck' : 'groups', 22)}</span>`, body: crewBody(c), foot: followBtn() });
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
     flyTo({ center: replay.on ? replayAt(c, replay.t).pos : c.pos, zoom: Math.max(map.getZoom(), 16), pitch: 62, bearing: map.getBearing() }, 1600);
     $('#detail-title').focus({ preventScroll: true });
@@ -615,7 +600,7 @@ function start() {
   function whoBody(r) {
     const list = whoCanGo(r), picked = pickedFor(r);
     if (!list.length) return `<section class="d-section"><h3 class="d-h">Who can go</h3><p class="d-lede">${esc(muniOf(r.municipality_id).short)} has no crew for ${esc(r.dept)} yet.</p></section>`;
-    return `<section class="d-section"><h3 class="d-h">Who can go</h3>${list.map((c) => `<button type="button" class="who" data-pick="${c.id}" data-go="${goOf(c)}" aria-pressed="${c === picked}" ${busy(c) ? 'disabled' : ''}><span class="crew-row__mark">${icon('pin-truck', 20)}</span><span><strong>${esc(c.name)}</strong><small>${esc(statusText(c))}</small>${c.vehicleNote ? `<small class="who__note">${esc(c.vehicleNote)}</small>` : ''}</span></button>`).join('')}${picked ? '' : '<p class="d-muted">Every crew of this department is busy now.</p>'}</section>`;
+    return `<section class="d-section"><h3 class="d-h">Who can go</h3>${list.map((c) => `<button type="button" class="who" data-pick="${c.id}" data-go="${goOf(c)}" aria-pressed="${c === picked}" ${busy(c) ? 'disabled' : ''}><span class="crew-row__mark">${icon(drives(c) ? 'pin-truck' : 'groups', 20)}</span><span><strong>${esc(c.name)}</strong><small>${esc(statusText(c))}</small>${c.vehicleNote ? `<small class="who__note">${esc(c.vehicleNote)}</small>` : ''}</span></button>`).join('')}${picked ? '' : '<p class="d-muted">Every crew of this department is busy now.</p>'}</section>`;
   }
   function reportBody(r) {
     const st = reportState(r), c = crewFor(r), pin = pinOf(r);
@@ -825,7 +810,7 @@ function start() {
     }
     for (const row of data.CREWS) {
       const c = crewById.get(row.id); if (!c) continue;
-      if (c.plate !== row.plate || c.vehicleNote !== row.vehicleNote) { changed = true; c.plate = row.plate; c.vehicle = row.vehicle; c.vehicleNote = row.vehicleNote; }
+      if (c.plate !== row.plate || c.vehicleNote !== row.vehicleNote) { changed = true; c.plate = row.plate; c.vehicle = row.vehicle; c.vehicleNote = row.vehicleNote; if (c.van) vanLayer.swap(c); const tag = crewMarkers.find((m) => m.c === c); if (tag) tag.el.innerHTML = Pins.crewHtml(c.name, drives(c)); }
       const before = `${c.doing}:${c.serverPlan}`, now = `${row.doing}:${row.plan}`;
       if (before === now) continue;
       changed = true;

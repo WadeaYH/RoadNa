@@ -6,6 +6,9 @@
 .vol .ad-hero { min-height: 340px; padding: var(--s38); border-radius: 38px; }
 .vol .ad-hero h2 { max-width: 15em; text-wrap: wrap; font-size: var(--f46); line-height: 1.08; letter-spacing: -.035em; }
 .vol .ad-hero > p { max-width: 58ch; margin-top: var(--s14); font-size: var(--f17); line-height: var(--l26); }
+/* No ads yet: the picture shows what a volunteer day looks like. */
+.vol .ad-hero:has(.ad-hero__pic) { overflow: hidden; }
+.vol .ad-hero__pic { flex: 1; width: calc(100% + var(--s38) * 2); max-width: none; height: auto; min-height: 260px; max-height: 420px; margin: var(--s28) calc(-1 * var(--s38)) calc(-1 * var(--s38)); object-fit: cover; object-position: 50% 62%; }
 .vol .ad-hero__spots { gap: 9px var(--s12); margin-top: var(--s26); }
 .vol .ad-hero .st { padding: var(--s12) var(--s18); font-size: var(--f16); line-height: var(--l22); }
 .vol-form h2 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; }
@@ -90,6 +93,7 @@
 @media (max-width: 720px) {
   .vol-tabs { align-self: stretch; min-width: 0; margin-bottom: var(--s14); }
   .vol-tabs button { padding: 0 6px; }
+  .vol .ad-hero__pic { width: calc(100% + var(--s24) * 2); min-height: 200px; margin: var(--s20) calc(-1 * var(--s24)) calc(-1 * var(--s24)); }
   .vol .ad-hero { padding: var(--s24); border-radius: 32px; }
   .vol .ad-hero h2 { font-size: var(--f27); line-height: 33px; letter-spacing: -.025em; }
   .vol .ad-hero > p { margin-top: 8px; font-size: var(--f16); line-height: var(--l23); }

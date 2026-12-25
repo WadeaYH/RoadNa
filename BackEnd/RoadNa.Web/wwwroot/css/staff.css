@@ -326,7 +326,7 @@ a.find__option:hover, .find__option[aria-selected="true"] { background: var(--su
 /* ---------- A computer: smaller titles, and a lane at the right edge that only the AI button uses, so it never covers the page ---------- */
 @media (min-width: 1024px) {
   .app-shell--admin .page-head h1 { font-size: 1.625rem; }
-  :root:has(script[src$="/ai-chat.js"]) :is(.staff-top, .app-shell--admin .app-content, .crew-staff, .crew__main) { padding-inline-end: 72px; }
+  :root:has(script[src$="/ai-chat.js"]):not(:has(#ai-page)) :is(.staff-top, .app-shell--admin .app-content, .crew-staff, .crew__main) { padding-inline-end: 72px; }
   :root:has(script[src$="/ai-chat.js"]) .app-main > .mapwin.app-content { margin-inline-end: 72px; padding-inline-end: 0; }
 }
 

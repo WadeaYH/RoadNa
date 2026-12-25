@@ -34,10 +34,10 @@ export function drawBanner(ctx, w, h, t, u) {
   const s = h * 0.62;
   u.icon(t.icon, h * 0.3, (h - s) / 2, s, fg, t.bg);
   ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(h * 0.04)}px`;
   let size = Math.round(h * 0.56);
   do { ctx.font = `700 ${size}px ${u.HEAD}`; size -= 2; } while (ctx.measureText(t.title).width > w - h * 2.2 && size > 10);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(h * 0.04)}px`;
-  ctx.fillText(t.title, w / 2 + h * 0.3, h * 0.54);
+  ctx.fillText(t.title, w / 2, h * 0.54);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   u.icon(t.icon, w - h * 0.3 - s, (h - s) / 2, s, fg, t.bg);
 }

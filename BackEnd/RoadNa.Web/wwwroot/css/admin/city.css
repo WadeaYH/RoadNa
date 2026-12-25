@@ -238,6 +238,7 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 /* Light over the city */
 .city-light { position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); z-index: 20; display: flex; gap: 2px; padding: 5px; border-radius: 999px; }
 .city-light button { height: 36px; padding: 0 var(--s14); border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.city-light__sun { align-self: center; padding: 0 var(--s10) 0 var(--s14); color: var(--muted); font-size: 13.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .city-light button:hover { color: var(--text); }
 .city-light button[aria-pressed="true"] { background: var(--nav-active); color: var(--nav-active-text); }
 .city-light button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
@@ -313,7 +314,7 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 @media (max-width: 1040px) {
   .city-light { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); bottom: auto; }
   .city-light button { padding: 0 11px; }
-  .city-light__time, .has-drawer .city-light { display: none; }
+  .city-light__time, .city-light__sun, .has-drawer .city-light { display: none; }
   .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 52px); max-width: min(268px, calc(100% - var(--gutter) * 2)); }
   .city-top__where { display: none; }
   .city-hud .seg { display: none; }
@@ -352,7 +353,7 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
   .needs__go .btn { height: 44px; }
   .city-light, .has-drawer .city-light { display: flex; top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); right: var(--gutter); bottom: auto; }
   .city-light button { height: 38px; padding: 0 var(--s12); }
-  .city-light__time { display: none; }
+  .city-light__time, .city-light__sun { display: none; }
   .dock-group + .dock-group { padding-left: 8px; }
   .city .fixed-days--float, .has-drawer .fixed-days--float { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 52px); bottom: auto; left: var(--gutter); translate: none; }
   .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 104px); left: var(--gutter); max-width: none; }

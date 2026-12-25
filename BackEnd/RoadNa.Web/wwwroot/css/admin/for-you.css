@@ -1,0 +1,41 @@
+/* "For you" on the dashboard (ViewComponents/ForYouViewComponent): one person's own three cards. */
+.mine { container-type: inline-size; margin-bottom: var(--s14); padding: var(--s22) var(--s24); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.mine__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s10) var(--s16); }
+.mine__mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--teal); color: var(--on-brand); }
+.mine__mark svg { width: 22px; height: 26px; }
+.mine__names { flex: 1 1 260px; min-width: 0; }
+.mine__names h2 { font: 600 var(--f19)/1.3 var(--font-head); letter-spacing: -.015em; }
+.mine__names p { max-width: 68ch; color: var(--muted); font-size: 14px; line-height: 20px; }
+.mine__switch { display: inline-flex; align-items: center; gap: var(--s10); min-height: 44px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.mine__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s12); margin: var(--s18) 0 0; padding: 0; list-style: none; }
+.mine__cards[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mine__cards[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.mine__card { display: flex; flex-direction: column; min-width: 0; padding: var(--s10) var(--s10) var(--s16) var(--s16); border-radius: var(--radius-md); background: var(--surface-2); font-size: 14px; line-height: 20px; }
+.mine__card > :not(.mine__top) { padding-inline-end: 6px; }
+.mine__top { display: flex; align-items: center; gap: 2px; }
+.mine__top h3 { flex: 1; min-width: 0; font: 500 14px/20px var(--font-body); color: var(--muted); }
+.mine__act { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--muted); cursor: pointer; transition: background-color .16s, color .16s; }
+.mine__act:hover { background: var(--surface-3); color: var(--text); }
+.mine__act[aria-pressed="true"] { background: var(--teal-tint); color: var(--accent-ink); }
+.mine__value { font: 600 var(--f32)/1.2 var(--font-head); letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mine__soft { color: var(--muted); font-size: 13px; line-height: 18px; }
+.mine__foot { display: grid; justify-items: start; gap: var(--s10); margin-top: auto; padding-top: var(--s16); }
+.mine__quiet { margin-top: var(--s16); color: var(--muted); font-size: var(--f15); }
+.mine__end { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px var(--s16); margin-top: var(--s14); color: var(--muted); font-size: 13px; line-height: 18px; }
+.mine__end > div { display: flex; flex-wrap: wrap; gap: 0 var(--s16); }
+.mine__link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.mine__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mine__link--red { color: var(--red-ink); }
+.mine[aria-busy="true"] .mine__cards { opacity: .6; }
+@media (pointer: coarse) { .mine__act { width: 44px; height: 44px; } }
+@container (max-width: 760px) {
+  .mine__cards, .mine__cards[data-n="2"] { grid-template-columns: minmax(0, 1fr); }
+  .mine__foot { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-top: var(--s12); }
+}
+@container (max-width: 300px) { .mine__foot { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .mine { padding: var(--s18) var(--s16); } }
+/* A card that takes the place of a hidden one comes in once, then rests */
+@media (prefers-reduced-motion: no-preference) {
+  .mine__card.is-new { animation: mine-in .28s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes mine-in { from { opacity: 0; transform: translateY(10px); } }
+}

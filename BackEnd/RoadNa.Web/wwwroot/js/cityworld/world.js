@@ -148,23 +148,23 @@ export async function buildWorld(scene, opts = {}) {
   // --- City edge: mosque, neighbourhood houses, olive grove, palms ---------------------------
   const edge = new Builder();
   mosque(edge, -28.6, -20.6);
-  const north = [[-20.6, 4.6, 3], [-14.2, 4.8, 2], [-8.0, 4.4, 4], [-1.8, 5.0, 3], [5.6, 4.6, 2], [11.8, 5.2, 4], [18.2, 4.4, 3]];
+  const north = [[-20.6, 4.6, 3], [-14.2, 4.8, 2], [-9.0, 4.2, 4], [-4.2, 3.4, 3], [5.6, 4.6, 2], [11.8, 5.2, 4], [18.2, 4.4, 3]];
   north.forEach(([x, w, f], i) => filler(edge, x, -22.4, w, 3.4, f, 0, R, { y: 0, tanks: i % 3, laundry: i === 2 }));
-  const west = [[-12.5, 4.6, 3], [-6.2, 4.0, 2], [3.4, 4.6, 4], [9.8, 4.4, 2], [15.6, 4.2, 3]];
+  const west = [[-12.5, 4.6, 3], [-6.2, 4.0, 2], [4.6, 4.4, 4], [10.0, 4.2, 2], [15.6, 4.2, 3]];
   west.forEach(([z, w, f], i) => filler(edge, -30.4, z, w, 3.4, f, Math.PI / 2, R, { y: 0, tanks: (i + 1) % 3 }));
-  for (const [x, z] of [[24.0, -22.2], [29.4, -16], [-30.5, 19.5], [-29.8, -1.6], [2.0, -22.8], [-24.6, -22.3]]) P.cypress(edge, x, z, { y: 0, s: 1.1 });
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) P.olive(edge, 28.9 + i * 1.6, -10 + j * 3.4 + (i % 2) * 1.4, { y: 0, s: 0.85 });
-  for (const x of [-24, -18, -12, -2, 4, 10, 22, 27]) P.palm(edge, x, 21.6 + (Math.abs(x) % 3) * 0.3, { y: 0, s: 1.05, lean: (x % 2 ? 0.14 : -0.1) });
-  for (const x of [-21, -15, 1, 13, 19]) P.roundTree(edge, x, 23.0, { y: 0, s: 1.0, tint: x & 1 });
+  for (const [x, z] of [[24.0, -22.2], [29.4, -16], [-30.5, 19.5], [-29.8, -3.2], [2.7, -22.8], [-24.6, -22.3]]) P.cypress(edge, x, z, { y: 0, s: 1.1 });
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) if (Math.abs(-10 + j * 3.4 + (i % 2) * 1.4) > 2.6) P.olive(edge, 28.9 + i * 1.6, -10 + j * 3.4 + (i % 2) * 1.4, { y: 0, s: 0.85 });
+  for (const x of [-24, -18, -12, -4, 4, 10, 22, 27]) P.palm(edge, x, 21.6 + (Math.abs(x) % 3) * 0.3, { y: 0, s: 1.05, lean: (x % 2 ? 0.14 : -0.1) });
+  for (const x of [-21, -15, 7, 13, 19]) P.roundTree(edge, x, 23.0, { y: 0, s: 1.0, tint: x & 1 });
   P.billboard(edge, 28.6, 21.4, Math.PI / 4, k.custom('billboard'));
-  P.bench(edge, -3.5, 20.6, Math.PI, { y: 0 }); P.bench(edge, 15.4, 20.6, Math.PI, { y: 0 });
+  P.bench(edge, -6.5, 20.6, Math.PI, { y: 0 }); P.bench(edge, 15.4, 20.6, Math.PI, { y: 0 });
   assembly.push({ object: meshOf(edge), type: 'rise', delay: 0.5 });
 
   // --- Landmark buildings ------------------------------------------------------------------
   const places = PLACES.map((place, i) => {
     const f = footprint(place), b = new Builder(), before = k.dynamic.length;
     const top = LANDMARKS[place.id](b, f.w, f.d, k);
-    const mesh = b.toMesh({ ...mats, solid: mats.solid.clone() }, ['solid', 'facet', 'foliage', 'glass', 'lamp', 'water', 'metal', 'sign'], { dynamic: true });
+    const mesh = b.toMesh({ ...mats, solid: mats.ownSolid() }, ['solid', 'facet', 'foliage', 'glass', 'lamp', 'water', 'metal', 'sign'], { dynamic: true });
     mesh.position.set(f.cx, LOT, f.cz); mesh.rotation.y = f.ry; mesh.updateMatrix();
     mesh.userData.place = place;
     root.add(mesh);
@@ -189,8 +189,9 @@ export async function buildWorld(scene, opts = {}) {
 
   function update(time, dt, env = {}) {
     mats.uniforms.uTime.value = time;
-    mats.uniforms.uNight.value = env.night ?? 0;
-    mats.lamp.emissiveIntensity = 0.05 + (env.night ?? 0) * 2.4;
+    const lamps = env.lamps ?? 0;
+    mats.uniforms.uNight.value = env.night ?? 0; mats.uniforms.uHomes.value = lamps * (env.homes ?? 1);
+    mats.lamp.emissiveIntensity = 0.05 + lamps * 2.4;
     hover.update(time, dt); select.update(time, dt);
     dyn.update(time, dt, env);
   }

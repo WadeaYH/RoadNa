@@ -22,19 +22,46 @@ const colsFor = (len, spacing = 1.12) => Math.max(1, Math.floor((len - 0.6) / sp
 const colU = (len, cols, c) => -len / 2 + (c + 0.5) * len / cols;
 
 // ---------------------------------------------------------------------------------------
+// What a wall is made of: see SURFACE in kit.js. o.lite is for the many small houses far from the middle.
+const STONE = 1, TILES = 2, PLAIN = 3;
+
 function shell(b, w, d, floors, o) {
-  const H = PLINTH + floors * FH;
-  b.box(w + 0.12, PLINTH, d + 0.12, o.plinth ?? C.stoneDark, 0, 0, 0, { r: 0.05 });
-  b.box(w, H - PLINTH, d, o.color, 0, PLINTH, 0, { r: o.radius ?? 0.07 });
-  for (let f = 1; f < floors; f++) b.box(w + 0.07, 0.055, d + 0.07, o.band ?? C.stone4, 0, PLINTH + f * FH - 0.03, 0);
+  const H = PLINTH + floors * FH, trim = o.band ?? C.stone4, ext = o.wall ?? STONE;
+  b.box(w + 0.12, PLINTH, d + 0.12, o.plinth ?? C.stoneDark, 0, 0, 0, { r: 0.05, ext: STONE });
+  b.box(w, H - PLINTH, d, o.color, 0, PLINTH, 0, { r: o.radius ?? 0.07, ext });
+  b.box(w + 0.09, 0.05, d + 0.09, trim, 0, PLINTH, 0);
+  for (let f = 1; f < floors; f++) b.box(w + 0.07, 0.055, d + 0.07, trim, 0, PLINTH + f * FH - 0.03, 0);
+  if (!o.lite && o.quoins !== false) quoins(b, w, d, PLINTH + 0.05, H - 0.12, trim);
+  cornice(b, w, d, H, trim, o.lite);
   if (o.parapet !== false) parapet(b, w, d, H, o);
-  else b.box(w + 0.1, 0.08, d + 0.1, o.cap ?? C.stone4, 0, H, 0, { r: 0.03 });
+  else b.box(w + 0.1, 0.08, d + 0.1, o.cap ?? C.stone4, 0, H, 0, { r: 0.03, ext: TILES });
   return H;
+}
+
+// Corner stones, long and short in turn.
+function quoins(b, w, d, y0, y1, color) {
+  const step = 0.2, n = Math.floor((y1 - y0) / step);
+  for (let i = 0; i < n; i++) {
+    const a = i % 2 ? 0.3 : 0.17, c = i % 2 ? 0.17 : 0.3, y = y0 + i * step;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(a, step - 0.022, c, color, sx * (w / 2 + 0.022 - a / 2), y, sz * (d / 2 + 0.022 - c / 2));
+  }
+}
+
+// Two steps of stone under the roof edge, on small brackets.
+function cornice(b, w, d, H, color, lite) {
+  b.box(w + 0.1, 0.06, d + 0.1, color, 0, H - 0.1, 0);
+  b.box(w + 0.2, 0.05, d + 0.2, color, 0, H - 0.04, 0);
+  if (lite) return;
+  for (const [len, dep, ry] of [[w, d, 0], [w, d, Math.PI], [d, w, Math.PI / 2], [d, w, -Math.PI / 2]]) {
+    const n = Math.round(len / 0.36); b.push(0, 0, 0, ry);
+    for (let i = 0; i < n; i++) b.box(0.08, 0.09, 0.07, color, -len / 2 + (i + 0.5) * len / n, H - 0.18, dep / 2 + 0.03);
+    b.pop();
+  }
 }
 
 function parapet(b, w, d, H, o) {
   const t = 0.12, ph = o.parapetH ?? 0.3, col = o.parapetColor ?? o.color, cap = o.cap ?? C.stone4;
-  b.box(w - 0.14, 0.025, d - 0.14, o.roof ?? '#d9ccb2', 0, H, 0);
+  b.box(w - 0.14, 0.025, d - 0.14, o.roof ?? '#d9ccb2', 0, H, 0, { ext: TILES });
   b.box(w, ph, t, col, 0, H, d / 2 - t / 2); b.box(w, ph, t, col, 0, H, -d / 2 + t / 2);
   b.box(t, ph, d - 2 * t, col, w / 2 - t / 2, H, 0); b.box(t, ph, d - 2 * t, col, -w / 2 + t / 2, H, 0);
   b.box(w + 0.07, 0.05, t + 0.07, cap, 0, H + ph, d / 2 - t / 2); b.box(w + 0.07, 0.05, t + 0.07, cap, 0, H + ph, -d / 2 + t / 2);
@@ -42,19 +69,39 @@ function parapet(b, w, d, H, o) {
 }
 
 function win(b, u, y, z, o, R) {
-  const ww = o.winW ?? 0.46, wh = o.winH ?? 0.56, lit = R() < (o.lit ?? 0.42) ? 1 : 0, trim = o.trim ?? C.frame;
+  // Each window gets its own bedtime.
+  const ww = o.winW ?? 0.46, wh = o.winH ?? 0.56, on = o.lit ?? 0.42, dice = R(), lit = dice < on ? 1 - 0.95 * dice / on : 0, trim = o.trim ?? C.frame;
   const glass = o.glass ?? C.glass;
   if (o.arch) {
-    b.box(ww, wh - ww / 2, 0.06, glass, u, y, z - 0.015, { kind: 'glass', ext: lit });
-    b.cyl(ww / 2, 0.06, glass, u, y + wh - ww / 2, z - 0.045, { rx: Math.PI / 2, kind: 'glass', ext: lit, seg: 12 });
-    b.box(0.09, 0.1, 0.06, trim, u, y + wh - 0.02, z);
+    const r = ww / 2, top = y + wh - r;
+    b.box(ww + 0.14, wh - r, 0.05, trim, u, y, z);
+    b.cyl(r + 0.07, 0.05, trim, u, top, z - 0.025, { rx: Math.PI / 2, seg: 14 });
+    b.box(ww, wh - r, 0.06, glass, u, y, z + 0.002, { kind: 'glass', ext: lit });
+    b.cyl(r, 0.06, glass, u, top, z - 0.028, { rx: Math.PI / 2, kind: 'glass', ext: lit, seg: 14 });
+    b.box(0.1, 0.13, 0.08, trim, u, y + wh - 0.03, z + 0.01);
   } else {
     b.box(ww, wh, 0.06, glass, u, y, z - 0.015, { kind: 'glass', ext: lit });
-    b.box(ww + 0.1, 0.06, 0.08, trim, u, y + wh, z + 0.005);
-    if (o.mullion) b.box(0.03, wh, 0.02, trim, u, y, z + 0.022);
+    b.box(ww + 0.16, 0.075, 0.1, trim, u, y + wh, z + 0.005);
+    if (!o.lite) for (const s of [-1, 1]) b.box(0.055, wh, 0.085, trim, u + s * (ww / 2 + 0.025), y, z + 0.005);
   }
-  b.box(ww + 0.14, 0.05, 0.13, trim, u, y - 0.05, z + 0.025);
-  if (o.shutters) { b.box(0.13, wh - 0.04, 0.035, o.shutters, u - ww / 2 - 0.09, y + 0.02, z + 0.02); b.box(0.13, wh - 0.04, 0.035, o.shutters, u + ww / 2 + 0.09, y + 0.02, z + 0.02); }
+  if (o.mullion || (!o.lite && ww > 0.42)) {
+    b.box(0.03, wh - (o.arch ? 0.02 : 0), 0.02, trim, u, y, z + 0.03);
+    if (!o.lite) b.box(ww, 0.028, 0.02, trim, u, y + wh * 0.56, z + 0.03);
+  }
+  b.box(ww + 0.18, 0.05, 0.15, trim, u, y - 0.05, z + 0.03);
+  if (o.shutters) for (const s of [-1, 1]) {
+    const x = u + s * (ww / 2 + 0.13), sh = wh - 0.04;
+    b.box(0.14, sh, 0.035, o.shutters, x, y + 0.02, z + 0.03);
+    if (!o.lite) for (let i = 0; i < 4; i++) b.box(0.1, 0.02, 0.012, C.tealDeep, x, y + 0.08 + i * (sh - 0.08) / 4, z + 0.052);
+  }
+  if (o.lite) return;
+  const extra = R();
+  if (extra < 0.1 && !o.shutters && !o.tidy) {   // an air conditioner under the window
+    b.box(0.36, 0.2, 0.18, '#e8ebe8', u, y - 0.27, z + 0.1, { r: 0.02 }); b.cyl(0.075, 0.015, C.metalDark, u + 0.06, y - 0.17, z + 0.19, { rx: Math.PI / 2, seg: 10 });
+  } else if (extra > 0.86) {                    // flowers on the sill
+    b.box(ww * 0.8, 0.08, 0.12, C.terracotta, u, y, z + 0.1);
+    for (let i = -1; i <= 1; i++) b.ball(0.075, i ? C.leaf2 : R.pick([C.pink, C.orange, '#e9e2f0']), u + i * ww * 0.27, y + 0.12, z + 0.11, { kind: 'foliage', ext: 0.2, detail: 0 });
+  }
 }
 
 function facades(b, w, d, floors, o, R) {
@@ -78,27 +125,63 @@ function balconies(b, w, d, floors, o, R) {
   for (let fl = 1; fl < floors; fl++) for (let c = 0; c < cols; c++) {
     if (!o.allBalconies && (c + fl) % 2) continue;
     const u = colU(w, cols, c), y = PLINTH + fl * FH, z = d / 2, rail = o.rail ?? o.color;
-    b.box(0.86, 0.07, 0.46, C.stone4, u, y - 0.03, z + 0.22, { r: 0.02 });
-    b.box(0.86, 0.3, 0.035, rail, u, y + 0.04, z + 0.43);
-    b.box(0.035, 0.3, 0.42, rail, u - 0.41, y + 0.04, z + 0.22); b.box(0.035, 0.3, 0.42, rail, u + 0.41, y + 0.04, z + 0.22);
-    b.box(0.9, 0.035, 0.05, C.metalDark, u, y + 0.36, z + 0.43);
+    b.box(0.9, 0.07, 0.48, C.stone4, u, y - 0.03, z + 0.23, { r: 0.02 });
+    if (o.lite) {
+      b.box(0.86, 0.3, 0.035, rail, u, y + 0.04, z + 0.43);
+      b.box(0.035, 0.3, 0.42, rail, u - 0.41, y + 0.04, z + 0.22); b.box(0.035, 0.3, 0.42, rail, u + 0.41, y + 0.04, z + 0.22);
+    } else {
+      for (const s of [-0.3, 0.3]) { b.box(0.07, 0.1, 0.3, C.stone3, u + s, y - 0.13, z + 0.15); b.box(0.07, 0.1, 0.16, C.stone3, u + s, y - 0.22, z + 0.08); }
+      for (let i = 0; i <= 8; i++) b.box(0.018, 0.32, 0.018, C.metalDark, u - 0.42 + i * 0.105, y + 0.04, z + 0.44);
+      for (const s of [-0.42, 0.42]) for (let i = 1; i < 4; i++) b.box(0.018, 0.32, 0.018, C.metalDark, u + s, y + 0.04, z + 0.44 - i * 0.11);
+      for (const s of [-0.42, 0.42]) b.box(0.035, 0.03, 0.44, C.metalDark, u + s, y + 0.36, z + 0.23);
+    }
+    b.box(0.9, 0.035, 0.05, C.metalDark, u, y + 0.36, z + 0.44);
     if (R() < 0.55) b.ball(0.13, R() < 0.4 ? C.pink : C.leaf2, u + (R() - 0.5) * 0.5, y + 0.46, z + 0.36, { kind: 'foliage', ext: 0.2, detail: 0 });
+    if (!o.lite && R() < 0.4) b.box(0.96, 0.03, 0.5, R.pick([C.teal, C.orange, C.stone4]), u, y + 0.88, z + 0.22, { rx: 0.22 });   // a sun shade
   }
 }
 
+// A wall lamp: it lights up with the street lamps.
+function lantern(b, x, y, z) {
+  b.box(0.04, 0.04, 0.12, C.metalDark, x, y + 0.16, z + 0.05);
+  b.box(0.09, 0.15, 0.09, '#fff3d2', x, y, z + 0.1, { kind: 'lamp' });
+  b.cone(0.09, 0.07, C.metalDark, x, y + 0.15, z + 0.1, { seg: 4, ry: Math.PI / 4 });
+}
+function pot(b, x, z, tall = false) {
+  b.cyl(0.1, 0.19, C.terracotta, x, 0, z, { seg: 8, top: 1.25 });
+  if (tall) b.ball(0.13, C.cypress, x, 0.44, z, { kind: 'foliage', ext: 0.2, detail: 0, sy: 2 }); else b.ball(0.17, C.leaf, x, 0.32, z, { kind: 'foliage', ext: 0.3, detail: 0 });
+}
+
 function entrance(b, w, d, o) {
-  const z = d / 2, x = o.doorX ?? 0, acc = o.accent ?? C.teal;
-  b.box(0.5, 0.78, 0.05, o.door ?? C.woodDark, x, PLINTH - 0.02, z + 0.005);
-  b.box(0.06, 0.06, 0.06, '#e5c77b', x + 0.16, PLINTH + 0.36, z + 0.04);
-  b.box(0.95, 0.06, 0.48, acc, x, PLINTH + 0.86, z + 0.22, { r: 0.02 });
-  b.box(0.9, 0.08, 0.34, C.stone3, x, 0, z + 0.2);
-  b.box(0.7, 0.08, 0.2, C.stone3, x, 0.08, z + 0.12);
+  const z = d / 2, x = o.doorX ?? 0, acc = o.accent ?? C.teal, wood = o.door ?? C.woodDark;
+  b.box(0.5, 0.74, 0.05, wood, x, PLINTH - 0.02, z + 0.005);
+  b.box(0.5, 0.12, 0.05, C.glass, x, PLINTH + 0.72, z + 0.005, { kind: 'glass', ext: 0.9 });
+  b.box(0.06, 0.06, 0.06, '#e5c77b', x + 0.07, PLINTH + 0.36, z + 0.04);
+  if (!o.lite) {
+    for (const s of [-1, 1]) {
+      b.box(0.12, 0.92, 0.11, C.stone4, x + s * 0.33, PLINTH - 0.04, z + 0.04); b.box(0.17, 0.07, 0.15, C.stone4, x + s * 0.33, PLINTH + 0.84, z + 0.05);
+      for (const k of [0.08, 0.42]) b.box(0.17, 0.26, 0.02, C.wood, x + s * 0.12, PLINTH + k, z + 0.035);
+      lantern(b, x + s * 0.52, PLINTH + 0.42, z);
+    }
+    b.box(0.012, 0.7, 0.02, '#4a3524', x, PLINTH, z + 0.036);
+    pot(b, x - 0.62, z + 0.24, true); pot(b, x + 0.62, z + 0.24, true);
+  }
+  b.box(1.0, 0.06, 0.5, acc, x, PLINTH + 0.92, z + 0.23, { r: 0.02 });
+  b.box(0.9, 0.08, 0.4, C.stone3, x, 0, z + 0.22);
+  b.box(0.76, 0.08, 0.28, C.stone4, x, 0.08, z + 0.15);
+  b.box(0.62, 0.08, 0.16, C.stone3, x, 0.16, z + 0.09);
 }
 
 function storefront(b, w, d, o) {
-  const z = d / 2, sw = o.shopW ?? w * 0.62, x = o.shopX ?? 0;
+  const z = d / 2, sw = o.shopW ?? w * 0.62, x = o.shopX ?? 0, frame = C.woodDark, goods = [C.orange, C.yellow, C.leaf2, C.red, C.teal, '#c9a477'];
   b.box(sw, 0.66, 0.06, C.glass, x, PLINTH + 0.06, z - 0.01, { kind: 'glass', ext: 1 });
-  for (let i = 0; i <= 3; i++) b.box(0.04, 0.66, 0.03, C.frame, x - sw / 2 + (i * sw) / 3, PLINTH + 0.06, z + 0.03);
+  b.box(sw + 0.08, 0.14, 0.09, frame, x, PLINTH - 0.04, z + 0.01); b.box(sw + 0.12, 0.09, 0.11, frame, x, PLINTH + 0.72, z + 0.01);
+  for (let i = 0; i <= 3; i++) b.box(0.055, 0.66, 0.07, frame, x - sw / 2 + (i * sw) / 3, PLINTH + 0.06, z + 0.015);
+  for (let i = 0; i < 3; i++) {   // crates of goods in front of the window
+    const cx = x - sw / 2 + 0.3 + i * (sw - 0.6) / 2;
+    b.box(0.36, 0.17, 0.24, C.wood, cx, 0, z + 0.24, { rx: 0.12 });
+    for (let j = 0; j < 3; j++) b.ball(0.065, goods[(i * 2 + j) % goods.length], cx - 0.1 + j * 0.1, 0.21, z + 0.26, { detail: 0 });
+  }
   awning(b, sw + 0.2, PLINTH + 0.88, z, x, o.awning ?? [C.teal, C.white]);
 }
 
@@ -115,7 +198,7 @@ function roofKit(b, w, d, H, o, R) {
   const hut = o.stairHut ?? (w > 3 && d > 2.8);
   if (hut) {
     const hx = -w / 2 + 0.85, hz = -d / 2 + 0.75;
-    b.box(1.1, 0.82, 0.95, o.color, hx, y, hz, { r: 0.04 });
+    b.box(1.1, 0.82, 0.95, o.color, hx, y, hz, { r: 0.04, ext: STONE });
     b.box(1.2, 0.06, 1.05, C.stone4, hx, y + 0.82, hz);
     b.box(0.36, 0.6, 0.04, C.woodDark, hx + 0.2, y, hz + 0.48);
   }
@@ -143,6 +226,15 @@ function roofKit(b, w, d, H, o, R) {
     b.cyl(0.03, 0.3, C.metal, dx, y, dz, { seg: 5 });
     b.dome(0.24, '#eef0ee', dx, y + 0.42, dz, { rx: -1.1, ry: 0.6, sy: 0.35, seg: 12 });
   }
+  if (o.lite) return;
+  if (o.pergola) {      // shade, a vine and two chairs: people live on their roofs
+    const px = o.pergola === true ? 0.1 : o.pergola, pz = d / 2 - 0.9;
+    for (const sx of [-0.55, 0.55]) for (const sz of [-0.42, 0.42]) b.box(0.05, 0.78, 0.05, C.wood, px + sx, y, pz + sz);
+    for (let i = 0; i < 6; i++) b.box(0.045, 0.04, 1.02, C.wood, px - 0.55 + i * 0.22, y + 0.78, pz);
+    for (let i = 0; i < 4; i++) b.ball(0.17, i % 2 ? C.leaf : C.leaf2, px - 0.42 + i * 0.27, y + 0.86, pz - 0.2 + (i % 2) * 0.25, { kind: 'foliage', ext: 0.3, detail: 0, sy: 0.6 });
+    for (const s of [-0.24, 0.24]) { b.box(0.18, 0.13, 0.18, C.white, px + s, y, pz, { r: 0.02 }); b.box(0.18, 0.18, 0.03, C.white, px + s, y + 0.12, pz - 0.08); }
+  }
+  for (const s of [-1, 1]) b.cyl(0.035, 0.26 + (s > 0 ? 0.1 : 0), C.metal, s * (w / 2 - 0.3), y, d / 2 - 0.28 - (s > 0 ? 0.25 : 0), { seg: 6 });
   if (o.laundry) {
     const lz = 0.15, x0 = -w / 2 + 0.5, x1 = w / 2 - 1.4;
     b.box(0.04, 0.7, 0.04, C.metal, x0, y, lz); b.box(0.04, 0.7, 0.04, C.metal, x1, y, lz);
@@ -181,6 +273,16 @@ function standard(b, w, d, o, R) {
   const H = shell(b, w, d, o.floors, o);
   facades(b, w, d, o.floors, o, R);
   if (o.balconies) balconies(b, w, d, o.floors, o, R);
+  if (o.top) {      // a smaller top floor, set back behind a terrace
+    const tw = w * 0.62, td = d * 0.66, tx = (w - tw) / 2 - 0.12, tz = -(d - td) / 2 + 0.12;
+    if (o.shop) storefront(b, w, d, o);
+    if (o.entrance !== false) entrance(b, w, d, o);
+    b.push(tx, H - PLINTH + 0.02, tz, 0);
+    const up = { ...o, floors: 1, top: false, shop: false, entrance: false, balconies: false, doorCol: undefined, doorX: undefined, groundFront: false, quoins: false, plinth: o.color, stairHut: false, pergola: false, laundry: false };
+    const h = shell(b, tw, td, 1, up); facades(b, tw, td, 1, up, R); if (o.roofKit !== false) roofKit(b, tw, td, h, { ...up, solarX: 0.2, solarZ: 0 }, R);
+    b.pop();
+    return H;
+  }
   if (o.shop) storefront(b, w, d, o);
   if (o.entrance !== false) entrance(b, w, d, o);
   if (o.roofKit !== false) roofKit(b, w, d, H, o, R);
@@ -191,7 +293,7 @@ function standard(b, w, d, o, R) {
 export const LANDMARKS = {
   visitor(b, w, d, k) {
     b.box(w + 0.1, PLINTH, d + 0.1, C.stoneDark, 0, 0, 0, { r: 0.05 });
-    b.box(w - 0.6, 1.0, d - 0.5, C.stone4, 0, PLINTH, -0.15, { r: 0.05 });
+    b.box(w - 0.6, 1.0, d - 0.5, C.stone4, 0, PLINTH, -0.15, { r: 0.05, ext: STONE });
     b.box(w - 0.9, 0.74, 0.06, C.glass, 0, PLINTH + 0.1, d / 2 - 0.39, { kind: 'glass', ext: 1 });
     for (let i = 0; i <= 5; i++) b.box(0.04, 0.78, 0.04, C.frame, -(w - 0.9) / 2 + i * (w - 0.9) / 5, PLINTH + 0.08, d / 2 - 0.35);
     b.box(w + 0.3, 1.15, d - 0.2, C.teal, 0.1, PLINTH + 1.0, -0.05, { r: 0.08 });
@@ -199,6 +301,8 @@ export const LANDMARKS = {
     b.box(0.06, 0.5, d - 0.8, C.mint, 0.1 + (w + 0.3) / 2 + 0.01, PLINTH + 1.32, -0.05, { kind: 'glass', ext: 1 });
     const H = PLINTH + 2.15;
     b.box(w + 0.4, 0.08, d - 0.1, C.white, 0.1, H, -0.05, { r: 0.03 });
+    for (let i = 0; i <= 7; i++) b.box(0.035, 0.5, 0.03, C.teal, 0.1 - (w - 0.4) / 2 + i * (w - 0.4) / 7, PLINTH + 1.32, d / 2 - 0.08);
+    greenRoof(b, 0.1 + w * 0.12, H + 0.08, -d * 0.16, w * 0.6, d * 0.42);
     const top = roofline(b, k, 'visitor', H - 0.22, d - 0.2, { sw: 2.8, sh: 0.62, z: d / 2 - 0.35 });
     b.box(0.5, 2.4, 0.5, C.teal, w / 2 + 0.25, 0, d / 2 + 0.35, { r: 0.05 });
     b.quad(0.42, 0.42, w / 2 + 0.25, 1.95, d / 2 + 0.605, k.emblem('visitor'));
@@ -211,7 +315,7 @@ export const LANDMARKS = {
   },
 
   map(b, w, d, k) {
-    const H = shell(b, w, d, 2, { color: C.white, band: C.mint, parapet: false, cap: C.teal });
+    const H = shell(b, w, d, 2, { color: C.white, band: C.mint, parapet: false, cap: C.teal, wall: PLAIN, quoins: false });
     facades(b, w, d, 2, { winW: 0.62, winH: 0.62, spacing: 1.0, groundFront: true, glass: C.tealGlass }, k.R);
     b.box(w - 0.6, 0.74, 0.06, C.glass, 0, PLINTH + 0.08, d / 2 - 0.01, { kind: 'glass', ext: 1 });
     for (let i = 0; i <= 4; i++) b.box(0.05, 0.78, 0.04, C.teal, -(w - 0.6) / 2 + i * (w - 0.6) / 4, PLINTH + 0.06, d / 2 + 0.02);
@@ -255,7 +359,7 @@ export const LANDMARKS = {
   },
 
   apartments(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 4, color: C.stone, balconies: true, shop: true, shopW: w * 0.55, shopX: 0.9, doorX: -1.75, awning: [C.orange, C.white], accent: C.orange, groundFront: true, laundry: true, tanks: 3, solar: true, solarX: -w / 2 + 1.0, solarZ: -d / 2 + 0.9, stairHut: false, shutters: '#6f9a8a', rail: C.stone2 }, k.R);
+    const H = standard(b, w, d, { floors: 4, color: '#ecd6bd', balconies: true, shop: true, shopW: w * 0.55, shopX: 0.9, doorX: -1.75, pergola: 0.9, awning: [C.orange, C.white], accent: C.orange, groundFront: true, laundry: true, tanks: 3, solar: true, solarX: -w / 2 + 1.0, solarZ: -d / 2 + 0.9, stairHut: false, shutters: '#6f9a8a', rail: C.stone2 }, k.R);
     P.bougainvillea(b, -w / 2 + 0.4, PLINTH + 1.1, d / 2 + 0.12, { n: 4 });
     return roofline(b, k, 'apartments', H, d, { sw: 2.4, sh: 0.55 });
   },
@@ -268,7 +372,7 @@ export const LANDMARKS = {
     b.box(0.5, 0.04, 1.4, C.paving, 0, 0.03, gd / 2 - 0.5);
     b.quad(1.1, 0.3, -1.5, 0.27, gd / 2 + 0.276, k.sign('home', 1.1, 0.3));
     b.push(0, 0, -0.3, 0);
-    const H = standard(b, w - 0.2, d - 1.0, { floors: 2, color: C.stone4, arch: true, shutters: C.teal, accent: C.orange, tanks: 2, solar: true, dish: true, spacing: 1.05, stairHut: false }, k.R);
+    const H = standard(b, w - 0.2, d - 1.0, { floors: 2, color: C.stone4, arch: true, shutters: C.teal, accent: C.orange, tanks: 2, solar: true, dish: true, spacing: 1.05, stairHut: false, pergola: -0.9 }, k.R);
     b.pop();
     b.box(1.5, 0.08, 0.9, C.stone3, -gw / 2 + 1.25, 0, gd / 2 - 0.55, { r: 0.06 });
     b.box(1.3, 0.05, 0.7, C.water, -gw / 2 + 1.25, 0.05, gd / 2 - 0.55, { kind: 'water' });
@@ -285,7 +389,7 @@ export const LANDMARKS = {
   },
 
   archive(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 3, color: C.stone2, spacing: 0.92, winW: 0.4, winH: 0.66, accent: C.orange, tanks: 1, mullion: true }, k.R);
+    const H = standard(b, w, d, { floors: 3, color: '#dcc39a', spacing: 0.92, winW: 0.4, winH: 0.66, accent: C.orange, tanks: 1, mullion: true }, k.R);
     const tabs = [C.orange, C.teal, '#4f78a8', C.yellow, '#4f9a6b'];
     const cols = colsFor(w, 0.92);
     for (let i = 0; i <= cols; i++) b.box(0.12, H - PLINTH - 0.9, 0.18, tabs[i % 5], -w / 2 + (i * w) / cols, PLINTH + 0.95, d / 2 + 0.08);
@@ -295,7 +399,7 @@ export const LANDMARKS = {
   bell(b, w, d, k) {
     const H = standard(b, w, d, { floors: 3, color: C.stoneWarm, arch: true, accent: C.orange, tanks: 0, solar: false, stairHut: false, ac: 0, dish: false, spacing: 0.95 }, k.R);
     const bw = w * 0.7, by = H + 0.02;
-    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.32, 1.4, 0.32, C.stoneWarm, px * (bw / 2 - 0.16), by, pz * (bw / 2 - 0.16));
+    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.32, 1.4, 0.32, C.stone4, px * (bw / 2 - 0.16), by, pz * (bw / 2 - 0.16));
     b.box(bw + 0.2, 0.22, bw + 0.2, C.stone4, 0, by + 1.4, 0, { r: 0.04 });
     b.dome(bw * 0.52, C.orange, 0, by + 1.62, 0, { seg: 18 });
     b.cyl(0.04, 0.5, '#e7c76a', 0, by + 1.6 + bw * 0.52, 0, { seg: 6 });
@@ -328,7 +432,7 @@ export const LANDMARKS = {
   },
 
   dropbox(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 2, color: C.stone4, accent: '#4f9a6b', doorX: 1.65, groundFront: true, tanks: 1, solar: true, spacing: 1.05 }, k.R);
+    const H = standard(b, w, d, { floors: 2, color: '#e4ddcf', accent: '#4f9a6b', doorX: 1.65, groundFront: true, tanks: 1, solar: true, spacing: 1.05 }, k.R);
     const lc = ['#e0862f', '#3e9c98', '#4f78a8', '#efd9b8', '#4f9a6b'];
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) b.box(0.32, 0.24, 0.1, lc[(i + j * 2) % lc.length], -1.5 + i * 0.36, PLINTH + 0.05 + j * 0.27, d / 2 + 0.04, { r: 0.02 });
     roofSign(b, k, 'dropbox', 0.4, H + 0.02, -0.4, Math.PI, 0.95);
@@ -337,14 +441,21 @@ export const LANDMARKS = {
   },
 
   hall(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 3, color: '#f1e6d2', band: C.white, arch: true, spacing: 1.05, accent: C.teal, entrance: false, tanks: 0, solar: false, stairHut: false, ac: 2, dish: false, parapetH: 0.38 }, k.R);
+    const H = standard(b, w, d, { floors: 3, color: '#f1e6d2', band: C.white, arch: true, spacing: 1.05, accent: C.teal, entrance: false, tanks: 0, solar: false, stairHut: false, ac: 0, dish: false, parapetH: 0.38, tidy: true, winH: 0.62 }, k.R);
     const pw = 5.6, pz = d / 2 + 0.82;
     for (let i = 0; i < 3; i++) b.box(pw + 1.2 - i * 0.3, 0.1, 1.9 - i * 0.35, C.stone3, 0, i * 0.1, d / 2 + 0.95 - i * 0.17);
-    for (let i = 0; i < 6; i++) { const cx = -pw / 2 + 0.25 + (i * (pw - 0.5)) / 5; b.cyl(0.13, 2.1, C.white, cx, PLINTH, pz, { seg: 12 }); b.box(0.36, 0.1, 0.36, C.stone4, cx, PLINTH + 2.08, pz); }
+    for (let i = 0; i < 6; i++) { const cx = -pw / 2 + 0.25 + (i * (pw - 0.5)) / 5; b.cyl(0.14, 2.0, C.white, cx, PLINTH + 0.05, pz, { seg: 14, top: 0.84 }); b.box(0.4, 0.09, 0.4, C.stone4, cx, PLINTH, pz); b.cyl(0.19, 0.06, C.white, cx, PLINTH + 0.09, pz, { seg: 14 }); b.cyl(0.13, 0.08, C.white, cx, PLINTH + 2.02, pz, { seg: 14, top: 1.4 }); b.box(0.42, 0.1, 0.42, C.stone4, cx, PLINTH + 2.1, pz); }
     b.box(pw + 0.4, 0.42, 1.3, C.white, 0, PLINTH + 2.18, d / 2 + 0.6, { r: 0.04 });
     b.box(pw + 0.55, 0.08, 1.42, C.teal, 0, PLINTH + 2.6, d / 2 + 0.6);
     b.quad(3.6, 0.34, 0, PLINTH + 2.39, d / 2 + 1.256, k.sign('hall', 3.6, 0.34));
     b.box(1.2, 1.3, 0.06, C.glass, 0, PLINTH, d / 2 + 0.01, { kind: 'glass', ext: 1 });
+    for (const sx of [-0.6, 0, 0.6]) b.box(0.07, 1.3, 0.08, C.woodDark, sx, PLINTH, d / 2 + 0.03);
+    b.box(1.4, 0.1, 0.12, C.stone4, 0, PLINTH + 1.3, d / 2 + 0.03);
+    for (const sx of [-1.05, 1.05]) lantern(b, sx, PLINTH + 0.75, d / 2 + 0.02);
+    for (let i = 0; i < 22; i++) b.box(0.09, 0.1, 0.08, C.stone4, -pw / 2 - 0.1 + i * (pw + 0.2) / 21, PLINTH + 2.5, d / 2 + 1.27);
+    balustrade(b, 0, PLINTH + 2.68, d / 2 + 1.16, pw + 0.3);
+    for (const sx of [-w / 2 + 1.55, w / 2 - 1.55]) skylight(b, sx + (sx < 0 ? 1.1 : -1.1), H + 0.03, -0.5, 0.8, 1.5);
+    for (const sx of [-pw / 2 - 0.75, pw / 2 + 0.75]) { b.box(0.5, 0.42, 0.5, C.stone3, sx, 0, d / 2 + 1.6, { r: 0.04 }); b.ball(0.3, C.leaf3, sx, 0.62, d / 2 + 1.6, { kind: 'foliage', ext: 0.2, detail: 1 }); }
     const ty = H + 0.02;
     b.box(2.3, 2.5, 2.1, C.teal, 0, ty, -0.3, { r: 0.08 });
     for (let i = 0; i < 3; i++) b.box(2.0, 0.42, 0.05, C.mint, 0, ty + 0.4 + i * 0.68, 0.76, { kind: 'glass', ext: 1 });
@@ -353,20 +464,22 @@ export const LANDMARKS = {
     b.box(1.0, 1.0, 0.04, C.white, 0, ty + 0.75, 0.78, { r: 0.04 });
     b.quad(0.9, 0.9, 0, ty + 1.25, 0.805, k.emblem('hall'));
     P.flagpole(b, 0.6, -0.8, C.teal, { y: ty + 2.64, h: 1.8 });
-    for (const sx of [-w / 2 + 1.2, w / 2 - 1.2]) { b.box(1.4, 0.5, 1.4, C.white, sx, H + 0.02, -0.4, { r: 0.05 }); b.cone(0.95, 0.55, C.tealSoft, sx, H + 0.52, -0.4, { seg: 4, ry: Math.PI / 4 }); }
+    for (const sx of [-w / 2 + 1.2, w / 2 - 1.2]) { b.box(1.4, 0.5, 1.4, C.white, sx, H + 0.02, -0.4, { r: 0.05 }); for (const q of [-0.36, 0, 0.36]) b.box(0.24, 0.28, 0.04, C.glass, sx + q, H + 0.12, 0.31, { kind: 'glass', ext: 0.8 }); b.box(1.56, 0.06, 1.56, C.stone4, sx, H + 0.5, -0.4); b.cone(0.95, 0.55, C.tealSoft, sx, H + 0.52, -0.4, { seg: 4, ry: Math.PI / 4 }); }
     return ty + 4.4;
   },
 
   triage(b, w, d, k) {
     const H = PLINTH + 3 * FH;
     b.box(w + 0.12, PLINTH, d + 0.12, C.stoneDark, 0, 0, 0, { r: 0.05 });
-    b.box(w, H - PLINTH, d, '#e9ecea', 0, PLINTH, 0, { r: 0.06 });
+    b.box(w, H - PLINTH, d, '#e9ecea', 0, PLINTH, 0, { r: 0.06, ext: PLAIN });
     for (let f = 0; f < 3; f++) {
       const y = PLINTH + f * FH + 0.22;
       b.box(w + 0.02, 0.58, d + 0.02, C.glassDeep, 0, y, 0, { kind: 'glass', ext: f === 0 || k.R() < 0.6 ? 1 : 0 });
       b.box(w + 0.08, 0.08, d + 0.08, C.white, 0, y + 0.6, 0);
+      for (const [len, dep, ry] of [[w, d, 0], [w, d, Math.PI], [d, w, Math.PI / 2], [d, w, -Math.PI / 2]]) { const n = Math.round(len / 0.55); b.push(0, 0, 0, ry); for (let i = 0; i <= n; i++) b.box(0.035, 0.6, 0.05, C.metal, -len / 2 + i * len / n, y, dep / 2 + 0.02); b.pop(); }
     }
-    b.box(w + 0.1, 0.1, d + 0.1, C.white, 0, H, 0);
+    b.box(w + 0.1, 0.1, d + 0.1, '#dfe3e0', 0, H, 0, { ext: TILES });
+    for (let i = 0; i < 2; i++) { b.box(0.7, 0.36, 0.6, '#cfd6d4', -0.9 + i * 0.95, H + 0.1, -d / 2 + 0.75, { r: 0.04 }); b.cyl(0.2, 0.03, C.metalDark, -0.9 + i * 0.95, H + 0.46, -d / 2 + 0.75, { seg: 12 }); }
     for (const [bx, bz, bw, bd] of [[0, d / 2, w + 0.14, 0.1], [0, -d / 2, w + 0.14, 0.1], [w / 2, 0, 0.1, d + 0.14], [-w / 2, 0, 0.1, d + 0.14]]) b.box(bw, 0.2, bd, C.orange, bx, H, bz);
     b.box(2.0, 1.18, 0.1, C.metalDark, -0.7, PLINTH + 1.1, d / 2 + 0.07, { r: 0.03 });
     b.quad(1.88, 1.06, -0.7, PLINTH + 1.69, d / 2 + 0.125, k.custom('triage'));
@@ -384,7 +497,7 @@ export const LANDMARKS = {
   depot(b, w, d, k) {
     const H = 1.85;
     b.box(w + 0.12, 0.12, d + 0.12, C.stoneDark, 0, 0, 0, { r: 0.04 });
-    b.box(w, H, d, '#e6e2d8', 0, 0.1, 0, { r: 0.06 });
+    b.box(w, H, d, '#e6e2d8', 0, 0.1, 0, { r: 0.06, ext: STONE });
     for (const dx of [-1.05, 1.05]) {
       b.box(1.36, 1.22, 0.08, '#1f2a2e', dx, 0.1, d / 2 - 0.02);
       b.box(1.5, 0.08, 0.14, C.orange, dx, 1.32, d / 2 + 0.03);
@@ -392,6 +505,10 @@ export const LANDMARKS = {
       b.cyl(0.11, 1.3, '#cfd5d2', dx + 0.65, 1.2, d / 2 + 0.02, { rz: Math.PI / 2, seg: 8 });
     }
     b.box(w - 0.4, 0.16, d - 0.6, C.white, 0, H + 0.1, -0.1);
+    for (let i = 0; i <= 10; i++) b.box(0.035, 0.03, d - 0.6, '#cfd5d2', -(w - 0.4) / 2 + i * (w - 0.4) / 10, H + 0.26, -0.1);
+    for (const sx of [-1.35, 0, 1.35]) { b.cyl(0.13, 0.16, C.metal, sx, H + 0.26, d / 2 - 0.85, { seg: 10 }); b.cone(0.18, 0.1, C.metal, sx, H + 0.42, d / 2 - 0.85, { seg: 10 }); }
+    for (const [ry, len, dep] of [[Math.PI / 2, d, w], [-Math.PI / 2, d, w], [Math.PI, w, d]]) { const n = Math.floor(len / 0.95); b.push(0, 0, 0, ry); for (let i = 0; i < n; i++) win(b, colU(len, n, i), 1.0, dep / 2, { winW: 0.5, winH: 0.38, trim: C.orange, tidy: true, lit: 0.8 }, k.R); b.pop(); }
+    for (const sx of [-1.95, 0, 1.95]) lantern(b, sx, 0.95, d / 2);
     for (let i = 0; i < 3; i++) b.box(1.1, 0.04, 0.8, C.solar, -1.3 + i * 1.3, H + 0.38, -0.4, { rx: -0.45, kind: 'glass' });
     b.box(w - 0.2, 0.44, 0.06, C.white, 0, 1.42, d / 2 + 0.01);
     b.quad(w - 0.3, 0.36, 0, 1.64, d / 2 + 0.045, k.sign('depot', w - 0.3, 0.36));
@@ -403,7 +520,8 @@ export const LANDMARKS = {
   clock(b, w, d, k) {
     const H = standard(b, w, d, { floors: 2, color: C.stoneWarm, arch: true, shop: true, shopW: 1.6, shopX: -0.5, doorX: 1.0, awning: [C.teal, C.white], tanks: 0, solar: false, stairHut: false, ac: 1, dish: false, groundFront: true }, k.R);
     const sw = 1.5, base = H + 0.02, top = base + 3.7, hw = (sw + 0.32) / 2;
-    b.box(sw, top - base, sw, C.stone2, 0, base, -0.1, { r: 0.05 });
+    b.box(sw, top - base, sw, C.stone2, 0, base, -0.1, { r: 0.05, ext: STONE });
+    b.push(0, 0, -0.1, 0); quoins(b, sw, sw, base, top - 0.05, C.stone4); b.pop();
     for (let i = 1; i < 4; i++) b.box(sw + 0.08, 0.06, sw + 0.08, C.stone4, 0, base + i * 0.9, -0.1);
     for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { b.push(0, 0, -0.1, ry); b.box(0.22, 0.6, 0.04, C.glassDeep, 0, base + 1.2, sw / 2, { kind: 'glass', ext: 1 }); b.pop(); }
     b.box(sw + 0.32, 1.45, sw + 0.32, C.white, 0, top, -0.1, { r: 0.06 });
@@ -423,7 +541,9 @@ export const LANDMARKS = {
   observatory(b, w, d, k) {
     const r = 1.75, cz = -0.35;
     b.cyl(r + 0.12, PLINTH, C.stoneDark, 0, 0, cz, { seg: 24 });
-    b.cyl(r, 1.9, C.white, 0, PLINTH, cz, { seg: 24 });
+    b.cyl(r, 1.9, C.white, 0, PLINTH, cz, { seg: 24, ext: PLAIN });
+    for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * Math.PI * 2; b.box(0.1, 1.9, 0.1, C.stone4, Math.sin(a) * r, PLINTH, cz + Math.cos(a) * r, { ry: a }); }
+    for (let i = 0; i < 6; i++) b.torus(r - 0.01, 0.02, '#c6d0d2', 0, PLINTH + 1.98, cz, { ry: i * Math.PI / 6, seg: 30 });
     b.cyl(r + 0.06, 0.08, C.teal, 0, PLINTH + 1.9, cz, { seg: 24 });
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; b.push(Math.sin(a) * (r - 0.01), 0, cz + Math.cos(a) * (r - 0.01), a); b.box(0.3, 0.5, 0.06, C.glass, 0, PLINTH + 1.0, 0.0, { kind: 'glass', ext: i % 2 }); b.pop(); }
     b.dome(r - 0.02, '#e3e9ea', 0, PLINTH + 1.98, cz, { seg: 24 });
@@ -439,7 +559,7 @@ export const LANDMARKS = {
   },
 
   idcenter(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 3, color: C.stone4, spacing: 0.8, winW: 0.56, winH: 0.72, mullion: true, glass: C.glassDeep, accent: '#4f78a8', groundFront: true, tanks: 1, solar: true, ac: 2, entrance: false }, k.R);
+    const H = standard(b, w, d, { floors: 3, color: '#e6e3da', spacing: 0.8, winW: 0.56, winH: 0.72, mullion: true, glass: C.glassDeep, accent: '#4f78a8', groundFront: true, tanks: 1, solar: true, ac: 2, tidy: true, entrance: false }, k.R);
     b.box(w * 0.6, 0.8, 0.06, C.glass, 0, PLINTH, d / 2 + 0.005, { kind: 'glass', ext: 1 });
     b.box(w * 0.75, 0.1, 1.1, '#4f78a8', 0, PLINTH + 0.86, d / 2 + 0.5, { r: 0.03 });
     for (const sx of [-1.7, 1.7]) b.cyl(0.05, 0.86, C.white, sx, PLINTH, d / 2 + 0.95, { seg: 6 });
@@ -462,7 +582,7 @@ export const LANDMARKS = {
   },
 
   post(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 2, color: C.stone, arch: true, accent: '#4f78a8', door: '#4f78a8', tanks: 2, solar: true, spacing: 1.05 }, k.R);
+    const H = standard(b, w, d, { floors: 2, color: '#e7d2b8', arch: true, accent: '#4f78a8', door: '#4f78a8', tanks: 2, solar: true, spacing: 1.05 }, k.R);
     b.box(0.42, 0.62, 0.36, '#4f78a8', w / 2 - 0.6, 0, d / 2 + 0.55, { r: 0.08 });
     b.cyl(0.21, 0.36, '#4f78a8', w / 2 - 0.6, 0.62, d / 2 + 0.37, { rx: Math.PI / 2, seg: 14 });
     b.box(0.26, 0.03, 0.02, C.white, w / 2 - 0.6, 0.52, d / 2 + 0.74);
@@ -478,7 +598,7 @@ export const LANDMARKS = {
   },
 
   locksmith(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 2, color: C.stone2, shop: true, shopW: 2.2, shopX: 0.6, doorX: -1.4, groundFront: true, awning: [C.yellow, C.white], tanks: 2 }, k.R);
+    const H = standard(b, w, d, { floors: 2, color: '#d9c6a8', shop: true, shopW: 2.2, shopX: 0.6, doorX: -1.4, groundFront: true, awning: [C.yellow, C.white], tanks: 2 }, k.R);
     b.push(w / 2 - 0.15, PLINTH + 1.3, d / 2 + 0.05, 0);
     b.box(0.05, 0.05, 0.75, C.metalDark, 0, 0.45, 0.37);
     b.torus(0.18, 0.055, '#e2b64a', 0, 0.2, 0.6, { ry: Math.PI / 2 });
@@ -490,7 +610,7 @@ export const LANDMARKS = {
   },
 
   vault(b, w, d, k) {
-    const H = standard(b, w, d, { floors: 2, color: '#e8dcc6', spacing: 1.25, winW: 0.42, accent: '#4f78a8', entrance: false, tanks: 1, solar: true, parapetH: 0.4 }, k.R);
+    const H = standard(b, w, d, { floors: 2, color: '#e8dcc6', spacing: 1.25, winW: 0.42, accent: '#4f78a8', entrance: false, tanks: 1, solar: true, tidy: true, parapetH: 0.4 }, k.R);
     for (const sx of [-2.4, -1.2, 1.2, 2.4]) b.box(0.3, H - PLINTH, 0.18, C.white, sx, PLINTH, d / 2 + 0.06);
     b.cyl(0.62, 0.12, '#9aa7aa', 0, PLINTH + 0.68, d / 2, { rx: Math.PI / 2, seg: 24, kind: 'metal' });
     b.cyl(0.48, 0.05, '#c3ccce', 0, PLINTH + 0.68, d / 2 + 0.12, { rx: Math.PI / 2, seg: 24, kind: 'metal' });
@@ -501,11 +621,26 @@ export const LANDMARKS = {
   },
 };
 
+function greenRoof(b, x, y, z, w, d) {
+  b.box(w + 0.12, 0.08, d + 0.12, C.stone4, x, y, z); b.box(w, 0.04, d, C.grass, x, y + 0.07, z);
+  for (let i = 0; i < 6; i++) b.ball(0.16 + (i % 3) * 0.04, [C.leaf, C.leaf2, C.leaf3][i % 3], x - w / 2 + 0.25 + i * (w - 0.5) / 5, y + 0.17, z + (i % 2 ? 0.22 : -0.22) * d, { kind: 'foliage', ext: 0.2, detail: 0, sy: 0.7 });
+}
+function skylight(b, x, y, z, w, d) {
+  b.box(w + 0.1, 0.1, d + 0.1, C.white, x, y, z); b.box(w, 0.05, d, C.tealGlass, x, y + 0.09, z, { kind: 'glass', ext: 0.7 });
+  for (let i = 1; i < 4; i++) b.box(w, 0.03, 0.03, C.white, x, y + 0.13, z - d / 2 + i * d / 4);
+}
+function balustrade(b, x, y, z, w) {
+  const n = Math.round(w / 0.2);
+  b.box(w, 0.04, 0.1, C.white, x, y, z); b.box(w + 0.06, 0.05, 0.13, C.white, x, y + 0.26, z);
+  for (let i = 0; i <= n; i++) b.box(i % 7 ? 0.05 : 0.12, 0.24, i % 7 ? 0.05 : 0.12, C.white, x - w / 2 + i * w / n, y + 0.03, z);
+}
+
 // Neighbourhood mosque: decorative, never a navigation target.
 export function mosque(b, x, z, ry = Math.PI / 4) {
   b.push(x, 0, z, ry);
   b.box(4.6, 0.3, 4.6, C.stoneDark, 0, 0, 0, { r: 0.05 });
-  b.box(4.2, 2.1, 4.2, C.stone4, 0, 0.3, 0, { r: 0.06 });
+  b.box(4.2, 2.1, 4.2, C.stone4, 0, 0.3, 0, { r: 0.06, ext: STONE });
+  quoins(b, 4.2, 4.2, 0.32, 2.3, C.stone2); cornice(b, 4.2, 4.2, 2.42, C.white);
   for (const ry2 of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     b.push(0, 0, 0, ry2);
     for (const u of [-1.2, 0, 1.2]) { b.box(0.46, 0.85, 0.06, C.glassDeep, u, 0.9, 2.1, { kind: 'glass', ext: 0.6 }); b.cyl(0.23, 0.06, C.glassDeep, u, 1.75, 2.07, { rx: Math.PI / 2, seg: 12, kind: 'glass', ext: 0.6 }); }
@@ -529,8 +664,18 @@ export function mosque(b, x, z, ry = Math.PI / 4) {
 }
 
 // Plain neighbourhood buildings for the city edge (not navigation targets).
+const WALLS = [C.stone, C.stone2, C.stone4, C.stoneWarm, '#e6cbb0', '#dcc49c', '#e2ddd1', '#efe6d6', '#d8c0a4'];
 export function filler(b, x, z, w, d, floors, ry, R, o = {}) {
+  const top = floors < 4 && R() < 0.4;
   b.push(x, o.y ?? LOT, z, ry);
-  standard(b, w, d, { floors, color: o.color ?? R.pick([C.stone, C.stone2, C.stone4, C.stoneWarm]), arch: R() < 0.4, shutters: R() < 0.4 ? R.pick([C.teal, '#6f9a8a', '#4f78a8']) : null, balconies: floors > 2 && R() < 0.6, accent: R.pick([C.teal, C.orange, '#4f78a8']), lit: 0.5, ...o }, R);
+  standard(b, w, d, { floors, top, color: o.color ?? R.pick(WALLS), arch: R() < 0.4, shutters: R() < 0.4 ? R.pick([C.teal, '#6f9a8a', '#4f78a8', C.woodDark]) : null, balconies: floors > 2 && R() < 0.6, pergola: !top && R() < 0.5, accent: R.pick([C.teal, C.orange, '#4f78a8']), lit: 0.5, ...o }, R);
   b.pop();
+}
+
+// A family house with a red tile roof and a veranda.
+export function villa(b, w, d, R, color) {
+  const H = PLINTH + FH * 2, o = { color, lite: true, arch: true, floors: 2, roofKit: false, parapet: false, accent: C.terracotta };
+  standard(b, w, d, o, R);
+  for (const [k, c] of [[0, '#a06b58'], [0.09, '#b17f69']]) b.cone((w + 0.62) * 0.7071 - k, 0.95 - k, c, 0, H + 0.04 + k, 0, { seg: 4, ry: Math.PI / 4, sz: 1 });
+  b.box(0.3, 0.6, 0.3, C.stone3, w * 0.24, H + 0.35, -d * 0.12); b.box(0.38, 0.06, 0.38, C.stone4, w * 0.24, H + 0.95, -d * 0.12);
 }

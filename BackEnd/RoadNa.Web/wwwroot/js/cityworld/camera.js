@@ -28,7 +28,7 @@ export function createRig(camera, o = {}) {
     camera.lookAt(target);
     if (cur.sx || cur.sy) camera.setViewOffset(view.w, view.h, -cur.sx * view.w, -cur.sy * view.h, view.w, view.h);
     else camera.clearViewOffset();
-    camera.near = Math.max(0.3, dist * 0.02); camera.far = dist + 160;
+    camera.near = Math.max(0.3, dist * 0.02); camera.far = dist * 1.25 + 170;
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
   const angleLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; };

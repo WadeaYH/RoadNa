@@ -23,7 +23,8 @@ window.RoadNaPins = (() => {
 
   // "Roads Crew 4" is "Roads 4" on a map.
   const shortName = (name) => String(name ?? "").replace(/\s*\b(crew|team)\b\s*/i, " ").trim();
-  const crewHtml = (name) => `<span class="mcrew">${icon("i-pin-truck", 16)}<span class="mcrew__name">${esc(shortName(name))}</span></span>`;
+  // A crew without a working vehicle shows people, not a truck.
+  const crewHtml = (name, truck = true) => `<span class="mcrew">${icon(truck ? "i-pin-truck" : "i-groups", 16)}<span class="mcrew__name">${esc(shortName(name))}</span></span>`;
 
   // Which reports are new to this browser. The newest number seen is kept for each city; on the very first visit nothing is new.
   function fresh(scope, ids) {

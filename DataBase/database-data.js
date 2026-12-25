@@ -57,7 +57,8 @@
       c("user_id", "INT", "pk fk"), c("department_id", "INT", "fk null"), c("job_title", "NVARCHAR(80)", "null")),
     t("user_setting", "org", "A person's profile choices: what the public may see and which messages they want. One row per account, made at sign-up.",
       c("user_id", "INT", "pk fk"), c("show_first_name", "BIT", "def1"), c("allow_contact", "BIT", "def1"),
-      c("notify_email", "BIT", "def1"), c("notify_push", "BIT", "def1"), c("notify_sms_critical", "BIT", "def0"), c("notify_weekly_digest", "BIT", "def0")),
+      c("notify_email", "BIT", "def1"), c("notify_push", "BIT", "def1"), c("notify_sms_critical", "BIT", "def0"), c("notify_weekly_digest", "BIT", "def0"),
+      c("for_you", "BIT", "def1")),
     t("vehicle", "org", "A crew vehicle. The plate is unique; its GPS points feed the live map.",
       c("id", "INT", "pk"), c("department_id", "INT", "fk"), c("plate", "NVARCHAR(20)", "uq"),
       c("kind", "NVARCHAR(10)", "", "patch,bucket,compactor,jetter,van"),
@@ -206,6 +207,22 @@
     t("ai_briefing", "ai", "The daily AI analysis of a city. Every AI card (dashboard, finance, deadlines, heatmap, community, volunteers) shows its part of the newest row, so the cards always agree. One new row per city per day.",
       c("id", "INT", "pk"), c("municipality_id", "INT", "fk"), c("content", "NVARCHAR(MAX)"), c("by_model", "BIT"),
       c("model", "NVARCHAR(100)", "null"), c("generated_at", NOW)),
+    t("ai_chat", "ai", "One conversation of one staff member with RoadNa AI, in one city. Only that person sees it. A deleted chat keeps deleted_at for the short time Undo works, then the row is gone with its messages and sources.",
+      c("id", "INT", "pk"), c("user_id", "INT", "fk"), c("municipality_id", "INT", "fk"), c("title", "NVARCHAR(120)"),
+      c("created_at", NOW), c("last_message_at", NOW), c("deleted_at", NOW, "null")),
+    t("ai_chat_message", "ai", "One question and its answer. The question is saved before the AI starts. The role is the one the person had when they asked.",
+      c("id", "INT", "pk"), c("chat_id", "INT", "fk"), c("question", "NVARCHAR(500)"), c("answer", "NVARCHAR(MAX)", "null"),
+      c("state", "NVARCHAR(8)", "", "writing,done,stopped,failed"), c("role", "NVARCHAR(20)", "", "reviewer,team_member,team_leader,supervisor,manager,admin"),
+      c("asked_at", NOW), c("answered_at", NOW, "null")),
+    t("ai_chat_source", "ai", "A part of a document an answer used, as it was on that day. It is a managed document (document_id) or a file of the AI service (file_name). With neither, the document was removed and its text is not shown any more.",
+      c("message_id", "INT", "pk fk"), c("number", "TINYINT", "pk"), c("title", "NVARCHAR(200)"), c("section", "NVARCHAR(300)", "null"),
+      c("passage", "NVARCHAR(2000)"), c("document_id", "INT", "fk null"), c("file_name", "NVARCHAR(260)", "null")),
+    t("user_activity", "ai", "How often one person opened a page, or asked the AI about a subject, in one week. Never their words. Deleted after 8 weeks. Only for their own For you cards.",
+      c("user_id", "INT", "pk fk"), c("municipality_id", "INT", "pk fk"), c("role", "NVARCHAR(20)", "pk", "reviewer,team_member,team_leader,supervisor,manager,admin"),
+      c("week_start", "DATE", "pk"), c("kind", "NVARCHAR(8)", "pk", "page,subject"), c("name", "NVARCHAR(40)", "pk"), c("times", "INT")),
+    t("for_you_card", "ai", "One For you card of one person: always show, do not show, or let RoadNa decide, and its place this week.",
+      c("user_id", "INT", "pk fk"), c("municipality_id", "INT", "pk fk"), c("card", "NVARCHAR(40)", "pk"), c("choice", "NVARCHAR(6)", "null", "always,never"),
+      c("place", "TINYINT", "null"), c("reason", "NVARCHAR(120)", "null"), c("sentence", "NVARCHAR(200)", "null"), c("chosen_at", NOW, "null")),
   ];
 
   // from.col references to's key. fromCard is how many `from` rows one `to` row can have; toCard how many `to` rows one `from` row has.
@@ -325,6 +342,15 @@
     r("ai_document_municipality", "document_id", "ai_document", "zeroMany", "one", "opens"),
     r("ai_document_municipality", "municipality_id", "municipality", "zeroMany", "one", "for"),
     r("ai_briefing", "municipality_id", "municipality", "zeroMany", "one", "analyses"),
+    r("ai_chat", "user_id", "app_user", "zeroMany", "one", "belongs to"),
+    r("ai_chat", "municipality_id", "municipality", "zeroMany", "one", "about"),
+    r("ai_chat_message", "chat_id", "ai_chat", "many", "one", "is in"),
+    r("ai_chat_source", "message_id", "ai_chat_message", "zeroMany", "one", "used by"),
+    r("ai_chat_source", "document_id", "ai_document", "zeroMany", "zeroOne", "comes from"),
+    r("user_activity", "user_id", "app_user", "zeroMany", "one", "counts for"),
+    r("user_activity", "municipality_id", "municipality", "zeroMany", "one", "in"),
+    r("for_you_card", "user_id", "app_user", "zeroMany", "one", "shown to"),
+    r("for_you_card", "municipality_id", "municipality", "zeroMany", "one", "about"),
   ];
 
   // One list per column of the diagrams, top to bottom.
@@ -335,6 +361,7 @@
     ["work_order", "work_order_event", "work_photo", "work_note", "work_check", "deadline_extension", "escalation", "escalation_decision"],
     ["work_cost", "budget_transfer", "proposal", "proposal_option", "proposal_vote", "proposal_decision"],
     ["volunteer_policy", "volunteer_signature", "volunteer_ad", "volunteer_application", "volunteer_offer", "volunteer_profile", "volunteer_profile_municipality", "ai_document", "ai_document_role", "ai_document_municipality", "ai_briefing"],
+    ["ai_chat", "ai_chat_message", "ai_chat_source", "user_activity", "for_you_card"],
   ];
 
   // Statements the column definitions cannot express: composite rules, indexes, and the views that give back

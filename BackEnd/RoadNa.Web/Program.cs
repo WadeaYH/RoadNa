@@ -44,6 +44,7 @@ builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     options.Filters.Add<SuperAdminViewOnlyFilter>();
+    options.Filters.Add<PageCountFilter>();
 });
 builder.Services.AddFeatureModules(builder.Configuration);
 
@@ -90,14 +91,14 @@ types.Mappings[".webmanifest"] = "application/manifest+json";
 app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = types,
-    // Scripts and styles are checked with the server on every load (a quick 304 when unchanged), so an update
+    // Scripts, styles and pictures are checked with the server on every load (a quick 304 when unchanged), so an update
     // never leaves a browser running an old script, such as a map that still opens on the old city.
     OnPrepareResponse = context =>
     {
         var extension = Path.GetExtension(context.File.Name);
-        if (extension is ".js" or ".css") context.Context.Response.Headers.CacheControl = "no-cache";
-        // The home film is large and never changes: a new film gets a new folder (home-film-3), so a browser may keep this one.
-        if (context.Context.Request.Path.StartsWithSegments("/images/public/home-film-2")) context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        if (extension is ".js" or ".css" or ".webp" or ".png" or ".jpg" or ".svg") context.Context.Response.Headers.CacheControl = "no-cache";
+        // The home film is large and never changes: a new film gets a new folder (home-film-6, ...), so a browser may keep it.
+        if (context.Context.Request.Path.Value?.StartsWith("/images/public/home-film-", StringComparison.Ordinal) == true) context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
     }
 });
 

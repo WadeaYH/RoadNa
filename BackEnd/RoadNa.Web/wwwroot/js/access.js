@@ -50,16 +50,18 @@
     "admin/archive": { supervisor: FULL, manager: FULL, reviewer: FULL, admin: FULL }, // only reading here
     "admin/municipalities": { admin: FULL },
     "admin/city": { manager: FULL, reviewer: FULL, admin: FULL },
+    "admin/ai": { reviewer: FULL, supervisor: FULL, manager: FULL, admin: FULL }, // each person sees only their own chats
+    "team/ai": { team_member: FULL, team_leader: FULL },
     "admin/live-map": { manager: FULL, reviewer: FULL, admin: FULL },
   };
   // The staff menu lists only each role's own screens (staff-menu.js hides the rest). View-only screens open from links
   // inside the work (a map card, a dashboard row) and show the View only bar.
   const NAV = {
-    reviewer: ["admin/review-assign", "admin/ops-map", "admin/live-map", "admin/city", "public/public-map"],
-    supervisor: ["admin/check-work", "admin/ops-map", "admin/crews", "admin/people", "admin/vehicles", "team/tasks", "admin/sla-orders", "admin/archive", "public/public-map"],
-    manager: ["admin/dashboard", "admin/ops-map", "admin/live-map", "admin/city", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/volunteers", "admin/finance", "admin/archive", "admin/crews", "admin/people", "admin/vehicles", "public/public-map"],
+    reviewer: ["admin/review-assign", "admin/ops-map", "admin/live-map", "admin/city", "admin/ai", "public/public-map"],
+    supervisor: ["admin/check-work", "admin/ops-map", "admin/crews", "admin/people", "admin/vehicles", "team/tasks", "admin/sla-orders", "admin/archive", "admin/ai", "public/public-map"],
+    manager: ["admin/dashboard", "admin/ops-map", "admin/live-map", "admin/city", "admin/sla-orders", "admin/heatmap", "admin/community", "admin/volunteers", "admin/finance", "admin/archive", "admin/crews", "admin/people", "admin/vehicles", "admin/ai", "public/public-map"],
     // The super admin runs the platform: every admin screen, acting as the municipality chosen in the sidebar ("Working in")
-    admin: ["admin/dashboard", "admin/ops-map", "admin/live-map", "admin/city", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "admin/crews", "admin/people", "admin/vehicles", "team/tasks", "admin/municipalities", "admin/accounts", "admin/ai-documents", "public/public-map"],
+    admin: ["admin/dashboard", "admin/ops-map", "admin/live-map", "admin/city", "admin/review-assign", "admin/check-work", "admin/community", "admin/sla-orders", "admin/heatmap", "admin/volunteers", "admin/finance", "admin/archive", "admin/crews", "admin/people", "admin/vehicles", "team/tasks", "admin/municipalities", "admin/accounts", "admin/ai-documents", "admin/ai", "public/public-map"],
   };
   const PREFIX = "roadna-role:";
   const CITY_ROLES = ["manager", "reviewer", "admin"];

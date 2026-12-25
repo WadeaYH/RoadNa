@@ -16,7 +16,7 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 public sealed record CityPage(
     DashboardPage Dashboard, IReadOnlyList<SlaTarget> Targets, IReadOnlyList<ProposalCard> Proposals,
     ManagerBoard Volunteers, FinanceOverview Finance, string CityName, string ViewerName, bool CanAssign,
-    LiveMapData Live, int CityId, DateTime Now)
+    LiveMapData Live, int CityId, DateTime Now, string Center)
 {
     public string FirstName => ViewerName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .FirstOrDefault(p => !p.EndsWith('.')) ?? ViewerName;
@@ -65,6 +65,7 @@ public sealed record CityPage(
         canAssign = CanAssign,
         role = CanAssign ? Statuses.AppUserRole.Reviewer : Statuses.AppUserRole.Manager,
         cityId = CityId,
+        center = Center.Split(',').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)),   // for the real sun over the 3D city
         live = new { crews = Live.Crews, reports = Live.Reports },
         now = Now,
         kpi = new { open = OpenText, response = ResponseText, sla = SlaText, rating = RatingText },

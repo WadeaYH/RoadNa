@@ -95,17 +95,18 @@ async function start() {
   let mods;
   try {
     mods = await Promise.all([
-      import('/js/cityworld/engine.js'), import('/js/cityworld/live.js'), import('/js/cityworld/overlay.js'),
+      import('/js/cityworld/engine.js'), import('/js/cityworld/live.js'), import('/js/cityworld/overlay.js'), import('/js/cityworld/sun.js'),
     ]);
   } catch (error) { console.warn('City mode:', error); fallback('The 3D city could not load. Every screen is still in the classic view.'); return; }
-  const [{ createEngine }, { createLiveCity, isBusy }, { createOverlay }] = mods;
+  const [{ createEngine }, { createLiveCity, isBusy }, { createOverlay }, { sunAt, sunTimes }] = mods;
   let engine;
   try { engine = await createEngine(canvas, { camera: { minDist: 12, maxDist: 150, elNear: 0.56, elFar: 0.95 } }); }
   catch (error) { console.warn('City mode:', error); fallback(); return; }
   const { world, rig, traffic, issues } = engine;
   const overlay = createOverlay(layer, engine);
   const live = createLiveCity(engine, { cityId: DB.cityId });
-  traffic.spawnTraffic(engine.quality === 'low' ? 10 : 16);
+  const CARS = engine.quality === 'low' ? 10 : 16;
+  traffic.spawnTraffic(CARS);
   live.apply(DB.live);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine.stop(); fallback('The 3D view was interrupted. Every screen is still in the classic view.'); }, { once: true });
 
@@ -208,12 +209,13 @@ async function start() {
       let it = tags.get(crew);
       if (!it) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'city-tag'; b.innerHTML = Pins.crewHtml(crew.name);
+        b.type = 'button'; b.className = 'city-tag'; b.innerHTML = Pins.crewHtml(crew.name, !crew.onFoot); b.dataset.foot = crew.onFoot;
         b.setAttribute('aria-label', `${crew.name}. Follow`);
         b.addEventListener('click', () => { state.follow = crew; openPlace('depot', { fly: false }); });
         it = overlay.add(b, () => new THREE.Vector3(crew.van.x, 1.3, crew.van.z));
         tags.set(crew, it);
       }
+      if (it.el && it.el.dataset.foot !== String(crew.onFoot)) { it.el.innerHTML = Pins.crewHtml(crew.name, !crew.onFoot); it.el.dataset.foot = crew.onFoot; }
       it.hidden = !state.layers.crews || crew.van.hidden;
     }
   }
@@ -270,24 +272,42 @@ async function start() {
     needsCard.querySelector('[data-needs="next"]')?.focus({ preventScroll: true });
   });
 
-  // --- Light over the city: the real hour, or the one you choose ------------------------------------
-  const LIGHT = { day: { night: 0, warm: 0 }, sunset: { night: 0.3, warm: 1 }, night: { night: 0.85, warm: 0 } };
-  const lightGoal = () => { if (LIGHT[state.light]) return LIGHT[state.light]; const d = engine.daylightFromClock(ammanMinutes()); return { night: Math.min(0.85, d.night), warm: d.warm }; };
-  try { state.light = localStorage.getItem('roadna-city-light'); } catch { /* private window: it starts with the real hour */ }
-  if (!LIGHT[state.light]) state.light = 'now';
+  // --- Light over the city: the real sun of this city and this minute, or a time you choose for this visit ----
+  const [LAT, LNG] = DB.center ?? [31.95, 35.93], clock12 = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Amman', hour: 'numeric', minute: '2-digit' });
+  const say = (time) => clock12.format(time).toLowerCase();
+  const clockNow = () => state.at ?? Date.now();      // state.at is only set by tests
+  const minutesOf = (time) => { const t = new Date(time + 3 * 3600000); return t.getUTCHours() * 60 + t.getUTCMinutes(); };      // Jordan stays on UTC+3 all year
+  const midnight = (now) => now - minutesOf(now) * 60000 - now % 60000;
+  const SEEN = {   // the sun of today at each choice; at night it is well under the horizon
+    day: (t) => sunAt(t.noon, LAT, LNG),
+    sunset: (t) => ({ alt: 6, az: sunAt(t.set, LAT, LNG).az }),
+    night: (t) => ({ alt: -14, az: sunAt(t.set, LAT, LNG).az + 20 }),
+  };
+  // Windows go dark one by one from ten in the evening, and the first ones light up again before dawn.
+  const awake = (h) => (h >= 22 ? 1 - (h - 22) * 0.36 : h < 1 ? 0.28 - h * 0.13 : h < 4.5 ? 0.15 : h < 6.5 ? 0.15 + (h - 4.5) * 0.25 : 1);
+  let goal = null;
+  function aimLight() {
+    const now = clockNow(), times = sunTimes(midnight(now), LAT, LNG), h = minutesOf(now) / 60, live = state.light === 'now';
+    goal = live ? { ...sunAt(now, LAT, LNG), homes: awake(h) } : { ...SEEN[state.light](times), homes: 1 };
+    engine.clock = minutesOf(now);
+    const quiet = live && (h >= 23 || h < 5.5);
+    if (quiet !== state.quiet) { state.quiet = quiet; engine.people.setBusy(quiet ? 0.35 : 1); traffic.setDensity(quiet ? Math.ceil(CARS * 0.4) : CARS); }
+    const next = now < times.rise ? `Sunrise ${say(times.rise)}` : now < times.set ? `Sunset ${say(times.set)}` : `Sunrise ${say(sunTimes(midnight(now) + 86400000, LAT, LNG).rise)}`;
+    if ($('#light-sun').textContent !== next) $('#light-sun').textContent = next;
+  }
   function setLight(name) {
     state.light = name;
-    try { localStorage.setItem('roadna-city-light', name); } catch { /* the choice lasts for this page */ }
     document.querySelectorAll('[data-light]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.light === name)));
+    aimLight();
   }
   document.querySelectorAll('[data-light]').forEach((b) => b.addEventListener('click', () => setLight(b.dataset.light)));
-  setLight(state.light);
-  // The light moves to its goal in about a second and then rests; with reduced motion it is there at once.
+  setLight('now');
+  // The sun moves to its goal in about a second and then rests; with reduced motion it is there at once.
   function moveLight(dt) {
-    const goal = lightGoal(), now = engine.daylight, k = motionQuery.matches || dt === 0 ? 1 : 1 - Math.exp(-dt * 4);
-    const night = goal.night - now.night, warm = goal.warm - now.warm;
-    if (Math.abs(night) < 0.004 && Math.abs(warm) < 0.004) return;
-    engine.setDaylight(now.night + night * k, now.warm + warm * k);
+    const now = engine.daylight, k = motionQuery.matches || dt === 0 ? 1 : 1 - Math.exp(-dt * 3);
+    const alt = goal.alt - now.alt, az = goal.az - now.az, homes = goal.homes - now.homes;
+    if (Math.abs(alt) < 0.02 && Math.abs(az) < 0.02 && Math.abs(homes) < 0.004) return;
+    engine.setSun(now.alt + alt * k, now.az + az * k, now.homes + homes * k);
   }
   engine.onSky((sky) => { app.style.setProperty('--sky-top', sky.top); app.style.setProperty('--sky-bottom', sky.bottom); });
 
@@ -343,7 +363,7 @@ async function start() {
       const free = live.crews.filter((c) => !isBusy(c)).length;
       return `<div class="d-stats d-stats--3">${stat('Crews', String(live.crews.length))}${stat('Free', String(free))}${stat('On a job', String(live.crews.length - free))}</div>
         <section class="d-section"><h3 class="d-h">Crews</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">This city has no crew yet.</p>'}</section>
-        <p class="d-lede">Status is what each team leader last pressed. No van sends GPS, so its place on the streets is illustrative.</p>`;
+        <p class="d-lede">Status is what each team leader last pressed. No vehicle sends GPS, so a crew’s place on the streets is illustrative. A crew without a vehicle is shown on foot. The other cars are only scenery.</p>`;
     },
     clock: () => {
       const late = state.orders.filter((o) => o.status === 'late').length;
@@ -810,9 +830,8 @@ async function start() {
   });
 
   // --- Frame hooks --------------------------------------------------------------------------------
-  const clock12 = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Amman', hour: 'numeric', minute: '2-digit' });
   function showClock() {
-    const text = clock12.format(new Date()).toLowerCase();
+    const text = say(clockNow());
     if ($('#city-clock').textContent !== text) document.querySelectorAll('#city-clock, #light-now').forEach((el) => { el.textContent = text; });
   }
   let tick = 0;
@@ -823,7 +842,7 @@ async function start() {
     if (tick > 0.5) {
       tick = 0;
       syncPins(); syncTags(); syncGlows(); syncLabels(); syncNeeds(); if (heat.visible) syncHeat();
-      showClock();
+      showClock(); if (state.light === 'now' || engine.clock !== minutesOf(clockNow())) aimLight();
       refresh?.();
     }
   });
@@ -878,7 +897,7 @@ async function start() {
   app.dataset.state = 'ready';
   $('#city-loading').hidden = true;
   // Test and screenshot hook: drive frames even when the tab is hidden.
-  window.RoadNaCity = { engine, live, setLight, needing, openPlace, openReport, closeDrawer, setLayer, act: ACT, closeModal, state };
+  window.RoadNaCity = { engine, live, setLight, sunAt: (time) => sunAt(time, LAT, LNG), needing, openPlace, openReport, closeDrawer, setLayer, act: ACT, closeModal, state };
 }
 
 start().catch((error) => { console.warn('City mode:', error); fallback(); });

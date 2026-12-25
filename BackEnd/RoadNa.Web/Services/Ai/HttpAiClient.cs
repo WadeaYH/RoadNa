@@ -18,8 +18,11 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
     public Task<AiBriefingReply?> WriteBriefingAsync(AiBriefingRequest request, CancellationToken cancel = default) =>
         PostAsync<AiBriefingRequest, AiBriefingReply>("briefing", request, BriefingLimit, cancel);
 
-    public Task<AiTextReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
-        PostAsync<AiChatRequest, AiTextReply>("chat", request, null, cancel);
+    public Task<AiForYouReply?> WriteForYouAsync(AiForYouRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiForYouRequest, AiForYouReply>("for-you", request, null, cancel);
+
+    public Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiChatRequest, AiChatReply>("chat", request, null, cancel);
 
     private async Task<TReply?> PostAsync<TRequest, TReply>(string path, TRequest body, TimeSpan? limit, CancellationToken cancel) where TReply : class
     {

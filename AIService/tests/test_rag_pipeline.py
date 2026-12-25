@@ -260,30 +260,29 @@ def test_unknown_names_and_none_are_handled():
 
 async def chat(reply, question="How fast are potholes patched?"):
     service = ChatService(FakeLlmProvider({"chat": reply} if reply else {}), Retriever(make_store(), None), Settings(llm_timeout_seconds=0.5))
-    return (await service.answer(ChatRequest(municipalityId=1, role="reviewer", question=question))).text
+    return (await service.answer(ChatRequest(municipalityId=1, role="reviewer", question=question)))
 
 
 @pytest.mark.asyncio
-async def test_the_sources_line_lists_only_the_sources_the_answer_cites():
-    text = await chat("Within 48 hours [1].")
-    assert text.startswith("Within 48 hours [1].")
-    assert text.endswith("Sources: [1] Pothole rules")
+async def test_the_sources_are_only_the_parts_the_answer_cites():
+    reply = await chat("Within 48 hours [1].")
+    assert reply.text == "Within 48 hours [1]."
+    assert [(s.number, s.title) for s in reply.sources] == [(1, "Pothole rules")]
 
 
 @pytest.mark.asyncio
 async def test_an_answer_without_citations_lists_every_source_it_was_given():
-    text = await chat("Within 48 hours.")
-    line = text.split("Sources: ")[1]
-    assert line.startswith("[1] Pothole rules") and ";" in line
+    reply = await chat("Within 48 hours.")
+    assert reply.sources[0].title == "Pothole rules" and [s.number for s in reply.sources] == list(range(1, len(reply.sources) + 1)) and len(reply.sources) > 1
 
 
 @pytest.mark.asyncio
-async def test_titles_with_commas_stay_whole_in_the_sources_line():
+async def test_titles_with_commas_stay_whole():
     store = DocumentStore(HashingEmbedder())
     store.add_document(None, "x.md", doc("Budget rules, Greater Irbid", "Transfers above 20,000 JOD need the council."))
     service = ChatService(FakeLlmProvider({"chat": "The council [1]."}), Retriever(store, None), Settings())
-    text = (await service.answer(ChatRequest(municipalityId=1, role="manager", question="who approves transfers above 20,000 JOD"))).text
-    assert text.endswith("Sources: [1] Budget rules, Greater Irbid")
+    reply = await service.answer(ChatRequest(municipalityId=1, role="manager", question="who approves transfers above 20,000 JOD"))
+    assert [s.title for s in reply.sources] == ["Budget rules, Greater Irbid"]
 
 
 @pytest.mark.asyncio

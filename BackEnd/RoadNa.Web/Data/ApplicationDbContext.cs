@@ -60,6 +60,13 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         modelBuilder.Entity<Team>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<WorkOrder>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Report.MunicipalityId == CurrentMunicipalityId || x.Report.ReporterId == CurrentResidentId);
+        // A chat with the AI, and what "For you" counts, belong to one person: nobody else reads them, not the manager and not the super admin.
+        // Only code without a signed-in person (the workers) gets past the first half.
+        modelBuilder.Entity<AiChat>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));
+        modelBuilder.Entity<AiChatMessage>().HasQueryFilter(x => (CurrentUserId == null || x.Chat.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.Chat.MunicipalityId == CurrentMunicipalityId));
+        modelBuilder.Entity<AiChatSource>().HasQueryFilter(x => (CurrentUserId == null || x.Message.Chat.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.Message.Chat.MunicipalityId == CurrentMunicipalityId));
+        modelBuilder.Entity<UserActivity>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));
+        modelBuilder.Entity<ForYouCard>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));
         modelBuilder.Entity<VolunteerOffer>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
     }
 }

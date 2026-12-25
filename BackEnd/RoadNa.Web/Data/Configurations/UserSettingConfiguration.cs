@@ -18,6 +18,7 @@ public class UserSettingConfiguration : IEntityTypeConfiguration<UserSetting>
         b.Property(x => x.NotifyPush).HasColumnName("notify_push").HasDefaultValue(true).HasSentinel(true);
         b.Property(x => x.NotifySmsCritical).HasColumnName("notify_sms_critical").HasDefaultValue(false);
         b.Property(x => x.NotifyWeeklyDigest).HasColumnName("notify_weekly_digest").HasDefaultValue(false);
+        b.Property(x => x.ForYou).HasColumnName("for_you").HasDefaultValue(true).HasSentinel(true);
         b.HasOne(x => x.User).WithOne().HasForeignKey<UserSetting>(x => x.UserId).HasConstraintName("FK_user_setting_user_id").OnDelete(DeleteBehavior.Restrict);
     }
 }

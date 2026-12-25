@@ -348,7 +348,7 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ### The order now (owner, 2026-12-24; same as the table in `../RoadNa-design-pack/RoadNa-next.md`)
 
-Steps 1 to 4 below are done, approved and pushed (f409eb9). Next is step 5, new cities: no code yet, the plan waits for the owner's OK. The full plan, his answers and the routes are in `.claude/HANDOFF.md` (only on his computer); a short copy is the last entry of section 16.
+Steps 1 to 5 below are done, approved and pushed (51a175d). Step 6 is built and waits for the owner's review (2026-12-25). The full plan, his answers and the routes are in `.claude/HANDOFF.md` (only on his computer); a short copy is the last entry of section 16.
 
 1. **Small fixes and the city at sign up** (city view "-23.3 h", staff notification links, no more `DefaultCityCode`). Stop.
 2. **Phase 11 parts 5 and 6:** pages for long lists, dropdowns. Stop.
@@ -1080,3 +1080,42 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Also:** a "Continue setup" link on every small card of a city getting ready.
 - **Checked:** 575 .NET tests passed, 4 live AI skipped. In headless Edge on a copy: Zarqa, closed Amman, home, walking between cities before sending, lost connection, dark and light, 320 to 1440 px. Not checked: a real phone with real GPS; the crew, check, rating and reopen part in a browser (it is in the tests). Pictures: `../RoadNa-after/phase-12-other-city`.
 - **Approved** the same day, pushed in 51a175d. **Next:** step 6 (phase 13).
+
+### Session 2026-12-25 - step 6 (phase 13): saved AI chats, the AI page and "For you"
+- **His choice:** no stop between part A and part B, and no question about the video.
+- **Part A:** chats are saved for the person who wrote them (search, rename, delete with Undo, delete all), a full page at `/admin/ai` and `/team/ai`, follow-up questions, stop, and sources that open the part of the document. An answer goes on when the person opens another page. Old `/ai/ask` code: `BackEnd/archive/ai-ask-2026-12`.
+- **Part B, "For you" on the dashboard:** up to three cards picked by counting pages and subjects per week for 8 weeks, never words. Pin, hide, turn off, forget everything. The web app picks the cards and shows its own numbers; the model writes one sentence per card, and a sentence with a number in it is thrown away.
+- **Migration `20261225090223_AiChatsAndForYou`:** `ai_chat`, `ai_chat_message`, `ai_chat_source`, `user_activity`, `for_you_card`, and `user_setting.for_you`.
+- **New addresses:** `/ai/chats` (list, one, starters, source, ask, stop, rename, delete, undo, delete all), `/admin/ai`, `/team/ai`, `GET` and `POST /admin/dashboard/for-you`, and `POST /for-you` in the AI service.
+- **Checked:** 618 .NET tests (4 live AI skipped) and 178 Python tests passed (1 skipped). The real local model answered two linked questions in 8 and 6 seconds and wrote the card sentences. Pictures: `../RoadNa-after/phase-13-ai`.
+
+### Session 2026-12-25 - new cars and people everywhere
+- **Why:** the owner said the cars and people looked like cheap AI work.
+- **Models:** all vehicles and people are drawn once, in `js/cityworld/cars.js` and `figure.js`. The 3D city, the Live map, the film and every picture use them. Old ones: `BackEnd/archive/cityworld-models-2026-12`.
+- **Home film:** the same story, camera and 20 seconds with the new models, in `wwwroot/images/public/home-film-3`. The six problem pictures and the four vehicle pictures are new too.
+- **README, presentation, documentation:** the drawings use layered pictures of the real models, so arms, heads and wheels move. The presentation has the new film. In the Word file and the PDF only the three pictures with cars were changed, inside the files, so the words are the same.
+- **Checked:** headless Edge: the film up to second 18 of 20, dark, light, phone width and reduced motion; city, Live map and New vehicle in their looks; all slides; all 29 pages of the PDF. Not checked: a real phone, Firefox, Safari, the README on GitHub, the changed Word file in Word. Pictures: `../RoadNa-before/phase-13-cars-and-people` and `../RoadNa-after/phase-13-cars-and-people`.
+- **Next:** his review, then step 7.
+
+### Session 2026-12-25 - new city, real day and night, and the new look in the old sections
+- **Why:** the owner liked the new cars and people, saw that the home page, the README and the presentation were still old, and asked for a better city, real day and night, and better buildings.
+- **City view:** new buildings and countryside (`js/cityworld/buildings.js`, `kit.js`, `world.js`, `land.js`), and light that follows the real sun over Irbid (`sun.js`) with the buttons Now, Day, Sunset and Night.
+- **Home page:** new sections in `Views/Public/Landing.cshtml`, a new film with the new buildings in `wwwroot/images/public/home-film-4`, new problem, volunteer and report pictures. Help, 404 and volunteer pages were changed too.
+- **README, presentation, documentation:** 3D pictures in the parts, Jordan, city and journey drawings; new film and pictures in the presentation; two pictures changed inside the Word file and the PDF, whose text still has the older numbers.
+- **Old versions:** big files in `../RoadNa-docs/archive/2026-12-25-old-buildings`, old drawings in `docs/readme/archive/before-3d-props`, old samples in `BackEnd/archive/2026-12-25-old-samples`.
+- **Checked:** 618 .NET tests (4 live AI skipped) and 178 Python tests passed (1 skipped); headless Edge on the home page, City view, Live map and the slides. Not checked: a real phone, Firefox, Safari, a screen reader, the Tab key on the time buttons, the README on GitHub, the Word file in Word.
+
+### Session 2026-12-25 - sharper pictures, a film that loops, only real vehicles
+- **Why:** the owner still saw an old picture in "What is broken?" (his browser had kept the old file, because the new one had the same name), found the pictures not sharp, wanted the film to loop, and asked how a truck could be on the map with no vehicle in the city.
+- **Pictures:** the six problem pictures and the volunteer picture are drawn again with leafy trees, 1200 and 2400 wide, in `wwwroot/images/public/scenes`. The browser now asks for every picture again on each visit (`Program.cs`); only the film is kept for a year.
+- **Film:** drawn again at 48 pictures a second (it was 24), sharper, in `home-film-5`. It loops: 3.5 seconds of rest on the last picture, then from the start. The pause button stops it. With reduced motion there are only still pictures.
+- **Vehicles on the maps:** the maps gave a crew without a vehicle an invented truck from its department. Now only vehicles from the Vehicles page are drawn (`LiveMapService.cs`, `live.js`, `live-map.js`); a crew without a working one is two people on foot.
+- **Checked:** 619 .NET tests (one new, 4 live AI skipped) and 178 Python tests passed (1 skipped); headless Edge on the home page, City view and Live map, with and without a vehicle. Not checked: a real phone, Firefox, Safari, a screen reader, the README on GitHub, the Word file in Word.
+- **Next:** his review, then step 7.
+
+### Session 2026-12-25 - scan of steps 5 and 6, and one privacy fix
+- **Scan, only looking:** the notes were compared with git and the code. On a copy in headless Edge 20 pages as a visitor and five roles, at 1536 and 390 px: no script errors, broken pictures or sideways scroll.
+- **Fixed, "For you":** reviewers and crews were counted too, but the off switch and "Forget what I did" are only on the dashboard, which they do not have. Now only roles with the dashboard are counted (`ActivityCounter.cs`, `ForYouService.cs`, rule `ForYouCards.HasDashboard`). Their first questions in the AI chat are the usual ones. `RoadNa` had no such counts.
+- **Out of date:** the documentation and slide 14 still describe 85a40c5 (508 website tests, 53 tables, city setup as future work). Update them after his next commit, and ask first if he filled in yellow blanks.
+- **Checked:** 620 .NET tests passed (one new, 4 live AI skipped), 178 Python tests passed (1 skipped, before the fix, no Python changed). In the browser a reviewer's count stays the same and a supervisor's grows.
+- No migration, table, package or route.

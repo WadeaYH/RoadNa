@@ -10,7 +10,6 @@ from kit import *
 
 BEACON = ".beacon{animation:beacon .9s steps(2,end) infinite}@keyframes beacon{50%{opacity:.25}}"
 FLOW = lambda gap, s=1.6: f".flow{{animation:flow {s}s linear infinite}}@keyframes flow{{to{{stroke-dashoffset:-{gap}}}}}"
-GLASSES = '<g fill="none" stroke="#12201F" stroke-width="4"><circle cx="-14" cy="-178" r="12"/><circle cx="14" cy="-178" r="12"/><path d="M-2 -178h4"/></g>'
 DOT = '<circle cy="-47" r="11" fill="#fff"/>'
 BOX = ".pop,.box{transform-box:fill-box;transform-origin:center}"
 
@@ -21,7 +20,7 @@ def hero(t):
     css = BOX + BEACON + f".car{{offset-path:path('{R_PATH}');offset-distance:46%;animation:car {D}s cubic-bezier(.45,0,.3,1) infinite}}"
     css += keys("car", ("0 50", "offset-distance:2%;opacity:0"), (52, "offset-distance:2%;opacity:1"), (84, "offset-distance:98%;opacity:1"), ("88 100", "offset-distance:98%;opacity:0"))
     body, defs, mid, x = f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/>', "", [100], 224
-    letters = [f'<g transform="translate(20 {base-235}) scale({k})" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="{R_PATH}" stroke="{t["ink"]}" stroke-width="12"/><path d="{R_PATH}" stroke="{AMBER}" stroke-width="2" stroke-dasharray="5 4.5"/><g class="car"><rect x="-5" y="-3.200" width="10" height="6.400" rx="2.200" fill="#4FD3CA"/><rect x="0" y="-2.400" width="2.600" height="4.800" rx="1" fill="#0B0E0F"/></g></g>']
+    letters = [f'<g transform="translate(20 {base-235}) scale({k})" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="{R_PATH}" stroke="{t["ink"]}" stroke-width="12"/><path d="{R_PATH}" stroke="{AMBER}" stroke-width="2" stroke-dasharray="5 4.5"/><g class="car">{picture("ride-compacttop", *(v*.15 for v in SPOTS["compacttop"]["img"]))}</g></g>']
     for i, c in enumerate("oadNa"):
         w = width(c, S, 700) - .035 * S; mid.append(x + w / 2); g = text(c, x, base, S, t["ink"], 700)
         if i == 0:   # the pothole: water in the middle, cracks in the letter, and it sits crooked until the crew comes
@@ -31,9 +30,8 @@ def hero(t):
                  f'<g class="hole"><path d="M{ox-68} {oy-20}l20 8-8 14 18 10M{ox+30} {oy-66}l6 18 16 2-2 16M{ox+34} {oy+44}l14 6 2 18" fill="none" stroke="{t["bg"]}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>')
             g = f'<g class="tilt" style="transform-origin:{ox}px {base}px">{g}</g>'
         if i == 1:   # a resident stands on the "a" and takes the photo
-            phone = '<g transform="translate(-56 -150) rotate(-8)"><rect x="-19" y="-34" width="38" height="66" rx="8" fill="#12201F" stroke="#fff" stroke-width="3"/><rect x="-14" y="-28" width="28" height="50" rx="4" fill="#4FD3CA"/><circle cx="0" cy="-3" r="7" fill="#fff"/></g>'
-            who = person("#3B6FB6", legs="#7A8A8B" if not day else "#566A6D", skin="#EDC19A", hat=HIJAB("#F29BB2"), left=(-56, -128), larm=phone, lcls="hold")
-            g += f'<g transform="translate({mid[-1]+6:.0f} {base-.55*S:.0f}) scale(.53)"><g class="res" style="transform-origin:0 0">{who}</g><path class="flash" d="M-74 -262l9 26 27-4-19 20 19 20-27-4-9 26-9-26-27 4 19-20-19-20 27 4z" fill="#FFC95C"/></g>'
+            who = figure("resident", arm="hold", head="look", flip=True)
+            g += f'<g transform="translate({mid[-1]+6:.0f} {base-.55*S:.0f}) scale(.53)"><g class="res" style="transform-origin:0 0">{who}</g><path class="flash" d="M-78 -262l9 26 27-4-19 20 19 20-27-4-9 26-9-26-27 4 19-20-19-20 27 4z" fill="#FFC95C"/></g>'
         letters.append(g); x += w
     order = [0, 1, 3, 4, 5, 2]   # the resident's letter is drawn last, so nothing covers them
     body += "".join(f'<g class="l{i}" style="transform-origin:{mid[i]:.0f}px {base}px">{letters[i]}</g>' for i in order)
@@ -61,10 +59,10 @@ def hero(t):
     css += f".pin{{animation:pin {D}s ease-out infinite}}.bad{{animation:bad {D}s linear infinite}}.ok{{animation:ok {D}s linear infinite}}"
     css += keys("pin", ("0 9", "opacity:0;transform:translateY(-130px)"), (12, "opacity:1;transform:translateY(5px)"), (13.5, "transform:translateY(-9px)"), ("15 43", "opacity:1;transform:none"), (46, "transform:translateY(-26px)"), ("49 94", "opacity:1;transform:none"), ("97 100", "opacity:0;transform:translateY(-60px)")) + keys("bad", ("0 45", "opacity:1"), ("45.500 100", "opacity:0")) + keys("ok", ("0 45", "opacity:0"), ("45.500 100", "opacity:1"))
     # the resident: phone up, flash, and a happy jump
-    css += f".hold{{animation:hold {D}s ease-in-out infinite}}" + keys("hold", ("0 2", "transform:rotate(-38deg)"), ("5 12", "transform:none"), ("18 44", "transform:rotate(-16deg)"), (48, "transform:rotate(34deg)"), (51, "transform:rotate(20deg)"), (54, "transform:rotate(34deg)"), ("60 100", "transform:rotate(-38deg)"))
-    css += f".flash{{transform-origin:-74px -220px;opacity:0;animation:flash {D}s ease-out infinite}}" + keys("flash", ("0 6", "opacity:0;transform:scale(0)"), (7.5, "opacity:1;transform:scale(1.4)"), ("11 100", "opacity:0;transform:scale(.4) rotate(30deg)"))
+    css += f".hold{{animation:hold {D}s ease-in-out infinite}}" + keys("hold", ("0 2", "transform:rotate(34deg)"), ("5 12", "transform:none"), ("18 44", "transform:rotate(14deg)"), (48, "transform:rotate(-34deg)"), (51, "transform:rotate(-20deg)"), (54, "transform:rotate(-34deg)"), ("60 100", "transform:rotate(34deg)"))
+    css += f".look{{animation:look {D}s ease-in-out infinite}}" + keys("look", ("0 2", "transform:none"), ("5 12", "transform:rotate(5deg)"), ("16 30", "transform:none"), ("33 44", "transform:rotate(6deg)"), (48, "transform:rotate(-6deg)"), ("54 100", "transform:none"))
+    css += f".flash{{transform-origin:-78px -220px;opacity:0;animation:flash {D}s ease-out infinite}}" + keys("flash", ("0 6", "opacity:0;transform:scale(0)"), (7.5, "opacity:1;transform:scale(1.4)"), ("11 100", "opacity:0;transform:scale(.4) rotate(30deg)"))
     css += f".res{{animation:res {D}s ease-out infinite}}" + keys("res", ("0 46", "transform:none"), (48, "transform:translateY(-22px) scale(.98,1.03)"), (50, "transform:scale(1.06,.93)"), (52, "transform:translateY(-14px)"), ("54 100", "transform:none"))
-    css += ".eyes{animation:eyes 4.6s linear infinite}" + keys("eyes", ("0 92", "transform:none"), (95, "transform:scaleY(.1)"), ("98 100", "transform:none"))
     return svg(W, H, "RoadNa JO. Spot it. Snap it. Watch it get fixed. The letter o is a pothole: a resident takes a photo of it, a pin drops, a truck comes and the letter is whole again.", css, body, defs)
 
 # ------------------------------------------------------------------ the 3D city from above
@@ -78,21 +76,13 @@ def city(t):
               [(1012, 628), (998, 652), (870, 566), (735, 484), (640, 548), (618, 562)]]
     road = lambda r: "M" + "L".join(f"{n(round(x, 1))} {n(round(y, 1))}" for x, y in (at(*p) for p in r))
     css = BOX + BEACON + f""
-    body = f'<rect width="{W}" height="{H}" fill="url(#sky)"/>'
-    if not day:
-        body += "".join(f'<circle class="star" style="animation-delay:-{i*.7:.1f}s" cx="{x}" cy="{y}" r="{r}" fill="#dcebea"/>' for i, (x, y, r) in enumerate([(486, 62, 2), (560, 150, 1.6), (742, 48, 2.4), (858, 104, 1.6), (962, 52, 2), (1074, 128, 2.4), (1140, 58, 1.6), (92, 250, 1.6), (64, 470, 2), (156, 356, 1.6), (120, 560, 1.4)]))
-        css += ".star{animation:star 5s ease-in-out infinite}@keyframes star{50%{opacity:.25}}"
-    else:
-        for i, (x, y, s) in enumerate([(700, 70, 1), (1010, 118, .72), (92, 330, .6)]):
-            body += f'<g class="cloud" style="animation-delay:-{i*9}s"><path transform="translate({x} {y}) scale({s})" d="M-70 18a26 26 0 0 1 8-51 38 38 0 0 1 70-9 32 32 0 0 1 50 23 20 20 0 0 1 4 37z" fill="#fff" opacity=".8"/></g>'
-        css += ".cloud{animation:cloud 26s ease-in-out infinite alternate}@keyframes cloud{from{transform:translateX(-26px)}to{transform:translateX(26px)}}"
-    body += picture("city-day" if day else "city-night", ox, oy, 1872 * k, 1304 * k)
+    body = picture("city-day" if day else "city-night", 0, 0, W, H)
     # the two holes become a dark patch when the crew is done
     for i in (0, 1):
         x, y = at(pins[i][1][0], pins[i][1][1]); g = pins[i][3]
         body += f'<ellipse class="done{i}" cx="{n(round(x,1))}" cy="{n(round(y,1))}" rx="17" ry="11" fill="{"#2c3638" if day else "#0a1520"}" opacity="0"/>'
         css += f".done{i}{{animation:done{i} {D}s linear infinite}}" + keys(f"done{i}", (f"0 {g-1}", "opacity:0"), (f"{g+1} 95", "opacity:1"), (100, "opacity:0"))
-    defs = f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{"#CFE3E6" if day else "#0B1417"}"/><stop offset="1" stop-color="{"#EAF0EE" if day else "#12201F"}"/></linearGradient>'
+    defs = ""
     vans = ""
     for i, r in enumerate(routes):
         go, stop, d = 20 + i * 2, [34, 42, 50][i], road(r); L = sum(math.dist(at(*a), at(*b)) for a, b in zip(r, r[1:]))
@@ -124,14 +114,14 @@ def journey(t):
     pts = line((-70, top), (1010, top), 200) + quad((1010, top), (1136, top), (1136, 498)) + line((1136, 498), (1136, 700)) + quad((1136, 700), (1136, low), (1010, low)) + line((1010, low), (-70, low), 200)
     stop = lengths(pts, [(s[2], low if s[3] else top) for s in steps])
     arrive = [8, 22, 36, 51, 65, 80]
-    css = BOX + BEACON
+    css = BOX + BEACON + ROLL
     drive = [("0", f"offset-distance:0%")]
     for p, a in zip(stop, arrive): drive += [(a, f"offset-distance:{p:.2f}%"), (a + 6, f"offset-distance:{p:.2f}%")]
     css += f".truck{{offset-path:path('{d}');offset-distance:{(stop[2]+stop[3])/2:.1f}%;animation:truck {D}s cubic-bezier(.45,0,.35,1) infinite}}" + keys("truck", *drive, ("95 100", "offset-distance:100%"))
     body = f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/>'
     # small trees at the side of the road
     for x, y, s in [(1168, 84, .9), (30, 660, .8), (388, 700, .9), (752, 690, .8), (1040, 600, 0)]:
-        if s: body += f'<g transform="translate({x} {y}) scale({s})"><g class="tree"><ellipse cx="4" cy="6" rx="30" ry="9" fill="#000" opacity=".12"/><rect x="-4" y="-26" width="8" height="30" rx="4" fill="#8A6242"/><circle cx="0" cy="-46" r="26" fill="{"#7DB765" if t["name"]=="light" else "#3F6B4A"}"/><circle cx="-9" cy="-54" r="13" fill="{"#98CB7C" if t["name"]=="light" else "#528059"}"/></g></g>'
+        if s: body += f'<ellipse cx="{x+3}" cy="{y+1}" rx="{30*s:.0f}" ry="{9*s:.0f}" fill="#000" opacity=".12"/><g class="tree" style="transform-origin:{x}px {y}px">{prop("tree", t, x, y + 5, 70 * s)}</g>'
     body += f'<path d="{d}" fill="none" stroke="{"#fff" if t["name"]=="light" else "#3B494B"}" stroke-width="94"/><path d="{d}" fill="none" stroke="{ROAD}" stroke-width="82"/><path d="{d}" fill="none" stroke="{AMBER}" stroke-width="5" stroke-dasharray="26 22"/>'
     # what the resident reads is painted on the road
     css += ".tree{animation:tree 5s ease-in-out infinite}@keyframes tree{50%{transform:rotate(4deg)}}"
@@ -189,38 +179,30 @@ def cast(t):
     # when each person has the report on their head (the manager and the super admin have a turn of their own)
     turn = {0: 7, 1: 21, 3: 37, 2: 51, 4: 67, 5: 28, 6: 44}
     ink = t["ink"]
-    css = f".eyes{{animation:eyes 4.6s linear infinite}}{keys('eyes', ('0 92', 'transform:none'), (95, 'transform:scaleY(.1)'), ('98 100', 'transform:none'))}"
-    phone = f'<g transform="translate(58 -168) rotate(8)"><rect x="-19" y="-34" width="38" height="66" rx="8" fill="#12201F"/><rect x="-15" y="-29" width="30" height="52" rx="4" fill="#4FD3CA"/><circle cx="0" cy="-3" r="7" fill="#fff"/></g><path class="flash" d="M84 -262l9 26 27-4-19 20 19 20-27-4-9 26-9-26-27 4 19-20-19-20 27 4z" fill="#FFC95C"/>'
-    lens = '<g transform="translate(70 -92) rotate(-38)"><rect x="-6" y="-34" width="12" height="38" rx="6" fill="#8A6242"/><circle cx="0" cy="-60" r="27" fill="#DDF4F2" fill-opacity=".75" stroke="#12201F" stroke-width="8"/><path d="M-13 -66q5-11 15-10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></g>'
-    paper = f'<g transform="translate(-60 -62) rotate(-8)"><rect x="-27" y="-36" width="54" height="68" rx="7" fill="#fff" stroke="#CBD7D6" stroke-width="3"/><rect x="-19" y="-28" width="38" height="24" rx="4" fill="{AMBER}"/><path d="M-18 8h36M-18 20h22" stroke="#8FA3A2" stroke-width="5" stroke-linecap="round"/></g>'
-    shovel = '<g transform="translate(66 -76) rotate(14)"><rect x="-5" y="-86" width="10" height="126" rx="5" fill="#B98556"/><rect x="-16" y="-94" width="32" height="11" rx="5.500" fill="#12201F"/><path d="M-19 36h38v22q0 18-19 24-19-6-19-24z" fill="#8FA3A2"/></g>'
-    go = f'<g transform="translate(66 -156)"><rect x="-4.500" y="-8" width="9" height="74" rx="4" fill="#B98556"/><circle cy="-38" r="37" fill="#1E8E4E" stroke="#fff" stroke-width="5"/><path d="M-16 -38h26M-1 -52l15 14-15 14" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>'
-    board = f'<g transform="translate(-58 -70) rotate(-8)"><rect x="-31" y="-44" width="62" height="80" rx="8" fill="#B98556"/><rect x="-24" y="-34" width="48" height="64" rx="4" fill="#fff"/><rect x="-14" y="-50" width="28" height="13" rx="5" fill="#12201F"/><g class="t1">{TICK(-10, -20, 14, "#1E8E4E", 5)}</g><g class="t2">{TICK(-10, 0, 14, "#1E8E4E", 5)}</g><g class="t3">{TICK(-10, 20, 14, "#1E8E4E", 5)}</g><path d="M4 -20h13M4 0h13M4 20h13" stroke="#8FA3A2" stroke-width="5" stroke-linecap="round"/></g>'
-    pen = '<g transform="translate(58 -74) rotate(-40)"><rect x="-5" y="-40" width="10" height="44" rx="4" fill="#F2A541"/><path d="M-5 -40h10l-5-13z" fill="#12201F"/></g>'
-    chart = f'<g transform="translate(76 -150)"><rect x="-40" y="-42" width="84" height="80" rx="12" fill="{t["card"]}" stroke="{t["line"]}" stroke-width="3"/><rect class="b1" x="-26" y="2" width="14" height="24" rx="4" fill="#4FD3CA"/><rect class="b2" x="-5" y="-10" width="14" height="36" rx="4" fill="{TEAL}"/><rect class="b3" x="16" y="-26" width="14" height="52" rx="4" fill="{AMBER}"/></g>'
-    keysart = f'<g transform="translate(62 -52)"><circle r="16" fill="none" stroke="{AMBER}" stroke-width="7"/><g class="keyring"><path d="M0 16v36M0 40h12M0 51h9" stroke="{AMBER}" stroke-width="8" stroke-linecap="round" fill="none"/></g></g>'
-    tie = '<path d="M-14 -146L0 -124 14 -146z" fill="#fff"/><path d="M-6 -134h12l5 48-11 14-11-14z" fill="#F2A541"/>'
-    cape = '<g class="cape"><path d="M-34 -140Q-78 -90 -76 -18q20 12 36 2 18 14 40 4 22 10 40-4 16 10 36-2Q78 -90 34 -140z" fill="#F2A541"/><path d="M-34 -140Q-60 -90 -40 -16M34 -140Q60 -90 40 -16" stroke="#C97A17" stroke-width="4" fill="none" opacity=".6"/></g>'
+    css = ''
+    flash = '<path class="flash" d="M84 -262l9 26 27-4-19 20 19 20-27-4-9 26-9-26-27 4 19-20-19-20 27 4z" fill="#FFC95C"/>'
+    (bx, by), (_, up), (_, _) = SPOTS["supervisor"]["at_board"]; row = by - up   # the ticks sit on the lines of the clipboard
+    ticks = "".join(f'<g class="t{j+1}">{TICK(bx - 7, by - row * d, 9, "#1E8E4E", 3.4)}</g>' for j, d in enumerate((.9, -.1, -1.1)))
+    cx, cy = SPOTS["manager"]["at_chart"][0]
+    chart = f'<g transform="translate({cx} {cy}) scale(.8) translate(-2 0)"><rect class="b1" x="-26" y="2" width="14" height="24" rx="3" fill="#4FD3CA"/><rect class="b2" x="-5" y="-10" width="14" height="36" rx="3" fill="{TEAL}"/><rect class="b3" x="16" y="-26" width="14" height="52" rx="3" fill="{AMBER}"/></g>'
+    who = lambda i, name, **more: figure(name, arm=f"a{i}", head=f"h{i}", **more)
     people = [
-        ("Resident", person("#3B6FB6", skin="#EDC19A", hat=HIJAB("#F29BB2"), right=(58, -140), rarm=phone, rcls="a0"), 158, 0),
-        ("Reviewer", person(TEAL, skin="#D9A273", hat=HAIR("#33251E") + GLASSES, left=(-52, -74), larm=paper, right=(56, -86), rarm=lens, rcls="a1"), 453, 0),
-        ("Team member", person("#3C4A4D", skin="#C98B5E", hat=HELMET("#FFC93C"), front=VEST, right=(62, -88), rarm=shovel, rcls="a2"), 747, 0),
-        ("Team leader", person("#2F6E9E", skin="#E8B68C", hat=CAP(TEAL), front=VEST, right=(60, -118), rarm=go, rcls="a3"), 1042, 0),
-        ("Supervisor", person("#F6F9F8", skin="#EDC19A", hat=HIJAB("#4C5FA8") + '<path d="M-40 -196c0-22 17-37 40-37s40 15 40 37z" fill="#F6F9F8" stroke="#C6D2D1" stroke-width="3"/><rect x="-47" y="-200" width="94" height="10" rx="5" fill="#F6F9F8" stroke="#C6D2D1" stroke-width="2"/>', left=(-50, -78), larm=board, right=(50, -80), rarm=pen, rcls="a4"), 240, 1),
-        ("Manager", person("#2B3A3C", legs="#1D2829", skin="#D9A273", hat=HAIR("#6D7779") + '<path d="M-17 -169q9-6 17 0 8-6 17 0-7 6-17 3-10 3-17-3z" fill="#6D7779"/>', front=tie, right=(56, -112), rarm=chart, rcls="a5"), 600, 1),
-        ("Super admin", person("#0E7C86", skin="#C98B5E", hat=HAIR("#1F1713"), back=cape, front=f'<g transform="translate(-17 -120)">{tile(0, 0, 36)}</g>', right=(62, -66), rarm=keysart, rcls="a6"), 960, 1)]
+        ("Resident", who(0, "resident") + flash, 158, 0), ("Reviewer", who(1, "reviewer"), 453, 0), ("Team member", who(2, "member"), 747, 0), ("Team leader", who(3, "leader"), 1042, 0),
+        ("Supervisor", who(4, "supervisor") + ticks, 240, 1), ("Manager", who(5, "manager", tool=chart), 600, 1), ("Super admin", who(6, "super", over=f'<g transform="translate(-10 -132)">{tile(0, 0, 21)}</g>'), 960, 1)]
     body = f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/>'
     for i, (name, art, x, row) in enumerate(people):
         y = 380 if row == 0 else 830
-        body += f'<g transform="translate({x} {y})"><ellipse cx="0" cy="8" rx="124" ry="28" fill="{t["tint"] if i % 2 == 0 else t["amber_tint"]}"/><ellipse class="shade{i}" cx="0" cy="4" rx="56" ry="12" fill="#000" opacity=".16"/><g transform="scale(1.2)"><g class="p{i}" style="transform-origin:0 0">{art if t["name"] == "light" else art.replace("#2B3A3C", "#566A6D").replace("#1D2829", "#566A6D").replace("#1F1713", "#4A352A")}</g></g>{text(name, 0, 82, 39, ink, 700, "middle")}</g>'
+        body += f'<g transform="translate({x} {y})"><ellipse cx="0" cy="8" rx="124" ry="28" fill="{t["tint"] if i % 2 == 0 else t["amber_tint"]}"/><ellipse class="shade{i}" cx="0" cy="4" rx="56" ry="12" fill="#000" opacity=".16"/><g transform="scale(1.2)"><g class="p{i}" style="transform-origin:0 0">{art}</g></g>{text(name, 0, 82, 39, ink, 700, "middle")}</g>'
         s = turn[i] - 1
         css += f".p{i}{{animation:p{i} {D}s ease-out infinite}}" + keys(f"p{i}", (f"0 {s}", "transform:none"), (s+1.2, "transform:scale(1.07,.9)"), *([(s+7, "transform:scale(1.07,.9)")] if i == 4 else []), (s + (9 if i == 4 else 3), "transform:translateY(-22px) scale(.98,1.05)"), (s + (11 if i == 4 else 5), "transform:scale(1.05,.94)"), (f"{s + (12.5 if i == 4 else 6.5)} {99 if i == 0 else 100}", "transform:none"), *([] if i else [(100, "transform:none")]))
     acts = [(0, -10), (1, 14), (2, 12), (3, 13), (4, -9), (5, -7), (6, 12)]
     css += "".join(f".a{i}{{animation:a{i} {D}s ease-in-out infinite}}" + keys(f"a{i}", (f"0 {turn[i]-5}", "transform:none"), (turn[i]-3, f"transform:rotate({r}deg)"), (turn[i], f"transform:rotate({-r*.5}deg)"), (turn[i]+3, f"transform:rotate({r}deg)"), (turn[i]+6, f"transform:rotate({-r*.4}deg)"), (f"{turn[i]+8} 100", "transform:none")) for i, r in acts)
+    # they look up when the report lands on them
+    css += "".join(f".h{i}{{animation:h{i} {D}s ease-in-out infinite}}" + keys(f"h{i}", (f"0 {turn[i]-6}", "transform:none"), (turn[i]-3, "transform:rotate(-6deg)"), (turn[i]+1, "transform:rotate(5deg)"), (turn[i]+4, "transform:rotate(-3deg)"), (f"{turn[i]+7} 100", "transform:none")) for i in turn)
     css += f".flash{{transform-origin:84px -220px;opacity:.9;animation:flash {D}s ease-out infinite}}" + keys("flash", ("0 1.500", "opacity:0;transform:scale(0)"), (3, "opacity:1;transform:scale(1.25)"), (5, "opacity:1;transform:scale(.9) rotate(20deg)"), ("6.500 100", "opacity:0;transform:scale(0)"))
     for j in (1, 2, 3): css += f".t{j}{{animation:t{j} {D}s linear infinite}}" + keys(f"t{j}", (f"0 {66+j*1.6:.1f}", "opacity:0"), (f"{66.6+j*1.6:.1f} 97", "opacity:1"), (100, "opacity:0"))
     for j in (1, 2, 3): css += f".b{j}{{transform-box:fill-box;transform-origin:bottom;animation:b{j} {D}s ease-out infinite}}" + keys(f"b{j}", ("0 25", "transform:scaleY(.35)"), (f"{28+j*2} 96", "transform:none"), (100, "transform:scaleY(.35)"))
-    css += ".cape{transform-origin:0 -140px;animation:cape 3.2s ease-in-out infinite}@keyframes cape{50%{transform:skewX(5deg) scaleY(1.03)}}.keyring{animation:ring 2.4s ease-in-out infinite}@keyframes ring{0%,100%{transform:rotate(10deg)}50%{transform:rotate(-10deg)}}"
+    css += ".cape{transform-origin:0 -140px;animation:cape 3.2s ease-in-out infinite}@keyframes cape{50%{transform:skewX(5deg) scaleY(1.03)}}"
     # the report itself: from the resident to the reviewer, the leader, the team, the supervisor, and back as good news
     top = {i: (x + 0, (380 if row == 0 else 830) - (274 if i in (0, 1, 3) else 284)) for i, (_, _, x, row) in enumerate(people)}
     route = [0, 1, 3, 2, 4, 0]; at = [7, 21, 37, 51, 67, 87]
@@ -330,28 +312,20 @@ def ai(t):
         for c, a in ((f"ta{r}", z+14.5), (f"tb{r}", z+16.5)): css += f".{c}{{animation:{c} {D}s ease-out infinite}}" + keys(c, (f"0 {a}", "transform:scale(0)"), (a+1, "transform:scale(1.1)"), (f"{a+2} 100", "transform:none"))
         for c, a in ((f"yes{r}", z+30.5), (f"sure{r}", z+(37 if last else 30.5))): css += f".{c}{{animation:{c} {D}s ease-out infinite}}" + keys(c, (f"0 {a}", "opacity:0;transform:scale(.8)"), (a+.8, "opacity:1;transform:scale(1.1)"), (f"{a+2} 100", "opacity:1;transform:none"))
     # the person who decides: one stamp the first time, two the second time
-    stamp = f'<g transform="translate(-86 -96)"><rect x="-11" y="-50" width="22" height="36" rx="9" fill="#8A6242"/><circle cy="-54" r="16" fill="#8A6242"/><rect x="-30" y="-18" width="60" height="20" rx="7" fill="#1E8E4E"/></g>'
-    body += f'<g transform="translate(1034 470) scale(1.42)"><ellipse cx="0" cy="2" rx="60" ry="11" fill="#000" opacity=".2"/><g class="who" style="transform-origin:0 0">{person(TEAL, skin="#D9A273", hat=HAIR("#33251E") + GLASSES, left=(-78, -100), larm=stamp, lcls="stamp", head="mind")}</g></g>'
+    body += f'<g transform="translate(1034 470) scale(1.42)"><ellipse cx="0" cy="2" rx="60" ry="11" fill="#000" opacity=".2"/><g class="who" style="transform-origin:0 0">{figure("stamper", arm="stamp", head="mind")}</g></g>'
     hits = [30.5, 80.5, 87]; ks = [("0 27", "transform:none")]
     for h in hits: ks += [(h - 1.6, "transform:rotate(28deg)"), (h, "transform:rotate(-9deg)"), (h + 1, "transform:rotate(-6deg)"), (f"{h+2.6} {(80.5-3.5) if h < 40 else 84 if h < 85 else 100}", "transform:none")]
     css += f".stamp{{animation:stamp {D}s cubic-bezier(.5,0,.3,1) infinite}}" + keys("stamp", *ks)
     css += f".who{{animation:who {D}s ease-out infinite}}" + keys("who", *[k for h in hits for k in ((h - 1.2, "transform:translateY(-8px)"), (h, "transform:scale(1.03,.95)"), (h + 1.4, "transform:none"))], ("0 28 92 100", "transform:none"))
     css += f".mind{{animation:mind {D}s ease-in-out infinite}}" + keys("mind", ("0 82 90 100", "transform:none"), (83.5, "transform:rotate(-9deg)"), (85, "transform:rotate(8deg)"))
-    css += ".eyes{animation:eyes 4.6s linear infinite}" + keys("eyes", ("0 92", "transform:none"), (95, "transform:scaleY(.1)"), ("98 100", "transform:none"))
     body += text("The AI suggests.", 48, 638, 46, t["ink"], 700) + text("A person decides.", 1152, 638, 46, t["ink"], 700, "end")
     return svg(W, H, "A small robot reads a report and suggests its kind and priority. A person stamps the decision, and changes the priority of the second report. The AI suggests, a person decides.", css, body, defs)
 
 # ------------------------------------------------------------------ how the parts connect
-def iso(x, y, z=0): return (x - y) * .866, (x + y) * .5 - z
-def face(pts, fill, extra=""): return f'<path d="M{"L".join(f"{n(round(a, 1))} {n(round(b, 1))}" for a, b in pts)}Z" fill="{fill}" {extra}/>'
-def block(w, d, h, left, right, top, z=0, x=0, y=0):
-    """A box on the ground; its front corner is at (x+w, y+d)."""
-    a, b, c, e = (x, y + d), (x + w, y + d), (x + w, y), (x, y)
-    return (face([iso(*a, z), iso(*b, z), iso(*b, z + h), iso(*a, z + h)], left) + face([iso(*b, z), iso(*c, z), iso(*c, z + h), iso(*b, z + h)], right) + face([iso(*a, z + h), iso(*b, z + h), iso(*c, z + h), iso(*e, z + h)], top))
-def win(side, u, v, w, h, fill, x=0, y=0, W=0, Dp=0):
-    """A window on the left face (side 0, along x) or the right face (side 1, along y)."""
-    p = [(u, v), (u + w, v), (u + w, v + h), (u, v + h)]
-    return face([iso(x + a, y + Dp, b) if side == 0 else iso(x + W, y + Dp - a, b) for a, b in p], fill)
+PROPS = json.loads((HERE / "props.json").read_text())
+def prop(name, t, x, y, w):
+    """A 3D piece from the city, standing on y with its middle on x. It has a day and a night picture."""
+    h = w * PROPS[name]; return picture(f"prop-{name}" + ("-n" if t["name"] == "dark" else ""), x - w / 2, y - h, w, h)
 
 def parts(t):
     W, H, D = 1200, 800, 18
@@ -371,25 +345,15 @@ def parts(t):
     body += pad(A, y1 + 14) + f'<g transform="translate({A} {y1+12})"><rect x="-62" y="-196" width="124" height="204" rx="24" fill="#0B0E0F" stroke="{t["line"]}" stroke-width="3"/><rect x="-52" y="-186" width="104" height="184" rx="16" fill="#DCEBEA"/><path d="M-52 -96l104-44M-52 -40l104 12M-14 -186l22 184" stroke="#fff" stroke-width="13"/><path d="M-52 -96l104-44" stroke="{AMBER}" stroke-width="3" stroke-dasharray="9 7"/><g class="bob">{pin(4, -78, 1.05, TEAL, DOT)}</g></g>'
     css += ".bob{animation:bob 18s ease-in-out infinite}" + keys("bob", ("0 3 9 100", "transform:none"), (5, "transform:translateY(-16px)"))
     # website: the city hall
-    hall = block(150, 96, 16, "#E3D3B4" if not night else "#8F846F", "#CDB992" if not night else "#776C59", roof) + block(134, 80, 84, sand, sand2, roof, 16, 8, 8)
-    hall += "".join(win(0, 16 + i * 30, 30, 15, 26, lit, 8, 8, 134, 80) + win(0, 16 + i * 30, 66, 15, 22, glass, 8, 8, 134, 80) for i in range(4)) + "".join(win(1, 12 + i * 24, 30, 13, 26, lit if i == 1 else glass, 8, 8, 134, 80) + win(1, 12 + i * 24, 66, 13, 22, lit if i == 0 else glass, 8, 8, 134, 80) for i in range(3))
-    hall += block(142, 88, 8, TEAL, "#0A5F67", "#4FA9AF", 100, 4, 4) + block(46, 34, 30, sand, sand2, TEAL, 108, 50, 30)
-    fx, fy = iso(73, 47, 138); hall += f'<path d="M{fx:.0f} {fy:.0f}v-48" stroke="#12201F" stroke-width="5" stroke-linecap="round"/><path class="flag" style="transform-origin:{fx:.0f}px {fy-34:.0f}px" d="M{fx+2:.0f} {fy-47:.0f}q16 -7 30 0t28 0v24q-14 7-28 0t-30 0z" fill="{AMBER}"/>'
-    body += pad(B, y1 + 6) + f'<g transform="translate({B-23} {y1-82})">{hall}</g>'
-    css += ".flag{animation:flag 2.8s ease-in-out infinite}@keyframes flag{50%{transform:skewY(7deg) scaleX(.94)}}"
+    body += pad(B, y1 + 8) + prop("hall", t, B - 8, y1 + 34, 292)
     # database: three drums
-    drum = lambda y, c, c2: f'<path d="M-74 {y}v46a74 28 0 0 0 148 0v-46z" fill="{c}"/><path d="M20 {y+27}v46a74 28 0 0 0 54-27v-46z" fill="#000" opacity=".14"/><ellipse cy="{y}" rx="74" ry="28" fill="{c2}"/>'
-    body += pad(C, y1 + 14) + f'<g transform="translate({C} {y1-38})">{drum(0, "#0A5F67", "#4FA9AF")}<g class="d2">{drum(-54, TEAL, "#6CC3C6")}</g><g class="d3">{drum(-108, "#1A949E", "#8FE0DA")}<circle class="led" cx="-42" cy="-68" r="7" fill="#FFC95C"/></g></g>'
-    css += ".d2{animation:d2 18s ease-in-out infinite}.d3{animation:d3 18s ease-in-out infinite}" + keys("d2", ("0 20 27 100", "transform:none"), (22.5, "transform:translateY(-8px)")) + keys("d3", ("0 20 27 100", "transform:none"), (22.5, "transform:translateY(-20px)")) + ".led{animation:beacon 1.2s steps(2,end) infinite}"
+    body += pad(C, y1 + 14) + prop("drum1", t, C, y1 + 38, 176) + f'<g class="d2">{prop("drum2", t, C, y1 - 12, 176)}</g><g class="d3">{prop("drum3", t, C, y1 - 62, 176)}</g>'
+    css += ".d2{animation:d2 18s ease-in-out infinite}.d3{animation:d3 18s ease-in-out infinite}" + keys("d2", ("0 20 27 100", "transform:none"), (22.5, "transform:translateY(-8px)")) + keys("d3", ("0 20 27 100", "transform:none"), (22.5, "transform:translateY(-20px)"))
     gone = f"{{animation:dim {D}s linear infinite}}" + keys("dim", ("0 60", "filter:grayscale(0) brightness(1)"), ("64 86", "filter:grayscale(1) brightness(.62)"), ("90 100", "filter:grayscale(0) brightness(1)")); css += ".dim" + gone
-    # AI service: an observatory with the R tile
-    body += pad(B, y2 + 8) + f'<g class="dim"><g transform="translate({B} {y2-2})"><path d="M-70 -84v70a70 26 0 0 0 140 0v-70z" fill="{"#F3F6F5" if not night else "#8F9C9C"}"/><path d="M24 -60v72a70 26 0 0 0 46-26v-70z" fill="#000" opacity=".1"/><path d="M-76 -84a76 72 0 0 1 152 0 76 26 0 0 1-152 0z" fill="{"#fff" if not night else "#A9B6B6"}"/><path d="M-76 -84a76 26 0 0 0 152 0v9a76 26 0 0 1-152 0z" fill="{TEAL}"/><g transform="scale(-1 1)"><g class="scope" style="transform-origin:0 -120px"><path d="M-9 -150L6 -112 40 -128 22 -178z" fill="#12201F"/><path d="M-13 -150l38-34 8 12-40 30z" fill="{AMBER}"/></g></g>{tile(-29, -68, 58)}</g></g>'
-    css += ".scope{animation:scope 18s ease-in-out infinite}" + keys("scope", ("0 24", "transform:none"), (29, "transform:rotate(14deg)"), (35, "transform:rotate(-8deg)"), ("41 60", "transform:none"), ("65 86", "transform:rotate(24deg)"), ("91 100", "transform:none"))
+    # AI service: the observatory of the 3D city
+    body += pad(B, y2 + 8) + f'<g class="dim">{prop("lab", t, B, y2 + 38, 226)}</g>'
     # the local model: a llama at home
-    house = block(118, 92, 66, sand, sand2, roof) + win(0, 14, 0, 30, 44, "#6B4A2F", 0, 0, 118, 92) + win(0, 62, 18, 34, 28, lit, 0, 0, 118, 92) + win(1, 16, 18, 24, 28, glass, 0, 0, 118, 92) + win(1, 52, 18, 24, 28, lit, 0, 0, 118, 92)
-    llama = '<g class="llama" style="transform-origin:0 0"><path d="M-22 4V-62q0-30 30-30 12 0 20 8l22 6q9 3 8 13-1 11-13 12l-17 2v53z" fill="#F7EBD8"/><path d="M-22 4V-62q0-6 2-11 8 8 10 24t-2 53z" fill="#DCC7A6"/><path d="M-6 -90l-7-27q9-3 14 7l5 18zM12 -92l1-26q10 1 11 12l-1 16z" fill="#E6D3B4"/><circle cx="20" cy="-70" r="4.500" fill="#1A2322"/><path d="M47 -73l6 3" stroke="#1A2322" stroke-width="4" stroke-linecap="round"/><path d="M-22 -14h50v-13h-50z" fill="#F2A541"/></g>'
-    hx, hy = iso(50, 36, 66)
-    body += pad(C, y2 + 8) + f'<g class="dim"><g transform="translate({C-11} {y2-82})">{house}<g transform="translate({hx:.0f} {hy+16:.0f}) scale(1.02)">{llama}</g></g></g>'
+    body += pad(C, y2 + 8) + f'<g class="dim">{prop("home", t, C, y2 + 42, 216)}<g class="llama" style="transform-origin:{C}px {y2 - 62}px">{prop("llama", t, C + 2, y2 - 30, 104)}</g></g>'
     css += ".llama{animation:llama 18s ease-in-out infinite}" + keys("llama", ("0 30 41 60 92 100", "transform:none"), (32, "transform:translateY(-14px) rotate(-5deg)"), (35, "transform:rotate(5deg)"), (38, "transform:translateY(-9px) rotate(-4deg)"), ("64 86", "transform:translateY(15px) rotate(3deg)"), (89, "transform:translateY(-16px) rotate(-5deg)"))
     for j, (zx, zy, zs) in enumerate([(C+62, y2-176, 34), (C+90, y2-206, 44), (C+124, y2-240, 56)]):   # it sleeps
         body += f'<g class="z{j}" opacity="0">{text("z", zx, zy, zs, t["accent"], 800)}</g>'
@@ -420,14 +384,10 @@ def jordan(t):
     day = t["name"] == "light"; sea, foam = ("#A9D6DB", "#fff") if day else ("#1D454C", "#4E8A92"); s1, s2, s3 = ("#EBD5B0", "#D6BC93", "#F4E6CB") if day else ("#8B7E69", "#6F6453", "#A99B84")
     land = f'<path d="M78 430q44 4 40 56t-10 74q-4 34-6 62-8 46-42 34-30-14-22-66 4-34-2-62-14-92 42-98z" fill="{sea}"/><path d="M0 968q60-30 130-20t150 14q90 10 130 48H0z" fill="{sea}"/>'
     land += "".join(f'<path class="sea" style="animation-delay:-{i*1.3}s" d="M{x} {y}q9-9 18 0t18 0" fill="none" stroke="{foam}" stroke-width="5" stroke-linecap="round"/>' for i, (x, y) in enumerate([(58, 482), (48, 548), (54, 610), (24, 988), (196, 990)]))
-    pillar = lambda x, h: f'<rect x="{x-7}" y="{-h}" width="14" height="{h}" fill="{s1}"/><rect x="{x+2}" y="{-h}" width="5" height="{h}" fill="{s2}"/><rect x="{x-11}" y="{-h-8}" width="22" height="9" rx="2" fill="{s3}"/><rect x="{x-11}" y="-5" width="22" height="7" rx="2" fill="{s2}"/>'
-    land += f'<g transform="translate(548 262)"><ellipse cy="2" rx="70" ry="11" fill="{t["tint"]}"/>{pillar(-42, 62)}{pillar(-14, 62)}{pillar(14, 62)}{pillar(42, 40)}<rect x="-56" y="-80" width="84" height="12" rx="3" fill="{s3}"/></g>'
-    wall = "".join(f'<rect x="{x}" y="-62" width="12" height="12" fill="{s1}"/>' for x in range(-66, 60, 24))
-    land += f'<g transform="translate(424 628)"><ellipse cy="2" rx="92" ry="13" fill="{t["tint"]}"/><rect x="-66" y="-52" width="132" height="52" fill="{s1}"/>{wall}<rect x="26" y="-88" width="44" height="88" fill="{s2}"/><path d="M26 -98h10v10h-10zM43 -98h10v10h-10zM60 -98h10v10h-10z" fill="{s2}"/><path d="M-22 0v-22a13 13 0 0 1 26 0v22z" fill="{ROAD}"/><path d="M48 -98v-36" stroke="{t["muted"]}" stroke-width="4" stroke-linecap="round"/><path class="flag" style="transform-origin:48px -122px" d="M50 -133q12-5 22 0t20 0v18q-10 5-20 0t-22 0z" fill="{AMBER}"/></g>'
-    land += f'<g transform="translate(540 866)"><path d="M-170 14q50-54 110-30 40-44 104-16 40 10 76 46z" fill="{s3 if day else "#5F563F"}"/><path d="M-60 -16q30 10 44 30h-154q50-54 110-30z" fill="{s1 if day else "#4F4836"}"/><path d="M4 14l44-52 44 52z" fill="#3B494B"/><path d="M36 14l12-52 14 52z" fill="{AMBER}"/><path d="M-6 14h108" stroke="#2A3234" stroke-width="5" stroke-linecap="round"/></g>'
-    palm = lambda x, y, k: f'<g transform="translate({x} {y}) scale({k})"><path d="M0 0q6-34 0-66" stroke="#8A6242" stroke-width="9" fill="none" stroke-linecap="round"/><g class="palm" style="transform-origin:0 -66px" fill="{"#5FA35C" if day else "#3F6B4A"}"><path d="M0 -66q-34-22-50 10 26-14 50-10zM0 -66q34-22 50 10-26-14-50-10zM0 -66q-18-34-46-24 28 4 46 24zM0 -66q18-34 46-24-28 4-46 24z"/></g></g>'
-    land += palm(278, 958, 1) + palm(322, 976, .74) + palm(46, 900, .8)
-    land += f'<g transform="translate(330 992)"><g class="boat"><path d="M-34 -8h68l-12 18h-44z" fill="#F6F9F8" stroke="{t["line"]}" stroke-width="2"/><path d="M-2 -12v-50l34 50z" fill="{AMBER}"/><path d="M-8 -12v-40l-22 40z" fill="#4FD3CA"/></g></g>'
+    for name, x, y, w in [("clock", 168, 124, 60), ("jerash", 528, 284, 114), ("amman", 566, 492, 196), ("karak", 450, 684, 200), ("petra", 608, 868, 178), ("tent", 986, 236, 214), ("camel", 816, 246, 112)]:
+        land += f'<ellipse cx="{x}" cy="{y-10}" rx="{w*.6:.0f}" ry="{w*.13:.0f}" fill="{t["tint"]}"/>' + prop(name, t, x, y, w)
+    for x, y, w in [(296, 994, 74), (346, 1002, 56), (44, 902, 70)]: land += f'<g class="palm" style="transform-origin:{x}px {y}px">{prop("palm", t, x, y, w)}</g>'
+    land += f'<g class="boat" style="transform-origin:408px 1000px">{prop("boat", t, 408, 1000, 78)}</g>'
     body = body.replace('/><path d="M', "/>" + land + '<path d="M', 1)
     trip = ["Irbid", "Jerash", "Amman", "Madaba", "Karak", "Tafilah", "Ma\u2019an", "Aqaba"]
     pts = [q for a, b in zip(trip, trip[1:]) for q in line(P[a], P[b], 40)]
@@ -436,7 +396,7 @@ def jordan(t):
     puffs = "".join(f'<circle class="puff" style="animation-delay:-{j*.5}s" cx="-52" cy="{j*6-6}" r="8" fill="#C9D3D2" opacity="0"/>' for j in range(3))
     css += ".puff{transform-box:fill-box;transform-origin:center;animation:puff 1.5s ease-out infinite}@keyframes puff{0%{opacity:.55;transform:none}100%{opacity:0;transform:translateX(-34px) scale(1.9)}}"
     body += f'<g class="truck">{puffs}{truck_top(.86)}</g>'
-    css += ".sea{animation:sea 3.6s ease-in-out infinite}@keyframes sea{50%{transform:translateX(12px);opacity:.45}}.palm{animation:palm 4.4s ease-in-out infinite}@keyframes palm{50%{transform:rotate(7deg)}}.boat{animation:boat 7s ease-in-out infinite}@keyframes boat{0%,100%{transform:rotate(-4deg)}50%{transform:translate(26px,-5px) rotate(4deg)}}.flag{animation:flag 2.6s ease-in-out infinite}@keyframes flag{50%{transform:skewY(8deg) scaleX(.92)}}.live{animation:live 3.2s ease-out infinite}@keyframes live{0%{opacity:.8;transform:none}70%,100%{opacity:0;transform:scale(1.35,1.7)}}"
+    css += ".sea{animation:sea 3.6s ease-in-out infinite}@keyframes sea{50%{transform:translateX(12px);opacity:.45}}.palm{animation:palm 4.4s ease-in-out infinite}@keyframes palm{50%{transform:rotate(3deg)}}.boat{animation:boat 7s ease-in-out infinite}@keyframes boat{0%,100%{transform:rotate(-4deg)}50%{transform:translate(26px,-5px) rotate(4deg)}}.live{animation:live 3.2s ease-out infinite}@keyframes live{0%{opacity:.8;transform:none}70%,100%{opacity:0;transform:scale(1.35,1.7)}}"
     # when does the truck pass each city? the easing is close enough to a straight line for a small nod
     when = dict(zip(trip, [go + p / 100 * (end - go) for p in lengths(pts, [P[c] for c in trip])]))
     for i, (c, (x, y)) in enumerate(P.items()):
@@ -459,12 +419,12 @@ def jordan(t):
 # ------------------------------------------------------------------ the line between chapters
 def road(t):
     W, H, D, G, hx = 1200, 112, 16, 94, 760
-    css = BEACON
+    css = BEACON + ROLL
     body = f'<rect y="74" width="{W}" height="38" fill="{ROAD}"/><path d="M0 {G}H{W}" stroke="{AMBER}" stroke-width="4" stroke-dasharray="26 22"/>'
     body += f'<g class="hole"><ellipse cx="{hx}" cy="{G}" rx="44" ry="11" fill="#6B6259"/><ellipse cx="{hx}" cy="{G+1}" rx="37" ry="8" fill="#0D1213"/><ellipse cx="{hx+4}" cy="{G+3}" rx="22" ry="4" fill="#7FB9C0"/></g><g class="patch" opacity="0"><path d="M{hx-52} {G+9}l10-19h84l10 19z" fill="#465255"/></g><g transform="translate({hx} {G-10})"><g class="good" opacity="0">{pin(0, 0, .8, "#1E8E4E", TICK(0, -47, 30, "#fff", 6))}</g></g>'
     # the first two bounce over the hole, the truck stops, fixes it and goes on
     go = lambda a, b, x: a + (b - a) * (x + 90) / 1420
-    for c, art, a, b in [("a", car_side("#4FD3CA", .92), 2, 34), ("b", car_side("#F2B92E", .92, True), 9, 41)]:
+    for c, art, a, b in [("a", car_side(False, 1.02), 2, 34), ("b", car_side(True, .98), 9, 41)]:
         h = go(a, b, hx)
         body += f'<g transform="translate(0 {G})"><g class="{c}"><g class="{c}j">{art}</g></g></g>'
         css += f".{c}{{transform:translateX({560 if c == 'a' else 400}px);animation:{c} {D}s linear infinite}}.{c}j{{animation:{c}j {D}s ease-out infinite}}" + keys(c, (f"0 {a}", "transform:translateX(-90px)"), (f"{b} 100", "transform:translateX(1330px)")) + keys(c + "j", (f"0 {h-1.8:.1f}", "transform:none"), (f"{h:.1f}", "transform:translateY(-26px) rotate(-7deg)"), (f"{h+1.6:.1f}", "transform:translateY(3px) rotate(4deg)"), (f"{h+2.6:.1f}", "transform:translateY(-5px)"), (f"{h+3.4:.1f} 100", "transform:none"))

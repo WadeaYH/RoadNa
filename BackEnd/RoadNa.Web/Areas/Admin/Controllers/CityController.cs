@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Community;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Finance;
@@ -17,7 +18,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Reviewer)]
 public class CityController(
     IOverviewService overview, ISlaTargetService targets, IProposalBoardService proposals, IVolunteerBoardService volunteers,
-    IFinanceService finance, ILiveMapService map, ICurrentUser user, TimeProvider clock) : Controller
+    IFinanceService finance, ILiveMapService map, ICityMapService places, ICurrentUser user, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index(int? kind)
     {
@@ -34,7 +35,8 @@ public class CityController(
             CanAssign: user.Role == Statuses.AppUserRole.Reviewer,
             await map.GetAsync(user.UserId ?? 0, user.MunicipalityId, kind),
             user.WorkingCityId ?? 0,
-            now));
+            now,
+            await places.CenterAsync(user.WorkingCityId)));
     }
 
     [HttpGet]

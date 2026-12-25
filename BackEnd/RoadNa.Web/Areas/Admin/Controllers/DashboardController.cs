@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Figures;
+using RoadNa.Web.Services.ForYou;
 using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Areas.Admin.Controllers;
@@ -11,7 +13,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class DashboardController(
-    IOverviewService overview, ITrendService trends, IWorkingCityService cities, IEscalationService escalations, ICurrentUser user, TimeProvider clock) : Controller
+    IOverviewService overview, ITrendService trends, IWorkingCityService cities, IEscalationService escalations, IForYouService forYou, ICurrentUser user, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index(int days = 7) => View(new DashboardView(
         await overview.GetDashboardAsync(user.UserId ?? 0, days),
@@ -20,6 +22,28 @@ public class DashboardController(
         User.FindFirst(AppClaims.FullName)?.Value ?? "",
         clock.GetUtcNow().UtcDateTime,
         user.Role ?? ""));
+
+    /// <summary>Only the "For you" card, after the person changed something in it.</summary>
+    [HttpGet]
+    public IActionResult ForYou() => ViewComponent("ForYou");
+
+    /// <summary>The buttons of "For you": pin, hide, free (back to RoadNa), show-all, on, off and forget. Always for the person who is signed in.</summary>
+    [HttpPost]
+    public async Task<IActionResult> ForYou(string what, string? card)
+    {
+        var result = what switch
+        {
+            "pin" => await forYou.ChooseAsync(card, Statuses.ForYouCardChoice.Always),
+            "hide" => await forYou.ChooseAsync(card, Statuses.ForYouCardChoice.Never),
+            "free" => await forYou.ChooseAsync(card, null),
+            "show-all" => await forYou.ShowAllAgainAsync(),
+            "on" or "off" => await forYou.TurnAsync(what == "on"),
+            "forget" => await forYou.ForgetAsync(),
+            _ => Result.Fail("There is no such button."),
+        };
+        if (!result.Succeeded) Response.StatusCode = StatusCodes.Status400BadRequest;
+        return Json(new { ok = result.Succeeded, error = result.Error });
+    }
 
     [HttpPost]
     public async Task<IActionResult> Decide(int id, string choice, string message, DateTime? newDueAt)

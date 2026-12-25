@@ -1,0 +1,15 @@
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "RoadNa AI | RoadNa JO Admin";
+    ViewData["Description"] = "Ask about your city's rules, and find your earlier chats. Only you can see them.";
+    ViewData["BodyClass"] = "page-ai";
+    ViewData["Active"] = "/admin/ai";
+}
+@section Scripts {
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+@* js/ai-chat.js builds the list and the chat in here; the chats come from /ai/chats *@
+<main class="app-content" id="main">
+  <div id="ai-page"></div>
+</main>

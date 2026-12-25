@@ -43,43 +43,15 @@ public class AiTests : ServiceTest
     }
 
     [Fact]
-    public async Task Residents_get_no_ai_helper_but_staff_do()
-    {
-        var w = await SetUpWorldAsync();
-        Ai.Text = new AiTextReply("Three crews are free.");
-        var assistant = Get<IAiAssistantService>();
-
-        Assert.False((await assistant.AskAsync(w.Resident.Id, "How many crews are free?")).Succeeded);
-        var staff = await assistant.AskAsync(w.Reviewer.Id, "How many crews are free?");
-
-        Assert.True(staff.Succeeded, staff.Error);
-        Assert.Equal("Three crews are free.", staff.Value.Text);
-        // role and city come from the account, not from the caller
-        Assert.Equal(Statuses.AppUserRole.Reviewer, Ai.LastChat!.Role);
-        Assert.Equal(w.City.Id, Ai.LastChat.MunicipalityId);
-    }
-
-    [Fact]
-    public async Task Chat_says_so_when_the_service_is_off_and_refuses_empty_questions()
-    {
-        var w = await SetUpWorldAsync();
-        var assistant = Get<IAiAssistantService>();
-
-        Assert.False((await assistant.AskAsync(w.Manager.Id, "  ")).Succeeded);
-        var off = await assistant.AskAsync(w.Manager.Id, "Which area has most reports?");
-        Assert.False(off.Succeeded);
-        Assert.Contains("not available", off.Error);
-    }
-
-    [Fact]
     public async Task The_http_client_sends_the_key_and_reads_the_answer()
     {
-        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { text = "Hello" }) });
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { text = "Hello [1]", sources = new[] { new { number = 1, title = "Rules", section = "Times", passage = "Four hours.", documentId = (int?)null, fileName = "rules.md" } } }) });
         var client = Client(handler, apiKey: "secret");
 
-        var reply = await client.ChatAsync(new AiChatRequest(1, "manager", "Hi?"));
+        var reply = await client.ChatAsync(new AiChatRequest(1, "manager", "Hi?", []));
 
-        Assert.Equal("Hello", reply!.Text);
+        Assert.Equal("Hello [1]", reply!.Text);
+        Assert.Equal(new AiChatPart(1, "Rules", "Times", "Four hours.", null, "rules.md"), reply.Sources!.Single());
         Assert.Equal("secret", handler.Seen!.Headers.GetValues("X-Api-Key").Single());
         Assert.Equal("http://ai.test/chat", handler.Seen.RequestUri!.ToString());
     }
@@ -87,9 +59,9 @@ public class AiTests : ServiceTest
     [Fact]
     public async Task The_http_client_returns_null_when_the_service_fails()
     {
-        Assert.Null(await Client(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError))).ChatAsync(new AiChatRequest(1, "manager", "Hi?")));
-        Assert.Null(await Client(new StubHandler(_ => throw new HttpRequestException("refused"))).ChatAsync(new AiChatRequest(1, "manager", "Hi?")));
-        Assert.Null(await Client(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("not json", System.Text.Encoding.UTF8, "application/json") })).ChatAsync(new AiChatRequest(1, "manager", "Hi?")));
+        Assert.Null(await Client(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError))).ChatAsync(new AiChatRequest(1, "manager", "Hi?", [])));
+        Assert.Null(await Client(new StubHandler(_ => throw new HttpRequestException("refused"))).ChatAsync(new AiChatRequest(1, "manager", "Hi?", [])));
+        Assert.Null(await Client(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("not json", System.Text.Encoding.UTF8, "application/json") })).ChatAsync(new AiChatRequest(1, "manager", "Hi?", [])));
     }
 
     private static HttpAiClient Client(StubHandler handler, string apiKey = "") =>

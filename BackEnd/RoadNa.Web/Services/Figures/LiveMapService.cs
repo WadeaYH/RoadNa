@@ -14,7 +14,7 @@ public sealed record MapEscalation(int Id, string Order, string By, string Quote
 /// report it has not set out for yet: such a crew takes no other job.
 /// </summary>
 public sealed record MapCrew(
-    int Id, int MunicipalityId, string Name, string Kind, string Vehicle, string? Plate,
+    int Id, int MunicipalityId, string Name, string Kind, string? Vehicle, string? Plate,
     string Leader, IReadOnlyList<string> Members, string Supervisor, string Dept, IReadOnlyList<string> Plan, string? Doing, string? Emergency, string? VehicleNote);
 
 /// <summary>
@@ -65,7 +65,7 @@ public sealed class LiveMapService(
         var crews = (await map.ListCrewsAsync()).Select(c =>
         {
             var trade = KindOf(c.Department);
-            return new MapCrew(c.TeamId, c.MunicipalityId, c.Name, trade, c.VehicleKind ?? DefaultVehicle(trade), c.Plate,
+            return new MapCrew(c.TeamId, c.MunicipalityId, c.Name, trade, c.VehicleKind, c.Plate,   // no vehicle: null, and the maps draw the crew on foot
                 c.Leader, c.Members, c.Supervisor, c.Department, c.Plan, c.Doing, c.Emergency,
                 VehicleNote: c.HasWorkingVehicle ? null : CrewRules.NoVehicleLabel);
         }).ToList();

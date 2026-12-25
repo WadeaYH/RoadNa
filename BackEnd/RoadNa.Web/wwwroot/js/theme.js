@@ -10,6 +10,7 @@
   const root = document.documentElement;
   const meta = (name) => document.querySelector(`meta[name="${name}"]`);
   const role = meta("roadna-role")?.content ?? "", glassPage = !!meta("roadna-glass");
+  if (!role) { try { sessionStorage.removeItem("roadna-ai"); } catch { /* nothing was kept */ } }   // signed out: this tab forgets the AI chat (ai-chat.js)
   const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const save = (theme) => { try { localStorage.setItem(KEY, theme); } catch { /* private window: the choice lasts for this page */ } };
   const current = () => root.dataset.theme;

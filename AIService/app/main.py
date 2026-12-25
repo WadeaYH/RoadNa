@@ -1,9 +1,10 @@
 """RoadNa AI service. Start it with:  uvicorn app.main:app --port 8000"""
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from dataclasses import replace
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .config import Settings, load_settings
@@ -11,10 +12,11 @@ from .llm import LlmProvider, OllamaProvider, make_provider
 from .rag import DocumentBody, DocumentStore, ManagedDocument, ManagedDocuments, Reranker, RetrievalSettings, Retriever
 from .rag.factory import build_embedder, build_reranker
 from .roles import STAFF_ROLES, is_staff
-from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatRequest, SummarizeRequest, TextReply
+from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, ForYouReply, ForYouRequest, SummarizeRequest, TextReply
 from .security import require_api_key
 from .services.briefing import BriefingWriter
 from .services.chat import ChatService
+from .services.for_you import ForYouWriter
 from .services.report_analyzer import ReportAnalyzer
 from .services.summarizer import Summarizer
 
@@ -54,6 +56,7 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     analyzer = ReportAnalyzer(llm, settings)
     summarizer = Summarizer(llm, settings)
     briefings = BriefingWriter(local_llm, settings)
+    for_you = ForYouWriter(local_llm, settings)
     retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
     chat = ChatService(llm, retriever, settings)
     protected = [Depends(require_api_key)]
@@ -74,12 +77,22 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     async def briefing(request: BriefingRequest):
         return await briefings.write(request)
 
-    @app.post("/chat", response_model=TextReply, response_model_by_alias=True, dependencies=protected)
-    async def chat_endpoint(request: ChatRequest):
+    @app.post("/for-you", response_model=ForYouReply, response_model_by_alias=True, dependencies=protected)
+    async def for_you_sentences(request: ForYouRequest):
+        return await for_you.write(request)
+
+    @app.post("/chat", response_model=ChatReply, response_model_by_alias=True, dependencies=protected)
+    async def chat_endpoint(request: ChatRequest, http: Request):
         # The role and the city come from the .NET server (the signed-in account), never from the browser.
         if not is_staff(request.role):
             raise HTTPException(status_code=403, detail=f"The chat is for staff roles only ({', '.join(STAFF_ROLES)}).")
-        return await chat.answer(request)
+        # The person pressed Stop: the web app hangs up, and the model stops too instead of finishing for nobody.
+        work = asyncio.create_task(chat.answer(request))
+        while not (await asyncio.wait({work}, timeout=0.4))[0]:
+            if await http.is_disconnected():
+                work.cancel()
+                raise HTTPException(status_code=499, detail="The question was stopped.")
+        return work.result()
 
     # ---------- documents the web app manages (key protected; the web database is the source of truth) ----------
     @app.get("/documents", dependencies=protected)

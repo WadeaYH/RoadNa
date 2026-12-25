@@ -80,6 +80,151 @@ namespace RoadNa.Web.Migrations
                     b.ToTable("ai_briefing", (string)null);
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTime>("LastMessageAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("last_message_at");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("title");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MunicipalityId");
+
+                    b.HasIndex("UserId", "MunicipalityId", "LastMessageAt")
+                        .HasDatabaseName("IX_ai_chat_user_id_municipality_id_last_message_at");
+
+                    b.ToTable("ai_chat", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChatMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("answer");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("answered_at");
+
+                    b.Property<DateTime>("AskedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("asked_at");
+
+                    b.Property<int>("ChatId")
+                        .HasColumnType("int")
+                        .HasColumnName("chat_id");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("question");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatId")
+                        .HasDatabaseName("IX_ai_chat_message_chat_id");
+
+                    b.ToTable("ai_chat_message", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ai_chat_message_role", "[role] IN ('reviewer','team_member','team_leader','supervisor','manager','admin')");
+
+                            t.HasCheckConstraint("CK_ai_chat_message_state", "[state] IN ('writing','done','stopped','failed')");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChatSource", b =>
+                {
+                    b.Property<int>("MessageId")
+                        .HasColumnType("int")
+                        .HasColumnName("message_id");
+
+                    b.Property<byte>("Number")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("number");
+
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("int")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Passage")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("passage");
+
+                    b.Property<string>("Section")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("section");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("MessageId", "Number");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("IX_ai_chat_source_document_id");
+
+                    b.ToTable("ai_chat_source", (string)null);
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocument", b =>
                 {
                     b.Property<int>("Id")
@@ -807,6 +952,55 @@ namespace RoadNa.Web.Migrations
                     b.ToTable("escalation_decision", null, t =>
                         {
                             t.HasCheckConstraint("CK_escalation_decision_choice", "[choice] IN ('move_crew','call_help','overtime','extend','send_crew')");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.ForYouCard", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.Property<string>("Card")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("card");
+
+                    b.Property<string>("Choice")
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)")
+                        .HasColumnName("choice");
+
+                    b.Property<DateTime?>("ChosenAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("chosen_at");
+
+                    b.Property<byte?>("Place")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("place");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Sentence")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("sentence");
+
+                    b.HasKey("UserId", "MunicipalityId", "Card");
+
+                    b.HasIndex("MunicipalityId")
+                        .HasDatabaseName("IX_for_you_card_municipality_id");
+
+                    b.ToTable("for_you_card", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_for_you_card_choice", "[choice] IN ('always','never')");
                         });
                 });
 
@@ -1593,6 +1787,52 @@ namespace RoadNa.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.UserActivity", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("role");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date")
+                        .HasColumnName("week_start");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Times")
+                        .HasColumnType("int")
+                        .HasColumnName("times");
+
+                    b.HasKey("UserId", "MunicipalityId", "Role", "WeekStart", "Kind", "Name");
+
+                    b.HasIndex("MunicipalityId")
+                        .HasDatabaseName("IX_user_activity_municipality_id");
+
+                    b.ToTable("user_activity", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_user_activity_kind", "[kind] IN ('page','subject')");
+
+                            t.HasCheckConstraint("CK_user_activity_role", "[role] IN ('reviewer','team_member','team_leader','supervisor','manager','admin')");
+                        });
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.UserSetting", b =>
                 {
                     b.Property<int>("UserId")
@@ -1604,6 +1844,12 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true)
                         .HasColumnName("allow_contact");
+
+                    b.Property<bool>("ForYou")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("for_you");
 
                     b.Property<bool>("NotifyEmail")
                         .ValueGeneratedOnAdd()
@@ -2619,6 +2865,59 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("Municipality");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChat", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_chat_municipality_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_chat_user_id");
+
+                    b.Navigation("Municipality");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChatMessage", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AiChat", "Chat")
+                        .WithMany("Messages")
+                        .HasForeignKey("ChatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_chat_message_chat_id");
+
+                    b.Navigation("Chat");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChatSource", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AiDocument", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_ai_chat_source_document_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AiChatMessage", "Message")
+                        .WithMany("Sources")
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_chat_source_message_id");
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Message");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocument", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.AppUser", "CreatedBy")
@@ -2926,6 +3225,27 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("DecidedBy");
 
                     b.Navigation("Escalation");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.ForYouCard", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_for_you_card_municipality_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_for_you_card_user_id");
+
+                    b.Navigation("Municipality");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.Municipality", b =>
@@ -3331,6 +3651,27 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.UserActivity", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_user_activity_municipality_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_user_activity_user_id");
+
+                    b.Navigation("Municipality");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.UserSetting", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.AppUser", "User")
@@ -3685,6 +4026,16 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("TakenBy");
 
                     b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChat", b =>
+                {
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChatMessage", b =>
+                {
+                    b.Navigation("Sources");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AiDocument", b =>

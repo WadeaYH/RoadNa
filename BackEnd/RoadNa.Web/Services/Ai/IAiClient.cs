@@ -9,5 +9,8 @@ public interface IAiClient
     Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default);
     /// <summary>The city's daily analysis, written by the model that runs on our own machine. Takes up to a few minutes: background only.</summary>
     Task<AiBriefingReply?> WriteBriefingAsync(AiBriefingRequest request, CancellationToken cancel = default);
-    Task<AiTextReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default);
+    /// <summary>One short sentence, without numbers, for each "For you" card. Background only.</summary>
+    Task<AiForYouReply?> WriteForYouAsync(AiForYouRequest request, CancellationToken cancel = default);
+    /// <summary>Null when the service is off. Throws <see cref="OperationCanceledException"/> when the person stopped it (<paramref name="cancel"/>).</summary>
+    Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default);
 }

@@ -1,0 +1,59 @@
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Auth
+@using RoadNa.Web.Services.ForYou
+@model ForYouPage
+@{
+    var name = CrewText.FirstName(ViewContext.HttpContext.User.FindFirst(AppClaims.FullName)?.Value ?? "");
+    var role = Model.Role == Statuses.AppUserRole.Admin ? "super admin" : Model.Role;
+}
+@* Changed by js/admin/for-you.js, which asks for this card again after every button *@
+<section class="mine" aria-labelledby="mine-title" id="for-you">
+  <header class="mine__head">
+    <span class="mine__mark" aria-hidden="true">@await Html.PartialAsync("_LogoMark")</span>
+    <div class="mine__names">
+      <h2 id="mine-title">For you@(name.Length > 0 ? $", {name}" : "")</h2>
+      <p>@(!Model.On ? "The three things you need most, ready when you open the dashboard."
+           : Model.Learned ? "From what you opened and asked in the last 4 weeks. Only you see this."
+           : $"The usual three for a {role}. In two weeks they follow what you open and ask. Only you see this.")</p>
+    </div>
+    <label class="mine__switch"><span>Keep things ready for me</span><span class="switch"><input type="checkbox" role="switch" data-mine="@(Model.On ? "off" : "on")" checked="@Model.On"><span class="switch__track"></span></span></label>
+  </header>
+  @if (!Model.On)
+  {
+    <p class="mine__quiet">It is off. Nothing you open or ask is counted.</p>
+  }
+  else if (Model.Tiles.Count > 0)
+  {
+    <ul class="mine__cards" data-n="@Model.Tiles.Count">
+      @foreach (var t in Model.Tiles)
+      {
+        <li class="mine__card">
+          <div class="mine__top">
+            <h3>@t.Title</h3>
+            <button type="button" class="mine__act" data-mine="@(t.Pinned ? "free" : "pin")" data-card="@t.Key" aria-pressed="@(t.Pinned ? "true" : "false")" aria-label="Always show: @t.Title" title="Always show this">@Ui.Icon("i-push-pin", 18)</button>
+            <button type="button" class="mine__act" data-mine="hide" data-card="@t.Key" aria-label="Do not show: @t.Title" title="Do not show this">@Ui.Icon("i-visibility-off", 18)</button>
+          </div>
+          <p class="mine__value">@t.Value</p>
+          <p>@t.Text</p>
+          @if (t.Sentence is not null) { <p class="mine__soft">@t.Sentence</p> }
+          <div class="mine__foot"><a class="btn btn--outline" href="@t.Href">@t.Action</a><p class="mine__soft">@t.Why</p></div>
+        </li>
+      }
+    </ul>
+  }
+  else
+  {
+    <p class="mine__quiet">You hid everything. <button type="button" class="mine__link" data-mine="show-all">Show them again</button></p>
+  }
+  @if (Model.On)
+  {
+    <footer class="mine__end">
+      <p>It counts pages and subjects, not your words. It never changes who sees what.</p>
+      <div>
+        @if (Model.Hidden > 0 && Model.Tiles.Count > 0) { <button type="button" class="mine__link" data-mine="show-all">Show @(Model.Hidden == 1 ? "the hidden one" : $"the {Model.Hidden} hidden ones")</button> }
+        <button type="button" class="mine__link mine__link--red" data-mine="forget">Forget what I did</button>
+      </div>
+    </footer>
+  }
+  <p class="sr-only" role="status"></p>
+</section>
