@@ -1079,4 +1079,4 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Mistakes found and fixed:** the first name read loaded whole accounts, so a hidden account could be reached (a test caught it). Older: review and assign showed another city's department once two cities were open.
 - **Also:** a "Continue setup" link on every small card of a city getting ready.
 - **Checked:** 575 .NET tests passed, 4 live AI skipped. In headless Edge on a copy: Zarqa, closed Amman, home, walking between cities before sending, lost connection, dark and light, 320 to 1440 px. Not checked: a real phone with real GPS; the crew, check, rating and reopen part in a browser (it is in the tests). Pictures: `../RoadNa-after/phase-12-other-city`.
-- **Next:** his OK, then step 6 (phase 13).
+- **Approved** the same day, pushed in 51a175d. **Next:** step 6 (phase 13).

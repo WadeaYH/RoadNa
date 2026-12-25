@@ -477,8 +477,18 @@ def road(t):
     css += f".good{{animation:good {D}s ease-out infinite}}" + keys("good", ("0 58", "opacity:0;transform:scale(0)"), (60, "opacity:1;transform:scale(1.2)"), ("62 94", "opacity:1;transform:none"), ("96 100", "opacity:0;transform:scale(0)"))
     return svg(W, H, "", css, body).replace('rx="32"', 'rx="14"')
 
+# ------------------------------------------------------------------ the card people see when the link is shared (a still picture, 1280 x 640)
+def share():
+    t, k, top = THEMES["dark"], 1280 / 1200, 44
+    inner = re.sub(r'^<svg [^>]*>', f'<svg y="{top}" width="1280" height="{432*k:.1f}" viewBox="0 0 1200 432">', hero(t)).replace('rx="32"', "", 1); low = top + 432 * k
+    body = f'<rect width="1280" height="640" fill="{t["bg"]}"/><rect y="{low-60:.0f}" width="1280" height="200" fill="{ROAD}"/>{inner}'
+    body += f'<path d="M0 {low+3:.0f}H1280" stroke="{PAINT}" stroke-width="4" stroke-dasharray="44 34" opacity=".55"/>'
+    body += text("Report street problems in Jordan\u2019s cities", 640, low + 86, 50, PAINT, 600, "middle")
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">{body}</svg>'
+
 ALL = dict(hero=hero, city=city, journey=journey, cast=cast, peek=peek, pocket=pocket, ai=ai, parts=parts, jordan=jordan, road=road)
 if __name__ == "__main__":
+    if "share" in sys.argv: (HERE / "share.svg").write_text(share(), "utf8"); sys.exit("share.svg is written. Open it in a browser with reduced motion and save it as ../share.png")
     for name in sys.argv[1:] or ALL:
         for t in THEMES.values():
             f = OUT / ("road.svg" if name == "road" else f"{name}-{t['name']}.svg"); f.write_text(ALL[name](t), "utf8"); print(f.name, f.stat().st_size // 1024, "KB")

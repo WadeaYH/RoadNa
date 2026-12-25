@@ -121,7 +121,7 @@ By default the models run on the computer that hosts the AI service (`qwen3.5:9B
 
 The super admin opens a city in five steps: the city itself, its border and areas, its departments and hours, its first people, and one last check. Residents can only join after that last step, and the page says what is still missing. Each city sees only its own people, crews and reports.
 
-A resident reports in their own city. Reporting in another open city is planned, not built yet.
+A resident can also report in another open city. The report goes to the city they stand in, and RoadNa tells them before they send it.
 
 ## 🧩 Pop quiz
 
