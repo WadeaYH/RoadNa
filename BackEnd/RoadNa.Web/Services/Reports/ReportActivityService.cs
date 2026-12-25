@@ -90,12 +90,12 @@ public sealed class ReportActivityService(
         return Result.Ok();
     }
 
-    // The report and the person must belong to the same city (the report load is already filtered for a signed-in person).
+    // The report and the person must belong to the same city, unless it is the person's own report (the report load is already filtered for a signed-in person).
     private async Task<(Report? Report, AppUser? User, string Error)> LoadAsync(int reportId, int userId)
     {
         var report = await reports.FindAsync(reportId);
         var user = await users.FindAsync(userId);
-        if (report is null || user is null || user.MunicipalityId != report.MunicipalityId) return (null, null, "Report not found.");
+        if (report is null || user is null || (user.MunicipalityId != report.MunicipalityId && report.ReporterId != userId)) return (null, null, "Report not found.");
         return (report, user, "");
     }
 }

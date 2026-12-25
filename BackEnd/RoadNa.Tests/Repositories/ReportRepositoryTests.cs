@@ -79,19 +79,19 @@ public class ReportRepositoryTests : RepositoryTest
     }
 
     [Fact]
-    public async Task GetWithDetails_loads_the_category_and_reporter()
+    public async Task GetWithDetails_is_not_lost_when_the_reporter_lives_in_another_city()
     {
         var city = await AddCityAsync("TA");
-        var user = await AddUserAsync(city);
+        var user = await AddUserAsync(await AddCityAsync("TB"));
         var category = await AddCategoryAsync();
         var report = await AddReportAsync(city, user, category);
 
-        await using var db = As();
+        await using var db = AsCity(city.Id);
         var found = await new ReportRepository(db).GetWithDetailsAsync(report.Id);
 
         Assert.NotNull(found);
         Assert.Equal(category.Name, found.Category.Name);
-        Assert.Equal(user.Id, found.Reporter.Id);
+        Assert.Equal((user.Id, city.Name), (found.ReporterId, found.Municipality.Name));
     }
 
     [Fact]

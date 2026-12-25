@@ -17,6 +17,7 @@ public sealed class RepositoryModule : IFeatureModule
         services.AddScoped<IAreaRepository, AreaRepository>();
         services.AddScoped<IDepartmentRepository, DepartmentRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IVisitorReportRepository, VisitorReportRepository>();
         services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
         services.AddScoped<ITeamRepository, TeamRepository>();
         services.AddScoped<ICrewAdminRepository, CrewAdminRepository>();

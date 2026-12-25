@@ -25,6 +25,7 @@ const MAX_PHOTOS = 5;
 const MAX_ACCURACY = 100; // metres; the server uses the same limit
 const files = [];
 let fix = null;
+let place = null;   // which city takes a report from here; null while the server did not say
 let current = 0;
 let categoryPickedByUser = false;
 
@@ -64,7 +65,7 @@ const show = (index) => {
   window.scrollTo({ top: 0 });
 };
 
-const goodFix = () => fix && fix.accuracy <= MAX_ACCURACY;
+const goodFix = () => fix && fix.accuracy <= MAX_ACCURACY && !fix.refused;
 const stepIsValid = () => {
   const step = steps[current].dataset.step;
   if (step === "photo") return files.length > 0;
@@ -164,19 +165,41 @@ const drawPlace = () => {
   ];
   map.setView(at, fix.accuracy > 60 ? 16 : 17, { animate: false });
 };
+// The server answers which city takes a report from this place. No answer (no connection) stops nobody here: it is asked again before sending.
+const askPlace = async (at) => {
+  const body = new URLSearchParams({
+    __RequestVerificationToken: form.querySelector('input[name="__RequestVerificationToken"]').value,
+    lat: at.lat.toFixed(6), lng: at.lng.toFixed(6), accuracyMeters: at.accuracy,
+  });
+  try {
+    const answer = await (await fetch("/resident/create-report/place", { method: "POST", credentials: "same-origin", body, signal: AbortSignal.timeout(8000) })).json();
+    at.refused = answer.refused ? answer.error : null;
+    return answer.ok ? answer : null;
+  } catch { return null; }
+};
+const goesTo = (where) => `Your report goes to ${where.city}, because you are there now.`;
 async function locateNow() {
+  if (locate.disabled) return;   // already looking
   locate.disabled = true;
+  fix = null;                    // Next waits for the new place
   showGps("busy", "Finding your place", "Stay at the problem.");
   try {
-    fix = await getFix();
-    if (fix.accuracy > MAX_ACCURACY) {
+    const found = await getFix();
+    place = found.accuracy > MAX_ACCURACY ? null : await askPlace(found);
+    fix = found;
+    if (fix.refused) {
+      showGps("bad", "You cannot report from here", fix.refused);
+    } else if (fix.accuracy > MAX_ACCURACY) {
       showGps("bad", "Your place is not exact enough", `Your phone is about ${fix.accuracy} m off. Stand under open sky and find your place again.`);
+    } else if (place?.elsewhere) {
+      showGps("ok", `You are in ${place.city}`, `${goesTo(place)} Found by your phone, accurate to about ${fix.accuracy} m`);
     } else {
       showGps("ok", "You are at the problem", `Found by your phone, accurate to about ${fix.accuracy} m`);
     }
     drawPlace();
   } catch (error) {
     fix = null;
+    place = null;
     showGps("bad", "We could not find your place", error.message);
   }
   locate.disabled = false;
@@ -221,6 +244,12 @@ const fillSummary = () => {
   say("#sum-place", landmark.value.trim() || `Where you stand, accurate to about ${fix?.accuracy} m`);
   say("#sum-desc", description.value.trim());
   say("#sum-more", more.join(", "));
+  fillCity();
+};
+const fillCity = () => {
+  const note = document.querySelector("#sum-city");
+  note.hidden = !place?.elsewhere;
+  note.textContent = place?.elsewhere ? goesTo(place) : "";
 };
 
 const sendButton = document.querySelector("#send-btn");
@@ -263,6 +292,14 @@ async function sendReport() {
     // A new reading right before sending, so the server sees a fresh position.
     fix = await getFix();
     if (fix.accuracy > MAX_ACCURACY) throw new Error(`Your location is not accurate enough (about ${fix.accuracy} m). Move to open sky and send again.`);
+    // The resident may have walked on since the Place step. When the city is not the one they were told, they read it first and send again.
+    const told = place?.elsewhere ? place.cityId : null, now = await askPlace(fix);
+    if (fix.refused) throw new Error(fix.refused);
+    if (now) {
+      place = now;
+      fillCity();
+      if ((now.elsewhere ? now.cityId : null) !== told) throw new Error(`You are in ${now.city} now, so your report goes to that city. Send it if that is right.`);
+    }
     const body = new FormData();
     body.append("__RequestVerificationToken", form.querySelector('input[name="__RequestVerificationToken"]').value);
     body.append("description", description.value.trim());
@@ -273,6 +310,7 @@ async function sendReport() {
     body.append("lng", fix.lng.toFixed(6));
     body.append("accuracyMeters", String(fix.accuracy));
     body.append("locationAgeSeconds", String(Math.max(0, Math.round((Date.now() - fix.takenAt) / 1000))));
+    if (place?.elsewhere) body.append("toldCityId", String(place.cityId));
     files.forEach((file) => body.append("photos", file, file.name));
 
     if (!navigator.onLine) throw new Error("There is no connection right now.");

@@ -12,7 +12,7 @@ public interface ISlaService
     Task<DateTime> RespondDueAsync(int municipalityId, string priority);
 }
 
-public sealed class SlaService(IRepository<SlaTarget> targets, TimeProvider clock) : ISlaService
+public sealed class SlaService(IRepository<SlaTarget> targets, IVisitorReportRepository visitors, TimeProvider clock) : ISlaService
 {
     // A city that has not set its SLA yet gets these, so a work order always has a due date.
     private const int DefaultFixHours = 72;
@@ -24,9 +24,7 @@ public sealed class SlaService(IRepository<SlaTarget> targets, TimeProvider cloc
         return clock.GetUtcNow().UtcDateTime.AddHours(target?.FixHours ?? DefaultFixHours);
     }
 
-    public async Task<DateTime> RespondDueAsync(int municipalityId, string priority)
-    {
-        var target = await targets.FirstOrDefaultAsync(t => t.MunicipalityId == municipalityId && t.Priority == priority);
-        return clock.GetUtcNow().UtcDateTime.AddHours(target?.RespondHours ?? DefaultRespondHours);
-    }
+    // A resident may reopen a report in another city, so this one reads past the city filter.
+    public async Task<DateTime> RespondDueAsync(int municipalityId, string priority) =>
+        clock.GetUtcNow().UtcDateTime.AddHours(await visitors.GetRespondHoursAsync(municipalityId, priority) ?? DefaultRespondHours);
 }

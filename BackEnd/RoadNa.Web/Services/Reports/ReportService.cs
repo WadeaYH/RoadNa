@@ -12,17 +12,23 @@ namespace RoadNa.Web.Services.Reports;
 /// What the "new report" wizard sends. The resident does not pick the place: the phone's live GPS position
 /// (with its accuracy and the moment it was read) and at least one photo prove the person is at the problem.
 /// The category is optional: the analyzer suggests one from the words.
+/// <c>ToldCityId</c> is the other city the resident was told the report goes to, or null when nothing was said (then it can only go to their own).
 /// </summary>
 public sealed record NewReport(
     string Title, string Description, decimal Lat, decimal Lng,
     int? CategoryId = null, string? Address = null,
     IReadOnlyCollection<string>? Flags = null, IReadOnlyCollection<string>? PhotoUrls = null,
-    int? LocationAccuracyMeters = null, DateTime? LocationTakenAt = null);
+    int? LocationAccuracyMeters = null, DateTime? LocationTakenAt = null, int? ToldCityId = null);
+
+/// <summary>Which city takes a report from a place. <c>Elsewhere</c>: it is not the resident's own city, so they must be told before sending.</summary>
+public sealed record ReportPlace(int CityId, string City, bool Elsewhere);
 
 /// <summary>What a resident can do with their own reports (steps 1, 2 and 12 of the main flow, plus edit, withdraw, rate, reopen).</summary>
 public interface IReportService
 {
     Task<Result<Report>> CreateAsync(int reporterId, NewReport request);
+    /// <summary>The city that takes a report from this place, or why nobody does.</summary>
+    Task<Result<ReportPlace>> FindPlaceAsync(int reporterId, decimal lat, decimal lng, int accuracyMeters);
     Task<Result> EditAsync(int reportId, int reporterId, string title, string description);
     Task<Result> WithdrawAsync(int reportId, int reporterId);
     Task<Result> RateAsync(int reportId, int reporterId, int stars, string? comment);
@@ -47,10 +53,9 @@ public interface IReportService
 public sealed class ReportService(
     IReportRepository reports,
     IWorkOrderRepository workOrders,
-    ITeamRepository teams,
     IRepository<AppUser> users,
     IRepository<Category> categories,
-    IRepository<Area> areas,
+    IVisitorReportRepository visitors,
     IMunicipalityRepository cities,
     IRepository<ReportEvent> reportEvents,
     IRepository<ReportFlag> flagRows,
@@ -83,9 +88,7 @@ public sealed class ReportService(
 
     public async Task<Result<Report>> CreateAsync(int reporterId, NewReport request)
     {
-        var reporter = await users.FindAsync(reporterId);
-        if (reporter?.MunicipalityId is not int cityId)
-            return Result<Report>.Fail("Only people who belong to a city can send a report.");
+        if ((await users.FindAsync(reporterId))?.MunicipalityId is not int homeId) return Result<Report>.Fail(NoCity);
 
         var title = request.Title.Trim();
         var description = request.Description.Trim();
@@ -94,7 +97,7 @@ public sealed class ReportService(
 
         if (title.Length < 5 || title.Length > 160) return Result<Report>.Fail("The title must be 5 to 160 characters.");
         if (description.Length == 0 || description.Length > 2000) return Result<Report>.Fail("Describe the problem in up to 2000 characters.");
-        if (request.Lat is < 29.0m or > 33.5m || request.Lng is < 34.8m or > 39.4m) return Result<Report>.Fail("The place must be inside Jordan.");
+        if (!InJordan(request.Lat, request.Lng)) return Result<Report>.Fail(NotInJordan);
         if (flags.Except(Statuses.ReportFlagFlag.All).Any()) return Result<Report>.Fail("One of the ticked warnings is not known.");
         if (photos.Count == 0) return Result<Report>.Fail("Take a photo of the problem.");
         if (photos.Count > MaxPhotos) return Result<Report>.Fail($"You can add up to {MaxPhotos} photos.");
@@ -104,7 +107,12 @@ public sealed class ReportService(
         if (request.LocationAccuracyMeters is null || request.LocationTakenAt is null) return Result<Report>.Fail("Turn on location so we can see where you are.");
         if (request.LocationAccuracyMeters > MaxAccuracyMeters) return Result<Report>.Fail("Your location is not accurate enough yet. Go outside or wait a few seconds, then try again.");
         if ((now - request.LocationTakenAt.Value).Duration() > MaxLocationAge) return Result<Report>.Fail("Your location is out of date. Refresh it and send again.");
-        if (await RefusePlaceAsync(cityId, request.Lat, request.Lng, request.LocationAccuracyMeters.Value) is { } refused) return Result<Report>.Fail(refused);
+        var found = await CityOfPlaceAsync(homeId, request.Lat, request.Lng, request.LocationAccuracyMeters.Value);
+        if (!found.Succeeded) return Result<Report>.Fail(found.Error);
+        var place = found.Value;
+        // Nobody finds out afterwards that their report went to another city than the one they were told.
+        if (place.CityId != (request.ToldCityId ?? homeId)) return Result<Report>.Fail($"This place is in {place.City}. Your report goes to that city. Send it again if that is right.");
+        var cityId = place.CityId;
 
         var allCategories = await categories.ListAsync();
         var analysis = await analyzer.AnalyzeAsync(title, description, flags, allCategories);
@@ -128,8 +136,8 @@ public sealed class ReportService(
 
         // The messages quote the number, so they are written once the number is final.
         notifications.Send(reporterId, report, NotificationKinds.Received, $"We received your report {report.Reference}. It will be reviewed soon.");
-        foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == cityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
-            notifications.Send(reviewer.Id, report, NotificationKinds.NewReport, $"New report {report.Reference} to review: {title}");
+        foreach (var reviewerId in await visitors.ListReviewerIdsAsync(cityId))
+            notifications.Send(reviewerId, report, NotificationKinds.NewReport, $"New report {report.Reference} to review: {title}");
 
         await unitOfWork.SaveChangesAsync();
         return Result<Report>.Ok(report);
@@ -214,7 +222,7 @@ public sealed class ReportService(
 
         var last = (await workOrders.ListAsync(w => w.ReportId == reportId && w.Status == Statuses.WorkOrderStatus.Approved)).MaxBy(w => w.Id);
         if (last is null) return Result.Fail("There is no finished repair to reopen.");
-        var team = await teams.FindAsync(last.TeamId);
+        var team = await visitors.GetCrewAsync(last.TeamId);
         if (team is null) return Result.Fail("The crew of the repair no longer exists.");
 
         // A new order for the same crew, already in "checking": the supervisor looks at the site and decides.
@@ -232,12 +240,12 @@ public sealed class ReportService(
         history.RecordWork(order, reporterId, Statuses.WorkOrderEventStep.Submitted, $"Reopened by the resident: {reason}");
 
         // A closed crew's supervisor still checks. When that person can no longer do it, a reviewer gives the report to a crew instead.
-        if (team.ClosedAt is not null && !await users.AnyAsync(u => u.Id == team.SupervisorId && u.IsActive && u.Role == Statuses.AppUserRole.Supervisor))
+        if (team is { Closed: true, SupervisorWorks: false })
         {
             order.Status = Statuses.WorkOrderStatus.Returned;
             report.Stage = Statuses.ReportStage.Waiting;
-            foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
-                notifications.Send(reviewer.Id, report, NotificationKinds.Reopened, $"{report.Reference} was reopened and {team.Name} is closed: {reason}");
+            foreach (var reviewerId in await visitors.ListReviewerIdsAsync(report.MunicipalityId))
+                notifications.Send(reviewerId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened and {team.Name} is closed: {reason}");
         }
         else notifications.Send(team.SupervisorId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened by the resident: {reason}");
 
@@ -245,23 +253,34 @@ public sealed class ReportService(
         return Result.Ok();
     }
 
-    // Why the resident's city cannot take a report from this place, or null when it can. A phone is never exact, so someone who may be inside is not refused.
-    private async Task<string?> RefusePlaceAsync(int cityId, decimal lat, decimal lng, int accuracyMeters)
+    private const string NoCity = "Only people who belong to a city can send a report.";
+    private const string NotInJordan = "The place must be inside Jordan.";
+    private static bool InJordan(decimal lat, decimal lng) => lat is >= 29.0m and <= 33.5m && lng is >= 34.8m and <= 39.4m;
+
+    public async Task<Result<ReportPlace>> FindPlaceAsync(int reporterId, decimal lat, decimal lng, int accuracyMeters)
     {
-        var city = await cities.FindAsync(cityId);
-        var name = CityName.Greater(city!.Name);
-        if (city.Status != Statuses.MunicipalityLive) return $"RoadNa is not open in {name} yet.";
-        if (city.Boundary is null || CityBorder.MayContain(city.Boundary, lat, lng, accuracyMeters)) return null;
-        var other = (await cities.ListAsync(c => c.Status == Statuses.MunicipalityLive && c.Id != cityId && c.Boundary != null))
-            .FirstOrDefault(c => CityBorder.Contains(c.Boundary!, lat, lng));
-        return other is null
-            ? $"This place is outside {name}. RoadNa is not open there yet."
-            : $"This place is in {CityName.Greater(other.Name)}. For now you can only report in {name}.";
+        if ((await users.FindAsync(reporterId))?.MunicipalityId is not int homeId) return Result<ReportPlace>.Fail(NoCity);
+        return InJordan(lat, lng) ? await CityOfPlaceAsync(homeId, lat, lng, accuracyMeters) : Result<ReportPlace>.Fail(NotInJordan);
+    }
+
+    // The own city always comes first: a phone is never exact, so someone who may be inside its border is inside.
+    // Any other city must be open and really contain the place.
+    private async Task<Result<ReportPlace>> CityOfPlaceAsync(int homeId, decimal lat, decimal lng, int accuracyMeters)
+    {
+        var home = await cities.FindAsync(homeId);
+        var name = CityName.Greater(home!.Name);
+        var open = home.Status == Statuses.MunicipalityLive;
+        if (open && (home.Boundary is null || CityBorder.MayContain(home.Boundary, lat, lng, accuracyMeters))) return Result<ReportPlace>.Ok(new(homeId, name, Elsewhere: false));
+
+        var other = (await cities.ListAsync(c => c.Status == Statuses.MunicipalityLive && c.Id != homeId && c.Boundary != null))
+            .OrderBy(c => c.Id).FirstOrDefault(c => CityBorder.Contains(c.Boundary!, lat, lng));
+        if (other is not null) return Result<ReportPlace>.Ok(new(other.Id, CityName.Greater(other.Name), Elsewhere: true));
+        return Result<ReportPlace>.Fail(open ? $"This place is outside {name}. RoadNa is not open there yet." : $"RoadNa is not open in {name} yet.");
     }
 
     // The nearest district centre of the city: the resident never picks an area, the place decides it.
     private async Task<Area?> NearestAreaAsync(int cityId, decimal lat, decimal lng) =>
-        (await areas.ListAsync(a => a.MunicipalityId == cityId))
+        (await visitors.ListAreasAsync(cityId))
             .OrderBy(a => (a.CenterLat - lat) * (a.CenterLat - lat) + (a.CenterLng - lng) * (a.CenterLng - lng)).FirstOrDefault();
 
     public Task<List<Report>> ListMineAsync(int reporterId) => reports.ListForReporterAsync(reporterId);

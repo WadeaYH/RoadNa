@@ -70,6 +70,7 @@ public sealed class TaskBoardService(
     IRepository<Area> areas,
     IRepository<Category> categories,
     IRepository<AppUser> users,
+    IVisitorReportRepository visitors,
     IRepository<ReportPhoto> reportPhotos,
     IRepository<WorkPhoto> photos,
     IRepository<WorkNote> notes,
@@ -156,6 +157,7 @@ public sealed class TaskBoardService(
             .Concat(events.Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Append(team.SupervisorId).Append(team.LeaderId).Distinct().ToList();
         var accounts = await users.ListAsync(u => peopleIds.Contains(u.Id));
         var people = accounts.ToDictionary(u => u.Id, u => u.FullName);
+        foreach (var (id, name) in await visitors.ListReporterNamesAsync([report.Id])) people.TryAdd(id, name);   // reopened by a resident of another city
         string Name(int? id) => id is int key ? people.GetValueOrDefault(key, "A team member") : "System";
 
         var lastBack = allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.SentBack);

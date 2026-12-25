@@ -17,7 +17,7 @@
 <main class="app-content" id="main">
   <section class="rs-card sent" aria-labelledby="sent-title">
     @Ui.RoadIcon("send", 116)
-    <h1 class="rs-h1" id="sent-title" tabindex="-1">Thank you, @Model.FirstName. The city has it.</h1>
+    <h1 class="rs-h1" id="sent-title" tabindex="-1">Thank you, @Model.FirstName. @(Model.Report.OtherCity ?? "The city") has it.</h1>
     <p>Your report is <strong id="ref-id">@Model.Report.Reference</strong>. We will tell you at every step.</p>
     <div class="sent__go">
       <a class="rs-btn rs-btn--teal rs-btn--big" href="/resident/report-details/@Model.Report.Id">Follow my report</a>

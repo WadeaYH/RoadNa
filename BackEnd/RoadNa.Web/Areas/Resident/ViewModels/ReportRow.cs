@@ -1,5 +1,6 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Areas.Resident.ViewModels;
@@ -7,16 +8,24 @@ namespace RoadNa.Web.Areas.Resident.ViewModels;
 /// <summary>One line in a list of the resident's own reports. What it says about the state comes from <see cref="ReportStatus"/>.</summary>
 public sealed record ReportRow(int Id, string Title, string Reference, string CategoryName, string? Place, string Stage, DateTime CreatedAt)
 {
-    public static ReportRow From(Report r) => new(r.Id, r.Title, r.Reference, r.Category?.Name ?? "", r.Area?.Name, r.Stage, r.CreatedAt);
+    /// <summary><paramref name="homeCityId"/> is the resident's own city: a report in another one says which.</summary>
+    public static ReportRow From(Report r, int? homeCityId)
+    {
+        var other = homeCityId is int home && home != r.MunicipalityId ? CityName.Greater(r.Municipality.Name) : null;
+        return new(r.Id, r.Title, r.Reference, r.Category?.Name ?? "", other ?? r.Area?.Name, r.Stage, r.CreatedAt) { OtherCity = other };
+    }
+
+    /// <summary>The city that has the report, when it is not the resident's own.</summary>
+    public string? OtherCity { get; init; }
 
     /// <summary>All reports of one resident, newest first, with the reason of the rejected ones.</summary>
-    public static async Task<IReadOnlyList<ReportRow>> ListAsync(IReportService reports, int residentId) =>
-        await DecorateAsync(reports, await reports.ListMineAsync(residentId));
+    public static async Task<IReadOnlyList<ReportRow>> ListAsync(IReportService reports, int residentId, int? homeCityId) =>
+        await DecorateAsync(reports, await reports.ListMineAsync(residentId), homeCityId);
 
     /// <summary>The rows of these reports, with the reason of the rejected ones and which fixed ones were rated.</summary>
-    public static async Task<IReadOnlyList<ReportRow>> DecorateAsync(IReportService reports, IReadOnlyList<Report> found)
+    public static async Task<IReadOnlyList<ReportRow>> DecorateAsync(IReportService reports, IReadOnlyList<Report> found, int? homeCityId)
     {
-        var mine = found.Select(From).ToList();
+        var mine = found.Select(r => From(r, homeCityId)).ToList();
         var reasons = await reports.RejectReasonsAsync(mine.Where(r => r.Status == ReportStatus.Rejected).Select(r => r.Id).ToList());
         var rated = await reports.RatedAsync(mine.Where(r => r.Status == ReportStatus.Fixed).Select(r => r.Id).ToList());
         return mine.Select(r => r with { Reason = reasons.GetValueOrDefault(r.Id), Rated = rated.Contains(r.Id) }).ToList();

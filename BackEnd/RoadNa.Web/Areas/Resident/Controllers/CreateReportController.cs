@@ -17,6 +17,16 @@ public class CreateReportController(IReportService reports, IPhotoStorage photos
     public async Task<IActionResult> Index() =>
         View(new CreateReportPage((await reports.ListCategoriesAsync()).Select(CategoryTile.From).ToList()));
 
+    // The Place step asks which city takes a report from here, so the resident knows it before writing and before sending.
+    [HttpPost]
+    public async Task<IActionResult> Place(string? lat, string? lng, int? accuracyMeters)
+    {
+        if (user.UserId is not { } reporterId) return Unauthorized();
+        if (!TryParse(lat, out var y) || !TryParse(lng, out var x) || accuracyMeters is not >= 0) return Fail("We could not read your location. Allow location access and try again.");
+        var place = await reports.FindPlaceAsync(reporterId, y, x, accuracyMeters.Value);
+        return place.Succeeded ? Json(new { ok = true, cityId = place.Value.CityId, city = place.Value.City, elsewhere = place.Value.Elsewhere }) : Fail(place.Error, refused: true);
+    }
+
     [HttpPost]
     [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]
     public async Task<IActionResult> Submit([FromForm] SubmitReportForm form, CancellationToken cancel)
@@ -41,7 +51,7 @@ public class CreateReportController(IReportService reports, IPhotoStorage photos
             Title: ReportTitle.From(description), Description: description, Lat: lat, Lng: lng,
             CategoryId: form.CategoryId, Address: string.IsNullOrWhiteSpace(form.Landmark) ? null : form.Landmark.Trim(),
             Flags: form.Flags ?? [], PhotoUrls: saved,
-            LocationAccuracyMeters: form.AccuracyMeters, LocationTakenAt: DateTime.UtcNow.AddSeconds(-Math.Max(0, form.LocationAgeSeconds.Value)));
+            LocationAccuracyMeters: form.AccuracyMeters, LocationTakenAt: DateTime.UtcNow.AddSeconds(-Math.Max(0, form.LocationAgeSeconds.Value)), ToldCityId: form.ToldCityId);
 
         var created = await reports.CreateAsync(reporterId, request);
         if (!created.Succeeded) { photos.Delete(saved); return Fail(created.Error); }
@@ -49,10 +59,11 @@ public class CreateReportController(IReportService reports, IPhotoStorage photos
         return Json(new { ok = true, reference = created.Value.Reference, redirect = $"/resident/report-submitted?ref={created.Value.Reference}" });
     }
 
-    private IActionResult Fail(string error)
+    // refused: nobody takes a report from this place, so trying again from the same spot does not help.
+    private IActionResult Fail(string error, bool refused = false)
     {
         Response.StatusCode = StatusCodes.Status400BadRequest;
-        return Json(new { ok = false, error });
+        return Json(new { ok = false, error, refused });
     }
 
     private static bool TryParse(string? text, out decimal value) =>
@@ -69,5 +80,7 @@ public sealed class SubmitReportForm
     public string? Lng { get; set; }
     public int? AccuracyMeters { get; set; }
     public int? LocationAgeSeconds { get; set; }
+    /// <summary>The other city the page said the report goes to; empty for the resident's own.</summary>
+    public int? ToldCityId { get; set; }
     public List<IFormFile> Photos { get; set; } = [];
 }

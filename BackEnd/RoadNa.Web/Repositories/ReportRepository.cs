@@ -36,17 +36,18 @@ public interface IReportRepository : IRepository<Report>
 public sealed class ReportRepository(ApplicationDbContext db) : Repository<Report>(db), IReportRepository
 {
     public Task<Report?> GetWithDetailsAsync(int id) =>
-        Set.Include(r => r.Category).Include(r => r.Area).Include(r => r.Reporter).FirstOrDefaultAsync(r => r.Id == id);
+        // Never include the reporter: the account of a resident of another city is hidden, and the whole report would be lost with it.
+        Set.Include(r => r.Category).Include(r => r.Area).Include(r => r.Municipality).FirstOrDefaultAsync(r => r.Id == id);
 
     public Task<List<Report>> ListForReporterAsync(int reporterId) =>
-        Set.Include(r => r.Category).Include(r => r.Area).Where(r => r.ReporterId == reporterId).OrderByDescending(r => r.CreatedAt).ToListAsync();
+        Set.Include(r => r.Category).Include(r => r.Area).Include(r => r.Municipality).Where(r => r.ReporterId == reporterId).OrderByDescending(r => r.CreatedAt).ToListAsync();
 
     public Task<Paged<Report>> PageForReporterAsync(int reporterId, IReadOnlyCollection<string>? stages, string? words, bool oldestFirst, int page, int size)
     {
         var mine = Mine(reporterId, words);
         if (stages is not null) mine = mine.Where(r => stages.Contains(r.Stage));
         var ordered = oldestFirst ? mine.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id) : mine.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);
-        return ordered.Include(r => r.Category).Include(r => r.Area).ToPagedAsync(page, size);
+        return ordered.Include(r => r.Category).Include(r => r.Area).Include(r => r.Municipality).ToPagedAsync(page, size);
     }
 
     public Task<Dictionary<string, int>> CountForReporterAsync(int reporterId, string? words) =>

@@ -1,6 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Volunteers;
 
@@ -10,16 +11,17 @@ public sealed record CommentEntry(string Author, bool IsStaff, string Body, Date
 
 /// <summary>
 /// Everything the resident's report page shows, gathered once. <c>Is...</c> and <c>Can...</c> flags are already worked out for the viewer.
+/// <c>OtherCity</c> is the city that has the report when it is not the viewer's own.
 /// <c>FixPhotoUrl</c> is the crew's photo of the approved repair; it is null when the report is not fixed or no photo was taken.
 /// </summary>
 public sealed record ReportDetails(
     Report Report, IReadOnlyList<string> PhotoUrls, IReadOnlyList<string> Flags, IReadOnlyList<StatusStep> Timeline,
     IReadOnlyList<CommentEntry> Comments, int Votes, int Followers, bool IsMine, bool HasVoted, bool IsFollowing,
-    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped, string? FixPhotoUrl);
+    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped, string? FixPhotoUrl, string? OtherCity = null);
 
 public interface IReportDetailsService
 {
-    /// <summary>The report as seen by one resident, or null when it does not exist (or belongs to another city).</summary>
+    /// <summary>The report as seen by one resident, or null when it does not exist (or is someone else's in another city).</summary>
     Task<ReportDetails?> GetAsync(int reportId, int viewerId);
 }
 
@@ -33,6 +35,7 @@ public sealed class ReportDetailsService(
     IRepository<Rating> ratings,
     IRepository<WorkPhoto> workPhotos,
     IRepository<AppUser> users,
+    IVisitorReportRepository visitors,
     IReportActivityService activity,
     IReportHelpService help,
     TimeProvider clock) : IReportDetailsService
@@ -50,10 +53,12 @@ public sealed class ReportDetailsService(
         var commentRows = await activity.ListCommentsAsync(reportId);
         var authorIds = commentRows.Select(c => c.UserId).Distinct().ToList();
         var authors = (await users.ListAsync(u => authorIds.Contains(u.Id))).ToDictionary(u => u.Id);
-        var comments = commentRows.Select(c => ToEntry(c, authors.GetValueOrDefault(c.UserId))).ToList();
+        var staff = await visitors.ListStaffAsync(authorIds);   // the report may be in another city, where the accounts are hidden
+        var comments = commentRows.Select(c => ToEntry(c, authors.GetValueOrDefault(c.UserId), staff.Contains(c.UserId))).ToList();
         var rating = await ratings.FirstOrDefaultAsync(r => r.ReportId == reportId);
 
         var isMine = report.ReporterId == viewerId;
+        var homeId = (await users.FindAsync(viewerId))?.MunicipalityId;
         var closedAt = eventList.LastOrDefault(e => e.EventType == Statuses.ReportEventEventType.Closed)?.CreatedAt;
         var closed = report.Stage == Statuses.ReportStage.Closed;
         var withinReopen = closedAt is not null && (clock.GetUtcNow().UtcDateTime - closedAt.Value).TotalDays <= ReopenDays;
@@ -71,7 +76,8 @@ public sealed class ReportDetailsService(
             CanReopen: isMine && closed && withinReopen,
             CanChange: isMine && report.Stage == Statuses.ReportStage.Review,
             VolunteersHelped: await help.CountHelpedAsync(reportId),
-            FixPhotoUrl: closed ? await FixPhotoAsync(reportId) : null);
+            FixPhotoUrl: closed ? await FixPhotoAsync(reportId) : null,
+            OtherCity: homeId is int home && home != report.MunicipalityId ? CityName.Greater(report.Municipality.Name) : null);
     }
 
     // Only the repair the city approved: photos of a try that was sent back are not shown to residents.
@@ -79,11 +85,8 @@ public sealed class ReportDetailsService(
         (await workPhotos.ListAsync(p => p.WorkOrder.ReportId == reportId && p.WorkOrder.Status == Statuses.WorkOrderStatus.Approved && p.Kind == Statuses.WorkPhotoKind.After))
             .OrderByDescending(p => p.WorkOrderId).ThenByDescending(p => p.TakenAt).FirstOrDefault()?.Url;
 
-    private static CommentEntry ToEntry(Comment c, AppUser? author)
-    {
-        var staff = author is not null && author.Role != Statuses.AppUserRole.Resident;
-        return new(staff ? "RoadNa team" : FirstNameAndInitial(author?.FullName ?? ""), staff, c.Body, c.CreatedAt);
-    }
+    private static CommentEntry ToEntry(Comment c, AppUser? author, bool staff) =>
+        new(staff ? "RoadNa team" : FirstNameAndInitial(author?.FullName ?? ""), staff, c.Body, c.CreatedAt);
 
     // Neighbours see "Amira K.", never a full name.
     private static string FirstNameAndInitial(string full)

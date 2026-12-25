@@ -1070,4 +1070,13 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Also:** a passkey sign in saves `last_login_at` and refuses a turned off account; a renamed department does not come back at the next start; the Live map draws the saved border; "Open this city" is now "Work in this city". `live-data.js` is in `BackEnd/archive/live-data-2026-12`.
 - **Mistake, repaired:** `dotnet ef migrations remove` with `--no-build` removed the files of `CrewsAndVehicles`; they were put back exactly from the last commit. The real database was not touched, the test copy `RoadNa_Crews_Mig` may have lost that migration.
 - **Checked:** 570 .NET tests passed, 4 live AI skipped. On a fresh copy of the real database in headless Edge: Zarqa opened from start to end with a manager and a resident, every staff page of the new city, refused and accepted reports, three looks, 1536 to 320 px. Not checked: a real phone, Firefox, Safari, a screen reader, dragging a border corner, email switched on. Pictures: `../RoadNa-after/phase-12-cities`.
-- **Next:** his OK, then stop 2.
+- **Next:** stop 2 (stop 1 approved the same day, pushed in a01c574).
+
+### Session 2026-12-25 - step 5, stop 2: reporting in another open city
+- **His choices:** the resident is told at the Place step; the other city's staff see the resident's name, and the report runs like any report. New address `POST /resident/create-report/place`. No migration, table or package.
+- **Built:** the report goes to the open city the resident stands in, with that city's area, reviewers, crews and hours. The own city comes first inside or near its border. The page says the city at the Place step and before sending, and asks again when the city changed. A closed city is refused at the Place step.
+- **City filter:** a resident sees their own reports and the jobs on them in every city; staff numbers do not change. The few reads across the border are in `Repositories/VisitorReportRepository.cs`. A resident who moves to another city now keeps their old reports.
+- **Mistakes found and fixed:** the first name read loaded whole accounts, so a hidden account could be reached (a test caught it). Older: review and assign showed another city's department once two cities were open.
+- **Also:** a "Continue setup" link on every small card of a city getting ready.
+- **Checked:** 575 .NET tests passed, 4 live AI skipped. In headless Edge on a copy: Zarqa, closed Amman, home, walking between cities before sending, lost connection, dark and light, 320 to 1440 px. Not checked: a real phone with real GPS; the crew, check, rating and reopen part in a browser (it is in the tests). Pictures: `../RoadNa-after/phase-12-other-city`.
+- **Next:** his OK, then step 6 (phase 13).

@@ -33,7 +33,7 @@ public interface IOverviewService
     Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page);
     Task<OrderCounts> CountOpenOrdersAsync(string? words);
     /// <summary>The newest finished reports, for a short "lately fixed" list.</summary>
-    Task<List<ArchiveRow>> ListArchiveAsync(int take);
+    Task<List<ArchiveRow>> ListArchiveAsync(int take, int? cityId);
     Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page);
     Task<List<string>> ListArchiveDepartmentsAsync();
     /// <summary>Open reports and the ones fixed in the last 30 days, as pins for the operations map, with the live position of every vehicle.</summary>
@@ -46,7 +46,7 @@ public interface IOverviewService
 public sealed class OverviewService(
     IOverviewRepository overview, IDashboardService dashboard, IFleetService fleet, ILiveMapService map,
     IRepository<Area> areas, IRepository<Category> categories, IRepository<Report> reports,
-    IRepository<ReportEvent> events, IRepository<AppUser> users, TimeProvider clock) : IOverviewService
+    IRepository<ReportEvent> events, IRepository<AppUser> users, IVisitorReportRepository visitors, TimeProvider clock) : IOverviewService
 {
     private static readonly int[] AllowedDays = [7, 14, 30];
 
@@ -76,7 +76,7 @@ public sealed class OverviewService(
         overview.PageOpenOrdersAsync(words, level, clock.GetUtcNow().UtcDateTime, page, Paging.Rows);
     public Task<OrderCounts> CountOpenOrdersAsync(string? words) => overview.CountOpenOrdersAsync(words, clock.GetUtcNow().UtcDateTime);
 
-    public async Task<List<ArchiveRow>> ListArchiveAsync(int take) => [.. (await overview.PageArchiveAsync(new ArchiveFilter(), 1, take)).Items];
+    public async Task<List<ArchiveRow>> ListArchiveAsync(int take, int? cityId) => [.. (await overview.PageArchiveAsync(new ArchiveFilter(CityId: cityId), 1, take)).Items];
     public Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page) => overview.PageArchiveAsync(filter, page, Paging.Cards);
     public Task<List<string>> ListArchiveDepartmentsAsync() => overview.ListArchiveDepartmentsAsync();
 
@@ -101,6 +101,7 @@ public sealed class OverviewService(
         var list = (await events.ListAsync(e => e.ReportId == reportId)).OrderBy(e => e.CreatedAt).ThenBy(e => e.Id).ToList();
         var ids = list.Where(e => e.ActorId != null).Select(e => e.ActorId!.Value).Distinct().ToList();
         var names = (await users.ListAsync(u => ids.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
+        foreach (var (id, name) in await visitors.ListReporterNamesAsync([reportId])) names.TryAdd(id, name);   // may live in another city
         return list.Select(e => new HistoryLine(e.CreatedAt, e.ActorId is int a && names.TryGetValue(a, out var n) ? n : "RoadNa",
             Humanize(e.EventType) + (string.IsNullOrWhiteSpace(e.Note) ? "" : $": {e.Note}"))).ToList();
     }

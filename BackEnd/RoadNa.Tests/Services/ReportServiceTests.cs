@@ -226,18 +226,4 @@ public class ReportServiceTests : ServiceTest
         Assert.Equal("This place is outside Greater Irbid. RoadNa is not open there yet.", refused.Error);
         Assert.Equal(2, await Fresh().Reports.CountAsync(r => r.MunicipalityId == w.City.Id));
     }
-
-    [Fact]
-    public async Task A_place_in_another_open_city_is_not_called_closed()
-    {
-        var w = await SetUpWorldAsync();
-        var other = await AddCityAsync("TB", live: true);
-        await ChangeAsync(db =>
-        {
-            db.Municipalities.Single(m => m.Id == w.City.Id).Boundary = Square();
-            db.Municipalities.Single(m => m.Id == other.Id).Boundary = Square(lng: 36.5);
-        });
-        var refused = await Get<IReportService>().CreateAsync(w.Resident.Id, Spot("Deep pothole on the road", "The hole is growing.", 32m, 36.5m, w.Category.Id));
-        Assert.Equal("This place is in Test city TB. For now you can only report in Test city TA.", refused.Error);
-    }
 }

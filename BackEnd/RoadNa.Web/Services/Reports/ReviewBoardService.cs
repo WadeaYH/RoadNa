@@ -62,7 +62,7 @@ public sealed class ReviewBoardService(
     IRepository<Vehicle> vehicles,
     IRepository<Department> departments,
     IRepository<Team> teams,
-    IRepository<AppUser> users,
+    IVisitorReportRepository visitors,
     IRepository<Area> areas,
     IRepository<ReportPhoto> photos,
     IRepository<ReportFlag> flags,
@@ -89,8 +89,7 @@ public sealed class ReviewBoardService(
         var categoryNames = (await categories.ListAsync()).ToDictionary(c => c.Id, c => c.Name);
         var departmentNames = (await departments.ListAsync()).ToDictionary(d => d.Id, d => d.Name);
         var departmentOf = (await departmentCategories.ListAsync()).ToDictionary(x => (x.MunicipalityId, x.CategoryId), x => x.DepartmentId);
-        var reporterIds = queue.Select(r => r.ReporterId).Distinct().ToList();
-        var reporters = (await users.ListAsync(u => reporterIds.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
+        var reporters = await visitors.ListReporterNamesAsync(ids);
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
         var firstPhoto = (await photos.ListAsync(p => ids.Contains(p.ReportId))).GroupBy(p => p.ReportId).ToDictionary(g => g.Key, g => g.OrderBy(p => p.Id).First().Url);
         var flagsOf = (await flags.ListAsync(f => ids.Contains(f.ReportId))).GroupBy(f => f.ReportId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(f => f.Flag).ToList());
@@ -147,12 +146,13 @@ public sealed class ReviewBoardService(
         return null;
     }
 
-    // Each kind of problem with the department that fixes it (the first one found when cities differ; a reviewer sees one city).
+    // Each kind of problem with the department that fixes it in this city.
     private static List<BoardCategory> BoardCategories(
         Dictionary<int, string> categoryNames, Dictionary<(int MunicipalityId, int CategoryId), int> departmentOf, Dictionary<int, string> departmentNames) =>
         categoryNames.Select(c =>
         {
-            var departmentId = departmentOf.Where(d => d.Key.CategoryId == c.Key).Select(d => d.Value).FirstOrDefault();
+            // The rows are of every city; the names are only of this one, so they say which department is meant.
+            var departmentId = departmentOf.Where(d => d.Key.CategoryId == c.Key && departmentNames.ContainsKey(d.Value)).Select(d => d.Value).FirstOrDefault();
             return new BoardCategory(c.Key, c.Value, departmentId, departmentNames.GetValueOrDefault(departmentId, "No department yet"));
         }).OrderBy(c => c.Name).ToList();
 

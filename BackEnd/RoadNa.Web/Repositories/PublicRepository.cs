@@ -146,15 +146,16 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         var rows = await (from x in db.Ratings
                           join r in db.Reports on x.ReportId equals r.Id
                           where r.MunicipalityId == municipalityId && x.Stars >= 4 && x.Comment != null && x.Comment != ""
-                          join u in db.AppUsers on r.ReporterId equals u.Id
-                          join s in db.UserSettings on u.Id equals s.UserId into settings
+                          join u in db.AppUsers on r.ReporterId equals u.Id into people
+                          from u in people.DefaultIfEmpty()      // a resident of another city: the words stay, without a name
+                          join s in db.UserSettings on r.ReporterId equals s.UserId into settings
                           from s in settings.DefaultIfEmpty()
                           join a in db.Areas on r.AreaId equals a.Id into areas
                           from a in areas.DefaultIfEmpty()
                           orderby x.CreatedAt descending
-                          select new { x.Comment, x.Stars, u.FullName, Show = s == null || s.ShowFirstName, Area = a.Name })
+                          select new { x.Comment, x.Stars, FullName = (string?)u.FullName, Show = s == null || s.ShowFirstName, Area = a.Name })
                          .Take(take).ToListAsync();
-        return rows.Select(x => new PublicQuote(x.Comment!.Trim(), x.Stars, x.Show ? FirstName(x.FullName) : null, x.Area)).ToList();
+        return rows.Select(x => new PublicQuote(x.Comment!.Trim(), x.Stars, x.Show && x.FullName is { } name ? FirstName(name) : null, x.Area)).ToList();
     }
 
     public async Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now, int? viewerId)

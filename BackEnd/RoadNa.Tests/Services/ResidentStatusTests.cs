@@ -159,7 +159,7 @@ public sealed class ResidentReportPageTests : ServiceTest
         var reports = Get<IReportService>();
         var report = (await reports.CreateAsync(w.Resident.Id, Spot("Old sofa beside the bins", "It has been here for a week.", 32.55m, 35.85m, w.Category.Id))).Value;
         Assert.True((await Get<IReviewService>().RejectAsync(report.Id, w.Reviewer.Id, "The city does not collect furniture here.")).Succeeded);
-        var row = Assert.Single(await ReportRow.ListAsync(reports, w.Resident.Id));
+        var row = Assert.Single(await ReportRow.ListAsync(reports, w.Resident.Id, w.City.Id));
         Assert.Equal(("Rejected", "The city does not collect furniture here."), (row.Status.Label, row.Line));
     }
 
@@ -169,12 +169,12 @@ public sealed class ResidentReportPageTests : ServiceTest
         var w = await SetUpWorldAsync();
         var (reportId, orderId) = await AssignedJobAsync(w);
         var reports = Get<IReportService>();
-        Assert.False(Assert.Single(await ReportRow.ListAsync(reports, w.Resident.Id)).CanRate);   // not fixed yet
+        Assert.False(Assert.Single(await ReportRow.ListAsync(reports, w.Resident.Id, w.City.Id)).CanRate);   // not fixed yet
         await SubmitJobAsync(w, orderId);
         await ApproveAsync(w, orderId);
-        Assert.True(Assert.Single(await ReportRow.ListAsync(Get<IReportService>(), w.Resident.Id)).CanRate);
+        Assert.True(Assert.Single(await ReportRow.ListAsync(Get<IReportService>(), w.Resident.Id, w.City.Id)).CanRate);
         await ChangeAsync(db => db.Ratings.Add(new Rating { ReportId = reportId, Stars = 4 }));
-        Assert.False(Assert.Single(await ReportRow.ListAsync(Get<IReportService>(), w.Resident.Id)).CanRate);
+        Assert.False(Assert.Single(await ReportRow.ListAsync(Get<IReportService>(), w.Resident.Id, w.City.Id)).CanRate);
     }
 
     private async Task ApproveAsync(World w, int orderId) =>

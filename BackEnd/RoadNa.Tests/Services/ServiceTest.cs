@@ -29,18 +29,27 @@ public abstract class ServiceTest : RepositoryTest
     private ServiceProvider? provider;
 
     /// <summary>One scope = one request. Services resolved from it share one database context.</summary>
-    protected IServiceProvider Services => provider ??= BuildProvider();
+    protected IServiceProvider Services => provider ??= BuildProvider(null);
 
-    private ServiceProvider BuildProvider()
+    private readonly List<ServiceProvider> signedIn = [];
+
+    /// <summary>The services as this person has them after signing in: the city filter counts, on the same test data.</summary>
+    protected IServiceProvider SignedIn(AppUser person)
+    {
+        signedIn.Add(BuildProvider(new FakeCurrentUser(person.MunicipalityId, person.Role, person.Id)));
+        return signedIn[^1];
+    }
+
+    private ServiceProvider BuildProvider(FakeCurrentUser? person)
     {
         var services = new ServiceCollection();
         var configuration = new ConfigurationBuilder().Build();
-        services.AddSingleton(As());                       // one context for the whole test; no signed-in user, so it sees every city
+        services.AddSingleton(As(person));                 // one context for the whole test; without a signed-in user it sees every city
         new RepositoryModule().Register(services, configuration);
         new ServiceModule().Register(services, configuration);
         services.AddSingleton<TimeProvider>(Clock);        // the last registration wins
         services.AddSingleton<RoadNa.Web.Services.Ai.IAiClient>(Ai); // never call a real AI service from a test
-        services.AddSingleton<RoadNa.Web.Services.Auth.ICurrentUser>(new FakeCurrentUser()); // nobody signed in unless a test says so (AddMoreServices)
+        services.AddSingleton<RoadNa.Web.Services.Auth.ICurrentUser>(person ?? new FakeCurrentUser()); // nobody signed in unless a test says so (AddMoreServices)
         AddMoreServices(services);
         return services.BuildServiceProvider();
     }
@@ -119,5 +128,5 @@ public abstract class ServiceTest : RepositoryTest
         Assert.True((await work.SubmitAsync(orderId, w.Leader.Id)).Succeeded);
     }
 
-    protected override Task DisposeAsyncCore() { provider?.Dispose(); return Task.CompletedTask; }
+    protected override Task DisposeAsyncCore() { provider?.Dispose(); signedIn.ForEach(p => p.Dispose()); return Task.CompletedTask; }
 }

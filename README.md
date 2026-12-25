@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.svg">
-    <img src="docs/readme/hero-light.svg" alt="RoadNa JO. Spot it, snap it, watch it get fixed. A small 3D city where orange pins mark street problems, crews drive to them and the pins turn green." width="100%">
+    <img src="docs/readme/hero-light.svg" alt="RoadNa JO. Spot it. Snap it. Watch it get fixed. The letter o in the name is a pothole: a resident takes a photo of it, a pin drops, a truck comes and the letter is whole again." width="100%">
   </picture>
 </p>
 
@@ -53,7 +53,7 @@ Real roads have detours. So do reports:
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/cast-dark.svg">
-  <img src="docs/readme/cast-light.svg" alt="The seven roles as small toy people: resident, reviewer, team member, team leader, supervisor, manager and super admin." width="100%">
+  <img src="docs/readme/cast-light.svg" alt="The seven roles as small toy people. They pass one report on from head to head: resident, reviewer, team leader, team member, supervisor, and back to the resident as good news." width="100%">
 </picture>
 </p>
 
@@ -73,6 +73,17 @@ There is also a public map, open to everyone, with no account and no names.
 
 ## 👀 Peek inside
 
+First, the city from above. Orange pins are problems, teal circles are crews on the way, green means fixed.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/city-dark.svg">
+  <img src="docs/readme/city-light.svg" alt="A small 3D city from above. Orange pins mark street problems, crew trucks drive to them and the pins turn green." width="100%">
+</picture>
+</p>
+
+And these are the screens behind it:
+
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/peek-dark.svg">
@@ -87,7 +98,7 @@ There is also a public map, open to everyone, with no account and no names.
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/ai-dark.svg">
-  <img src="docs/readme/ai-light.svg" alt="A small robot reads a report and suggests its kind and priority. A person stamps the decision. The AI suggests, a person decides." width="100%">
+  <img src="docs/readme/ai-light.svg" alt="A small robot reads two reports and suggests their kind and priority. A person stamps the first one, and changes the priority of the second. The AI suggests, a person decides." width="100%">
 </picture>
 </p>
 

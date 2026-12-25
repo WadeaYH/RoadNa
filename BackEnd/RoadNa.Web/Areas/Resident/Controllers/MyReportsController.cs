@@ -19,7 +19,7 @@ public class MyReportsController(IReportService reports, ICurrentUser user, Time
         var words = PagedQuery.Words(q);
         var stages = show is "open" or "fixed" or "closed" ? Statuses.ReportStage.All.Where(s => ReportStatus.Of(s).Group == show).ToArray() : null;
         var found = await reports.PageMineAsync(me, stages, words, sort == "oldest", page);
-        var rows = found.With(await ReportRow.DecorateAsync(reports, found.Items));
+        var rows = found.With(await ReportRow.DecorateAsync(reports, found.Items, user.MunicipalityId));
         return View(new MyReportsPage(rows, await reports.CountMineAsync(me, words), stages is null ? "all" : show!, words is not null));
     }
 }

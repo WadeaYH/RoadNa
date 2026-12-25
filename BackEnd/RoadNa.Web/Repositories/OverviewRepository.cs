@@ -39,7 +39,7 @@ public sealed record OrderCounts(int All, int Close, int Late)
 }
 
 /// <summary>The archive's search and filters. Empty values filter nothing.</summary>
-public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null);
+public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null, int? CityId = null);
 
 /// <summary>An open report that a shorter period of the heat map does not count.</summary>
 public sealed record OlderReport(int CategoryId, int? AreaId, DateTime CreatedAt);
@@ -208,7 +208,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
     public async Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page, int size)
     {
         var found = from r in db.Reports
-                    where !Statuses.OpenReportStages.Contains(r.Stage)
+                    where !Statuses.OpenReportStages.Contains(r.Stage) && (filter.CityId == null || r.MunicipalityId == filter.CityId)
                     join c in db.ReportClosed on r.Id equals c.ReportId into closed
                     from c in closed.DefaultIfEmpty()
                     join a in db.Areas on r.AreaId equals a.Id into areas

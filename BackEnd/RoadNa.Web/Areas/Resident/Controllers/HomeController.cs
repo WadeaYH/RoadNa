@@ -24,12 +24,12 @@ public class HomeController(
         var who = await profile.GetAsync(me);
         if (who is null) return Forbid();
 
-        var mine = await ReportRow.ListAsync(reports, me);
+        var mine = await ReportRow.ListAsync(reports, me, user.MunicipalityId);
         var lead = HomePage.PickLead(mine);
         var photo = lead is null ? null : await reports.FirstPhotoAsync(lead.Id);
         var vote = (await community.GetBoardAsync(me)).FirstOrDefault(p => p.State == ProposalState.Open);
         var ad = (await volunteers.GetResidentBoardAsync(me))?.FirstOpenAd;
         var news = (await notifications.ListAsync(me)).Take(4).Select(NoteRow.From).ToList();
-        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60), vote, ad, news, await notifications.CountUnreadAsync(me), now));
+        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60, user.MunicipalityId), vote, ad, news, await notifications.CountUnreadAsync(me), now));
     }
 }

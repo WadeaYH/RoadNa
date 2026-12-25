@@ -51,7 +51,7 @@
     <span class="rs-tile rd-title__kind@(status == ReportStatus.Fixed ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Category.Name), 34)</span>
     <div>
       <h1 class="rs-h1" id="report-title">@r.Title</h1>
-      <p class="rs-muted">@r.Reference, @(r.Address ?? r.Area?.Name ?? "place saved by phone"). @(Model.IsMine ? "You reported it" : "Reported") @AmmanTime.When(r.CreatedAt, now).Replace("Today,", "today at").Replace("Yesterday,", "yesterday at").Replace(",", " at").</p>
+      <p class="rs-muted">@r.Reference, @(r.Address ?? r.Area?.Name ?? "place saved by phone")@(Model.OtherCity is null ? "" : $", {Model.OtherCity}"). @(Model.IsMine ? "You reported it" : "Reported") @AmmanTime.When(r.CreatedAt, now).Replace("Today,", "today at").Replace("Yesterday,", "yesterday at").Replace(",", " at").</p>
     </div>
   </header>
 
