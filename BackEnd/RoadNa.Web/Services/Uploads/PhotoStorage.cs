@@ -21,6 +21,7 @@ public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironme
 {
     public const string UrlPrefix = "/uploads/";
     public const long MaxUpload = 15_000_000;   // a form with one photo of up to 10 MB, with room for its words
+    public const long MaxUploadOfFive = 60_000_000;   // five of them. Both request limits need it: the web server alone stops at 30 million bytes
 
     // Names we create: 32 hex letters and a known extension. Anything else is refused, so a name can never walk out of the folder.
     private static readonly System.Text.RegularExpressions.Regex ValidName = new(@"^[0-9a-f]{32}\.(jpg|png)$");
@@ -69,7 +70,7 @@ public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironme
 
     public (Stream Content, string ContentType)? Open(string name)
     {
-        if (!ValidName.IsMatch(name ?? "")) return null;
+        if (name is null || !ValidName.IsMatch(name)) return null;
         var path = Path.Combine(Root, name);
         if (!File.Exists(path)) return null;
         return (File.OpenRead(path), name.EndsWith(".png") ? "image/png" : "image/jpeg");

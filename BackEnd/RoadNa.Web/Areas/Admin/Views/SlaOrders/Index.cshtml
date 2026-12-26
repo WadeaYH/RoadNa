@@ -159,7 +159,7 @@
         <label><input type="radio" name="hours" value="48"><span>2 more days</span><small></small></label>
       </fieldset>
       <div class="field"><label class="field__label" for="more-reason">Why?</label><select class="select" id="more-reason">@foreach (var (value, label) in reasons) { <option value="@value">@label</option> }</select></div>
-      <div class="field"><label class="field__label" for="more-note">Note (you can leave it empty)</label><textarea class="textarea" id="more-note" rows="2" maxlength="500"></textarea></div>
+      <div class="field"><label class="field__label" for="more-note">Note (you can leave it empty)</label><textarea class="textarea" id="more-note" rows="2" maxlength="300"></textarea></div>
       <label class="tell"><input type="checkbox" id="more-tell" checked><span>Tell the residents who follow this report</span></label>
       <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Give more time</button></div>
     </form>

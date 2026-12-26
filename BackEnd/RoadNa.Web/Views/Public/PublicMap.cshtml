@@ -20,7 +20,6 @@
     ViewData["BodyClass"] = "page-map";
     ViewData["SkipTo"] = "#reports";
     ViewData["SkipText"] = "Skip to the list of reports";
-    string Num(decimal v) => v.ToString(CultureInfo.InvariantCulture);
     string Lower(string ago) => char.ToLowerInvariant(ago[0]) + ago[1..];
     string LoginTo(string address) => $"/account/login?returnUrl={Uri.EscapeDataString(address)}";
     var query = Context.Request.Query;

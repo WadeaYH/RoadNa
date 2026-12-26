@@ -11,7 +11,7 @@ namespace RoadNa.Tests.Services;
 /// <summary>The staff sidebar shows live counts, and the bell names the one count that is the signed-in role's next work.</summary>
 public class StaffBadgeServiceTests : ServiceTest
 {
-    private sealed class SignedIn(int userId, string role) : ICurrentUser
+    private sealed class Person(int userId, string role) : ICurrentUser
     {
         public bool IsSignedIn => true;
         public int? UserId => userId;
@@ -20,7 +20,7 @@ public class StaffBadgeServiceTests : ServiceTest
     }
 
     private IStaffBadgeService BadgesFor(int userId, string role) =>
-        new StaffBadgeService(Get<IReportRepository>(), Get<IFigureRepository>(), Get<IOverviewRepository>(), Get<IStaffWorkRepository>(), Get<INotificationService>(), new SignedIn(userId, role), Clock);
+        new StaffBadgeService(Get<IReportRepository>(), Get<IFigureRepository>(), Get<IOverviewRepository>(), Get<IStaffWorkRepository>(), Get<INotificationService>(), new Person(userId, role), Clock);
 
     [Fact]
     public async Task A_manager_sees_the_escalation_waiting_for_them_on_the_bell_and_the_dashboard_badge()

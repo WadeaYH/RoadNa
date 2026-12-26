@@ -1219,3 +1219,34 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Checked:** 741 .NET tests passed (26 new, 4 live AI skipped), 237 Python tests passed (17 new, 1 skipped). Real model: 29 jobs in English and Arabic, 120 of 121 answers right, the same in two runs, 1 to 2 seconds each; the miss is folding tables for "Hand out water". Earlier versions of the question were wrong more often, also for electric work. In headless Edge on `RoadNa_Job1`: every button to the end, the keyboard, every state at 1545, 1024, 768, 390 and 320, and once with the real AI. Not checked: a real phone, Firefox, Safari, a screen reader. `RoadNa` was not touched.
 - **Pictures:** `../RoadNa-after/phase-20-suggestions`.
 - **Next:** his look at part D, then step 9 (the last check of every page, role and look).
+
+### Session 2026-12-26 - step 9, part A: every page, role, look and size
+- **Checked:** 58 pages for eight kinds of visitor (not signed in, resident, crew member, crew leader, reviewer, supervisor, manager, super admin), at 1545, 1024, 768, 390 and 320, in every look: about 2,400 views, then 1,575 again after the fixes. No role can open a page it must not see. No sideways scroll, no script errors, no buttons or fields without a name.
+- **Fixed:** the empty crew AI page for the super admin; the reset password page without a link from the email; the missing "View only" bar on a resident's report for the super admin (the server already refused); crew page rows and City view buttons on phones; the wrapped label in City view; the Live map said 0 everywhere while it loaded; the cut map credit; a missing icon.
+- **Removed:** the old page `/directory`, moved to `BackEnd/archive/directory-page-2026-12`.
+- **Problem list, waits for him:** the report form and the crew photo form say up to 60 MB, but the server stops at about 28 MB for all photos together.
+- **Tests:** 745 .NET tests passed (3 of `/directory` gone, 7 new in `SmallRedirectTests.cs`), 4 live AI tests skipped. Python was not touched.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader. The buttons themselves are part B.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-21-last-check`.
+- **Next:** his OK, then part B.
+
+### Session 2026-12-26 - step 9, part B: the real work pressed to the end
+- **How:** real mouse presses, typing, files, place and offline mode in headless Edge on the copy `RoadNa_Job1`, several people at once. `RoadNa` was not touched, no email was sent.
+- **Pressed:** a report from photo to fixed, sent back once and reopened once; withdrawn, turned down, merged, returned by the crew, more time, escalated and decided; crews, people and vehicles; a new city from the first step to open; sign up, passwords, passkey, lock after wrong passwords; votes and volunteers; everything with the keyboard only; reduced motion and rest in normal motion; the AI off, with a stand-in, and the real one.
+- **Fixed, sign-in:** a turned-off person with an open browser could go on working. Now the open sessions end within about a minute. After changing your own password this browser stays signed in, all others are signed out. No new package, table or address.
+- **Fixed, small:** four fields took more letters than the server (reopen reason, note for more time, crew name, ad title); a new city with an empty name now says so before it talks about email.
+- **Photo limit, his yes:** four big photos together (over about 28 MB) could not be sent, and the resident read "The internet is too slow or gone". The report form and the crew photo form now take 60 MB together, 10 MB for each photo. Tried with five photos of nearly 10 MB as resident and four as crew.
+- **Tests:** 747 .NET tests passed (2 new, 4 live AI skipped), 237 Python tests passed (1 skipped). The real AI: chat with its source in English and Arabic, one report, 32 checks of things, all right. A nearly full graphics card makes a thing check about 28 seconds instead of 5.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader, real phone photos.
+- **Pictures:** `../RoadNa-after/phase-22-real-work`.
+- **Next:** his OK, then part C (build warnings, all tests, the numbers in the documentation and slides).
+
+### Session 2026-12-26 - step 9, part C: the leftovers
+- **Build:** the 5 warnings are gone. A full rebuild says 0 warnings, 0 errors. No behaviour changed.
+- **Tests:** 747 .NET tests passed (4 live AI skipped), 237 Python tests passed (1 skipped), none failed.
+- **Documentation (Word and PDF) and slides:** 67 tables (was 58), 26 migrations (was 19), 984 tests (was 811), commit bed7605, dates to 26 December. New in the text: the messages of a job, free days, things to lend and suggestions, the check of things, three AI routes, the end of open sessions when an account is turned off, and place, time and camera taken out of photos. The route for summaries is out of the table, because the website no longer calls it. Still 29 pages; the yellow blanks are untouched.
+- **Slide "It works today":** the page for team leaders' messages and the volunteer offers are finished, so they are no longer under "Next".
+- **Readmes:** `BackEnd/README.md` said "no real sign-in yet", 48 tables and nine migrations; `AIService/README.md` said 165 tests. Both are right now.
+- **Not changed:** the commit in the document must be changed when he submits a later one. The pictures in the document and slides are from 25 December.
+- **Old versions:** `../RoadNa-docs/archive/2026-12-26-old-numbers`.
+- **Next:** his OK, then step 10 (the short real video).

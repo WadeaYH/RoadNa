@@ -28,7 +28,7 @@ public interface IStaffAccountService
     Task<AccountsBoard> GetBoardAsync(string? words = null, string? who = null, int page = 1, int crewPage = 1);
     /// <summary>Creates the account and emails the person a link to choose their own password.</summary>
     Task<Result<int>> AddAsync(int adminId, NewStaff request);
-    /// <summary>A turned-off person can no longer sign in. A leader or supervisor with teams hands them over first, and a supervisor
+    /// <summary>A turned-off person can no longer sign in, and is signed out everywhere within a minute. A leader or supervisor with teams hands them over first, and a supervisor
     /// first checks the work that waits for them from crews that are closed.</summary>
     Task<Result> SetActiveAsync(int adminId, int userId, bool active);
 }
@@ -143,6 +143,8 @@ public sealed class StaffAccountService(
         }
 
         user.IsActive = active;
+        // A new stamp also ends the sessions that are open now (see AuthModule), not only the next sign-in.
+        if (!active) user.SecurityStamp = Guid.NewGuid().ToString();
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }

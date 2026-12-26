@@ -68,6 +68,7 @@
 .rd-tags li { padding: 6px var(--s12); border-radius: 99px; background: var(--rs-well); font-size: 14px; font-weight: 500; line-height: 19px; }
 
 .rd-map { height: 300px; border-radius: 34px; overflow: hidden; }
+.rd-map .leaflet-bottom.leaflet-right { right: 20px; } /* the round corner cut off the last letters of the map credit */
 .rd-votes { display: flex; align-items: center; gap: var(--s14); }
 .rd-votes > div { flex: 1; min-width: 0; }
 .rd-votes strong { font-size: var(--f16); font-weight: 600; line-height: var(--l22); }

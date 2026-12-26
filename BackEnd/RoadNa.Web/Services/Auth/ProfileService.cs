@@ -50,6 +50,7 @@ public sealed class ProfileService(
     IRepository<Department> departments,
     IRepository<Municipality> municipalities,
     IFigureRepository figures,
+    IAuthService auth,
     IUnitOfWork unitOfWork) : IProfileService
 {
     public async Task<ProfileView?> GetAsync(int userId)
@@ -124,6 +125,8 @@ public sealed class ProfileService(
         var user = await users.FindAsync(userId);
         if (user is null) return Result.Fail("Account not found.");
         var changed = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        return changed.Succeeded ? Result.Ok() : Result.Fail(string.Join(" ", changed.Errors.Select(e => e.Description)));
+        if (!changed.Succeeded) return Result.Fail(string.Join(" ", changed.Errors.Select(e => e.Description)));
+        await auth.KeepSignedInAsync(user);
+        return Result.Ok();
     }
 }

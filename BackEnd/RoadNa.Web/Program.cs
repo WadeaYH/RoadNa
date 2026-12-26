@@ -117,7 +117,7 @@ app.MapAreaControllerRoute(name: "resident", areaName: "Resident",
 app.MapAreaControllerRoute(name: "team", areaName: "Team",
     pattern: "team/{controller:slugify=Today}/{action:slugify=Index}/{id?}");
 
-// Everything else: /account/login, /public/help ... ("/", "/directory" and "/health" are set on their controllers).
+// Everything else: /account/login, /public/help ... ("/" and "/health" are set on their controllers).
 app.MapControllerRoute(name: "default", pattern: "{controller:slugify}/{action:slugify=Index}/{id?}");
 
 app.Run();

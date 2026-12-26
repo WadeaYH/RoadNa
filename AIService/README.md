@@ -70,7 +70,7 @@ On an RTX 3070 laptop one city takes 20 to 50 seconds. Tests: `tests/test_briefi
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest -q          # 165 tests, no network, no API key, no model download
+.\.venv\Scripts\python -m pytest -q          # 237 tests, no network, no API key, no model download
 .\.venv\Scripts\python -m app.rag.evaluate    # retrieval scores with the real models (add --show to see every question)
 $env:RUN_MODEL_TESTS = "1"; .\.venv\Scripts\python -m pytest tests/test_rag_models.py   # the same as a test (about 1 minute)
 ```

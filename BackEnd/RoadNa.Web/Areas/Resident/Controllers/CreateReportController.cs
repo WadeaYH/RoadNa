@@ -28,7 +28,8 @@ public class CreateReportController(IReportService reports, IPhotoStorage photos
     }
 
     [HttpPost]
-    [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]
+    [RequestSizeLimit(PhotoStorage.MaxUploadOfFive)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUploadOfFive)]
     public async Task<IActionResult> Submit([FromForm] SubmitReportForm form, CancellationToken cancel)
     {
         if (user.UserId is not { } reporterId) return Unauthorized();

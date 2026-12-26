@@ -183,7 +183,7 @@
                   @if (!string.IsNullOrEmpty(crew.SupervisorPhone)) {<a class="link-more" href="tel:@crew.SupervisorPhone">Call the supervisor</a>}
                 </div>
                 <form class="crew-form" data-server data-edit novalidate>
-                  <div class="field"><label class="field__label" for="crew-name">Name</label><input class="input" id="crew-name" name="name" value="@crew.Name" required maxlength="100" autocomplete="off"></div>
+                  <div class="field"><label class="field__label" for="crew-name">Name</label><input class="input" id="crew-name" name="name" value="@crew.Name" required maxlength="80" autocomplete="off"></div>
                   <div class="field">
                     <label class="field__label" for="crew-leader">Leader</label>
                     <select class="select" id="crew-leader" name="leaderId">

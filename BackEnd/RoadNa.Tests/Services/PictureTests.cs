@@ -35,7 +35,7 @@ public class PictureTests : ServiceTest
         var other = await SetUpWorldAsync("TB");
         var id = (await Get<IVolunteerAdService>().PostAsync(home.Manager.Id, Ad() with { PhotoUrl = "/uploads/school.jpg" })).Value.Id;
 
-        Assert.Equal("/uploads/school.jpg", (await Get<IVolunteerBoardService>().GetResidentBoardAsync(other.Resident.Id)).Ads.Single(a => a.Id == id).PhotoUrl);
+        Assert.Equal("/uploads/school.jpg", (await Get<IVolunteerBoardService>().GetResidentBoardAsync(other.Resident.Id))!.Ads.Single(a => a.Id == id).PhotoUrl);
         Assert.Equal("/uploads/school.jpg", (await Get<IVolunteerBoardService>().GetManagerBoardAsync(home.City.Id, new VolunteerPages())).Ads.Single(a => a.Ad.Id == id).Ad.PhotoUrl);
     }
 

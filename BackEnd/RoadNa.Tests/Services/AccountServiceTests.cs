@@ -21,6 +21,8 @@ public class AccountServiceTests : ServiceTest
         public Task<IdentityResult> RegisterResidentAsync(RegisterRequest request) => throw new NotSupportedException();
         public Task<SignInOutcome> SignInAsync(string email, string password, bool remember) => throw new NotSupportedException();
         public Task SignOutAsync() => Task.CompletedTask;
+        public List<int> KeptIn { get; } = [];
+        public Task KeepSignedInAsync(AppUser user) { KeptIn.Add(user.Id); return Task.CompletedTask; }
         public Task<string?> SendPasswordResetAsync(string email) { Reset.Add(email); return Task.FromResult<string?>("link"); }
         public Task<IdentityResult> ResetPasswordAsync(string email, string token, string newPassword) => throw new NotSupportedException();
     }
@@ -170,8 +172,12 @@ public class AccountServiceTests : ServiceTest
         Assert.True((await service.SetActiveAsync(admin.Id, w.Leader.Id, false)).Succeeded);
         Assert.True((await service.SetActiveAsync(admin.Id, w.Leader.Id, true)).Succeeded);
 
+        var before = (await Fresh().Users.SingleAsync(u => u.Id == w.Reviewer.Id)).SecurityStamp;
         Assert.True((await service.SetActiveAsync(admin.Id, w.Reviewer.Id, false)).Succeeded);
-        Assert.False((await Fresh().Users.SingleAsync(u => u.Id == w.Reviewer.Id)).IsActive);
+        var off = await Fresh().Users.SingleAsync(u => u.Id == w.Reviewer.Id);
+        Assert.False(off.IsActive);
+        Assert.False(string.IsNullOrEmpty(off.SecurityStamp));
+        Assert.NotEqual(before, off.SecurityStamp);   // the sessions that are open now end too
         Assert.True((await service.SetActiveAsync(admin.Id, w.Reviewer.Id, true)).Succeeded);
         Assert.True((await Fresh().Users.SingleAsync(u => u.Id == w.Reviewer.Id)).IsActive);
     }
@@ -245,7 +251,9 @@ public class AccountServiceTests : ServiceTest
 
         Assert.False((await service.ChangePasswordAsync(w.Resident.Id, "wrong", "New-password-2")).Succeeded);
         Assert.False((await service.ChangePasswordAsync(w.Resident.Id, "Old-password-1", "short")).Succeeded);
+        Assert.Empty(auth.KeptIn);
         Assert.True((await service.ChangePasswordAsync(w.Resident.Id, "Old-password-1", "New-password-2")).Succeeded);
+        Assert.Equal([w.Resident.Id], auth.KeptIn);   // this browser stays signed in
         Assert.True(await users.CheckPasswordAsync((await users.FindByIdAsync(w.Resident.Id.ToString()))!, "New-password-2"));
     }
 }

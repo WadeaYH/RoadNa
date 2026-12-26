@@ -30,6 +30,7 @@ public class CitySetupServiceTests : ServiceTest
         public Task<Microsoft.AspNetCore.Identity.IdentityResult> RegisterResidentAsync(RegisterRequest request) => throw new NotSupportedException();
         public Task<SignInOutcome> SignInAsync(string email, string password, bool remember) => throw new NotSupportedException();
         public Task SignOutAsync() => throw new NotSupportedException();
+        public Task KeepSignedInAsync(AppUser user) => throw new NotSupportedException();
         public Task<string?> SendPasswordResetAsync(string email) { sent.Add(email); return Task.FromResult<string?>("link"); }
         public Task<Microsoft.AspNetCore.Identity.IdentityResult> ResetPasswordAsync(string email, string token, string newPassword) => throw new NotSupportedException();
     }

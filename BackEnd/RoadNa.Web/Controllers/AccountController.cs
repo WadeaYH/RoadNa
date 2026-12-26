@@ -130,7 +130,10 @@ public class AccountController(
     // /account/reset-password?email=...&token=...
     [HttpGet]
     public IActionResult ResetPassword(string? email, string? token) =>
-        View(new ResetPasswordViewModel { Email = email ?? "", Token = token ?? "" });
+        // Without the link from the email the form can only fail, so the person starts by asking for a link.
+        string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token)
+            ? RedirectToAction(nameof(ForgotPassword))
+            : View(new ResetPasswordViewModel { Email = email, Token = token });
 
     [HttpPost]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)

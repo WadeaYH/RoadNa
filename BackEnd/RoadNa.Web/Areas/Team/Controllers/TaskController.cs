@@ -54,7 +54,8 @@ public class TaskController(
 
     // Photos taken with the phone camera: saved on disk first, then attached to the job. A photo the job refuses is removed again.
     [HttpPost]
-    [RequestFormLimits(MultipartBodyLengthLimit = 60_000_000)]
+    [RequestSizeLimit(PhotoStorage.MaxUploadOfFive)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUploadOfFive)]
     public async Task<IActionResult> Photo(int id, string kind, List<IFormFile> photos, CancellationToken cancel)
     {
         if (!CanAct) return ViewOnly();

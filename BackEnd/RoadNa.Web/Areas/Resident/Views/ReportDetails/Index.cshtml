@@ -44,7 +44,7 @@
   <div class="rd-bar">
     <a class="rs-link rd-back" href="/resident/my-reports" aria-label="Back to my reports">@Ui.Icon("i-arrow-back", 20)<span>My reports</span></a>
     <button class="rs-btn rs-btn--white" type="button" id="share-btn">@Ui.Icon("i-share", 19)<span>Share</span></button>
-    <button class="rs-btn rs-btn--white" type="button" id="follow-btn" aria-pressed="@(Model.IsFollowing ? "true" : "false")">@Ui.Icon("i-bell", 20)<span>@(Model.IsFollowing ? "Following" : "Follow updates")</span></button>
+    <button class="rs-btn rs-btn--white" type="button" id="follow-btn" data-action aria-pressed="@(Model.IsFollowing ? "true" : "false")">@Ui.Icon("i-bell", 20)<span>@(Model.IsFollowing ? "Following" : "Follow updates")</span></button>
   </div>
 
   <header class="rd-title">
@@ -122,7 +122,7 @@
         {
           <button class="rs-link rd-again" type="button" id="reopen-btn">It broke again</button>
           <form class="rd-form" id="reopen-form" hidden>
-            <div class="rs-field"><label for="reopen-why">What is wrong with the repair?</label><textarea class="rs-input" id="reopen-why" rows="3" required minlength="5" maxlength="500" placeholder="For example: the edge cracked again after the rain"></textarea></div>
+            <div class="rs-field"><label for="reopen-why">What is wrong with the repair?</label><textarea class="rs-input" id="reopen-why" rows="3" required minlength="5" maxlength="300" placeholder="For example: the edge cracked again after the rain"></textarea></div>
             <p class="rs-muted">The city checks it and can send a crew back.</p>
             <div class="rd-form__go"><button class="rs-btn rs-btn--teal" type="submit">Open it again</button><button class="rs-btn" type="button" id="reopen-cancel">Cancel</button></div>
           </form>
@@ -174,7 +174,7 @@
     <section class="rs-card rd-votes" aria-label="Votes">
       <span class="rs-tile">@Ui.Icon("i-arrow-up", 22)</span>
       <div><strong id="vote-count" data-count="@Model.Votes" role="status">@(Model.Votes switch { 0 => "No votes yet", 1 => "1 neighbor wants this too", var n => $"{n} neighbors want this too" })</strong><p class="rs-muted">Votes show the city who is affected@(Model.Followers > 0 ? (Model.Followers == 1 ? ". 1 person follows it" : $". {Model.Followers} people follow it") : "")</p></div>
-      @if (!Model.IsMine) {<button class="rs-btn" type="button" id="vote-btn" aria-pressed="@(Model.HasVoted ? "true" : "false")">@(Model.HasVoted ? "Voted" : "Me too")</button>}
+      @if (!Model.IsMine) {<button class="rs-btn" type="button" id="vote-btn" data-action aria-pressed="@(Model.HasVoted ? "true" : "false")">@(Model.HasVoted ? "Voted" : "Me too")</button>}
     </section>
 
     <section class="rs-card" aria-labelledby="talk-title">

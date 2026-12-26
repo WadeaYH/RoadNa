@@ -28,6 +28,7 @@
 /* Shared small controls */
 .city .btn { min-height: var(--ctl); border-radius: var(--r-ctl); }
 .city .btn--sm { min-height: 32px; padding: 0 var(--s12); font-size: 13px; }
+@media (pointer: coarse) { .city .btn--sm { min-height: var(--h44); } } /* a finger needs more room than a mouse */
 .city .btn .icon { flex: none; }
 .ctl:focus-visible, .city .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -223,7 +224,8 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 
 /* Needs someone: the next report no crew has yet */
 .needs { position: absolute; left: var(--gutter); bottom: var(--gutter); z-index: 20; display: grid; gap: var(--s14); width: 372px; padding: var(--sheet-pad); border-radius: 22px; }
-.needs__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s10); font-size: 13px; color: var(--muted); }
+.needs__head > span { white-space: nowrap; }
+.needs__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s10); font-size: 13px; color: var(--muted); }
 .needs__tag { padding: 6px var(--s12); border-radius: 999px; background: var(--pin-review); color: var(--pin-review-ink); font-weight: 600; line-height: 1.3; }
 .needs__tag[data-state="waiting"] { background: var(--pin-waiting); color: var(--on-status); }
 .needs__title { font: 700 var(--f23)/1.2 var(--font-head); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }

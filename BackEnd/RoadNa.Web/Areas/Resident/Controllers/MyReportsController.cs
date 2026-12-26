@@ -10,7 +10,7 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 // Address: /resident/my-reports. The signed-in resident's own reports, newest first.
 [Area("Resident")]
 [AllowRoles(Statuses.AppUserRole.Resident)]
-public class MyReportsController(IReportService reports, ICurrentUser user, TimeProvider clock) : Controller
+public class MyReportsController(IReportService reports, ICurrentUser user) : Controller
 {
     // ?show= open, fixed or closed, ?q= words, ?sort=oldest, ?page=.
     public async Task<IActionResult> Index(string? show, string? q, string? sort, int page = 1)

@@ -67,7 +67,7 @@
   const CITY_ROLES = ["manager", "reviewer", "admin"];
   // A page is named by its package and folder, e.g. "admin/community" (pages/admin/community/community.html).
   // Works for the static preview (pages/admin/community/community.html) and the MVC routes (/admin/community).
-  const folderOf = (href) => { try { const p = new URL(href, location.href).pathname.split("/").filter(Boolean); if (p.length && p[p.length - 1].endsWith(".html")) return p.length >= 3 ? p.slice(-3, -1).join("/") : ""; return p.length >= 2 ? p.slice(-2).join("/") : ""; } catch { return ""; } };
+  const folderOf = (href) => { try { const p = new URL(href, location.href).pathname.split("/").filter(Boolean); if (p.length && p[p.length - 1].endsWith(".html")) return p.length >= 3 ? p.slice(-3, -1).join("/") : ""; return p.slice(0, 2).join("/"); /* /resident/report-details/12 is the same screen as /resident/report-details */ } catch { return ""; } };
   // Signed in: the server puts the person's role in <meta name="roadna-role"> and it wins over the preview role.
   const serverRole = document.querySelector('meta[name="roadna-role"]')?.content || null;
   const getRole = () => { if (serverRole && ROLES[serverRole]) return serverRole; const m = (window.name || "").match(/(?:^|;)roadna-role:([a-z_]+)/); return m && ROLES[m[1]] ? m[1] : null; };

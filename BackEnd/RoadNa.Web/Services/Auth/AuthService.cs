@@ -28,6 +28,8 @@ public interface IAuthService
     Task<IdentityResult> RegisterResidentAsync(RegisterRequest request);
     Task<SignInOutcome> SignInAsync(string email, string password, bool remember);
     Task SignOutAsync();
+    /// <summary>After a password change: keeps this browser signed in, while every other one is signed out.</summary>
+    Task KeepSignedInAsync(AppUser user);
     /// <summary>Emails a reset link. Returns the link (so development can show it), or null when the email is unknown.</summary>
     Task<string?> SendPasswordResetAsync(string email);
     Task<IdentityResult> ResetPasswordAsync(string email, string token, string newPassword);
@@ -107,6 +109,8 @@ public sealed class AuthService(
     }
 
     public Task SignOutAsync() => signIn.SignOutAsync();
+
+    public Task KeepSignedInAsync(AppUser user) => signIn.RefreshSignInAsync(user);
 
     public async Task<string?> SendPasswordResetAsync(string emailAddress)
     {

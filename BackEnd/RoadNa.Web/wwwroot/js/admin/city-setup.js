@@ -27,7 +27,9 @@
     const names = { name: f.name.value, nameAr: f.nameAr.value };
     if (city) return RoadNa.post(`${base}/names/${city}`, names, quiet);
     const make = () => RoadNa.post(`${base}/create`, { ...names, code: f.code.value }, quiet);
-    if (form.dataset.email === "on") return make();
+    // An empty field goes straight to the server, which says what is missing.
+    const empty = [f.name, f.nameAr, f.code].some((field) => !field.value.trim());
+    if (form.dataset.email === "on" || empty) return make();
     // While email is off the new manager gets no link, so say what that means before the city is made.
     return RoadNa.ask({
       title: "Email is off",

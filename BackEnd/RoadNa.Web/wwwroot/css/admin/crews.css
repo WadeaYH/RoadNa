@@ -39,11 +39,14 @@
 .page-crews #page-error { margin-bottom: var(--s14); }
 .seats, .jobs, .past { display: grid; gap: var(--s12); margin: var(--s14) 0 0; padding: 0; list-style: none; }
 .seats li, .jobs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s10) var(--s16); }
-.seats__actions { display: flex; align-items: center; gap: var(--s10); }
+.seats .named { flex: 1 1 190px; }
+.seats__actions { margin-left: auto; display: flex; align-items: center; gap: var(--s10); }
+.jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .jobs li > span { display: grid; min-width: 0; }
 .jobs strong { font-weight: 500; overflow-wrap: anywhere; }
 .jobs small, .past small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-.jobs .jobs__state { justify-items: end; gap: 4px; }
+.jobs .jobs__state { justify-items: end; gap: 4px; text-align: right; }
+@media (max-width: 600px) { .jobs .jobs__state small { max-width: 130px; } }
 .past li { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .crew-note { margin-top: var(--s14); }
 .add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s10); margin-top: var(--s16); }
