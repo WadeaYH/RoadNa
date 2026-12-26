@@ -18,6 +18,13 @@ public static class AmmanTime
     /// <summary>Midnight in Jordan of today (or some days back), as UTC: where a local day starts in the database.</summary>
     public static DateTime DayStart(DateTime nowUtc, int daysBack = 0) => ToUtc(ToLocal(nowUtc).Date.AddDays(-daysBack));
 
+    /// <summary>The first moment of a month in Jordan (this month, or some months back), as UTC.</summary>
+    public static DateTime MonthStart(DateTime nowUtc, int monthsBack = 0)
+    {
+        var local = ToLocal(nowUtc);
+        return ToUtc(new DateTime(local.Year, local.Month, 1).AddMonths(-monthsBack));
+    }
+
     /// <summary>The last time the clock in Jordan showed this hour (today, or yesterday when it is still earlier), as UTC.</summary>
     public static DateTime LastAt(int hour, DateTime nowUtc)
     {
@@ -55,6 +62,18 @@ public static class AmmanTime
         var minutes = (int)(nowUtc - utc).TotalMinutes;
         if (minutes is >= 0 and < 60) return minutes < 2 ? "Just now" : $"{minutes} min ago";
         return DayWord(utc, nowUtc) switch { "Today" => Clock(utc), { } word => word, _ => Day(utc) };
+    }
+
+    /// <summary>"Today", "Yesterday", "12 Dec", and "12 Dec 2025" for another year.</summary>
+    public static string DayOnly(DateOnly day, DateTime nowUtc)
+    {
+        var today = Today(nowUtc);
+        return (day.DayNumber - today.DayNumber) switch
+        {
+            0 => "Today",
+            -1 => "Yesterday",
+            _ => day.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture),
+        };
     }
 
     private static string? DayWord(DateTime utc, DateTime nowUtc) =>

@@ -3,11 +3,13 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Figures;
+using RoadNa.Web.Services.Fleet;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
 
 /// <summary>What the dashboard view needs: the figures, the trends, the drawn charts and the words that go with them.</summary>
-public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string CityName, string ViewerName, DateTime Now, string Role)
+public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string CityName, string ViewerName, DateTime Now, string Role,
+    VehiclesBoard? Vehicles, DashboardMap Map)
 {
     /// <summary>Only the city's manager. The super admin and the supervisor read that the manager decides.</summary>
     public bool CanDecide => CityManagers.DecidesEscalations(Role);
@@ -18,6 +20,8 @@ public sealed record DashboardView(DashboardPage Page, CityTrends Trends, string
 
     /// <summary>The crew table shows this many crews; the map has them all.</summary>
     public const int CrewRows = 8;
+    /// <summary>The vehicles card shows this many, the ones out of work first; the Vehicles page has them all.</summary>
+    public const int VehicleTiles = 6;
     /// <summary>"Due next" looks this many hours ahead (the same as <see cref="DashboardPage.Attention"/>).</summary>
     public const int HoursAhead = 6;
     /// <summary>Places on the deadline line, in % (dashboard.css draws its lines at the same places).</summary>

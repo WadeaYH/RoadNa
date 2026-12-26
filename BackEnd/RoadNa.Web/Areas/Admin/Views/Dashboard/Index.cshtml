@@ -17,9 +17,21 @@
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/admin/for-you.css">
+    @if (!Model.Map.Empty)
+    {
+        <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+        <link rel="stylesheet" href="/css/map.css">
+    }
+    <link rel="stylesheet" href="/css/map-pins.css">
     <link rel="stylesheet" href="/css/admin/dashboard.css">
 }
 @section Scripts {
+    @if (!Model.Map.Empty)
+    {
+        <script src="/lib/leaflet/leaflet.js" defer></script>
+        <script src="/js/map.js" defer></script>
+        <script src="/js/map-pins.js" defer></script>
+    }
     <script src="/js/admin/dashboard.js" defer></script>
     <script src="/js/admin/for-you.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
@@ -168,6 +180,29 @@
       </dl>
     </section>
 
+    @* ---- What needs eyes, on the street map. The map stands still; pressing it opens the full one. ---- *@
+    <section class="tile dash__map" aria-labelledby="map-title">
+      @{ var map = Model.Map; }
+      <header class="tile__head"><h2 id="map-title"><a class="dash__map-link" href="@map.Full.Href">@map.Full.Name @Ui.Icon("i-chevron-right", 16)</a></h2><span class="tile__sub">@map.CrewsOut</span></header>
+      @if (map.Empty)
+      {
+        <div class="tile__empty"><p><strong>Nothing is late or waiting now</strong></p><p>No report waits for a crew and no job is being fixed.</p></div>
+      }
+      else
+      {
+        <div class="rn-map dash__streets" id="dash-map" aria-hidden="true"></div>
+        <ul class="map-key" aria-label="On the map">
+          <li><i class="pin-dot" data-state="waiting" aria-hidden="true"></i>Waiting for a crew <b>@map.Figures.Waiting.ToString("N0")</b></li>
+          <li><i class="pin-dot" data-state="progress" aria-hidden="true"></i>Being fixed <b>@map.Figures.InProgress.ToString("N0")</b></li>
+          @if (map.LateChecks > 0) { <li><i class="pin-dot" data-state="check" aria-hidden="true"></i>To check, late <b>@map.LateChecks.ToString("N0")</b></li> }
+          <li><i class="pin-mark" aria-hidden="true">!</i>Late <b>@map.Figures.OverdueJobs.ToString("N0")</b></li>
+          @if (map.TooLong > 0) { <li><i class="pin-mark" aria-hidden="true">!</i>Waiting too long <b>@map.TooLong.ToString("N0")</b></li> }
+        </ul>
+        @if (map.NotDrawn > 0) { <p class="tile__foot">@map.NotDrawn.ToString("N0") more are not drawn: too many for one map.</p> }
+        <script type="application/json" id="dash-map-data">@Ui.Json(map.Data)</script>
+      }
+    </section>
+
     <section class="tile dash__load" data-draws aria-labelledby="load-title">
       <header class="tile__head"><h2 id="load-title">Load by department</h2></header>
       <p class="tile__line">Crews out on a job now</p>
@@ -185,6 +220,35 @@
       </ul>
       @if (data.Load.Count == 0) { <div class="tile__empty"><p>This city has no departments yet.</p></div> }
     </section>
+
+    @* ---- Vehicles: working or out of work. Nothing else is known about them. ---- *@
+    @if (Model.Vehicles is { } fleet)
+    {
+      <section class="tile dash__vehicles" aria-labelledby="vehicles-title">
+        <header class="tile__head"><h2 id="vehicles-title">Vehicles</h2><a class="link-more" href="/admin/vehicles">All vehicles @Ui.Icon("i-chevron-right", 16)</a></header>
+        @if (fleet.Total == 0)
+        {
+          <div class="tile__empty"><p><strong>No vehicles yet</strong></p><p>@(fleet.Everything ? "Add the vehicles the crews drive on the Vehicles page." : "Your department has no vehicles. The city manager adds them.")</p></div>
+        }
+        else
+        {
+          <p class="figure"><strong>@((fleet.Total - fleet.OutOfWork).ToString("N0")) of @fleet.Total.ToString("N0")</strong> working@(fleet.Everything ? null : " in your department")</p>
+          <ul class="trucks">
+            @foreach (var v in fleet.Vehicles.Items.Take(DashboardView.VehicleTiles))
+            {
+              var (kind, picture) = CrewText.Vehicle(v.Kind);
+              var works = v.OutOfWorkAt is null;
+              <li><a class="truck @(works ? null : "is-out")" href="/admin/vehicles/details/@v.Id">
+                <span class="truck__picture" aria-hidden="true">@if (picture is not null) { <img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy"> } else { @Ui.Icon("i-truck", 40) }</span>
+                <span class="truck__plate" dir="ltr">@v.Plate</span><span class="sr-only">, @kind</span>
+                @if (!works) { <span class="truck__out">Out of work</span> }
+              </a></li>
+            }
+          </ul>
+          @if (fleet.Total > DashboardView.VehicleTiles) { <p class="tile__foot">And @(fleet.Total - DashboardView.VehicleTiles) more on the Vehicles page.</p> }
+        }
+      </section>
+    }
 
     @* ---- Deadlines ---- *@
     <section class="tile dash__due" aria-labelledby="att-title">

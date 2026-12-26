@@ -22,7 +22,7 @@ const show = (person) => {
   chosen.setAttribute("aria-expanded", "true");
   const line = (name, value) => (value ? `<div><dt>${name}</dt><dd>${esc(value)}</dd></div>` : "");
   card.innerHTML = `<div class="tile__head"><h2 id="person-name">${esc(d.name)}</h2>${on ? "" : '<span class="chip chip--closed">Turned off</span>'}</div>
-    <dl class="card-person__facts">${line("Role", d.roleName)}${line("Job title", d.job)}${line("City", d.city)}${line("Department", d.dept)}${line("Crew", d.team)}${line("Email", d.email)}</dl>
+    <dl class="card-person__facts">${line("Role", d.roleName)}${line("Job title", d.job)}${line("City", d.city)}${line("Department", d.dept)}${line("Crew", d.team)}${line("Email", d.email)}${line("Last here", d.seen)}</dl>
     ${d.fixed === "true" ? `<p class="look-only">${icon("i-lock")}The super admin account cannot be turned off here.</p>` : `<button class="btn ${on ? "btn--danger" : "btn--primary"} btn--block" type="button" data-toggle>${on ? "Turn this account off" : "Turn this account on"}</button>`}`;
   place();
 };

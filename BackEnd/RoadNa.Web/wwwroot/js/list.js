@@ -30,7 +30,7 @@
     // Most answers come at once. Only a slow one shows grey shapes where the rows will be.
     const slow = setTimeout(() => { if (running === mine) parts.forEach((part) => part.classList.add("is-grey")); }, 400);
     try {
-      const response = await fetch(url, { credentials: "same-origin", signal: mine.signal });
+      const response = await fetch(url, { credentials: "same-origin", signal: mine.signal, headers: { Accept: "text/html" } });
       if (!response.ok || new URL(response.url).pathname !== url.pathname) throw new Error("not this list");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const held = document.activeElement?.closest("[data-list]") ? document.activeElement.getAttribute("href") || `#${document.activeElement.id}` : null;

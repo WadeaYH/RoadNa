@@ -26,35 +26,46 @@
 
 <main class="app-content mapwin" id="main">
   <header class="mapwin__top">
-    <div class="mapwin__title"><h1>Heat map</h1><p id="map-sub" role="status"></p><p id="map-older" hidden><span></span> <a href="/admin/ops-map">See them on the operations map</a></p></div>
-    <div class="segmented mapwin__group" role="group" aria-label="Category" id="category">
-      <button type="button" aria-pressed="true" data-category="all">All</button>
-      @foreach (var c in Model.Categories) { <button type="button" aria-pressed="false" data-category="@c.Id" aria-label="@c.Name" title="@c.Name">@c.Name.Split(" & ")[0]</button> }
+    <div class="mapwin__title"><h1>Heat map</h1><p id="map-sub" role="status"></p></div>
+    <div class="heat-tools">
+      <div class="segmented mapwin__group" role="group" aria-label="Kind of problem" id="category">
+        <button type="button" aria-pressed="true" data-category="all">All</button>
+        @foreach (var c in Model.Categories) { <button type="button" aria-pressed="false" data-category="@c.Id" aria-label="@c.Name" title="@c.Name">@c.Name.Split(" & ")[0]</button> }
+      </div>
+      <button class="map-chip" type="button" id="filters-open" popovertarget="filters">Filters<strong id="filters-count" hidden></strong></button>
+      <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
     </div>
-    <div class="segmented mapwin__group" role="group" aria-label="Period" id="period">
-      <button type="button" aria-pressed="false" data-days="7">7 days</button>
-      <button type="button" aria-pressed="true" data-days="30">30 days</button>
-      <button type="button" aria-pressed="false" data-days="90">90 days</button>
-    </div>
-    <label class="heat-district"><span class="sr-only">District</span>
+  </header>
+
+  @* The box behind the Filters button. As a popover it closes with Esc and with a press outside. *@
+  <div class="heat-filters" id="filters" popover role="dialog" aria-label="Filters">
+    <div class="heat-filters__head"><h2>Filters</h2><button class="btn btn--ghost btn--sm" type="button" id="filters-reset">Reset</button></div>
+    <div class="heat-filters__row"><span id="filters-days">Period</span>
+      <div class="segmented" role="group" aria-labelledby="filters-days" id="period">
+        <button type="button" aria-pressed="false" data-days="7">7 days</button>
+        <button type="button" aria-pressed="true" data-days="30">30 days</button>
+        <button type="button" aria-pressed="false" data-days="90">90 days</button>
+      </div></div>
+    <div class="heat-filters__row"><label for="district">District</label>
       <select class="select" id="district">
         <option value="all">All districts</option>
         @foreach (var a in Model.Areas) { <option value="@a.Id">@a.Name</option> }
-      </select></label>
-    <ul class="map-chips" aria-label="Layers">
-      <li><button type="button" class="map-chip" data-layer="heat" aria-pressed="true">Density</button></li>
-      <li><button type="button" class="map-chip" data-layer="pins" aria-pressed="true">Incidents</button></li>
-      <li><button type="button" class="map-chip" data-layer="crews" aria-pressed="false">Crews</button></li>
-    </ul>
-    <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
-  </header>
+      </select></div>
+    <div class="heat-filters__row"><span id="filters-layers">On the map</span>
+      <div class="heat-filters__layers" role="group" aria-labelledby="filters-layers">
+        <button type="button" class="map-chip" data-layer="heat" aria-pressed="true">Heat</button>
+        <button type="button" class="map-chip" data-layer="dots" aria-pressed="false">Dots, one for each report</button>
+        <button type="button" class="map-chip" data-layer="crews" aria-pressed="false">Crews</button>
+      </div></div>
+  </div>
 
   <div class="rn-map mapwin__map" id="heat-map"></div>
 
   <div class="mapwin__foot">
     <ul class="mapwin__key heat-key" aria-label="Map key">
-      <li><span>Fewer</span><span class="heat-key__bar" aria-hidden="true"></span><span>More reports</span></li>
-      <li><span class="heat-dot" aria-hidden="true"></span>One report</li>
+      <li><span>Fewer</span><span class="heat-key__steps" aria-hidden="true"><i class="hex-key hex-key--1"></i><i class="hex-key hex-key--2"></i><i class="hex-key hex-key--3"></i><i class="hex-key hex-key--4"></i></span><span>More reports</span></li>
+      <li><i class="hex-key hex-key--0" aria-hidden="true"></i>Pale: only beside a report</li>
+      <li id="key-dot" hidden><span class="heat-dot" aria-hidden="true"></span>One report</li>
     </ul>
     @await Html.PartialAsync("_MapZoom")
   </div>
@@ -62,24 +73,18 @@
   <aside class="mapwin__side">
     <div class="ai-wrap">
       @await Component.InvokeAsync("AiBriefing", new { section = "places" })
+      <button class="btn btn--outline brief-show" type="button" id="brief-show" hidden>Show it on the map</button>
       <button class="brief-toggle" type="button" data-brief-toggle aria-expanded="false">Read the whole analysis</button>
     </div>
 
-    <div class="side-scroll">
     <section class="panel heat-panel" aria-labelledby="rank-title">
       <h2 id="rank-title">Busiest areas</h2>
+      <p class="heat-note" id="trend"></p>
       <ol class="ranking" id="ranking"></ol>
-      <p class="heat-note" id="rank-empty" role="status" hidden>No area matches these filters. Try another category, district or period.</p>
+      <p class="heat-note" id="rank-empty" role="status" hidden>No report matches. Try another kind, district or period.</p>
+      <p class="heat-note" id="map-older" hidden><span></span> <a href="/admin/ops-map">See them on the operations map</a></p>
     </section>
-
-    <section class="panel heat-panel heat-trend" aria-labelledby="fc-title">
-      <h2 id="fc-title">Trend, <span id="fc-period"></span></h2>
-      <p class="heat-trend__big"><strong id="fc-change">-</strong> <span id="fc-text">compared with the period before</span></p>
-      <ul id="fc-lines"></ul>
-      <p class="heat-note">Counted from the reports on this map. No prediction is made.</p>
-      <a class="btn btn--outline" href="/admin/ops-map">See crews</a>
-    </section>
-    </div>
   </aside>
+  <p class="sr-only" role="status" id="hex-said"></p>
   <script type="application/json" id="heat-data">@Ui.Json(Model)</script>
 </main>

@@ -14,6 +14,7 @@ public static class NotificationText
         NotificationKinds.JobTakenBack => "A job was taken back",
         NotificationKinds.JobMessage => "Message about a job",
         NotificationKinds.JobLate => "A job is late",
+        NotificationKinds.CrewAsked => "A report needs a crew",
         NotificationKinds.Escalated => "A report was escalated",
         NotificationKinds.EscalationDecided => "An escalation was decided",
         NotificationKinds.Reopened => "A report was reopened",

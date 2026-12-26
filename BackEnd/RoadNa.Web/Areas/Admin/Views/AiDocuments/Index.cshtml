@@ -61,6 +61,7 @@
               <div><dt>Who can ask about it</dt><dd>@AiDocumentsPage.RolesText(d.Roles)</dd></div>
               <div><dt>Cities</dt><dd>@(d.AllCities ? "All cities" : string.Join(", ", d.CityNames.Select(n => n.Replace(" Municipality", ""))))</dd></div>
             </dl>
+            <p class="doc__used">@AiDocumentsPage.QuestionsText(row.Questions)</p>
             <p class="doc__when">Changed @AiDocumentsPage.Day(d.UpdatedAt) by @d.UpdatedByName</p>
             <div class="doc__state">
               <p id="state-@d.Id">@if (blocked) {<text>Blocked, the AI never reads it</text>} else if (!board.Sync.Online) {<text>Active, waits for the AI service</text>} else if (!row.InSync) {<text>Active, on its way to the AI</text>} else {<text>Active, the AI reads it</text>}</p>

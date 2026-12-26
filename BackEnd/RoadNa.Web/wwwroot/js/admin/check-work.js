@@ -129,6 +129,15 @@ function renderDetail() {
   $("d-title").textContent = d.title;
   $("d-place").textContent = d.place;
   $("d-team").textContent = d.team;
+  $("d-initials").textContent = current.querySelector(".sq--crew").textContent;
+  $("d-leader").textContent = d.leader;
+  // Only a leader with a phone number can be called.
+  $("d-call").hidden = !d.phone;
+  if (d.phone) {
+    $("d-call").href = `tel:${d.phone}`;
+    $("d-call").title = `Call ${d.leader}`;
+    $("d-call").setAttribute("aria-label", `Call ${d.leader}`);
+  }
   $("d-prio").textContent = `${d.prioLabel} priority`;
   $("d-prio").className = `urgency urgency--${d.prio}`;
   $("d-status").textContent = d.statusLabel;
@@ -157,6 +166,27 @@ function renderDetail() {
   $("d-result").hidden = d.status !== "approved";
   $("d-result").textContent = d.result || "";
 }
+
+// ----- The full history: the same lines as on the job page. The window stands over the page, so the ticks stay. -----
+const past = $("past");
+$("past-open").addEventListener("click", () => {
+  const { id, title, code } = current.dataset;
+  $("past-about").textContent = `${title}, ${code}`;
+  copy($("past-list"), part(id, "past"));
+  $("past-job").href = `/admin/job/${id}`;
+  past.showModal();
+  $("past-list").scrollTop = 0;
+});
+$("past-close").addEventListener("click", () => past.close());
+// A press outside: it starts and ends on the dark part, so a text that is being marked does not close the window.
+let outside = false;
+const isOutside = (event) => {
+  const box = past.getBoundingClientRect();
+  return event.target === past && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+};
+past.addEventListener("pointerdown", (event) => { outside = isOutside(event); });
+past.addEventListener("click", (event) => { if (outside && isOutside(event)) past.close(); });
+past.addEventListener("close", () => $("past-open").focus());
 
 // Which part of "Send back" is open: the reason, the suggestion, or none.
 function showBack(open) {

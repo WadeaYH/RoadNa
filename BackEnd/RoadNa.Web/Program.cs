@@ -45,6 +45,7 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     options.Filters.Add<SuperAdminViewOnlyFilter>();
     options.Filters.Add<PageCountFilter>();
+    options.Filters.Add<LastSeenFilter>();
 });
 builder.Services.AddFeatureModules(builder.Configuration);
 

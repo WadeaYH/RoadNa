@@ -1,7 +1,7 @@
 "use strict";
 
-// The server draws the dashboard. This script does three small things: the period buttons reload the page,
-// a day on the chart shows its numbers, and a manager's decision is opened and sent.
+// The server draws the dashboard. This script does four small things: the period buttons reload the page,
+// a day on the chart shows its numbers, a manager's decision is opened and sent, and the small map is drawn.
 const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? "";
 
 // Period: 7, 14 or 30 days
@@ -63,3 +63,22 @@ escList?.addEventListener("submit", async (event) => {
     escStatus.textContent = "We could not reach the server.";
   }
 });
+
+// The small map: what is late, waiting or being fixed. It stands still, so it never catches the page's scrolling; the card is a link
+// to the full map. It is made when it comes near the screen, so the streets are not loaded for somebody who never scrolls there.
+const mapBox = document.querySelector("#dash-map");
+if (mapBox && window.L && window.RoadNaMap) {
+  const dots = JSON.parse(document.querySelector("#dash-map-data").textContent);
+  const draw = () => {
+    const { L, RoadNaMap: M, RoadNaPins: Pins } = window;
+    const map = M.create(mapBox, { still: true });
+    dots.forEach((r) => L.marker([r.lat, r.lng], {
+      icon: L.divIcon({ className: "rn-marker", html: Pins.dotHtml(r), iconSize: [24, 24] }), interactive: false, keyboard: false, zIndexOffset: r.late ? 500 : 0,
+    }).addTo(map));
+    const fit = () => M.fit(map, dots, 26, 15);
+    fit();
+    new ResizeObserver(fit).observe(mapBox);
+  };
+  const near = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { near.disconnect(); draw(); } }, { rootMargin: "300px" });
+  near.observe(mapBox);
+}

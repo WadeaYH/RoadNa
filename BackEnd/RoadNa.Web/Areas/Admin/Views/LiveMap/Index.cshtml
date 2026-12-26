@@ -68,6 +68,18 @@
       <ul class="crew-list" id="crew-list"></ul>
     </aside>
 
+    <section class="live-mini glass" id="live-mini" aria-label="Small map" hidden>
+      <div class="live-mini__map" id="mini-map" role="application" tabindex="0" aria-label="Small map of the whole city" aria-describedby="mini-help">
+        <div class="live-mini__ground" id="mini-ground" aria-hidden="true"></div>
+        <div class="live-mini__dots" id="mini-dots" aria-hidden="true"></div>
+        <svg class="live-mini__frame" aria-hidden="true" focusable="false"><polygon id="mini-frame"/></svg>
+      </div>
+      <p class="live-mini__where"><span>You are looking at</span> <strong id="mini-where" role="status"></strong></p>
+      <button class="icon-btn" type="button" id="mini-close" aria-label="Close the small map">@Ui.Icon("i-close", 18)</button>
+      <p class="sr-only" id="mini-help">The arrow keys move the big map. The Home key brings it back to the city.</p>
+    </section>
+    <button class="hud-chip live-mini-open" type="button" id="mini-open" hidden>@Ui.Icon("i-map", 18)Small map</button>
+
     <aside class="live-detail glass" id="live-detail" aria-labelledby="detail-title" hidden>
       <header class="live-detail__head">
         <span class="live-detail__icon" id="detail-icon" aria-hidden="true"></span>

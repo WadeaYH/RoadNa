@@ -78,5 +78,7 @@ public sealed class AuthModule : IFeatureModule
         services.AddScoped<IStaffAccountService, StaffAccountService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IPasskeyService, PasskeyService>();
+        services.AddSingleton<SeenToday>();
+        services.AddScoped<ILastSeen, LastSeen>();
     }
 }

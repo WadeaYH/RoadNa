@@ -10,7 +10,7 @@
 }
 .live__map { position: absolute; inset: 0; background: #262b2f; }
 .live__loading { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; color: var(--muted); font-weight: 600; pointer-events: none; }
-.live :is(.live__loading, .live-detail, .live-insight, .replay-bar, .muni-pick, .live-fallback, .hud-chip)[hidden] { display: none; }
+.live :is(.live__loading, .live-detail, .live-insight, .replay-bar, .muni-pick, .live-fallback, .hud-chip, .live-mini)[hidden] { display: none; }
 .live :is(button, a, summary, select):focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* What a crew is doing, as a colour */
@@ -51,7 +51,7 @@
 .hud-chip.is-clear .go-dot { opacity: .45; }
 
 /* ---------- The crews ---------- */
-.live-list { position: absolute; top: var(--hud-top); left: var(--gutter); z-index: 20; display: grid; grid-template-rows: auto 1fr; width: 320px; max-height: calc(100% - var(--hud-top) - var(--gutter) - 56px - var(--gap)); border-radius: var(--r-panel); overflow: hidden; }
+.live-list { position: absolute; top: var(--hud-top); left: var(--gutter); z-index: 20; display: grid; grid-template-rows: auto 1fr; width: 320px; max-height: calc(100% - var(--hud-top) - max(var(--under-list, calc(var(--gutter) + 56px)), var(--under-days, 0px)) - var(--gap)); border-radius: var(--r-panel); overflow: hidden; }
 .live-list__head { padding: var(--s16) var(--sheet-pad) 8px; }
 .live-list__head h2 { font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
 .live-list__head p { font-size: 13px; line-height: 18px; color: var(--muted); }
@@ -64,6 +64,27 @@
 .crew-row__main strong { font-weight: 600; font-size: var(--f15); }
 .crew-row__status { overflow: hidden; font-size: 13px; line-height: 18px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .crew-empty { padding: var(--s16) var(--s12); color: var(--muted); }
+
+/* ---------- The small map: under the crews, over the bar (js/admin/live-mini.js) ---------- */
+.live { --mini-w: 320px; --mini-map: 178px; --mini-h: calc(var(--mini-map) + 46px); --mini-at: calc(var(--gutter) + 56px + var(--gap) + var(--mini-lift, 0px)); }
+.live-mini { position: absolute; left: var(--gutter); bottom: var(--mini-at); z-index: 21; display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; width: var(--mini-w); height: var(--mini-h); border-radius: var(--r-panel); overflow: hidden; }
+.live-mini__map { position: relative; grid-column: 1 / -1; height: calc(var(--mini-map) - 6px); margin: 6px 6px 0; border-radius: var(--r-card); background: #1b2023; overflow: hidden; cursor: pointer; touch-action: manipulation; }
+.live .live-mini__map:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.live-mini__map > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.live-mini__where { display: flex; justify-content: space-between; gap: var(--s12); padding-left: var(--s16); font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; }
+.live-mini__where strong { min-width: 0; overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; }
+.live-mini .icon-btn { width: 40px; height: 40px; }
+.live-mini__frame polygon { fill: rgb(255 255 255 / 9%); stroke: #ffffff; stroke-width: 1.5; stroke-linejoin: round; }
+.live-mini__dots i { position: absolute; top: 0; left: 0; }
+/* The pin of the other maps (map-pins.css), at the size of this one */
+.live-mini__dots .mpin { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.live-mini__dots .mpin .mpin__head { width: 10px; height: 10px; border-width: 1.5px; box-shadow: none; }
+.live-mini__dots .mpin__late { top: -7px; right: -7px; width: 13px; height: 13px; border-width: 1.5px; font-size: 9px; }
+.live-mini-open { position: absolute; left: var(--gutter); bottom: var(--mini-at); z-index: 21; }
+/* The crews give the small map its room and scroll. */
+.live.has-mini { --under-list: calc(var(--mini-at) + var(--mini-h)); }
+.live:has(.live-mini-open:not([hidden])) { --under-list: calc(var(--mini-at) + 44px); }
+@media (max-height: 800px) { .live { --mini-map: 150px; } }
 
 /* ---------- One report or one crew ---------- */
 .live-detail { position: absolute; top: var(--hud-top); right: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); z-index: 25; display: grid; grid-template-rows: auto 1fr auto; width: min(400px, calc(100% - var(--gutter) * 2)); height: fit-content; max-height: calc(100% - var(--hud-top) - var(--gutter) - 56px - var(--gap)); border-radius: var(--r-panel); overflow: hidden; }
@@ -174,7 +195,7 @@
 .live:has(.fixed-days--float:not([hidden])) .replay-bar { bottom: calc(var(--days-at) + 52px); }
 .live:has(.fixed-days--float:not([hidden])) .live-insight { bottom: calc(var(--days-at) + 56px); }
 .live.is-replay:has(.fixed-days--float:not([hidden])) .live-insight { bottom: calc(var(--days-at) + 146px + var(--gap)); }
-@media (max-width: 1100px) { .live:has(.fixed-days--float:not([hidden])) .live-list { max-height: calc(100% - var(--hud-top) - var(--days-at) - 44px - var(--gap)); } }
+@media (max-width: 1100px) { .live:has(.fixed-days--float:not([hidden])) { --under-days: calc(var(--days-at) + 44px); } }
 .replay-bar__play { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-status); font: 700 14px/1 var(--font-body); cursor: pointer; }
 .replay-bar__main { flex: 1; min-width: 0; }
 .replay-bar__main p { display: flex; justify-content: space-between; gap: var(--s12); }
@@ -239,7 +260,10 @@
 @keyframes live-rise { from { opacity: 0; transform: translateY(8px); } }
 
 @media (max-width: 1240px) { .live-top .seg { display: none; } .live-dock { left: var(--gutter); right: var(--gutter); translate: none; } .live-dock :is(.chip-toggle, .dock-btn, .ins-switch) { padding-inline: 9px; } .live-dock:not(:has(.live-key[open])) { overflow-x: auto; scrollbar-width: none; } }
-@media (max-width: 1100px) { .has-detail .live-list, .live-feed { display: none; } }
+@media (max-width: 1100px) { .has-detail .live-list, .live-feed { display: none; } .live { --mini-w: 264px; } }
+@media (max-width: 940px) { .has-detail :is(.live-mini, .live-mini-open) { display: none; } }
+/* No room for it: a phone, or a very low window. */
+@media (max-width: 720px), (max-height: 600px) { .live :is(.live-mini, .live-mini-open) { display: none; } .live.live { --under-list: calc(var(--gutter) + 56px); } }
 @media (max-width: 820px) { .live-top__where > span { display: none; } .live-top__where { padding-block: 13px; } .ins-switch__track { display: none; } .ins-switch[aria-checked="true"] { background: var(--accent); color: var(--on-status); } }
 @media (max-width: 720px) {
   .live { --gutter: 8px; --gap: 8px; --sheet-pad: 16px; --top-h: 104px; }
@@ -248,7 +272,7 @@
   .view-switch { margin-left: auto; }
   .live-top__where { order: 2; }
   .live-top .theme-btn { order: 3; }
-  .live-list { top: auto; right: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); width: auto; max-height: 30vh; }
+  .live .live-list { top: auto; right: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); width: auto; max-height: 30vh; }
   .live-detail { top: auto; left: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); width: auto; max-height: 56vh; }
   .replay-bar { left: var(--gutter); right: var(--gutter); width: auto; translate: none; flex-wrap: wrap; }
   .is-replay .live-list, .live-insight { display: none; }

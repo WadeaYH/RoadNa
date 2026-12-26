@@ -99,7 +99,7 @@
     {
         <section class="tile job-past" aria-labelledby="past-title">
           <div class="tile__head"><h2 id="past-title">What happened so far</h2></div>
-          <ol>@foreach (var line in Model.Past) {<li><strong>@line.Text</strong><span>@line.By, @Model.TimeOnly(line.At)</span></li>}</ol>
+          <ol>@await Html.PartialAsync("_JobPast", (Model.Past, Model.Now))</ol>
         </section>
     }
 
@@ -141,7 +141,7 @@
       {
           <details class="tile job-past">
             <summary><span>What happened so far</span>@Ui.Icon("i-expand-more", 14)</summary>
-            <ol>@foreach (var line in Model.Past) {<li><strong>@line.Text</strong><span>@line.By, @Model.TimeOnly(line.At)</span></li>}</ol>
+            <ol>@await Html.PartialAsync("_JobPast", (Model.Past, Model.Now))</ol>
           </details>
       }
     </div>

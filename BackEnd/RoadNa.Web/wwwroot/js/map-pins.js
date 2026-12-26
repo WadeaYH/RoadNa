@@ -25,6 +25,9 @@ window.RoadNaPins = (() => {
   const html = (r, { stem = false } = {}) =>
     `<span class="mpin${r.late ? " is-late" : ""}${stem ? " mpin--stem" : ""}" data-state="${esc(r.status)}"><span class="mpin__head${r.status === "fixed" ? " is-fixed" : ""}">${icon(r.icon || "i-report-road", 24)}</span><span class="mpin__late" aria-hidden="true">!</span></span>`;
 
+  // The same colour and mark on a small map, without the picture.
+  const dotHtml = (r) => `<span class="mpin mpin--dot${r.late ? " is-late" : ""}" data-state="${esc(r.status)}"><span class="mpin__head"></span><span class="mpin__late">!</span></span>`;
+
   // "Roads Crew 4" is "Roads 4" on a map.
   const shortName = (name) => String(name ?? "").replace(/\s*\b(crew|team)\b\s*/i, " ").trim();
   // A crew without a working vehicle shows people, not a truck.
@@ -76,5 +79,5 @@ window.RoadNaPins = (() => {
   // A map that cannot draw every report says so and offers one kind at a time (Views/Shared/_MapCut.cshtml).
   document.addEventListener("change", (e) => e.target.closest?.("[data-map-cut]")?.requestSubmit());
 
-  return { STATES, noCrew, lateText, stateText, html, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays };
+  return { STATES, noCrew, lateText, stateText, html, dotHtml, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays };
 })();

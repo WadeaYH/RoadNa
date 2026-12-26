@@ -10,6 +10,7 @@ import * as THREE from '/js/cityworld/three.js';
 import { vehicleGroup, carMaterials } from '/js/cityworld/cars.js';
 import { figureGroup, makeLook, poseOf } from '/js/cityworld/figure.js';
 import { rng } from '/js/cityworld/kit.js';
+import { smallMap } from '/js/admin/live-mini.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -384,6 +385,8 @@ function start() {
   const WEIGHT = { critical: 1, high: 0.8, medium: 0.6, low: 0.45 };
   const heatData = () => FC(reports.filter(onMap).map((r) => ({ type: 'Feature', properties: { w: (WEIGHT[r.priority] ?? 0.5) * (r.status === 'fixed' ? 0.5 : 1) }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } })));
 
+  // The small map in the corner: the same reports, and a press moves this map there (live-mini.js).
+  let mini = null;
   map.on('load', () => {
     map.addSource('routes', { type: 'geojson', data: routesData() });
     map.addSource('active', { type: 'geojson', data: activeData() });
@@ -408,6 +411,7 @@ function start() {
     if (!reduced) reportMarkers.filter((m) => landing.has(m.r.dbId)).forEach((m) => Pins.land(m.el, scope.all ? 0.4 : 4.8)); // after the camera has come down
     if (!scope.all) { if (reduced) map.jumpTo(STREETS()); else setTimeout(() => fly('streets', 4200), 600); }
     requestAnimationFrame(loop);
+    mini = smallMap({ map, scope, fitBox, reports: () => (state.layers.reports ? reports.filter(onMap).map(pinOf) : []), follow: () => { state.follow = false; updateFollowBtn(); }, home: () => fly('streets'), reduced });
   });
 
   // --- Top bar: whose map this is ---------------------------------------------------------------------
@@ -459,6 +463,7 @@ function start() {
     if (layer === 'replay') setReplay(on);
     vis('coverage', state.layers.coverage || replay.on); vis('coverage-glow', state.layers.coverage || replay.on);
     app.classList.toggle(`no-${layer}`, !on); app.classList.toggle(`is-${layer}`, on);
+    if (layer === 'reports') mini?.draw();
     updateInsight(); map.triggerRepaint();
   }
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => setLayer(b.dataset.layer, !state.layers[b.dataset.layer])));
@@ -736,6 +741,7 @@ function start() {
   }
 
   function syncMarkers() {
+    mini?.draw();
     for (const m of reportMarkers) {
       const pin = pinOf(m.r), look = `${pin.status}${pin.late}`;
       if (look !== m.look) { m.look = look; m.el.innerHTML = Pins.html(pin, { stem: true }); }

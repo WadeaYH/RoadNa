@@ -50,7 +50,7 @@
       c("lockout_end", "DATETIMEOFFSET", "null"), c("lockout_enabled", "BIT", "def1"), c("access_failed_count", "INT", "def0"),
       c("full_name", "NVARCHAR(120)"), c("phone", "NVARCHAR(30)", "null"), c("home_area_id", "INT", "fk null"),
       c("role", "NVARCHAR(20)", "", "resident,reviewer,team_member,team_leader,supervisor,manager,admin"),
-      c("is_active", "BIT", "def1"), c("volunteer_available", "BIT", "def0"), c("created_at", NOW, "now"), c("last_login_at", NOW, "null")),
+      c("is_active", "BIT", "def1"), c("volunteer_available", "BIT", "def0"), c("created_at", NOW, "now"), c("last_login_at", NOW, "null"), c("last_seen_on", "DATE", "null")),
     t("user_passkey", "org", "A passkey (Face ID, fingerprint, Windows Hello) a person registered. The credential id is the key, so one passkey belongs to exactly one account. data holds the public key and counters as JSON, written by ASP.NET Identity.",
       c("credential_id", "VARBINARY(1024)", "pk"), c("user_id", "INT", "fk"), c("data", "NVARCHAR(MAX)")),
     t("staff_member", "org", "The department a staff account works in. Residents have no row here; a manager has no department.",

@@ -45,9 +45,11 @@
     </div>
     @if (Model.CanChange)
     {
-      <div class="page-head__actions">
+      <div class="page-head__actions fin-actions">
+        <a class="btn btn--outline" href="/admin/finance/export?year=@overview.Year" download aria-describedby="export-note">@Ui.Icon("i-download", 18)Export to Excel</a>
         <button class="btn btn--outline" type="button" data-opens="move-dialog">Move money</button>
         <button class="btn @(hasBudget ? "btn--outline" : "btn--primary")" type="button" data-opens="budget-dialog">Set a budget</button>
+        <p class="fin-actions__note" id="export-note">The file has the names of staff who wrote the costs.</p>
       </div>
     }
   </header>

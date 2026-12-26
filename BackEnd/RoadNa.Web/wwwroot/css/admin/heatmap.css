@@ -1,14 +1,20 @@
-/* Heat map: density, area names with their count, and the busiest areas. Shared: map-window.css, map-pins.css.
-   The three heat colours are also in js/map.js (the browser paints them inside the map's own drawing). */
-:root { --heat-mild: #4fd4cb; --heat-warm: #f2a541; --heat-hot: #ff6f64; }
+/* Heat map: hexagons with their number, area names with their count, and the busiest areas. Shared: map-window.css, map-pins.css.
+   The colours are --heat-1 to --heat-4 in base.css. */
 .page-heatmap .mapwin { --side: 360px; }
+@media (min-width: 981px) {
+  /* A longer line under the title takes two lines and does not push the buttons down */
+  .page-heatmap .mapwin__title { flex: 1 1 150px; min-width: 150px; max-width: max-content; padding: var(--s14) var(--s22); }
+  .page-heatmap .mapwin__title h1 { font-size: var(--f30); line-height: var(--l36); }
+}
+
 /* The AI card stands in a narrow column here, so it is one column whatever the window's width */
 .mapwin__side .brief { display: block; margin: 0; padding: var(--s20) var(--s18); }
 .mapwin__side .brief__side { margin-top: var(--s20); }
 .mapwin__side .brief__headline { font-size: var(--f19); line-height: var(--l25); }
 .brief-toggle { display: none; }
-.side-scroll { display: grid; gap: var(--s12); align-content: start; }
-/* Beside the map: the card says its one sentence, the areas scroll under it, and the rest of the card is one press away */
+.brief-show { flex: none; margin: 0 var(--s18) var(--s16); }
+.brief-show[hidden] { display: none; }
+/* Beside the map: the card says its one sentence, the areas fill the height under it, and the rest of the card is one press away */
 @media (min-width: 981px) {
   .page-heatmap .mapwin__side { overflow: hidden; }
   .ai-wrap { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--popover); box-shadow: var(--shadow-sm); overflow: hidden; }
@@ -20,20 +26,77 @@
   .brief-toggle:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
   .ai-wrap:not(:has(.brief__side, .brief__metrics)) .brief-toggle { display: none; }
   .page-heatmap .mapwin__side > .ai-wrap.is-open { flex: 1 1 0; }
-  .page-heatmap .mapwin__side > .side-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 22px; }
-  .page-heatmap .mapwin__side:has(.ai-wrap.is-open) > .side-scroll { display: none; }
+  .page-heatmap .mapwin__side > .heat-panel { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .page-heatmap .mapwin__side:has(.ai-wrap.is-open) > .heat-panel, .ai-wrap.is-open .brief-show { display: none; }
 }
 
 #map-older a { color: var(--accent-ink); font-weight: 600; }
-#map-older[hidden] { display: none; }
-.mapwin__group.segmented { padding: 4px; }
-.mapwin__group.segmented button { min-height: 38px; padding: 4px 13px; white-space: nowrap; }
-.heat-district { flex: none; width: 172px; }
-.heat-district .select { height: 46px; border-color: var(--line); border-radius: var(--radius-pill); padding-inline-start: var(--s18); background-color: var(--popover); font-weight: 600; }
+
+/* ---------- The buttons over the map ---------- */
+.mapwin__top:has(.heat-tools) { align-items: flex-start; justify-content: space-between; }
+.heat-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; margin-inline-start: auto; }
+.mapwin__group.segmented { padding: 4px; background: var(--popover); }
+.mapwin__group.segmented button { min-height: 38px; padding: 4px 11px; white-space: nowrap; }
+.heat-tools :is(.map-chip, .full-map-btn) { height: 48px; }
+#filters-open strong { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-size: 13px; line-height: 18px; }
+#filters-open strong[hidden] { display: none; }
+#filters-open[aria-expanded="true"], .mapwin:has(.heat-filters:popover-open) #filters-open { background: var(--surface-2); border-color: var(--line-strong); }
+
+/* Less room (a small window, or the wide menu): the title and the two buttons share a row, the kinds stand under them */
+@media (min-width: 981px) {
+  .page-heatmap .mapwin__top { container: heat-top / inline-size; }
+  @container heat-top (max-width: 845px) {
+    .heat-tools { display: contents; }
+    #filters-open { margin-inline-start: auto; }
+    .page-heatmap #category { order: 3; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  }
+}
+
+/* The box: under its button on a computer, from the bottom on a phone */
+.heat-filters { position: fixed; inset: var(--from-top, 80px) var(--from-right, 16px) auto auto; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - var(--from-top, 80px) - 16px); margin: 0; padding: var(--s18) var(--s20) var(--s22); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: 22px; background: var(--popover); color: var(--text); box-shadow: var(--shadow-lg); }
+.heat-filters:popover-open { display: grid; gap: var(--s18); }
+.heat-filters__head { display: flex; align-items: center; justify-content: space-between; }
+.heat-filters__head h2 { font: 600 var(--f18)/var(--l24) var(--font-head); letter-spacing: -.01em; }
+.heat-filters__row { display: grid; gap: 7px; }
+.heat-filters__row > :first-child { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted); }
+.heat-filters .segmented { display: flex; }
+.heat-filters .segmented button { flex: 1; }
+.heat-filters__layers { display: flex; flex-wrap: wrap; gap: 8px; }
+/* A switch says on or off with a mark too, not only with its rim */
+.heat-filters__layers .map-chip { box-shadow: none; }
+.heat-filters__layers .map-chip::before { content: ""; flex: none; width: 14px; height: 14px; border: 1.5px solid var(--line-strong); border-radius: 5px; }
+.heat-filters__layers .map-chip[aria-pressed="true"] { border-color: var(--accent); }
+.heat-filters__layers .map-chip[aria-pressed="true"]::before { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 2.5px var(--popover); }
+
+/* ---------- The hexagons. SVG drawn by Leaflet; the class wins over the colours it writes ---------- */
+.hex { cursor: pointer; fill: var(--heat-1); fill-opacity: .8; stroke: var(--on-status); stroke-opacity: .45; stroke-width: 1; }
+.hex--2 { fill: var(--heat-2); }
+.hex--3 { fill: var(--heat-3); }
+.hex--4 { fill: var(--heat-4); }
+.hex--0 { fill: var(--heat-edge); fill-opacity: .15; stroke: var(--heat-edge); stroke-opacity: .75; }
+.hex:hover { fill-opacity: .95; }
+.hex--0:hover { fill-opacity: .3; }
+.hex.is-picked { stroke: var(--text); stroke-opacity: 1; stroke-width: 3; }
+.leaflet-container .hex:focus-visible { outline: none; stroke: var(--text); stroke-opacity: 1; stroke-width: 4; stroke-dasharray: 7 4; }
+.hex-number span { position: absolute; translate: -50% -50%; color: var(--on-status); font: 700 14px/18px var(--font-body); font-variant-numeric: tabular-nums; }
+
+/* What a press on a hexagon says */
+.hex-note .leaflet-popup-content-wrapper { border: 1px solid var(--line-strong); border-radius: 16px; background: var(--popover); color: var(--text); box-shadow: var(--shadow-md); }
+.hex-note .leaflet-popup-tip { background: var(--popover); }
+.hex-note .leaflet-popup-content { margin: 11px var(--s16) 12px; font: 400 14px/20px var(--font-body); }
+.hex-note strong { display: block; font: 600 var(--f17)/var(--l24) var(--font-head); }
+.hex-note span { display: block; color: var(--muted); }
 
 .heat-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s10) var(--s24); margin: 0; list-style: none; font-size: 14px; line-height: 20px; }
 .heat-key li { display: flex; align-items: center; gap: var(--s10); }
-.heat-key__bar { width: 130px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--heat-mild) 45%, transparent), var(--heat-mild) 35%, var(--heat-warm) 68%, var(--heat-hot)); }
+.heat-key li[hidden] { display: none; }
+.heat-key__steps { display: flex; gap: 2px; }
+.hex-key { display: grid; flex: none; width: 17px; height: 19px; background: var(--heat-1); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.hex-key--2 { background: var(--heat-2); }
+.hex-key--3 { background: var(--heat-3); }
+.hex-key--4 { background: var(--heat-4); }
+.hex-key--0 { background: color-mix(in srgb, var(--heat-edge) 65%, var(--popover)); }
+.hex-key--0::before { content: ""; margin: 1.5px; background: color-mix(in srgb, var(--heat-edge) 18%, var(--popover)); clip-path: inherit; }
 
 /* One report */
 .heat-dot { display: block; flex: none; width: 11px; height: 11px; border: 2px solid var(--pin-rim); border-radius: 50%; background: var(--pin-review); }
@@ -41,7 +104,7 @@
 
 /* An area's name, on the map */
 .area-marker { width: auto !important; height: auto !important; }
-.area-label { display: block; width: max-content; padding: var(--s10) 15px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--popover); color: var(--text); font: 500 14px/20px var(--font-body); text-align: center; box-shadow: var(--shadow-sm); translate: -50% calc(-50% + var(--dy, 0px)); }
+.area-label { display: block; width: max-content; padding: var(--s10) 15px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--popover); color: var(--text); font: 500 14px/20px var(--font-body); text-align: center; box-shadow: var(--shadow-sm); translate: calc(-50% + var(--dx, 0px)) calc(-50% + var(--dy, 0px)); }
 .area-label strong { font-weight: 700; font-variant-numeric: tabular-nums; }
 .area-label small { display: none; font-size: 13px; line-height: 18px; color: var(--muted); }
 .area-marker:hover .area-label { background: var(--surface-2); }
@@ -51,9 +114,10 @@
 .area-marker:focus-visible .area-label { box-shadow: var(--focus-ring); }
 
 .heat-panel { padding: var(--s18) var(--s12) var(--s14); }
-.heat-panel h2 { padding: 0 var(--s10) 8px; font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
-.heat-note { padding: 0 var(--s10); font-size: 13px; line-height: 19px; color: var(--muted); }
-.ranking { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.heat-panel h2 { padding: 0 var(--s10); font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
+.heat-note { padding: 0 var(--s10); font-size: 14px; line-height: 20px; color: var(--muted); }
+.heat-note[hidden] { display: none; }
+.ranking { display: grid; gap: 2px; margin: var(--s10) 0; padding: 0; list-style: none; }
 .rank { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px var(--s12); width: 100%; padding: var(--s10); border: 0; border-radius: 14px; background: transparent; color: var(--text); font: 500 var(--f15)/20px var(--font-body); text-align: start; cursor: pointer; }
 .rank:hover, .rank.is-active { background: var(--surface-2); }
 .rank.is-active { box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -61,22 +125,27 @@
 .rank strong { font-weight: 600; }
 .rank__count { font-weight: 700; font-variant-numeric: tabular-nums; }
 .rank__bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.rank__bar i { display: block; height: 100%; border-radius: 3px; background: var(--heat-mild); transform-origin: left; }
-.rank[data-level="hot"] i { background: var(--heat-hot); }
-.rank[data-level="warm"] i { background: var(--heat-warm); }
+.rank__bar i { display: block; height: 100%; border-radius: 3px; background: var(--heat-1); transform-origin: left; }
+.rank[data-level="2"] i { background: var(--heat-2); }
+.rank[data-level="3"] i { background: var(--heat-3); }
+.rank[data-level="4"] i { background: var(--heat-4); }
 .rank small { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--muted); }
 
-.heat-trend { padding-inline: var(--s22); }
-.heat-trend :is(h2, .heat-note) { padding-inline: 0; }
-.heat-trend h2 span { font-weight: 500; }
-.heat-trend__big { font-size: 14px; line-height: 20px; color: var(--muted); }
-.heat-trend__big strong { margin-inline-end: 6px; font: 600 var(--f30)/var(--l36) var(--font-head); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
-.heat-trend ul { display: grid; gap: 6px; margin: var(--s10) 0 var(--s12); padding: 0; list-style: none; font-size: 14px; line-height: 20px; }
-.heat-trend .btn { width: 100%; margin-top: var(--s14); }
-
+@media (max-width: 980px) {
+  .ai-wrap { display: grid; gap: var(--s12); }
+  .brief-show { margin: 0; }
+}
 @media (max-width: 720px) {
+  .heat-tools { flex: 1 1 100%; margin: 0; }
   .mapwin__group.segmented { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
   .mapwin__group.segmented button { flex: 1 0 auto; min-height: var(--h44); }
-  .heat-district { flex: 1 1 100%; }
+  #filters-open { flex: 1; justify-content: center; }
+  #heat-map { scroll-margin-top: calc(var(--header-h) + 8px); }
+  .heat-filters { inset: auto 0 0; width: auto; max-width: none; max-height: 56dvh; padding-bottom: calc(var(--s22) + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 26px 26px 0 0; }
+  .heat-filters:popover-open { gap: var(--s14); }
+}
+@media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .heat-filters:popover-open { animation: heat-filters-up .24s var(--ease-out); }
+  @keyframes heat-filters-up { from { transform: translateY(100%); } }
 }
 @media (prefers-reduced-motion: reduce) { .heat-dot.is-landing { animation: none; } }

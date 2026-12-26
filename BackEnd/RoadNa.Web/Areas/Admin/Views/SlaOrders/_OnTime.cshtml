@@ -1,0 +1,29 @@
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Figures
+@model IReadOnlyList<MonthOnTime>
+@* Finished jobs on time, month by month. The bars start at 0. A month without finished jobs has no bar. *@
+@{
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+    var any = Model.Any(m => m.Total > 0);
+}
+<section class="panel on-time" aria-labelledby="on-time-title" data-draws>
+  <h2 class="panel__title" id="on-time-title">On time, last 6 months</h2>
+  <p class="promise__sub">Finished jobs that were approved before their deadline.</p>
+  @if (!any) { <p class="promise__none">No job was finished in these months. The first bar comes when a supervisor approves one.</p> }
+  else
+  {
+    <ol class="months" role="list">
+      @for (var i = 0; i < Model.Count; i++)
+      {
+        var m = Model[i];
+        var name = AmmanTime.ToLocal(m.Start);
+        <li class="month@(i == Model.Count - 1 ? " month--now" : "")">
+          <div class="month__track" aria-hidden="true">@if (m.Percent is int p) {<span class="month__bar" data-h="@p"><b>@p%</b></span>}</div>
+          <span class="month__name">@name.ToString("MMM", culture)<span class="sr-only"> @name.Year: </span></span>
+          @if (m.Percent is int percent) {<span class="month__jobs"><span class="sr-only">@percent percent, </span>@m.OnTime of @m.Total</span>}
+          else {<span class="month__jobs">None</span>}
+        </li>
+      }
+    </ol>
+  }
+</section>

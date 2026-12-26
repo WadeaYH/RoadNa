@@ -5,13 +5,15 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
-/// <summary>The pages of the super admin's accounts screen. Residents are never in them.</summary>
+/// <summary>The pages of the super admin's accounts screen, and the day a person was last here. Residents are never in them.</summary>
 public interface IStaffRepository
 {
     /// <summary>One page of staff by city, then role, then name. The words look in the name, email, city, job title, crew and department.</summary>
     Task<Paged<AppUser>> PagePeopleAsync(string? words, IReadOnlyCollection<string>? roles, int page, int size);
     /// <summary>One page of crews by name.</summary>
     Task<Paged<Team>> PageCrewsAsync(int page, int size);
+    /// <summary>Writes the day this person was last here, unless it is there already. Never for a resident.</summary>
+    Task MarkSeenAsync(int userId, DateOnly day);
 }
 
 public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
@@ -36,4 +38,8 @@ public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
     }
 
     public Task<Paged<Team>> PageCrewsAsync(int page, int size) => db.Teams.Open().OrderBy(t => t.Name).ThenBy(t => t.Id).ToPagedAsync(page, size);
+
+    public Task MarkSeenAsync(int userId, DateOnly day) =>
+        db.AppUsers.Where(u => u.Id == userId && u.Role != Statuses.AppUserRole.Resident && (u.LastSeenOn == null || u.LastSeenOn < day))
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.LastSeenOn, day));
 }

@@ -13,7 +13,12 @@ public sealed record TeamStatusItem(int TeamId, string Name, string Status);
 public sealed record AreaCount(int? AreaId, string? AreaName, decimal? Lat, decimal? Lng, int Reports);
 /// <summary>What one repair (work order) cost in total, with the names the Finance page shows.</summary>
 public sealed record RepairCostItem(int WorkOrderId, string Reference, string Title, int DepartmentId, string? Area, decimal Cost, DateTime? ClosedAt, int Days);
+/// <summary>One cost as it was written down, with the job it belongs to. <paramref name="WrittenBy"/> is null for a person who left the city.</summary>
+public sealed record CostLine(int Id, int WorkOrderId, string Job, string Reference, string Report, string? Area, int DepartmentId, string Department, string Kind, decimal Amount,
+    string? Note, string? WrittenBy, DateTime WrittenAt, DateTime ReportedAt, DateTime? ClosedAt);
 public sealed record CategoryCount(int CategoryId, string Name, int Reports);
+/// <summary>A job the supervisor approved.</summary>
+public sealed record ApprovedJob(DateTime At, bool OnTime);
 /// <summary>One city's open reports, and its jobs approved since a date: how many, and how many before their deadline.</summary>
 public sealed record CityWork(int MunicipalityId, int Open, int Approved, int OnTime);
 
@@ -30,18 +35,22 @@ public interface IFigureRepository
     Task<List<TeamStatusItem>> ListTeamStatusAsync();
     /// <summary>Jobs approved since a date: how many, and how many were approved before their deadline.</summary>
     Task<(int Total, int OnTime)> CountApprovedOnTimeAsync(DateTime since);
+    /// <summary>The same jobs one by one: when each was approved, and whether that was before its deadline.</summary>
+    Task<List<ApprovedJob>> ListApprovedAsync(DateTime since);
     /// <summary>The same two rules counted per city. Only a page that may see every city gets more than one row.</summary>
     Task<List<CityWork>> ListCityWorkAsync(DateTime since);
     /// <summary>Average hours from "received" to "closed" for reports closed since a date, or null if none.</summary>
     Task<double?> AverageFixHoursAsync(DateTime since);
-    /// <summary>Reports closed since a date.</summary>
-    Task<int> CountClosedSinceAsync(DateTime since);
+    /// <summary>Reports closed since a date; with a supervisor, only the ones their crews fixed.</summary>
+    Task<int> CountClosedSinceAsync(DateTime since, int? supervisorId = null);
     Task<List<AreaCount>> CountReportsByAreaAsync(DateTime since);
     Task<List<CategoryCount>> CountReportsByCategoryAsync(DateTime since);
     /// <summary>Money recorded per month of a year (12 entries, January first).</summary>
     Task<decimal[]> ListMonthlyCostsAsync(int year);
     /// <summary>The repairs with a recorded cost in a year, the dearest first.</summary>
     Task<List<RepairCostItem>> ListRepairCostsAsync(int year, int take);
+    /// <summary>Every cost of one city in a year, for the Excel file.</summary>
+    Task<List<CostLine>> ListCostsAsync(int cityId, int year);
     /// <summary>Reports closed in a year, per department of the crew that fixed them.</summary>
     Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year);
 }
@@ -82,13 +91,19 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public async Task<(int Total, int OnTime)> CountApprovedOnTimeAsync(DateTime since)
     {
+        var approved = await ListApprovedAsync(since);
+        return (approved.Count, approved.Count(a => a.OnTime));
+    }
+
+    public async Task<List<ApprovedJob>> ListApprovedAsync(DateTime since)
+    {
         var approved = await (from w in db.WorkOrders
                               join due in db.WorkOrderDue on w.Id equals due.WorkOrderId
                               join c in db.WorkChecks on w.Id equals c.WorkOrderId
                               where w.Status == Statuses.WorkOrderStatus.Approved
                                     && c.Decision == Statuses.WorkCheckDecision.Approved && c.CheckedAt >= since
                               select new { c.CheckedAt, due.DueAt }).ToListAsync();
-        return (approved.Count, approved.Count(a => a.CheckedAt <= a.DueAt));
+        return approved.Select(a => new ApprovedJob(a.CheckedAt, a.CheckedAt <= a.DueAt)).ToList();
     }
 
     public async Task<List<CityWork>> ListCityWorkAsync(DateTime since)
@@ -116,8 +131,8 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
         return minutes.Count == 0 ? null : minutes.Average() / 60.0;
     }
 
-    public Task<int> CountClosedSinceAsync(DateTime since) =>
-        (from r in db.Reports
+    public Task<int> CountClosedSinceAsync(DateTime since, int? supervisorId = null) =>
+        (from r in db.Reports.OfSupervisor(db, supervisorId)
          join c in db.ReportClosed on r.Id equals c.ReportId
          where r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= since
          select r.Id).CountAsync();
@@ -177,6 +192,22 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
             return new RepairCostItem(x.OrderId, r.Reference, r.Title, x.DepartmentId, r.Area, x.Cost, r.ClosedAt, days);
         }).ToList();
     }
+
+    // Names the city itself, on top of the filter on the tables.
+    public Task<List<CostLine>> ListCostsAsync(int cityId, int year) =>
+        (from c in db.WorkCosts
+         join w in db.WorkOrders on c.WorkOrderId equals w.Id
+         join t in db.Teams on w.TeamId equals t.Id
+         join d in db.Departments on t.DepartmentId equals d.Id
+         join r in db.Reports on w.ReportId equals r.Id
+         where c.RecordedAt.Year == year && d.MunicipalityId == cityId && r.MunicipalityId == cityId
+         join a in db.Areas on r.AreaId equals a.Id into areas
+         from a in areas.DefaultIfEmpty()
+         join u in db.Users on c.RecordedById equals u.Id into people
+         from u in people.DefaultIfEmpty()
+         join e in db.ReportClosed on r.Id equals e.ReportId into closed
+         from e in closed.DefaultIfEmpty()
+         select new CostLine(c.Id, w.Id, w.Code, r.Reference, r.Title, a.Name, d.Id, d.Name, c.Kind, c.Amount, c.Note, u.FullName, c.RecordedAt, r.CreatedAt, (DateTime?)e.ClosedAt)).ToListAsync();
 
     public async Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year)
     {

@@ -1,0 +1,49 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model SlaPage
+@* The reports that wait for a crew. The same rows as the jobs, but the bar is the time to answer. *@
+@{
+    var waiting = Model.Waiting!;
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+}
+@if (!Model.HasReviewer && Model.WaitingCounts.All > 0)
+{
+    <p class="notice notice--amber dues__notice">@Ui.Icon("i-warning", 18)<span>This city has no reviewer yet, so nobody can choose a crew. @if (Model.CanOpenAccounts) {<a href="/admin/accounts">Add one in Accounts</a>}</span></p>
+}
+@if (waiting.Total > 0)
+{
+    <div class="dues__wrap dues__wrap--waiting" id="orders-wrap">
+      <ul class="dues__list" id="orders" role="list">
+        @foreach (var l in waiting.Items)
+        {
+          var r = l.Report;
+          var wide = l.Bar > 70;
+          <li class="due-row due-row--@l.Level" data-report="@r.ReportId" data-code="@r.Reference">
+            <div class="due-row__job">
+              <span class="sq">@Ui.Icon(CategoryLook.Icon(r.Category), 30)</span>
+              <div><strong><a href="/admin/review-assign?q=@Uri.EscapeDataString(r.Reference)">@r.Title</a></strong><span>@r.Reference@(string.IsNullOrWhiteSpace(r.Area) ? "" : $", {r.Area}")</span><span class="due-row__tags"><span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span></span></div>
+            </div>
+            <div class="due-row__time">
+              <div class="due-row__track"><span class="due-row__bar" data-flex="0 0 @l.Bar.ToString("0.#", culture)%">@if (wide) {<b>@l.LeftText</b>}</span>@if (!wide) {<b>@l.LeftText</b>}</div>
+              <span class="due-row__when">Sent @l.Sent</span>
+            </div>
+            <div class="due-row__crew"><strong>No crew yet</strong>@if (l.AskedBy is not null) {<span>Asked by @l.AskedBy, <i>@l.AskedAt</i></span>}</div>
+            <div class="due-row__acts">
+              @if (l.CanAsk && Model.HasReviewer) { <button class="btn btn--outline btn--sm" type="button" data-ask aria-label="@(l.AskedBy is null ? "Ask for a crew" : "Ask again") for @r.Title">@(l.AskedBy is null ? "Ask for a crew" : "Ask again")</button> }
+            </div>
+          </li>
+        }
+      </ul>
+      <div class="dues__axis" aria-hidden="true"><span></span><p><i>Now</i><i>3 h</i><i>6 h</i><i>9 h</i><i>12 h +</i></p></div>
+    </div>
+}
+@await Html.PartialAsync("_Pager", new PagerModel(waiting, "the reports without a crew"))
+@if (waiting.Total == 0)
+{
+    var none = Model.WaitingCounts.All == 0;
+    <div class="empty">
+      @Ui.RoadIcon(none ? "fixed" : "find")
+      <h3>@(none ? "Every report has a crew" : "Nothing matches")</h3>
+      <p>@(none ? "A report waits here when it is accepted and no crew is free." : "Try another word.")</p>
+    </div>
+}

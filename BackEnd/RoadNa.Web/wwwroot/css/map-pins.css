@@ -27,7 +27,7 @@
 .mpin[data-state="review"] { --ri-broken: light-dark(#ffc95c, #d9822b); --ri-water: light-dark(#bfe3ff, #3e8fe0); }
 .mpin .icon { width: 24px; height: 24px; }
 /* A fixed problem steps back: smaller, with the broken part gone. */
-.mpin[data-state="fixed"] .mpin__head { width: 30px; height: 30px; border-width: 2px; }
+.mpin[data-state="fixed"]:not(.mpin--dot) .mpin__head { width: 30px; height: 30px; border-width: 2px; }
 .mpin[data-state="fixed"] .icon { width: 19px; height: 19px; }
 
 .mpin__late { position: absolute; top: -3px; right: -3px; display: none; place-items: center; width: 19px; height: 19px; border: 2px solid var(--pin-waiting); border-radius: 50%; background: #0b0e0f; color: #ffffff; font: 800 12px/1 var(--font-body); }
@@ -36,6 +36,11 @@
 :is(a, button, .rn-marker):hover > .mpin .mpin__head { transform: scale(1.1); }
 :is(.is-selected, .is-active) > .mpin .mpin__head, .mpin.is-selected .mpin__head { box-shadow: 0 0 0 3px var(--pin-rim), 0 0 0 6px var(--now), 0 6px 14px rgb(0 0 0 / 28%); }
 :is(button, .rn-marker):focus-visible > .mpin .mpin__head { box-shadow: 0 0 0 3px var(--focus-gap), 0 0 0 6px var(--accent); }
+
+/* A small map: the same colours and the same mark, without the picture */
+.mpin--dot { width: 24px; height: 24px; }
+.mpin--dot .mpin__head { width: 16px; height: 16px; border-width: 2px; box-shadow: 0 0 0 2px var(--pin-halo); }
+.mpin--dot .mpin__late { top: -4px; right: -4px; width: 15px; height: 15px; border-width: 1.5px; font-size: 10px; }
 
 /* In the 3D city the pin stands on the street */
 .mpin--stem { height: 60px; place-items: start center; }
@@ -76,6 +81,7 @@
 .pin-dot { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--pin); box-shadow: 0 0 0 2px var(--pin-rim); }
 .pin-dot[data-state="review"] { --pin: var(--pin-review); } .pin-dot[data-state="waiting"] { --pin: var(--pin-waiting); }
 .pin-dot[data-state="progress"] { --pin: var(--pin-progress); } .pin-dot[data-state="check"] { --pin: var(--pin-check); } .pin-dot[data-state="fixed"] { --pin: var(--pin-fixed); }
+.pin-mark { flex: none; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid var(--pin-waiting); border-radius: 50%; background: #0b0e0f; color: #ffffff; font: 800 11px/1 var(--font-body); }
 
 @media (prefers-reduced-motion: reduce) {
   .mpin__head { transition: none; }

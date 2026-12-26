@@ -1261,3 +1261,78 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Not checked:** a real phone, Firefox, Safari.
 - **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-23-top-bar`.
 - **Next:** his look. Then, before the video: the Heat map like drawing 09-04, the blocks he chose (Dashboard, Deadlines and Check work, small staff extras), then ask him about Shifts (09-03) and Work board (02-05).
+
+### Session 2026-12-26 - the Heat map like drawing 09-04
+- **His look at the top bar and the Cities page:** "Yes, it is OK". Committed by him (69507af).
+- **The heat:** coloured hexagons in place of the round clouds, made from the real places of the reports. A hexagon with reports has one of four colours and its number stands in it. One that is only beside a report is pale. A press says the real number, the area and the kinds; a pale one says "0 reports here". The key explains the pale one in one line. Hexagons stay about 45 px wide, so a finer map has smaller places and each number is right for the zoom you see.
+- **Filters button:** the kinds stay on the map; period, district and the layers (heat, dots, crews) are in a box. The button shows how many are changed ("Filters 2"), the line under the title says what is shown ("Last 7 days, Downtown"), "Reset" goes back to the normal view (the kind too). Esc or a press outside closes it. On a phone it comes from the bottom and the map stays visible above it.
+- **Dots** are off at first. **Trend card** is one line in "Busiest areas"; its "See crews" link went with the card. The change against the period before is only said when that period lies in the 90 days the page has.
+- **AI card:** new button "Show it on the map" when its sentence names an area. The drawing's "Next 7 days" with rain is not built: there is no weather data.
+- **Keyboard:** Tab stops once on the hexagons, the arrow keys go to the next one, Enter says its number.
+- **How:** `js/admin/heatmap.js`, `css/admin/heatmap.css`, the view, the colours `--heat-1` to `--heat-4` in `css/base.css`; the old clouds are out of `js/map.js`. No new route, table or package.
+- **Checked** on the copy `RoadNa_Job1` in headless Edge: the numbers add up to the data at every zoom, for every kind, for 7 and 30 days and for one district; dark, light and glass; 320 to 1920 px. Lowest contrast of a number 4.88.
+- **Tests:** build without warnings, 747 .NET tests passed (4 live AI skipped). Python was not touched.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-24-heat-map`.
+- **Next:** his look, then the Dashboard blocks (vehicles card, small live map).
+
+### Session 2026-12-26 - Dashboard blocks: vehicles and the small map (drawing 01-01)
+- **His look at the Heat map:** "Yes, it is OK".
+- **His choices:** the map stands beside "Fixed on time", "Load by department" and Vehicles share the next row, "Due next" stays wide. The map shows only what needs eyes. The colours of the other maps; late is a mark, not a colour; a key in words with the real numbers; no empty map.
+- **Small map:** red waits for a crew, orange is being fixed, "!" is late. It stands still and never catches the scrolling. A press anywhere on the card opens the Live map; a supervisor may not open that one, so theirs is called and opens the Operations map. The numbers are the same as on the cards beside it. With nothing to show it says "Nothing is late or waiting now".
+- **Added to his rules, so the numbers are true:** finished work that is late and still waits for the supervisor is violet with "!" ("To check, late"), because "Late now" counts it too. A report without a crew after the city's time to respond has the same "!" as on the other maps and its own line, "Waiting too long".
+- **Vehicles card:** "4 of 5 working", at most 6 vehicles with picture and plate, the ones out of work first and red, "Out of work" in words. A press opens the vehicle. A supervisor gets only their department's.
+- **Left out of the drawing:** crews and their routes on the map (no vehicle sends its position), the yellow truck with low pump pressure (no such data).
+- **How:** `Areas/Admin/ViewModels/DashboardMap.cs`, the Dashboard view, `js/admin/dashboard.js`, `css/admin/dashboard.css`, the small dot in `js/map-pins.js` and `css/map-pins.css`. No new route, table or package. The streets load only when the card comes near the screen.
+- **Checked** on the copy `RoadNa_Job1` in headless Edge: dots against numbers, press, wheel, keyboard, manager, supervisor and super admin, a city without data, 320 to 1920 px, 1 to 6 vehicles, dark, light and glass. Lowest contrast in dark and light 5.35.
+- **Tests:** build without warnings, 754 .NET tests passed (7 new, 4 live AI skipped). Python was not touched.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-25-dashboard-blocks`.
+- **His look:** "Yes, it is OK".
+- **Next:** a plan for Deadlines and Check work.
+
+### Session 2026-12-26 - Deadlines (09-02) and Check work (02-04)
+- **His choices:** both pages together, with his own rules for the filter, the button and the window (below).
+- **Deadlines, filter "No crew":** the first filter is now "All jobs", because reports without a crew are not in it. "No crew" always shows its number, red when one waits too long. The longest waiting is first; a row says "18 h left to answer" or "2 days too long", by the city's own "Answer in" time, with the same rule as the maps.
+- **"Ask for a crew"** (manager, supervisor, super admin working in the city): every active reviewer gets a message under "Needs you", which opens the report in Review and assign and leaves by itself when the report gets a crew, is turned down, merged or withdrawn. The row says who asked and when, for everybody. Again only after 4 hours. A city without an active reviewer: "This city has no reviewer yet" and nothing is sent, with a link to Accounts for the super admin (only they may open it). The resident is told nothing. The server checks role, city and time.
+- **Why not "Find a crew":** only a reviewer can assign, and a reviewer has no Deadlines page. So everybody on this page asks.
+- **"On time, last 6 months":** beside "What we promise"; months of Jordan, bars from 0, "None" for an empty month, no goal line, because no goal is saved. "When a job runs late" stands under them.
+- **Check work:** the crew leader's name and a call button (only when a phone number is saved), and "See the full history": the steps of the job page, newest first, with who, day, time and the reason of a rework or a moved deadline; "Open the job page" opens in a new tab; Esc and a press outside close it; it fills a phone screen.
+- **Changed on the job page too:** a moved deadline now says its reason, and every line shows the day.
+- **Left out of the drawings:** "What the AI sees" (no such data).
+- **How:** `Services/Work/CrewAskService.cs` (the message itself is the record of who asked; no table, column or migration), `Services/Work/JobHistory.cs` and `Views/Shared/_JobPast.cshtml` (one history for both pages), `Infrastructure/DeadlineReasons.cs`, `_NoCrew.cshtml` and `_OnTime.cshtml` beside the Deadlines view, `ListOnTimeMonthsAsync` in the Dashboard service. One new address: `POST /admin/sla-orders/ask-crew`.
+- **Checked** on the copy `RoadNa_Job1` in headless Edge (`.verification/tools/part26-act.mjs`, `part26-months.mjs`): asking by mouse, double press and keyboard, a refresh, another person, every role, another city, no reviewer, Needs you, search, the window with mouse and keyboard, the same lines as the job page, ticks stay, 320 to 1920 px, dark, light and glass, reduced motion. Lowest contrast 5.35.
+- **Tests:** build without warnings, 773 .NET tests passed (19 new, 4 live AI skipped). Python was not touched.
+- **Not checked:** a real phone and a real call, Firefox, Safari, a screen reader.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-26-deadlines-check-work` (the phone number of the crew leader was only there for the pictures).
+- **His look:** "Yes, it is OK".
+- **Next:** a plan for the small staff extras.
+
+### Session 2026-12-26 - the four small staff extras (09-05, 10-02, 10-03, 03-02)
+- **His choices:** all four together, with his own rules for each one (below). The file also has every single cost.
+- **Budget to Excel** (`GET /admin/finance/export?year=`, manager, and super admin in the working city): Departments, Months, Repairs, Each cost, About this file. "Each cost" adds up to "Repairs", and "Repairs" to the spent money of its department on the page. Costs no repair of the city explains are one row, "Costs that belong to no repair". Real numbers, real dates in Jordan time, notes stay text. A year without costs gives the headings and "No costs yet". The page counts months in UTC, so a month starts at 3:00 am Jordan time; the file says so.
+- **Last seen on Accounts:** new column `app_user.last_seen_on`, a day and never an hour, written at most once a day per person (`Services/Auth/LastSeen.cs`, `Infrastructure/LastSeenFilter.cs`). Migration `20261226175357_LastSeenDay` fills it once with the day of the last sign-in. Residents are never written. Opening a page or doing something counts; what a page asks for by itself does not (it asks for data and not a page, or the action is marked `[ByItself]`). Staff and crew profiles say "The super admin can see the day you were last here."
+- **AI documents:** "12 saved questions used it": one query for the whole list, only the number, an answer counts once per document, a deleted chat that can still be undone is not counted.
+- **Small map on the Live map** (`js/admin/live-mini.js`): the whole city, dots and late mark of the other maps, a frame round the visible part, the name of the nearest area. A press or the arrow keys move the big map, Home goes back. Close, "Small map" opens it again, remembered in the browser. 178 px high, 150 px on a low screen like 1536 x 734; the crew list gives it room and scrolls. No crews on it, not on phones or in a window lower than 600 px, hidden behind an open panel at 940 px and less. It shows the reports and areas, not the saved border, because the border of Irbid is the whole governorate.
+- **Checked** on the copy `RoadNa_Job1` in headless Edge (`part27-map.mjs`, `part27-map-act.mjs`, `part27-act.mjs`, `part27-self.mjs`, `part27-size.mjs`, `part27-cities.mjs`): every role, the file read back and compared with the database (5,160 JOD, 12 costs), the small map at 10 sizes against the credits, days switch, replay, open panel, 14 crews and Full map, mouse and keyboard, a city without reports, three looks, 320 to 1920 px, reduced motion. Lowest contrast above 4.5.
+- **Tests:** build without warnings, 798 .NET tests passed (25 new, 4 live AI skipped). Python was not touched.
+- **Not checked:** the file in Excel itself, a real phone, Firefox, Safari, a screen reader.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-27-staff-extras` (the 12 questions and some of the days are test data of the copy).
+- **His part:** back up `RoadNa` before the next build or start, because the site runs the new migration by itself.
+- **His look:** "Yes, it is OK".
+- **Next:** ask about Shifts (09-03) and Work board (02-05), then the video.
+
+### Session 2026-12-26 - the Work board (02-05), to look and open
+- **New page** `/admin/work-board`, first under Reports in the menu and in the role table on Accounts. For the reviewer, supervisor, manager and super admin, only the working city. It replaces "moving a card" of the step 7 list: nothing can be dragged.
+- **Five columns:** To review, Waiting for a crew, Being fixed, To check, Done today (since midnight, Jordan time). The numbers come from `DashboardService.CountWorkAsync`, and the Dashboard takes its own numbers from the same method. Each column shows 4 cards.
+- **A supervisor** gets the numbers and cards of their own crews in the last three columns, and the column says "Your crews". The first two have no crew yet, so they show the whole city. The server takes the person from the sign-in (`WorkBoardService`, `ReportCrews.OfSupervisor`: the crew of a report is the one on its last job).
+- **Order:** late or waiting too long, then critical, then the oldest. "Late" only for jobs, "too long" only for reports without a crew. Done today shows the newest first.
+- **Where cards and "more" lead** (`WorkBoardLinks.cs`): only to pages the role may open. New filters on existing pages, no new route: Deadlines `?show=fixing` ("Being fixed"), Archive `?days=1` ("Today") and `?crews=mine` (only does something for a supervisor), Operations map `?show=progress` and the other kinds for the reviewer.
+- **Phones and narrow windows:** one column at a time, the five names with their numbers as tabs; the address keeps the open one, so Back returns to it. A card without a photo, or with a photo that cannot be loaded, shows a small map.
+- **Left out of the drawing:** the AI line, the crew filter, buttons on the cards, dragging.
+- **Known:** two old reports of the test copy (RN-2026-0102 and RN-2026-0104) are "being fixed" without a job, so the board and the Dashboard say 31 and the Deadlines list has 29.
+- **Checked** on the copy `RoadNa_Job1` in headless Edge (`part28-act.mjs`, `part28-more.mjs`, `part28-last.mjs`, `part28-land.mjs`): every card and every "more" as each of the four roles, crew and residents are sent to their own page, two cities without reports, a supervisor without crews, 320 to 1920 px, 1536 x 734 without sideways scroll, keyboard, reduced motion, contrast in the three looks.
+- **Tests:** build without warnings; 809 .NET tests passed (11 new, 4 live AI skipped), run again after the last change.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-28-work-board`.
+- **Next:** his look, then Shifts (09-03), only the week plan, then the video.

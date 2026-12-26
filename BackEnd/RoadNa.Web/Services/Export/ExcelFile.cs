@@ -9,7 +9,7 @@ namespace RoadNa.Web.Services.Export;
 /// <summary>One column of a sheet. <paramref name="Width"/> is in Excel's own unit, about one letter.</summary>
 public sealed record ExcelColumn(string Name, double Width);
 
-/// <summary>One sheet: the header row, then the rows. A cell may be text, a number, a <see cref="DateTime"/> (shown as it is given) or null.</summary>
+/// <summary>One sheet: the header row, then the rows. A cell may be text, a number, money (a decimal, shown with two decimals), a <see cref="DateTime"/> (shown as it is given) or null.</summary>
 public sealed record ExcelSheet(string Name, IReadOnlyList<ExcelColumn> Columns, IEnumerable<IReadOnlyList<object?>> Rows);
 
 /// <summary>
@@ -25,11 +25,11 @@ public static partial class ExcelFile
     private const string PackageLinks = "http://schemas.openxmlformats.org/package/2006/relationships";
     private const string Types = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
     private const int MaxCellText = 32_767;                       // Excel's own limit for one cell
-    private const int Header = 1, Date = 2, QuotedText = 3;       // places in the list of cell styles below
+    private const int Header = 1, Date = 2, QuotedText = 3, Money = 4;       // places in the list of cell styles below
 
     // The dates use the reader's own short date and time (22), so they sort and filter as dates everywhere.
     private const string Styles = $"""
-        <styleSheet xmlns="{Main}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="22" applyNumberFormat="1"/><xf quotePrefix="1"/></cellXfs></styleSheet>
+        <styleSheet xmlns="{Main}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="5"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="22" applyNumberFormat="1"/><xf quotePrefix="1"/><xf numFmtId="4" applyNumberFormat="1"/></cellXfs></styleSheet>
         """;
 
     public static byte[] Write(params ExcelSheet[] sheets)
@@ -110,7 +110,7 @@ public static partial class ExcelFile
         }
         else
         {
-            Style(x, value is DateTime ? Date : style);
+            Style(x, value is DateTime ? Date : value is decimal ? Money : style);
             x.WriteElementString("v", Main, value is DateTime at
                 ? at.ToOADate().ToString(CultureInfo.InvariantCulture)
                 : Convert.ToString(value, CultureInfo.InvariantCulture));

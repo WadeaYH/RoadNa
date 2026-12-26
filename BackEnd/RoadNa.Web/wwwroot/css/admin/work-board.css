@@ -1,0 +1,68 @@
+/* Work board: five columns, one for each step of the work. It only shows; a card opens the page where the step is done.
+   The colour of a column is the colour of its pins on every map (css/map-pins.css). Shared pieces: base.css, app.css, staff.css. */
+
+.wb-col, .wb-tabs button { --step: var(--pin-review); }
+[data-state="waiting"] { --step: var(--pin-waiting); }
+[data-state="progress"] { --step: var(--pin-progress); }
+[data-state="check"] { --step: var(--pin-check); }
+[data-state="fixed"] { --step: var(--pin-fixed); }
+
+.page-work-board .app-content { container: board / inline-size; }
+.wb { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: var(--s12); }
+.wb-col {
+  min-width: 0; padding: var(--s14) var(--s10) var(--s10); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--step) 16%, transparent), transparent 220px), var(--surface);
+}
+.wb-col__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 0 4px var(--s12); }
+.wb-col__head h2 { display: flex; align-items: center; gap: 8px; font: 600 var(--f16)/var(--l22) var(--font-head); letter-spacing: -.01em; }
+.wb-col__head h2::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 9px 2px; background: var(--step); }
+.wb-col__count { min-width: 28px; padding: 3px 8px; border-radius: var(--radius-pill); background: var(--surface-3); font-size: 14px; line-height: 20px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.wb-col__head p { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--muted); }
+
+.wb-cards { display: grid; gap: var(--s10); margin: 0; padding: 0; list-style: none; }
+.wb-card { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); transition: border-color .15s ease; }
+.wb-card:hover { border-color: var(--line-strong); }
+.wb-card:has(a:focus-visible) { box-shadow: var(--focus-ring); }
+.wb-card__pic { position: relative; height: 84px; overflow: hidden; background: var(--surface-3); }
+.wb-card__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wb-card__map.rn-map { min-height: 0; pointer-events: none; }
+.wb-card__map .leaflet-control-attribution { font-size: 10px; line-height: 14px; padding: 0 4px; }
+.wb-card__kind, .wb-card__priority { position: absolute; z-index: 1; top: 8px; background: rgb(11 14 15 / 86%); color: #f1f5f4; box-shadow: 0 0 0 1px rgb(255 255 255 / 14%); }
+.wb-card__kind { left: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-sm); --ri-ink: #f1f5f4; --ri-broken: var(--amber); --ri-back: #14191a; }
+.wb-card__priority { right: 8px; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 13px; line-height: 18px; font-weight: 600; }
+.wb-card__priority[data-priority="critical"] { background: var(--pin-waiting); color: var(--on-status); }
+.wb-card__priority[data-priority="high"] { background: var(--amber); color: var(--on-status); }
+.wb-card__text { display: flex; flex: 1; flex-direction: column; padding: var(--s10) var(--s12); font-size: 13px; line-height: 18px; color: var(--muted); }
+.wb-card h3 { font: 600 14px/20px var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+.wb-card h3 a { color: inherit; text-decoration: none; }
+.wb-card h3 a:focus-visible { outline: none; }
+.wb-card h3 a::after { content: ""; position: absolute; inset: 0; z-index: 2; }        /* the whole card is the link */
+.wb-card p { overflow-wrap: anywhere; }
+.wb-card__time { margin-top: 6px; font-variant-numeric: tabular-nums; }
+.wb-card.is-late .wb-card__time { color: var(--red-ink); font-weight: 600; }
+.wb-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: auto; padding-top: 6px; }
+.wb-card__crew { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.wb-card__counts { display: inline-flex; gap: var(--s10); }
+.wb-card__counts > span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+
+.wb-empty { padding: var(--s22) var(--s12); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; color: var(--muted); text-align: center; text-wrap: balance; }
+.wb-more { display: flex; align-items: center; justify-content: center; min-height: 40px; margin-top: var(--s10); padding: 6px var(--s10); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text); text-align: center; text-decoration: none; }
+.wb-more:hover { background: var(--surface-3); }
+.wb-more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---------- Too narrow for five columns: one at a time, the five names as tabs ---------- */
+.wb-tabs { display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: var(--s14); }
+.wb-tabs button { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 64px; padding: 8px 2px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--muted); font: 500 12px/15px var(--font-body); cursor: pointer; }
+.wb-tabs strong { font-size: 18px; line-height: 24px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.wb-tabs button:hover { background: var(--surface-3); }
+.wb-tabs button[aria-selected="true"] { border-color: var(--text); background: linear-gradient(180deg, color-mix(in srgb, var(--step) 26%, transparent), color-mix(in srgb, var(--step) 12%, transparent)), var(--surface); color: var(--text); }
+.wb-tabs button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@container board (max-width: 879.98px) {
+  .wb-tabs:not([hidden]) { display: grid; }
+  .wb { grid-template-columns: minmax(0, 1fr); }
+  .wb-cards { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+  .wb-card__pic { height: 120px; }
+  .wb-tabs:not([hidden]) + .wb > .wb-col:not(.is-open) { display: none; }
+  .wb-more { min-height: var(--h44); }
+}
+@media (prefers-reduced-motion: reduce) { .wb-card { transition: none; } }

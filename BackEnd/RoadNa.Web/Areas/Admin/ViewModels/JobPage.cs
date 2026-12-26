@@ -73,7 +73,7 @@ public sealed record JobPage(JobSheet Sheet, string Role, int Me, DateTime Now)
 
     /// <summary>What happened, newest first: the steps and the crew's notes together.</summary>
     public IReadOnlyList<TaskHistoryLine> Past =>
-        Detail.History.Concat(Detail.Notes.Select(n => new TaskHistoryLine(n.At, n.By, $"“{n.Text}”"))).OrderByDescending(l => l.At).ToList();
+        JobHistory.Past(Detail.History, Detail.Notes.Select(n => (n.At, n.By, n.Text)));
 
     /// <summary>"3:00 pm" today, "26 Dec, 9:47 pm" on another day.</summary>
     public string TimeOnly(DateTime at) => AmmanTime.Label(at, Now).Replace("today, ", "");

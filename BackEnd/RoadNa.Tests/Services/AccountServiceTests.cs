@@ -256,4 +256,22 @@ public class AccountServiceTests : ServiceTest
         Assert.Equal([w.Resident.Id], auth.KeptIn);   // this browser stays signed in
         Assert.True(await users.CheckPasswordAsync((await users.FindByIdAsync(w.Resident.Id.ToString()))!, "New-password-2"));
     }
+
+    [Fact]
+    public async Task The_accounts_say_the_day_each_person_was_last_here()
+    {
+        var w = await SetUpWorldAsync();
+        var now = Clock.GetUtcNow().UtcDateTime;
+        await ChangeAsync(db =>
+        {
+            db.Users.Single(u => u.Id == w.Reviewer.Id).LastLoginAt = new DateTime(2097, 12, 11, 22, 0, 0, DateTimeKind.Utc);   // 1 am on the 12th in Jordan
+            db.Users.Single(u => u.Id == w.Leader.Id).LastLoginAt = now.AddDays(-20);
+        });
+        await Get<IStaffRepository>().MarkSeenAsync(w.Leader.Id, new DateOnly(2098, 3, 9));
+
+        Get<ApplicationDbContext>().ChangeTracker.Clear();
+        var rows = (await Get<IStaffAccountService>().GetBoardAsync(w.City.Name)).Staff.Items.ToDictionary(r => r.Id, r => r.LastSeen);
+        Assert.Equal(("12 Dec 2097", "Yesterday", "Never signed in"), (rows[w.Reviewer.Id], rows[w.Leader.Id], rows[w.Manager.Id]));
+        Assert.False(rows.ContainsKey(w.Resident.Id));
+    }
 }

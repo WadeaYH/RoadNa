@@ -26,7 +26,7 @@ public interface IReportRepository : IRepository<Report>
     Task<Report?> FirstEmergencyAsync();
     /// <summary>The first waiting report of these kinds of problem in a city, in the order of the queue.</summary>
     Task<Report?> FirstWaitingAsync(int municipalityId, IReadOnlyCollection<int> categoryIds);
-    Task<Dictionary<string, int>> CountByStageAsync();
+    Task<Dictionary<string, int>> CountByStageAsync(int? supervisorId = null);
     /// <summary>The next free reference for a year, for example RN-2026-0432. Looks at every city: a reference is unique everywhere.</summary>
     Task<string> NextReferenceAsync(int year);
     /// <summary>Open reports of the same category within some metres of a point: candidates for "this is a duplicate".</summary>
@@ -91,8 +91,8 @@ public sealed class ReportRepository(ApplicationDbContext db) : Repository<Repor
         queue.OrderByDescending(r => r.Priority == Statuses.ReportPriority.Critical ? 3 : r.Priority == Statuses.ReportPriority.High ? 2 : r.Priority == Statuses.ReportPriority.Medium ? 1 : 0)
             .ThenBy(r => r.CreatedAt).ThenBy(r => r.Id);
 
-    public async Task<Dictionary<string, int>> CountByStageAsync() =>
-        await Set.GroupBy(r => r.Stage).Select(g => new { Stage = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Stage, x => x.Count);
+    public async Task<Dictionary<string, int>> CountByStageAsync(int? supervisorId = null) =>
+        await Set.OfSupervisor(Db, supervisorId).GroupBy(r => r.Stage).Select(g => new { Stage = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Stage, x => x.Count);
 
     public async Task<string> NextReferenceAsync(int year)
     {

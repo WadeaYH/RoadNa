@@ -4,6 +4,7 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Figures;
+using RoadNa.Web.Services.Fleet;
 using RoadNa.Web.Services.ForYou;
 using RoadNa.Web.Services.Work;
 
@@ -13,15 +14,19 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class DashboardController(
-    IOverviewService overview, ITrendService trends, IWorkingCityService cities, IEscalationService escalations, IForYouService forYou, ICurrentUser user, TimeProvider clock) : Controller
+    IOverviewService overview, ITrendService trends, IVehicleBoardService vehicles, ILiveMapService map, IWorkingCityService cities, IEscalationService escalations, IForYouService forYou, ICurrentUser user, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index(int days = 7) => View(new DashboardView(
-        await overview.GetDashboardAsync(user.UserId ?? 0, days),
-        await trends.GetAsync(),
-        (await cities.GetAsync()).Current?.ShortName ?? "Your city",
-        User.FindFirst(AppClaims.FullName)?.Value ?? "",
-        clock.GetUtcNow().UtcDateTime,
-        user.Role ?? ""));
+    public async Task<IActionResult> Index(int days = 7)
+    {
+        var page = await overview.GetDashboardAsync(user.UserId ?? 0, days);
+        return View(new DashboardView(page, await trends.GetAsync(),
+            (await cities.GetAsync()).Current?.ShortName ?? "Your city",
+            User.FindFirst(AppClaims.FullName)?.Value ?? "",
+            clock.GetUtcNow().UtcDateTime,
+            user.Role ?? "",
+            await vehicles.GetListAsync(user.UserId ?? 0, null, null, 1),   // a supervisor gets only their department's
+            new DashboardMap(await map.ListPinsAsync(), page.Figures, user.Role ?? "")));
+    }
 
     /// <summary>Only the "For you" card, after the person changed something in it.</summary>
     [HttpGet]

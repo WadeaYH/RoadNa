@@ -30,8 +30,12 @@ public interface IOverviewService
     /// <summary>The dashboard. <paramref name="days"/> is the period of the chart and the category list (7, 14 or 30).</summary>
     Task<DashboardPage> GetDashboardAsync(int staffId, int days);
     Task<List<OrderRow>> ListOpenOrdersAsync();
-    Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page);
+    Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page, int? supervisorId = null);
     Task<OrderCounts> CountOpenOrdersAsync(string? words);
+    /// <summary>The accepted reports that wait for a crew, the longest waiting first.</summary>
+    Task<Paged<WaitingRow>> PageWaitingAsync(string? words, int page);
+    /// <summary>All of them, whatever was searched: this number must not hide any.</summary>
+    Task<WaitingCounts> CountWaitingAsync();
     /// <summary>The newest finished reports, for a short "lately fixed" list.</summary>
     Task<List<ArchiveRow>> ListArchiveAsync(int take, int? cityId);
     Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page);
@@ -74,9 +78,12 @@ public sealed class OverviewService(
     }
 
     public Task<List<OrderRow>> ListOpenOrdersAsync() => overview.ListOpenOrdersAsync();
-    public Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page) =>
-        overview.PageOpenOrdersAsync(words, level, clock.GetUtcNow().UtcDateTime, page, Paging.Rows);
+    public Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, int page, int? supervisorId = null) =>
+        overview.PageOpenOrdersAsync(words, level, clock.GetUtcNow().UtcDateTime, page, Paging.Rows, supervisorId);
     public Task<OrderCounts> CountOpenOrdersAsync(string? words) => overview.CountOpenOrdersAsync(words, clock.GetUtcNow().UtcDateTime);
+
+    public Task<Paged<WaitingRow>> PageWaitingAsync(string? words, int page) => overview.PageWaitingAsync(words, page, Paging.Rows);
+    public Task<WaitingCounts> CountWaitingAsync() => overview.CountWaitingAsync(clock.GetUtcNow().UtcDateTime);
 
     public async Task<List<ArchiveRow>> ListArchiveAsync(int take, int? cityId) => [.. (await overview.PageArchiveAsync(new ArchiveFilter(CityId: cityId), 1, take)).Items];
     public Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page) => overview.PageArchiveAsync(filter, page, Paging.Cards);

@@ -229,7 +229,7 @@
         closeFly();
       } else if (drawer) setDrawer(false);
       // A map with something open over it closes that first
-      else if (!document.querySelector(".has-drawer, .has-detail, .is-replay, .places[open], #new-menu:not([hidden]), .ai-chat.is-open")) setFull(false);
+      else if (!document.querySelector(".has-drawer, .has-detail, .is-replay, .places[open], .heat-filters:popover-open, #new-menu:not([hidden]), .ai-chat.is-open")) setFull(false);
     }
     if (e.key === "Tab" && drawer) {
       const stops = [...menu.querySelectorAll("a[href], button, input")].filter((el) => el.checkVisibility() && !el.disabled);

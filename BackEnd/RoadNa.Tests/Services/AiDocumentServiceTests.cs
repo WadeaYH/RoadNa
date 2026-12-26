@@ -405,4 +405,39 @@ public class AiDocumentServiceTests : ServiceTest
         Assert.True((await Service.DeleteAsync(admin.Id, id)).Succeeded);
         Assert.False(await Get<ApplicationDbContext>().AiDocumentCities.AnyAsync(c => c.DocumentId == id));
     }
+
+    // ---- how many questions used a document ----
+
+    [Fact]
+    public async Task The_board_counts_the_saved_questions_that_used_a_document_and_nothing_else()
+    {
+        var w = await SetUpWorldAsync();
+        var admin = await SuperAdminAsync();
+        int used = await AddAsync(admin, Input("Used")), once = await AddAsync(admin, Input("Once")), never = await AddAsync(admin, Input("Never"));
+        AiChatMessage Asked(string state, params int[] documents) => new()
+        {
+            Question = "Private words", Answer = "Private answer", State = state, Role = Statuses.AppUserRole.Manager,
+            Sources = documents.Select((d, i) => new AiChatSource { Number = (byte)(i + 1), Title = "T", Passage = "P", DocumentId = d, FileName = "f" }).ToList(),
+        };
+        AiChat Chat(AppUser person, DateTime? deleted, params AiChatMessage[] messages) => new() { UserId = person.Id, MunicipalityId = w.City.Id, Title = "Private title", DeletedAt = deleted, Messages = [.. messages] };
+        const string done = Statuses.AiChatMessageState.Done;
+        await ChangeAsync(db => db.AiChats.AddRange(
+            Chat(w.Manager, null, Asked(done, used, used, used), Asked(done, used, once), Asked(Statuses.AiChatMessageState.Writing, used)),   // three times in one answer is once
+            Chat(w.Reviewer, null, Asked(done, used)),
+            Chat(w.Supervisor, Clock.GetUtcNow().UtcDateTime, Asked(done, used, once))));                                                       // deleted, Undo still works
+
+        // As the super admin, whose own chats are the only ones the filter lets through.
+        var service = SignedIn(admin).GetRequiredService<IAiDocumentService>();
+        using var sent = new CountCommands("ai_chat_source");
+        var rows = (await service.GetBoardAsync()).Documents.Items.ToDictionary(r => r.Document.Id, r => r.Questions);
+
+        Assert.Equal((3, 1, 0), (rows[used], rows[once], rows[never]));
+        Assert.Equal(1, sent.Count);   // one query for the whole list
+    }
+
+    [Theory]
+    [InlineData(0, "No saved question used it yet")]
+    [InlineData(1, "1 saved question used it")]
+    [InlineData(12, "12 saved questions used it")]
+    public void The_words_say_what_is_counted(int questions, string words) => Assert.Equal(words, RoadNa.Web.Areas.Admin.ViewModels.AiDocumentsPage.QuestionsText(questions));
 }

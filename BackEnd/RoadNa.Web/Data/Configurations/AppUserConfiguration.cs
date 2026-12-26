@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using RoadNa.Web.Data.Entities;
 
@@ -26,6 +27,8 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.Property(x => x.VolunteerAvailable).HasColumnName("volunteer_available").HasDefaultValue(false);
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.Property(x => x.LastLoginAt).HasColumnName("last_login_at");
+        // Written only by StaffRepository.MarkSeenAsync. Identity saves every column of a user it holds, so an older day could come back without this.
+        b.Property(x => x.LastSeenOn).HasColumnName("last_seen_on").Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
 
         // The columns ASP.NET Identity keeps (login name, lock-out, stamps).
         b.Property(x => x.UserName).HasColumnName("user_name").HasMaxLength(256).IsRequired();

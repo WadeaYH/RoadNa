@@ -51,7 +51,9 @@
       }
     </div>
     <label class="arch-bar__select"><span class="sr-only">Department</span><select class="select" id="dept" name="dept"><option value="">All departments</option>@foreach (var d in Model.Departments) { <option selected="@(d == query["dept"])">@d</option> }</select></label>
-    <label class="arch-bar__select"><span class="sr-only">When it was closed</span><select class="select" id="period" name="days"><option value="">Any time</option><option value="30" selected="@(query["days"] == "30")">Last 30 days</option><option value="90" selected="@(query["days"] == "90")">Last 90 days</option></select></label>
+    <label class="arch-bar__select"><span class="sr-only">When it was closed</span><select class="select" id="period" name="days"><option value="">Any time</option><option value="@ArchivePage.Today" selected="@(query["days"] == ArchivePage.Today.ToString())">Today</option><option value="30" selected="@(query["days"] == "30")">Last 30 days</option><option value="90" selected="@(query["days"] == "90")">Last 90 days</option></select></label>
+    <input type="hidden" name="crews" value="@(Model.OnlyTheirCrews ? "mine" : "")">
+    <div class="arch-bar__crews" data-list="crews">@if (Model.OnlyTheirCrews) { <a class="btn btn--outline" href="@ListLinks.With(Context.Request, "crews", null)" data-list-link>Your crews@(Ui.Icon("i-close", 16))<span class="sr-only">, show every crew</span></a> }</div>
     <noscript><button class="btn btn--outline" type="submit">Show</button></noscript>
   </form>
 

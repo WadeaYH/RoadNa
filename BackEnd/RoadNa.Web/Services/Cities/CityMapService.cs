@@ -9,7 +9,10 @@ namespace RoadNa.Web.Services.Cities;
 /// A city as the Live map draws it. <see cref="Center"/> and <see cref="Depot"/> are [longitude, latitude].
 /// A city without a depot or a border has null there: the map leaves that part out.
 /// </summary>
-public sealed record MapCity(int Id, string Code, string Name, string Short, bool Setup, double[] Center, double[]? Depot, JsonNode? Boundary);
+public sealed record MapCity(int Id, string Code, string Name, string Short, bool Setup, double[] Center, double[]? Depot, JsonNode? Boundary, IReadOnlyList<MapPlace> Areas);
+
+/// <summary>An area of a city and its middle, as [lng, lat].</summary>
+public sealed record MapPlace(string Name, double[] At);
 
 /// <summary>Where a city is: its border, its depot, and the place a map of it opens on.</summary>
 public interface ICityMapService
@@ -47,7 +50,8 @@ public sealed class CityMapService(IMunicipalityRepository cities, IAreaReposito
             var (lat, lng) = Middle([.. places[c.Id]]) ?? WithoutAreas(c);
             var depot = homes[c.Id].MinBy(d => d.Id);
             return new MapCity(c.Id, c.Code, c.Name, CityName.Greater(c.Name), c.Status != Statuses.MunicipalityLive, [lng, lat],
-                depot is null ? null : [(double)depot.Lng, (double)depot.Lat], c.Boundary is null ? null : CityBorder.ToGeoJson(c.Boundary));
+                depot is null ? null : [(double)depot.Lng, (double)depot.Lat], c.Boundary is null ? null : CityBorder.ToGeoJson(c.Boundary),
+                places[c.Id].Select(a => new MapPlace(a.Name, [(double)a.CenterLng, (double)a.CenterLat])).ToList());
         }).ToList();
     }
 

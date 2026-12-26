@@ -50,6 +50,7 @@
           <input type="hidden" name="who" value="@who">
           <label><span class="sr-only">Search people</span>@Ui.Icon("i-find", 18)<input type="search" id="staff-search" name="q" value="@query["q"]" placeholder="Name, city or crew" autocomplete="off" maxlength="80"></label>
         </form></div>
+      <p class="tile__line">The day beside each person is the last day they were here.</p>
       <nav class="acc-filter" data-list="who" aria-label="Show">
         @foreach (var (text, key) in filters) { <a href="@ListLinks.With(Context.Request, "who", key == "" ? null : key, "crews", "tab")" aria-current="@(who == key ? "true" : null)" data-list-link>@text</a> }
       </nav>
@@ -58,11 +59,11 @@
         @foreach (var p in board.Staff.Items)
         {
           <li>
-            <button type="button" class="person" aria-expanded="false" data-id="@p.Id" data-name="@p.Name" data-email="@p.Email" data-role-name="@AccountsPage.RoleLabel(p.Role)" data-city="@p.City" data-dept="@p.Department" data-team="@p.Team" data-job="@p.JobTitle" data-active="@(p.Active ? "true" : "false")" data-fixed="@(p.Role == "admin" ? "true" : "false")">
+            <button type="button" class="person" aria-expanded="false" data-id="@p.Id" data-name="@p.Name" data-email="@p.Email" data-role-name="@AccountsPage.RoleLabel(p.Role)" data-city="@p.City" data-dept="@p.Department" data-team="@p.Team" data-job="@p.JobTitle" data-seen="@p.LastSeen" data-active="@(p.Active ? "true" : "false")" data-fixed="@(p.Role == "admin" ? "true" : "false")">
               <span class="named"><span class="sq" aria-hidden="true">@CrewText.Initials(p.Name)</span><span class="person__name"><strong>@p.Name</strong><small>@(p.JobTitle ?? p.Email)</small></span></span>
               <span class="person__role">@AccountsPage.RoleLabel(p.Role)</span>
               <span class="person__place">@p.City.Replace(" Municipality", "")<small>@(p.Team != "" ? p.Team : p.Department)</small></span>
-              @if (!p.Active) {<span class="chip chip--closed">Turned off</span>}
+              <span class="person__seen">@if (!p.Active) {<span class="chip chip--closed">Turned off</span>}<span><span class="sr-only">Last here: </span>@p.LastSeen</span></span>
             </button>
           </li>
         }

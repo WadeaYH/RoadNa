@@ -1,0 +1,5 @@
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Work
+@model (IReadOnlyList<TaskHistoryLine> Lines, DateTime Now)
+@* What happened to a job, newest first: what, who, the day and the time. On the job page and in the full history of Check work. *@
+@foreach (var line in Model.Lines) {<li><strong>@line.Text</strong><span>@line.By, @AmmanTime.Label(line.At, Model.Now)</span></li>}

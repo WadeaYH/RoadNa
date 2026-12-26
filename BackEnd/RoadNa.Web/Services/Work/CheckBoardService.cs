@@ -16,7 +16,14 @@ public sealed record CheckItem(
     WorkOrder Order, Report Report, string TeamName, string AreaName,
     IReadOnlyList<CheckPhoto> Before, IReadOnlyList<CheckPhoto> After, IReadOnlyList<CheckNote> Notes,
     SendBackInfo? LastSendBack, int SendBacks, string? ReopenedNote, DateTime? SubmittedAt, DateTime? ApprovedAt,
-    IReadOnlyList<CheckStep> Steps);
+    IReadOnlyList<CheckStep> Steps)
+{
+    /// <summary>Everything that happened, newest first: the same lines as on the job page.</summary>
+    public required IReadOnlyList<TaskHistoryLine> Past { get; init; }
+    public required string LeaderName { get; init; }
+    /// <summary>Empty when the crew leader has no phone number.</summary>
+    public required string LeaderPhone { get; init; }
+}
 
 /// <summary>What the supervisor asked for. No tab: "To check", or with search words the first tab that has a match.</summary>
 public sealed record CheckQuery(string? Tab = null, string? Words = null, int Page = 1);
@@ -44,7 +51,10 @@ public sealed class CheckBoardService(
     IRepository<WorkPhoto> photos,
     IRepository<WorkNote> notes,
     IRepository<WorkCheck> checks,
-    IRepository<WorkOrderEvent> workEvents) : ICheckBoardService
+    IRepository<WorkOrderEvent> workEvents,
+    IRepository<DeadlineExtension> extensions,
+    IVisitorReportRepository visitors,
+    TimeProvider clock) : ICheckBoardService
 {
     private static readonly string[] Tabs = [Statuses.WorkOrderStatus.Checking, Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Approved];
 
@@ -64,16 +74,23 @@ public sealed class CheckBoardService(
         var orderIds = orders.Select(o => o.Id).ToList();
         var reportIds = orders.Select(o => o.ReportId).ToList();
         var reportMap = (await reports.ListAsync(r => reportIds.Contains(r.Id))).ToDictionary(r => r.Id);
-        var teamNames = (await teams.ListAsync()).ToDictionary(t => t.Id, t => t.Name);
+        var crews = (await teams.ListAsync()).ToDictionary(t => t.Id);
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
         var allPhotos = await photos.ListAsync(p => orderIds.Contains(p.WorkOrderId));
         var allNotes = await notes.ListAsync(n => orderIds.Contains(n.WorkOrderId));
         var allChecks = await checks.ListAsync(c => orderIds.Contains(c.WorkOrderId));
-        var submitted = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId) && e.Step == Statuses.WorkOrderEventStep.Submitted)).ToLookup(e => e.WorkOrderId);
+        var events = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId))).OrderBy(e => e.CreatedAt).ThenBy(e => e.Id).ToLookup(e => e.WorkOrderId);
+        var submitted = events.SelectMany(g => g).Where(e => e.Step == Statuses.WorkOrderEventStep.Submitted).ToLookup(e => e.WorkOrderId);
+        var moved = (await extensions.ListAsync(e => orderIds.Contains(e.WorkOrderId))).OrderBy(e => e.CreatedAt).ToLookup(e => e.WorkOrderId);
 
-        var peopleIds = allPhotos.Select(p => p.TakenById).Concat(allNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId)).Distinct().ToList();
-        var people = (await users.ListAsync(u => peopleIds.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
-        string Name(int userId) => people.GetValueOrDefault(userId, "A team member");
+        var peopleIds = allPhotos.Select(p => p.TakenById).Concat(allNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId))
+            .Concat(events.SelectMany(g => g).Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Concat(moved.SelectMany(g => g).Select(e => e.ExtendedById))
+            .Concat(orders.Where(o => crews.ContainsKey(o.TeamId)).Select(o => crews[o.TeamId].LeaderId)).Distinct().ToList();
+        var accounts = (await users.ListAsync(u => peopleIds.Contains(u.Id))).ToDictionary(u => u.Id);
+        var people = accounts.ToDictionary(u => u.Key, u => u.Value.FullName);
+        foreach (var (id, name) in await visitors.ListReporterNamesAsync(reportIds)) people.TryAdd(id, name);   // reopened by a resident of another city
+        string Name(int? userId) => userId is int id ? people.GetValueOrDefault(id, "A team member") : "System";
+        var now = clock.GetUtcNow().UtcDateTime;
 
         var items = new List<CheckItem>();
         foreach (var order in orders)
@@ -82,16 +99,23 @@ public sealed class CheckBoardService(
             var mine = allChecks.Where(c => c.WorkOrderId == order.Id).OrderBy(c => c.CheckedAt).ToList();
             var sentBacks = mine.Where(c => c.Decision == Statuses.WorkCheckDecision.SentBack).ToList();
             var lastBack = sentBacks.LastOrDefault();
+            var crew = crews.GetValueOrDefault(order.TeamId);
+            var leader = crew is null ? null : accounts.GetValueOrDefault(crew.LeaderId);
+            var crewNotes = allNotes.Where(n => n.WorkOrderId == order.Id).OrderBy(n => n.CreatedAt).Select(n => new CheckNote(n.Body, Name(n.AuthorId), n.CreatedAt)).ToList();
             items.Add(new CheckItem(
-                order, report, teamNames.GetValueOrDefault(order.TeamId, "A crew"), report.AreaId is int a ? areaNames.GetValueOrDefault(a, "") : "",
+                order, report, crew?.Name ?? "A crew", report.AreaId is int a ? areaNames.GetValueOrDefault(a, "") : "",
                 Before: Photos(Statuses.WorkPhotoKind.Before), After: Photos(Statuses.WorkPhotoKind.After),
-                Notes: allNotes.Where(n => n.WorkOrderId == order.Id).OrderBy(n => n.CreatedAt).Select(n => new CheckNote(n.Body, Name(n.AuthorId), n.CreatedAt)).ToList(),
+                Notes: crewNotes,
                 LastSendBack: lastBack is null ? null : new SendBackInfo(Name(lastBack.SupervisorId), lastBack.CheckedAt, lastBack.Reason ?? "", lastBack.AiReassessment),
                 SendBacks: sentBacks.Count,
                 ReopenedNote: submitted[order.Id].Select(e => e.Note).FirstOrDefault(n => n is not null && n.StartsWith("Reopened by the resident")), // a reopened report starts its job at "checking" with this note
                 SubmittedAt: submitted[order.Id].Select(e => (DateTime?)e.CreatedAt).Max(),
                 ApprovedAt: mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
-                Steps: Steps()));
+                Steps: Steps())
+            {
+                Past = JobHistory.Past(JobHistory.Steps(report, events[order.Id], moved[order.Id], mine, Name, now), crewNotes.Select(n => (n.At, n.By, n.Text))),
+                LeaderName = leader?.FullName ?? "", LeaderPhone = leader?.PhoneNumber ?? "",
+            });
 
             List<CheckStep> Steps() =>
                 submitted[order.Id].OrderBy(e => e.CreatedAt).Select((e, i) => new CheckStep("sent", i == 0 ? "Sent for a check" : "Fixed again and sent", e.CreatedAt))

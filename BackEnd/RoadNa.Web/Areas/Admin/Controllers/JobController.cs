@@ -36,7 +36,7 @@ public class JobController(
     public async Task<IActionResult> Message(int id, string? body, IFormFile? photo, CancellationToken cancel) =>
         Reply(await storage.AttachAsync(photo, url => talk.SendAsync(id, Me, body, url), cancel));
 
-    [HttpPost] public async Task<IActionResult> Read(int id, int last) => Reply(await talk.MarkReadAsync(id, Me, last));
+    [HttpPost, ByItself] public async Task<IActionResult> Read(int id, int last) => Reply(await talk.MarkReadAsync(id, Me, last));
     [HttpPost] public async Task<IActionResult> MoreTime(int id) => Reply(await deadlines.GiveHourAsync(id, Me));
     [HttpPost] public async Task<IActionResult> TakeBack(int id, string? reason) => Reply(await work.TakeBackAsync(id, Me, reason ?? ""));
 }

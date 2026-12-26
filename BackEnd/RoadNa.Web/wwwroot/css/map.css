@@ -29,8 +29,6 @@
 .status-pin .rn-pin--green { background: #2e9e5b; --ri-back: #2e9e5b; }
 .rn-marker.is-hidden { display: none; }
 
-.rn-heat { cursor: pointer; transition: fill-opacity .3s ease; }
-
 .rn-map__offline { position: absolute; inset-inline: 12px; top: 12px; z-index: 1000; padding: 8px 12px; border: 1px solid var(--amber-line); border-radius: var(--radius-sm); background: var(--amber-wash); color: var(--amber-ink); font-size: 13px; line-height: 18px; pointer-events: none; }
 
 /* Minimaps keep their card proportions. */
@@ -38,6 +36,6 @@
 .minimap.unit-map > .rn-map { aspect-ratio: 640 / 220; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rn-pin, .rn-heat { transition: none; }
+  .rn-pin { transition: none; }
 }
 .rn-pin.rn-pin--crew { width: 28px; height: 28px; border-width: 2px; }

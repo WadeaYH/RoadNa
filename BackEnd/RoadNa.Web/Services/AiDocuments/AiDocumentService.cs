@@ -17,7 +17,8 @@ public sealed record AiDocumentInput(string Title, IReadOnlyCollection<int>? Cit
 /// <summary>A document was saved. <see cref="Sync"/> says whether the AI service already has the change.</summary>
 public sealed record AiDocumentSaved(int Id, SyncOutcome Sync);
 
-public sealed record AiDocumentRow(AiDocumentSummary Document, bool InSync);
+/// <summary><paramref name="Questions"/>: how many saved questions used it, everybody's together.</summary>
+public sealed record AiDocumentRow(AiDocumentSummary Document, bool InSync, int Questions);
 
 /// <summary>Everything the AI documents page shows: one page of documents; <see cref="Blocked"/> counts all of them.</summary>
 public sealed record AiDocumentBoard(Paged<AiDocumentRow> Documents, IReadOnlyList<CityOption> Cities, SyncStatus Sync, int MaxMb, int Blocked);
@@ -68,7 +69,8 @@ public sealed class AiDocumentService(
     {
         var list = await documents.PageSummariesAsync(page, Paging.Cards);
         var status = await sync.GetStatusAsync();
-        var rows = list.With(list.Items.Select(d => new AiDocumentRow(d, status.InSync.GetValueOrDefault(d.Id))).ToList());
+        var questions = await documents.CountQuestionsAsync(list.Items.Select(d => d.Id).ToList());
+        var rows = list.With(list.Items.Select(d => new AiDocumentRow(d, status.InSync.GetValueOrDefault(d.Id), questions.GetValueOrDefault(d.Id))).ToList());
         var cityList = (await cities.ListAsync()).OrderBy(c => c.Name).Select(c => new CityOption(c.Id, c.Name)).ToList();
         return new AiDocumentBoard(rows, cityList, status, options.Value.MaxMb, await documents.CountAsync(d => d.Status == Statuses.AiDocumentStatus.Blocked));
     }

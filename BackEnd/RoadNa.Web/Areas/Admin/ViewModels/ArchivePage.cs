@@ -22,4 +22,10 @@ public sealed record ArchiveLine(ArchiveRow Row)
     public string FinishedText => AmmanTime.ToLocal(Finished).ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 }
 
-public sealed record ArchivePage(Paged<ArchiveLine> Lines, IReadOnlyList<string> Departments, bool Filtered);
+public sealed record ArchivePage(Paged<ArchiveLine> Lines, IReadOnlyList<string> Departments, bool Filtered)
+{
+    /// <summary>?days= of what was closed since midnight in Jordan (the other two are the last 30 and 90 days).</summary>
+    public const int Today = 1;
+    /// <summary>A supervisor looks only at the reports of their own crews (?crews=mine).</summary>
+    public bool OnlyTheirCrews { get; init; }
+}

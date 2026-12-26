@@ -11,27 +11,32 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 // Address: /admin/archive. Finished reports of the city; a click loads the history of one (GET /admin/archive/history?id=12).
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager, Statuses.AppUserRole.Reviewer)]
-public class ArchiveController(IOverviewService overview, TimeProvider clock) : Controller
+public class ArchiveController(IOverviewService overview, ICurrentUser user, TimeProvider clock) : Controller
 {
     // The search, the filters and the page are all in the address, so Back works. The top-bar search arrives as ?q=.
-    public async Task<IActionResult> Index(string? q, string? outcome, string? dept, int? days, int page = 1)
+    public async Task<IActionResult> Index(string? q, string? outcome, string? dept, int? days, string? crews, int page = 1)
     {
-        var filter = Filter(q, outcome, dept, days);
+        var filter = Filter(q, outcome, dept, days, crews);
         var rows = await overview.PageArchiveAsync(filter, page);
         var lines = rows.With(rows.Items.Select(r => new ArchiveLine(r)).ToList());
-        var filtered = filter.Words is not null || !string.IsNullOrEmpty(outcome) || filter.Department is not null || filter.Since is not null;
-        return View(new ArchivePage(lines, await overview.ListArchiveDepartmentsAsync(), filtered));
+        var filtered = filter.Words is not null || !string.IsNullOrEmpty(outcome) || filter.Department is not null || filter.Since is not null || filter.SupervisorId is not null;
+        return View(new ArchivePage(lines, await overview.ListArchiveDepartmentsAsync(), filtered) { OnlyTheirCrews = filter.SupervisorId is not null });
     }
 
     /// <summary>GET /admin/archive/export with the same filters: everything they find as an Excel file, not only one page.</summary>
     [HttpGet]
-    public async Task<IActionResult> Export(string? q, string? outcome, string? dept, int? days) =>
-        File(await overview.ExportArchiveAsync(Filter(q, outcome, dept, days)), ExcelFile.ContentType,
+    public async Task<IActionResult> Export(string? q, string? outcome, string? dept, int? days, string? crews) =>
+        File(await overview.ExportArchiveAsync(Filter(q, outcome, dept, days, crews)), ExcelFile.ContentType,
             $"roadna-archive-{AmmanTime.ToLocal(clock.GetUtcNow().UtcDateTime):yyyy-MM-dd}.xlsx");
 
-    private ArchiveFilter Filter(string? q, string? outcome, string? dept, int? days) =>
-        new(PagedQuery.Words(q), string.IsNullOrEmpty(outcome) ? null : outcome, string.IsNullOrEmpty(dept) ? null : dept,
-            days is 30 or 90 ? clock.GetUtcNow().UtcDateTime.AddDays(-days.Value) : null);
+    // ?days= 1 (today, in Jordan), 30 or 90. ?crews=mine works for a supervisor only.
+    private ArchiveFilter Filter(string? q, string? outcome, string? dept, int? days, string? crews)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return new ArchiveFilter(PagedQuery.Words(q), string.IsNullOrEmpty(outcome) ? null : outcome, string.IsNullOrEmpty(dept) ? null : dept,
+            days switch { ArchivePage.Today => AmmanTime.DayStart(now), 30 or 90 => now.AddDays(-days.Value), _ => null },
+            SupervisorId: crews == "mine" && user.Role == Statuses.AppUserRole.Supervisor ? user.UserId : null);
+    }
 
     [HttpGet]
     public async Task<IActionResult> History(int id)

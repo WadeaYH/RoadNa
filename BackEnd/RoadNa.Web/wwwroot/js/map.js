@@ -15,18 +15,6 @@
   const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Radial gradients for the heat layer. Browsers only paint them when they live inside the
-  // same SVG as the path, so they are added to the map's own vector layer on first use.
-  const HEAT = {
-    hot: [["#ff6f64", 0.9], ["#f2a541", 0.5], ["#f2a541", 0]],
-    warm: [["#f2a541", 0.8], ["#4fd4cb", 0.36], ["#4fd4cb", 0]],
-    mild: [["#4fd4cb", 0.7], ["#4fd4cb", 0.34], ["#4fd4cb", 0]],
-  };
-  const heatDefs = (key) => {
-    const stops = (list) => list.map(([color, opacity], i) => `<stop offset="${[0, 0.5, 1][i]}" stop-color="${color}" stop-opacity="${opacity}"/>`).join("");
-    return `<defs class="rn-heat-defs">${Object.entries(HEAT).map(([name, list]) => `<radialGradient id="rn-heat-${key}-${name}">${stops(list)}</radialGradient>`).join("")}</defs>`;
-  };
-
   // On the full window maps the title covers the top of the map, so the note joins the title's row.
   const noteHome = (el) => el.closest(".mapwin")?.querySelector(".mapwin__top") ?? el;
   const showOffline = (el) => {
@@ -100,17 +88,6 @@
     return marker;
   }
 
-  function heat(map, { lat, lng, radius = 400, level = "warm", opacity = 0.8 }) {
-    if (!map) return null;
-    const key = L.stamp(map);
-    const circle = L.circle([lat, lng], { radius, stroke: false, fillColor: `url(#rn-heat-${key}-${level})`, fillOpacity: opacity, className: "rn-heat" });
-    circle.on("add", () => {
-      const svg = circle.getElement()?.ownerSVGElement;
-      if (svg && !svg.querySelector(".rn-heat-defs")) svg.insertAdjacentHTML("afterbegin", heatDefs(key));
-    });
-    return circle;
-  }
-
   function ring(map, { lat, lng, radius = 260 }) {
     if (!map) return null;
     return L.circle([lat, lng], { radius, color: "var(--accent)", weight: 2, dashArray: "7 6", fill: false, interactive: false, className: "rn-ring" });
@@ -158,6 +135,6 @@
     });
   }
 
-  window.RoadNaMap = { CITY, JORDAN, create, pin, heat, ring, fit, lookAt, zoom };
+  window.RoadNaMap = { CITY, JORDAN, create, pin, ring, fit, lookAt, zoom };
   auto();
 })();

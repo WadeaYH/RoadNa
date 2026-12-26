@@ -56,6 +56,7 @@
           <input class="input" id="email" type="email" value="@me.Email" dir="ltr" readonly aria-describedby="email-hint">
           <p class="field__hint" id="email-hint">You log in with it, so it does not change here.</p></div>
         <p class="field__hint field--wide">Only the super admin can change your job title and role.</p>
+        @if (me.Role != Statuses.AppUserRole.Admin) { <p class="field__hint field--wide">The super admin can see the day you were last here.</p> }
         <div class="field--wide profile-actions"><button class="btn btn--primary" type="submit">Save</button><button class="btn btn--ghost" type="reset">Cancel</button></div>
       </form>
     </section>

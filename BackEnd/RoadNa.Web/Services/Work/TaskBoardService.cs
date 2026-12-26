@@ -176,12 +176,6 @@ public sealed class TaskBoardService(
         // After a send-back the "after" photo must be a new one: only photos taken after the last check count.
         TaskPhoto Photo(WorkPhoto p) => new(p.Url, Name(p.TakenById), p.TakenAt, lastCheck is null || p.TakenAt > lastCheck.CheckedAt);
 
-        var history = new List<TaskHistoryLine> { new(report.CreatedAt, "System", $"Report {report.Reference} received.") };
-        history.AddRange(events.Select(e => new TaskHistoryLine(e.CreatedAt, Name(e.ActorId), StepText(e))));
-        history.AddRange(moved.Select(e => new TaskHistoryLine(e.CreatedAt, Name(e.ExtendedById), $"New deadline: {AmmanTime.Label(e.NewDueAt, clock.GetUtcNow().UtcDateTime)}.")));
-        history.AddRange(allChecks.Select(c => new TaskHistoryLine(c.CheckedAt, Name(c.SupervisorId),
-            c.Decision == Statuses.WorkCheckDecision.Approved ? "Approved. Report closed and archived." : $"Sent back for rework: {c.Reason}")));
-
         return new TaskDetail(
             order, report, team.Name, people.GetValueOrDefault(team.SupervisorId), area,
             ReturnedReason: events.LastOrDefault(e => e.Step == Statuses.WorkOrderEventStep.Returned)?.Note,
@@ -189,7 +183,7 @@ public sealed class TaskBoardService(
             Before: crewPhotos.Where(p => p.Kind == Statuses.WorkPhotoKind.Before).Select(Photo).ToList(),
             After: crewPhotos.Where(p => p.Kind == Statuses.WorkPhotoKind.After).Select(Photo).ToList(),
             Notes: crewNotes.Select(n => new TaskNote(n.Body, Name(n.AuthorId), n.CreatedAt)).ToList(),
-            History: history.OrderBy(h => h.At).ToList(),
+            History: JobHistory.Steps(report, events, moved, allChecks, Name, clock.GetUtcNow().UtcDateTime),
             LastSendBack: lastBack is null ? null : new SendBackInfo(Name(lastBack.SupervisorId), lastBack.CheckedAt, lastBack.Reason ?? "", lastBack.AiReassessment),
             SubmittedAt: events.LastOrDefault(e => e.Step == Statuses.WorkOrderEventStep.Submitted)?.CreatedAt,
             ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
@@ -239,16 +233,4 @@ public sealed class TaskBoardService(
         }
         return cards;
     }
-
-    private static string StepText(WorkOrderEvent e) => e.Step switch
-    {
-        Statuses.WorkOrderEventStep.Assigned => "Assigned to the crew.",
-        Statuses.WorkOrderEventStep.Reassigned => string.IsNullOrWhiteSpace(e.Note) ? "Assigned again." : e.Note,
-        Statuses.WorkOrderEventStep.OnWay => "On the way.",
-        Statuses.WorkOrderEventStep.Arrived => "Arrived on site.",
-        Statuses.WorkOrderEventStep.InProgress => "Started work.",
-        Statuses.WorkOrderEventStep.Submitted => string.IsNullOrWhiteSpace(e.Note) ? "Submitted the work for checking." : e.Note,
-        Statuses.WorkOrderEventStep.Returned => $"Returned to the reviewer: {e.Note}",
-        _ => e.Step,
-    };
 }

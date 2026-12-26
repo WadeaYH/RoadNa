@@ -19,7 +19,9 @@ const height = (r) => (r.status === "fixed" ? -500 : r.late ? 500 : r.status ===
 
 const map = M.create(document.querySelector("#ops-map"), { zoom: 14, wheel: true, center: M.CITY, label: "Operations map. Pins are reports, square labels are crews." });
 const groups = Object.fromEntries(Object.keys(LAYERS).map((key) => [key, L.layerGroup()]));
-const visible = new Set([...data.startStatuses, ...(data.startWithTeams ? ["crews"] : [])]);
+// ?show=progress (the Work board): only this kind, and the list beside the map holds all of it.
+const only = ["review", "waiting", "progress", "check"].find((key) => key === new URLSearchParams(location.search).get("show"));
+const visible = new Set(only ? [only] : [...data.startStatuses, ...(data.startWithTeams ? ["crews"] : [])]);
 const markers = new Map();
 const fresh = Pins.fresh(data.cityId, data.reports.filter((r) => r.status !== "fixed").map((r) => r.id));
 
@@ -90,9 +92,12 @@ function fillFixed() {
 
 // ----- Needs attention: late first, then the ones no crew has -----
 const ORDER = ["waiting", "check", "review"];
+const attentionTitle = document.querySelector("#attn-title"), usualTitle = attentionTitle.textContent;
 function renderAttention() {
-  const items = data.reports.filter((r) => ORDER.includes(r.status) && visible.has(r.status))
-    .sort((a, b) => b.late - a.late || ORDER.indexOf(a.status) - ORDER.indexOf(b.status)).slice(0, 7);
+  const one = only && visible.has(only) && data.startStatuses.every((key) => key === only || !visible.has(key));
+  attentionTitle.textContent = one ? Pins.STATES[only] : usualTitle;
+  const items = data.reports.filter((r) => (one ? r.status === only : ORDER.includes(r.status) && visible.has(r.status)))
+    .sort((a, b) => b.late - a.late || ORDER.indexOf(a.status) - ORDER.indexOf(b.status)).slice(0, one ? undefined : 7);
   attention.replaceChildren(...(items.length ? items.map((r) => {
     const li = document.createElement("li"), row = text("button", "", "attn__item"), words = text("span", "", "attn__words");
     row.type = "button";

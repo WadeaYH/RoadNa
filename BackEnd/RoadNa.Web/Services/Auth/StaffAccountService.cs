@@ -9,7 +9,7 @@ namespace RoadNa.Web.Services.Auth;
 /// <summary>A new staff account. <see cref="JobTitle"/> is the person's main job (their trade, such as "Asphalt layer"), not a task.</summary>
 public sealed record NewStaff(string FullName, string Email, string Role, int MunicipalityId, int? DepartmentId, string? JobTitle = null);
 
-public sealed record StaffRow(int Id, string Name, string Email, string Role, string City, string Department, string Team, bool Active, string? JobTitle = null);
+public sealed record StaffRow(int Id, string Name, string Email, string Role, string City, string Department, string Team, bool Active, string? JobTitle, string LastSeen);
 public sealed record TeamRow(int Id, string Name, string Department, string Leader, string Supervisor, int Members);
 public sealed record DepartmentRow(int Id, string Name, string City, string Handles, int Teams);
 public sealed record CityOption(int Id, string Name);
@@ -46,7 +46,8 @@ public sealed class StaffAccountService(
     IRepository<TeamMember> teamMembers,
     IAuthService auth,
     IStaffRepository staffPages,
-    IUnitOfWork unitOfWork) : IStaffAccountService
+    IUnitOfWork unitOfWork,
+    TimeProvider clock) : IStaffAccountService
 {
     private static readonly string[] StaffRoles =
         [Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager];
@@ -73,12 +74,14 @@ public sealed class StaffAccountService(
         var bosses = crews.Items.SelectMany(t => new[] { t.LeaderId, t.SupervisorId }).Distinct().ToList();
         var nameOf = (await users.ListAsync(u => bosses.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
 
+        var now = clock.GetUtcNow().UtcDateTime;
         var rows = staff.Select(u =>
         {
             var team = allTeams.FirstOrDefault(t => t.LeaderId == u.Id) ?? allTeams.FirstOrDefault(t => members.Any(m => m.UserId == u.Id && m.TeamId == t.Id));
             var deptId = staffInfo.GetValueOrDefault(u.Id)?.DepartmentId ?? team?.DepartmentId;
             return new StaffRow(u.Id, u.FullName, u.Email ?? "", u.Role, u.MunicipalityId is int c ? cityNames.GetValueOrDefault(c, "") : "All cities",
-                deptId is int d ? deptNames.GetValueOrDefault(d, "") : "", team?.Name ?? "", u.IsActive, CrewText.JobTitle(staffInfo.GetValueOrDefault(u.Id)?.JobTitle));
+                deptId is int d ? deptNames.GetValueOrDefault(d, "") : "", team?.Name ?? "", u.IsActive, CrewText.JobTitle(staffInfo.GetValueOrDefault(u.Id)?.JobTitle),
+                (u.LastSeenOn ?? (u.LastLoginAt is { } at ? AmmanTime.Today(at) : null)) is { } day ? AmmanTime.DayOnly(day, now) : "Never signed in");
         }).ToList();
 
         var teamRows = crews.Items.Select(t => new TeamRow(t.Id, t.Name, deptNames.GetValueOrDefault(t.DepartmentId, ""),

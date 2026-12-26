@@ -51,7 +51,7 @@ public sealed class NotificationRepository(ApplicationDbContext db) : Repository
             .OrderBy(n => n.CreatedAt).ThenBy(n => n.Id).Take(take).ToListAsync();
 
     // What each message waits for. Reports and jobs carry the city filter, so work of another city never asks.
-    private static readonly string[] ToReview = [NotificationKinds.NewReport, NotificationKinds.JobReturned, NotificationKinds.JobTakenBack, NotificationKinds.Reopened];
+    private static readonly string[] ToReview = [NotificationKinds.NewReport, NotificationKinds.JobReturned, NotificationKinds.JobTakenBack, NotificationKinds.Reopened, NotificationKinds.CrewAsked];
     private static readonly string[] ToCheck = [NotificationKinds.WorkSubmitted, NotificationKinds.Reopened];
 
     private IQueryable<Notification> Asking(DateTime now) => Set.Where(n =>

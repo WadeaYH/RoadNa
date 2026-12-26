@@ -1,7 +1,7 @@
 "use strict";
 
 // Deadlines. The server draws, filters and pages the jobs (js/list.js). This script gives a job more time (extend),
-// lets a supervisor escalate one, and lets a manager save the times the city promises (set-target).
+// lets a supervisor escalate one, asks the reviewers for a crew (ask-crew), and lets a manager save the times the city promises (set-target).
 const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 const $ = (id) => document.getElementById(id);
 
@@ -74,6 +74,19 @@ $("esc-form")?.addEventListener("submit", async (event) => {
   picked.querySelector("[data-escalate]").replaceWith(Object.assign(document.createElement("span"), { className: "chip chip--escalated", textContent: "Escalated" }));
   $("esc-done-text").textContent = `${picked.dataset.code} was escalated to the manager.`;
   $("esc-done").hidden = false;
+});
+
+// A report without a crew: one press asks the city's reviewers. The list is read again either way, so the row says who asked and when,
+// also when somebody else was first.
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-ask]");
+  if (!button) return;
+  const { report, code } = button.closest(".due-row").dataset;
+  if (await post("ask-crew", { reportId: report })) toast(`The reviewers were asked for a crew for ${code}.`);
+  const reload = new CustomEvent("list:reload", { detail: {} });
+  document.dispatchEvent(reload);
+  await reload.detail.promise;
+  document.querySelector(`.due-row[data-report="${report}"] .due-row__job a`)?.focus({ preventScroll: true });   // the button is gone
 });
 
 // ----- The times we promise (manager) -----

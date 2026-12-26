@@ -18,7 +18,7 @@
 .person__name { min-width: 0; }
 .person__name strong { font-size: var(--f15); }
 .person small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
-.person .chip { justify-self: end; }
+.person__seen { display: grid; justify-items: end; gap: 4px; font-size: 13px; line-height: 18px; color: var(--muted); text-align: end; white-space: nowrap; }
 
 /* ---------- One person ---------- */
 .card-person .tile__head { align-items: center; }
@@ -59,13 +59,14 @@
 @media (max-width: 640px) {
   .acc-head .search-field { flex-basis: 100%; }
   .acc-filter a { min-height: var(--h44); padding-inline: var(--s14); }
-  .person { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .person { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; }
   .person .named { grid-column: 1 / -1; }
   .person__role, .person__place { font-size: 13px; line-height: 18px; color: var(--muted); }
   .person__role { padding-inline-start: 58px; }
   .person__role::after { content: ","; }
-  .person__place { margin-inline-start: calc(-1 * var(--s12)); }
+  .person__place { margin-inline-start: -4px; }
   .person__place small { display: none; }
+  .person__seen { align-self: start; }
 
   /* The table turns into one card for each screen, with the roles that open it written out */
   .access, .access tbody, .access tr, .access th { display: block; width: auto; }

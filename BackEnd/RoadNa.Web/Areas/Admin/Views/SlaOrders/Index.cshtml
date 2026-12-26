@@ -9,17 +9,12 @@
     ViewData["Active"] = "/admin/sla-orders";
     var total = Model.Lines.Total;
     var none = Model.Counts.All == 0 && string.IsNullOrWhiteSpace(Context.Request.Query["q"]);
-    var show = Context.Request.Query["show"] is var s && (s == "risk" || s == "breach") ? s.ToString() : "";
+    var show = Context.Request.Query["show"] is var s && (s == "risk" || s == "breach" || s == SlaPage.NoCrew || s == SlaPage.Fixing) ? s.ToString() : "";
+    var noCrew = Model.WaitingCounts;
     // The numbers the top bar of this role already shows are left out here, from 1024 px
     var lateInBar = User.IsInRole(Statuses.AppUserRole.Supervisor) ? " fig--in-bar" : "";
     var onTimeInBar = Model.OnTimePercent is null || User.IsInRole(Statuses.AppUserRole.Reviewer) ? "" : " fig--in-bar";
     var culture = System.Globalization.CultureInfo.InvariantCulture;
-    (string Value, string Label)[] reasons =
-    [
-        (Statuses.DeadlineExtensionReason.Materials, "Waiting for materials"), (Statuses.DeadlineExtensionReason.Weather, "Weather on site"),
-        (Statuses.DeadlineExtensionReason.Emergency, "Crew moved to an emergency"), (Statuses.DeadlineExtensionReason.Access, "Road access blocked"),
-        (Statuses.DeadlineExtensionReason.Other, "Another reason"),
-    ];
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
@@ -50,19 +45,24 @@
 
   <section class="panel dues" aria-labelledby="orders-title">
     <header class="dues__head">
-      <h2 class="panel__title" id="orders-title">Time left for each job</h2>
+      <h2 class="panel__title" id="orders-title" data-list="title">@(Model.Waiting is null ? "Time left for each job" : "Reports that wait for a crew")</h2>
       <nav class="segmented" data-list="show" aria-label="Show jobs">
-        @foreach (var (key, label) in new[] { ("", "All"), ("risk", "Close"), ("breach", "Late") })
+        @foreach (var (key, label) in new[] { ("", "All jobs"), ("risk", "Close"), ("breach", "Late") })
         {
           <a href="@ListLinks.With(Context.Request, "show", key == "" ? null : key)" aria-current="@(show == key ? "true" : null)" data-list-link>@label</a>
         }
+        @if (show == SlaPage.Fixing) { <a href="@ListLinks.With(Context.Request, "show", SlaPage.Fixing)" aria-current="true" data-list-link>@(Model.SupervisorId is null ? "Being fixed" : "Being fixed, your crews")</a> }
+        <a href="@ListLinks.With(Context.Request, "show", SlaPage.NoCrew)" aria-current="@(show == SlaPage.NoCrew ? "true" : null)" data-list-link>No crew <span class="count@(noCrew.TooLong > 0 ? " count--late" : "")">@noCrew.All</span>@if (noCrew.TooLong > 0) {<span class="sr-only">, @noCrew.TooLong waiting too long</span>}</a>
       </nav>
       <form class="dues__search" method="get" action="/admin/sla-orders" data-list-form data-server>
         <input type="hidden" name="show" value="@show">
-        <label class="search-field"><span class="sr-only">Search the jobs</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" name="q" value="@Context.Request.Query["q"]" placeholder="Job, number or crew" autocomplete="off" maxlength="80"></label>
+        <label class="search-field"><span class="sr-only">Search the jobs</span>@Ui.Icon("i-find", 18)<input type="search" id="orders-search" name="q" value="@Context.Request.Query["q"]" placeholder="Title, number or crew" autocomplete="off" maxlength="80"></label>
       </form>
     </header>
     <div data-list="jobs">
+    @if (Model.Waiting is not null) { @await Html.PartialAsync("_NoCrew", Model) }
+    else
+    {
     <div class="dues__wrap" id="orders-wrap" hidden="@(total == 0)">
       <ul class="dues__list" id="orders" role="list">
         @foreach (var l in Model.Lines.Items)
@@ -97,6 +97,7 @@
         <h3>@(none ? "No open jobs" : "Nothing matches")</h3>
         <p>@(none ? "A job appears here when a report is given to a crew." : "Show all jobs, or try another word.")</p>
       </div>
+    }
     }
     </div>
   </section>
@@ -137,6 +138,8 @@
       }
     </section>
 
+    @await Html.PartialAsync("_OnTime", Model.Months)
+
     <section class="panel path" aria-labelledby="esc-title">
       <h2 class="panel__title" id="esc-title">When a job runs late</h2>
       <ol class="path__list" role="list">
@@ -158,7 +161,7 @@
         <label><input type="radio" name="hours" value="24"><span>1 more day</span><small></small></label>
         <label><input type="radio" name="hours" value="48"><span>2 more days</span><small></small></label>
       </fieldset>
-      <div class="field"><label class="field__label" for="more-reason">Why?</label><select class="select" id="more-reason">@foreach (var (value, label) in reasons) { <option value="@value">@label</option> }</select></div>
+      <div class="field"><label class="field__label" for="more-reason">Why?</label><select class="select" id="more-reason">@foreach (var (value, label) in DeadlineReasons.All) { <option value="@value">@label</option> }</select></div>
       <div class="field"><label class="field__label" for="more-note">Note (you can leave it empty)</label><textarea class="textarea" id="more-note" rows="2" maxlength="300"></textarea></div>
       <label class="tell"><input type="checkbox" id="more-tell" checked><span>Tell the residents who follow this report</span></label>
       <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Give more time</button></div>

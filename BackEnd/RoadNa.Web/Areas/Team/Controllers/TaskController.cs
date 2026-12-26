@@ -50,7 +50,7 @@ public class TaskController(
     public async Task<IActionResult> Message(int id, string? body, IFormFile? photo, CancellationToken cancel) =>
         CanAct ? Reply(await storage.AttachAsync(photo, url => talk.SendAsync(id, Me, body, url), cancel)) : ViewOnly();
 
-    [HttpPost] public async Task<IActionResult> Read(int id, int last) => CanAct ? Reply(await talk.MarkReadAsync(id, Me, last)) : ViewOnly();
+    [HttpPost, ByItself] public async Task<IActionResult> Read(int id, int last) => CanAct ? Reply(await talk.MarkReadAsync(id, Me, last)) : ViewOnly();
 
     // Photos taken with the phone camera: saved on disk first, then attached to the job. A photo the job refuses is removed again.
     [HttpPost]

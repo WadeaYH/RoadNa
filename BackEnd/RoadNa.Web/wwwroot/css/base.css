@@ -93,6 +93,13 @@
   --stripe-1: light-dark(#edf2f2, #1d2324);
   --stripe-2: light-dark(#dfe7e7, #262e2f);
 
+  /* Heat map: from few reports to many. The text on all four is --on-status. */
+  --heat-1: light-dark(#86cfca, #4ab5ae);
+  --heat-2: light-dark(#35a8a1, #62ddd4);
+  --heat-3: light-dark(#f4b740, #ffc95c);
+  --heat-4: light-dark(#f0655a, #ff7a6d);
+  --heat-edge: light-dark(#0e6f6c, #4fd3ca);        /* the rim of a hexagon that is only beside a report */
+
   /* Overlays */
   --ink-strong: light-dark(#12302f, #dcebea);
   --ink-fill: light-dark(#12201f, #2a3234);         /* dark plate under white text (toasts) */

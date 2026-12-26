@@ -12,7 +12,8 @@
 .doc__head p, .doc__when { font-size: 13px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
 .doc dl { display: grid; gap: var(--s10); font-size: 14px; line-height: 20px; }
 .doc dt { font-size: 13px; line-height: 18px; color: var(--muted); }
-.doc__when { margin-top: auto; }
+.doc__used { margin-top: auto; font-size: 14px; line-height: 20px; }
+.doc__used + .doc__when { margin-top: calc(-1 * var(--s10)); }
 .doc__state { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); padding-top: var(--s10); border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
 .doc__switch { flex: none; display: grid; place-items: center; width: 52px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
 .doc__switch i { position: relative; width: 44px; height: 26px; border-radius: var(--radius-pill); background: var(--slate); }

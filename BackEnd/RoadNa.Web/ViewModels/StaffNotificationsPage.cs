@@ -17,6 +17,7 @@ public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, 
     {
         NotificationKinds.Escalated => ("i-warning", "red"),
         NotificationKinds.JobLate => ("i-schedule", "red"),
+        NotificationKinds.CrewAsked => ("i-groups", "red"),
         NotificationKinds.JobReturned or NotificationKinds.JobTakenBack or NotificationKinds.Reopened => ("i-refresh", "red"),
         NotificationKinds.WorkSentBack or NotificationKinds.TaskPaused => ("i-refresh", "amber"),
         NotificationKinds.DeadlineMoved => ("i-schedule", "amber"),

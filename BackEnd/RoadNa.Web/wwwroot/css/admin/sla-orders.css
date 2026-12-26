@@ -35,12 +35,20 @@
 .due-row__acts { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .due-row__acts:empty { display: none; }
 .chip--escalated { --chip-bg: var(--red-wash); --chip-ink: var(--red-ink); --chip-dot: var(--red); --chip-line: var(--red-line); }
+/* The number of reports without a crew: always there, red when one of them waits too long. */
+.count { display: inline-grid; place-items: center; min-width: 22px; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.count--late { background: var(--red); color: var(--on-status); }
+.dues__notice { margin: 8px 0 0; }
+.dues__wrap--waiting:not([hidden]) { grid-template-columns: minmax(200px, 270px) minmax(0, 1fr) 208px auto; }
+.dues__wrap--waiting .due-row__crew { display: grid; font-size: 13px; line-height: 18px; }
+.dues__wrap--waiting .due-row__crew i { font-style: normal; white-space: nowrap; }
+.dues__wrap--waiting .due-row__crew strong { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--red-ink); }
 .dues__axis p { position: relative; height: 24px; font-size: 13px; color: var(--muted); }
 .dues__axis i { position: absolute; top: 4px; font-style: normal; white-space: nowrap; }
 .dues__axis i:nth-child(2) { left: 25%; } .dues__axis i:nth-child(3) { left: 50%; } .dues__axis i:nth-child(4) { left: 75%; } .dues__axis i:nth-child(5) { right: 0; }
 
 @container (max-width: 940px) {
-  .dues__wrap:not([hidden]), .dues__list { grid-template-columns: minmax(0, 1fr); }
+  .dues__wrap:not([hidden]), .dues__wrap--waiting:not([hidden]), .dues__list { grid-template-columns: minmax(0, 1fr); }
   .due-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px var(--s14); padding: var(--s16) 0; }
   .due-row__time { grid-column: 1 / -1; order: 1; }
   .due-row__crew { order: 2; align-self: center; }
@@ -50,7 +58,12 @@
   .dues__axis > span { display: none; }
 }
 @container (max-width: 520px) {
-  .dues__head .segmented { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .dues__head .segmented { display: grid; grid-template-columns: repeat(2, auto) auto auto; width: 100%; }
+  .dues__head .segmented a { padding-inline: 6px; }
+  /* Five choices, when the Work board opens "Being fixed": three above, two below. */
+  .dues__head .segmented:has(a:nth-of-type(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); border-radius: 26px; }
+  .dues__head .segmented:has(a:nth-of-type(5)) a { grid-column: span 2; }
+  .dues__head .segmented:has(a:nth-of-type(5)) a:nth-of-type(4) { grid-column: span 4; }
   .dues__search { width: 100%; }
   .due-row { grid-template-columns: minmax(0, 1fr); }
   .due-row__acts { justify-content: stretch; }
@@ -59,7 +72,7 @@
 }
 
 /* ---------- The times we promise ---------- */
-.sla-below { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s14); margin-top: var(--s14); align-items: start; }
+.sla-below { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s14); margin-top: var(--s14); align-items: stretch; }
 .sla-below .panel { padding: var(--s20); }
 .promise { container-type: inline-size; }
 .promise__sub { margin: 4px 0 var(--s14); font-size: 14px; line-height: 20px; color: var(--muted); }
@@ -89,12 +102,39 @@
   .target__set { justify-content: space-between; }
 }
 
-.path__list { display: grid; gap: 8px; margin: var(--s14) 0 0; padding: 0; list-style: none; }
+/* ---------- On time, month by month ---------- */
+.on-time { display: flex; flex-direction: column; align-self: stretch; container-type: inline-size; }
+.months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 8px; flex: 1; margin: 0; padding: 0; list-style: none; }
+.month { display: flex; flex-direction: column; min-width: 0; text-align: center; font-size: 13px; line-height: 18px; }
+/* The bars stand on one line, and a full bar leaves room for its number above it. */
+.month__track { display: flex; align-items: flex-end; height: 226px; padding-top: var(--s28); border-bottom: 1px solid var(--line-strong); }
+.month__bar { position: relative; width: 100%; min-height: 3px; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--chart-main) 46%, var(--card)); }
+.month--now .month__bar { background: var(--chart-main); }
+.month__bar b { position: absolute; inset: auto 0 calc(100% + 5px); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.month__name { margin-top: 8px; }
+.month--now .month__name { font-weight: 600; }
+.month__jobs { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A narrow card: the number may be a little wider than its bar, so it is centred on it. */
+.month__bar b { left: 50%; right: auto; transform: translateX(-50%); }
+@media (prefers-reduced-motion: no-preference) {
+  .on-time:not(.is-seen) .month__bar { transform: scaleY(0); }
+  .month__bar { transform-origin: bottom; transition: transform .6s var(--ease-out); }
+}
+
+.path { grid-column: 1 / -1; }
+.path__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 8px; margin: var(--s14) 0 0; padding: 0; list-style: none; }
 .path__list li { display: flex; align-items: flex-start; gap: var(--s14); padding: var(--s14); border-radius: 16px; background: var(--surface-2); }
 .path__list .icon { flex: none; color: var(--accent-ink); }
 .path__list strong { font-size: var(--f15); line-height: var(--l21); font-weight: 600; }
 .path__list p { font-size: 14px; line-height: 20px; color: var(--muted); }
 @media (max-width: 1100px) { .sla-below { grid-template-columns: minmax(0, 1fr); } }
+/* The smallest phones: the filters stand two by two, and "12 of 14" takes two lines. */
+@media (max-width: 359px) {
+  .dues__head .segmented { grid-template-columns: 1fr 1fr; border-radius: var(--radius-lg); }
+  .dues__head .segmented:has(a:nth-of-type(5)) a:nth-of-type(n + 4) { grid-column: 1 / -1; }
+  .months { column-gap: 5px; }
+  .month__bar b { font-size: 12px; }
+}
 
 /* ---------- Windows ---------- */
 .preview-dialog.sla-dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; }

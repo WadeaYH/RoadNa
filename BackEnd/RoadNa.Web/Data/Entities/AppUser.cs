@@ -20,6 +20,8 @@ public class AppUser : IdentityUser<int>
     public bool VolunteerAvailable { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAt { get; set; }
+    /// <summary>The day in Jordan a member of staff or a crew was last here, never the hour. Always null for a resident. Only the super admin sees it.</summary>
+    public DateOnly? LastSeenOn { get; set; }
 
     public Municipality? Municipality { get; set; }
     public Area? HomeArea { get; set; }

@@ -59,6 +59,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IJobPageService, JobPageService>();
         services.AddScoped<IEscalationService, EscalationService>();
         services.AddScoped<ILateJobService, LateJobService>();
+        services.AddScoped<ICrewAskService, CrewAskService>();
         services.AddScoped<IWorkCheckService, WorkCheckService>();
         services.AddScoped<IReviewBoardService, ReviewBoardService>();
         services.AddScoped<ICheckBoardService, CheckBoardService>();
@@ -83,6 +84,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ISlaTargetService, SlaTargetService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IOverviewService, OverviewService>();
+        services.AddScoped<IWorkBoardService, WorkBoardService>();
         services.AddScoped<ITrendService, TrendService>();
         services.AddScoped<ILiveMapService, LiveMapService>();
         services.AddScoped<IStaffBadgeService, StaffBadgeService>();

@@ -18,6 +18,14 @@ public sealed record AiDocumentsPage(AiDocumentBoard Board)
     public static string RolesText(IReadOnlyList<string> roles) =>
         roles.Count == Roles.Length ? "All staff roles" : string.Join(", ", roles.Select(RoleLabel));
 
+    /// <summary>"12 saved questions used it": saved, because the questions of a deleted chat are not in the number.</summary>
+    public static string QuestionsText(int questions) => questions switch
+    {
+        0 => "No saved question used it yet",
+        1 => "1 saved question used it",
+        _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{questions:N0} saved questions used it"),
+    };
+
     public static string SizeText(long bytes) => bytes switch
     {
         < 1024 => $"{bytes} B",

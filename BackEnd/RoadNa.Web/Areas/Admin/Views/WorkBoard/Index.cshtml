@@ -1,0 +1,92 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@model WorkBoardPage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Work board | RoadNa JO Admin";
+    ViewData["Description"] = "Every report in five columns, from the first look to done today.";
+    ViewData["BodyClass"] = "page-work-board";
+    ViewData["Active"] = "/admin/work-board";
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/map-pins.css">
+    <link rel="stylesheet" href="/css/admin/work-board.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/map-pins.js" defer></script>
+    <script src="/js/admin/work-board.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Work board</h1>
+      <p>@(Model.OnlyTheirCrews
+            ? "Your crews, and every report without a crew. Press a card to open it."
+            : "Every report, from the first look to done today. Press a card to open it.")</p>
+    </div>
+  </header>
+
+  @* Phones and small tablets show one column at a time (js/admin/work-board.js). Without the script all five are under each other. *@
+  <div class="wb-tabs" role="tablist" aria-label="Steps" hidden>
+    @foreach (var c in Model.Columns)
+    {
+      <button type="button" role="tab" id="wb-tab-@c.Key" aria-controls="wb-@c.Key" data-show="@c.Key" data-state="@c.Key"><strong>@c.Count.ToString("N0", culture)</strong><span>@c.Name</span></button>
+    }
+  </div>
+
+  <div class="wb" id="board" data-open="@Model.Open">
+    @foreach (var c in Model.Columns)
+    {
+      <section class="wb-col" id="wb-@c.Key" data-state="@c.Key" aria-labelledby="wb-title-@c.Key">
+        <header class="wb-col__head">
+          <h2 id="wb-title-@c.Key">@c.Name</h2><span class="wb-col__count"><span class="sr-only">Reports: </span>@c.Count.ToString("N0", culture)</span>
+          <p>@c.Line</p>
+        </header>
+        @if (c.Cards.Count == 0) { <p class="wb-empty">@c.Empty</p> }
+        else
+        {
+        <ul class="wb-cards" role="list">
+          @foreach (var card in c.Cards)
+          {
+            var r = card.Row;
+            <li class="wb-card@(card.Late ? " is-late" : "")">
+              <div class="wb-card__pic">
+                @if (r.PhotoUrl is null)
+                {
+                  <div class="wb-card__map rn-map" data-lat="@r.Lat.ToString(culture)" data-lng="@r.Lng.ToString(culture)" data-late="@(card.Late ? "1" : null)" aria-hidden="true"></div>
+                }
+                else { <img src="@r.PhotoUrl" alt="" loading="lazy" data-lat="@r.Lat.ToString(culture)" data-lng="@r.Lng.ToString(culture)" data-late="@(card.Late ? "1" : null)"> }
+                <span class="wb-card__kind" title="@r.Category">@Ui.Icon(CategoryLook.Icon(r.Category), 20)</span>
+                <span class="wb-card__priority" data-priority="@r.Priority">@card.Priority<span class="sr-only"> priority</span></span>
+              </div>
+              <div class="wb-card__text">
+                <h3><a href="@card.Href">@r.Title</a></h3>
+                <p>@(r.Area ?? "No area")</p>
+                <p class="wb-card__time">@card.Time</p>
+                <div class="wb-card__foot">
+                  @if (card.Crew is not null) { <span class="wb-card__crew">@card.Crew</span> }
+                  <span class="wb-card__counts">
+                    <span title="Photos">@Ui.Icon("i-photo-camera", 15)<span class="sr-only">Photos: </span>@r.Photos</span>
+                    @if (!WorkColumn.HasNoCrew(c.Key)) { <span title="Notes of the crew">@Ui.Icon("i-list-alt", 15)<span class="sr-only">Notes of the crew: </span>@r.Notes</span> }
+                  </span>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+        }
+        @foreach (var (text, href) in c.More)
+        {
+          <a class="wb-more" href="@href">@text<span class="sr-only">, @c.Name</span></a>
+        }
+      </section>
+    }
+  </div>
+</main>

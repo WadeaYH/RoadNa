@@ -39,6 +39,8 @@ public interface IFinanceService
     Task<VolunteerHelp> GetVolunteerHelpAsync(int municipalityId, int year);
     /// <summary>All the figures of the Finance page. <paramref name="municipalityId"/> is the person's city (null for the super admin).</summary>
     Task<FinanceOverview> GetOverviewAsync(int year, int? municipalityId);
+    /// <summary>The same year of one city as an Excel file, with every repair and every cost.</summary>
+    Task<byte[]> ExportAsync(int year, int municipalityId, int personId);
 }
 
 public sealed class FinanceService(
@@ -134,10 +136,19 @@ public sealed class FinanceService(
         return new VolunteerHelp(hours, hours * (city?.VolunteerHourValue ?? 0m));
     }
 
+    private static int MonthsSoFar(int year, DateTime now) => year < now.Year ? 12 : year > now.Year ? 0 : now.Month;
+
+    public async Task<byte[]> ExportAsync(int year, int municipalityId, int personId)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var about = new BudgetFileAbout((await municipalities.FindAsync(municipalityId))?.Name ?? "", year, (await users.FindAsync(personId))?.FullName ?? "", now);
+        return BudgetWorkbook.Build(about, await figures.ListDepartmentMoneyAsync(year), await figures.ListCostsAsync(municipalityId, year), MonthsSoFar(year, now));
+    }
+
     public async Task<FinanceOverview> GetOverviewAsync(int year, int? municipalityId)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var monthsSoFar = year < now.Year ? 12 : year > now.Year ? 0 : now.Month;
+        var monthsSoFar = MonthsSoFar(year, now);
         var monthly = (await figures.ListMonthlyCostsAsync(year)).Take(monthsSoFar).ToList();
         var fixedBy = await figures.CountFixedByDepartmentAsync(year);
         var money = await figures.ListDepartmentMoneyAsync(year);

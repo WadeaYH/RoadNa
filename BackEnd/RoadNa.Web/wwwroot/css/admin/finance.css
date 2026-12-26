@@ -127,4 +127,6 @@
   .spent.is-seen :is(.spent__drawing, .spent__pair-bar i) { animation-play-state: running; }
 }
 @keyframes pair-up { from { transform: scaleY(0); } }
+/* "The file has the names of staff" stands under the buttons, on its own line */
+.fin-actions .fin-actions__note { flex: 1 0 auto; width: 0; min-width: 100%; margin-inline-end: -8px; max-width: none; font-size: 13px; line-height: 18px; color: var(--muted); }
 .spent__legend:has(+ .spent__chart--one) { display: none; }   /* one month: both columns carry their own name */

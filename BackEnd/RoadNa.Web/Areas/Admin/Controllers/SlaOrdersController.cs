@@ -10,27 +10,47 @@ using RoadNa.Web.Services.Work;
 namespace RoadNa.Web.Areas.Admin.Controllers;
 
 // Address: /admin/sla-orders. The open work orders with their service level, the city's SLA targets,
-// and small actions: a supervisor escalates a job, a supervisor or manager extends a deadline, a manager changes a target.
+// and small actions: a supervisor escalates a job, a supervisor or manager extends a deadline, a manager changes a target,
+// and each of them asks the reviewers for a crew (/admin/sla-orders/ask-crew).
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class SlaOrdersController(
     IOverviewService overview, IDashboardService dashboard, ISlaTargetService targets, IEscalationService escalations,
-    ICurrentUser user, TimeProvider clock) : Controller
+    ICrewAskService crewAsks, ICurrentUser user, TimeProvider clock) : Controller
 {
     private int Me => user.UserId ?? 0;
 
-    // ?show= risk or breach, ?q= words, ?page=. The figures at the top count the jobs that fit the words.
+    // ?show= risk, breach, fixing or none (reports without a crew), ?q= words, ?page=. The figures at the top count the jobs that fit the words.
     public async Task<IActionResult> Index(string? show, string? q, int page = 1)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var words = PagedQuery.Words(q);
-        var orders = await overview.PageOpenOrdersAsync(words, show is "risk" or "breach" ? show : null, page);
+        var noCrew = show == SlaPage.NoCrew;
+        var orders = await overview.PageOpenOrdersAsync(words, show is "risk" or "breach" or SlaPage.Fixing ? show : null, noCrew ? 1 : page,
+            supervisorId: show == SlaPage.Fixing && user.Role == Statuses.AppUserRole.Supervisor ? Me : null);
         var lines = orders.With(orders.Items.Select(o => SlaLine.From(o, now)).ToList());
         var figures = await dashboard.GetFiguresAsync();
         return View(new SlaPage(lines, await overview.CountOpenOrdersAsync(words), await targets.ListAsync(), figures.OnTimePercent,
             SupervisorId: user.Role == Statuses.AppUserRole.Supervisor ? Me : null,
-            CanEditTargets: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin));
+            CanEditTargets: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin)
+        {
+            Months = await dashboard.ListOnTimeMonthsAsync(),
+            WaitingCounts = await overview.CountWaitingAsync(),
+            Waiting = noCrew ? await WaitingAsync(words, page, now) : null,
+            HasReviewer = !noCrew || await crewAsks.HasReviewerAsync(),
+            CanOpenAccounts = user.IsSuperAdmin(),
+        });
     }
+
+    private async Task<Paged<WaitingLine>> WaitingAsync(string? words, int page, DateTime now)
+    {
+        var found = await overview.PageWaitingAsync(words, page);
+        return found.With(found.Items.Select(r => WaitingLine.From(r, now)).ToList());
+    }
+
+    /// <summary>Asks the city's reviewers for a crew for a report that waits for one.</summary>
+    [HttpPost]
+    public async Task<IActionResult> AskCrew(int reportId) => Reply(await crewAsks.AskAsync(reportId, Me));
 
     [HttpPost]
     public async Task<IActionResult> Escalate(int orderId, string reason) => Reply(await escalations.RaiseAsync(orderId, Me, reason ?? ""));

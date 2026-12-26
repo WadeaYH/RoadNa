@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Notifications;
+using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Repositories;
 
@@ -48,8 +50,25 @@ public sealed record OrderCounts(int All, int Close, int Late)
     public int OnTrack => All - Close - Late;
 }
 
-/// <summary>The archive's search and filters. Empty values filter nothing.</summary>
-public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null, int? CityId = null);
+/// <summary>An accepted report that waits for a crew. It has no time to be fixed yet, only the time the city promises to answer in.
+/// <paramref name="AskBody"/> and <paramref name="AskedAt"/>: the newest question to the reviewers (see CrewAsk).</summary>
+public sealed record WaitingRow(
+    int ReportId, string Reference, string Title, string Priority, string Category, string? Area, DateTime CreatedAt, DateTime AnswerBy,
+    string? AskBody, DateTime? AskedAt);
+
+/// <summary>How many reports wait for a crew, and how many of them past the time to answer.</summary>
+public sealed record WaitingCounts(int All, int TooLong);
+
+/// <summary>
+/// A card of the Work board. <paramref name="Limit"/> is the deadline of its job, or for a report without a crew the time to answer; null when it has none.
+/// <paramref name="SentAt"/>: when the crew sent it for a check. <paramref name="Photos"/> are the resident's and the crew's together.
+/// </summary>
+public sealed record BoardRow(
+    int ReportId, string Reference, string Title, string Priority, string Category, string? Area, decimal Lat, decimal Lng, DateTime CreatedAt,
+    DateTime? Limit, DateTime? ClosedAt, int? OrderId, string? Team, DateTime? SentAt, string? PhotoUrl, int Photos, int Notes);
+
+/// <summary>The archive's search and filters. Empty values filter nothing. <paramref name="SupervisorId"/>: only what this supervisor's crews did.</summary>
+public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null, int? CityId = null, int? SupervisorId = null);
 
 /// <summary>An open report that a shorter period of the heat map does not count.</summary>
 public sealed record OlderReport(int CategoryId, int? AreaId, DateTime CreatedAt);
@@ -70,10 +89,18 @@ public interface IOverviewRepository
     /// <summary>Open jobs due before the given moment (late ones included), the most late first.</summary>
     Task<List<AttentionRow>> ListDueBeforeAsync(DateTime until, int take);
     Task<List<OrderRow>> ListOpenOrdersAsync();
-    /// <summary>One page of the open work orders, soonest deadline first. <paramref name="level"/> is null, "risk" or "breach".</summary>
-    Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, DateTime now, int page, int size);
+    /// <summary>One page of the open work orders, soonest deadline first. <paramref name="level"/> is null, "risk", "breach" or "fixing" (not sent for a check yet).</summary>
+    Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, DateTime now, int page, int size, int? supervisorId = null);
+    /// <summary>
+    /// The first cards of every column of the Work board (<see cref="WorkColumn"/>): late or waiting too long first, then critical, then the oldest report.
+    /// What was done today comes newest first. With a supervisor, the columns that have a crew hold only that supervisor's crews.
+    /// </summary>
+    Task<Dictionary<string, List<BoardRow>>> ListBoardAsync(int? supervisorId, DateTime now, int take);
     /// <summary>How many open work orders there are: all of them, the ones close to their deadline and the late ones.</summary>
     Task<OrderCounts> CountOpenOrdersAsync(string? words, DateTime now);
+    /// <summary>One page of the reports that wait for a crew, the longest waiting first, optionally only those that match the words.</summary>
+    Task<Paged<WaitingRow>> PageWaitingAsync(string? words, int page, int size);
+    Task<WaitingCounts> CountWaitingAsync(DateTime now);
     /// <summary>One entry per day from <paramref name="since"/> to <paramref name="until"/>, empty days included.</summary>
     Task<List<DayCount>> CountPerDayAsync(DateTime since, DateTime until);
     Task<int> CountOpenReportsAsync();
@@ -110,10 +137,11 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
     public async Task<List<OrderRow>> ListOpenOrdersAsync() =>
         (await OrderQuery().OrderBy(o => o.DueAt).ThenBy(o => o.WorkOrderId).ToListAsync()).Select(ToOrderRow).ToList();
 
-    public async Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, DateTime now, int page, int size)
+    public async Task<Paged<OrderRow>> PageOpenOrdersAsync(string? words, string? level, DateTime now, int page, int size, int? supervisorId = null)
     {
         var orders = OrderQuery(words);
-        orders = level switch { "breach" => Late(orders, now), "risk" => Close(orders, now), _ => orders };
+        if (supervisorId is int id) orders = orders.Where(o => o.SupervisorId == id);
+        orders = level switch { "breach" => Late(orders, now), "risk" => Close(orders, now), "fixing" => orders.Where(o => o.Status != Statuses.WorkOrderStatus.Checking), _ => orders };
         var found = await orders.OrderBy(o => o.DueAt).ThenBy(o => o.WorkOrderId).ToPagedAsync(page, size);
         return found.With(found.Items.Select(ToOrderRow).ToList());
     }
@@ -153,6 +181,119 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
             CreatedAt = w.CreatedAt, DueAt = due.DueAt, ReworkCount = due.ReworkCount, Category = r.Category.Name, SupervisorId = t.SupervisorId,
             Escalated = db.Escalations.Any(e => e.WorkOrderId == w.Id && !db.EscalationDecisions.Any(d => d.EscalationId == e.Id)),
         };
+
+    public async Task<Paged<WaitingRow>> PageWaitingAsync(string? words, int page, int size)
+    {
+        var waiting = WaitingQuery();
+        if (words is not null)
+            waiting = waiting.WhereFound(words, r => r.Reference.Contains(words),
+                part => r => NameSearch.Folded(r.Title).Contains(part) || NameSearch.Folded(r.Area).Contains(part));
+        var found = await waiting.OrderBy(r => r.CreatedAt).ThenBy(r => r.ReportId).ToPagedAsync(page, size);
+
+        var ids = found.Items.Select(r => r.ReportId).ToList();
+        var asks = (await db.Notifications.Where(n => n.Kind == NotificationKinds.CrewAsked && n.ReportId != null && ids.Contains(n.ReportId.Value))
+            .Select(n => new { n.Id, n.ReportId, n.Body, n.CreatedAt }).ToListAsync()).GroupBy(n => n.ReportId!.Value).ToDictionary(g => g.Key, g => g.MaxBy(n => n.Id)!);
+        return found.With(found.Items.Select(r =>
+        {
+            var ask = asks.GetValueOrDefault(r.ReportId);
+            return new WaitingRow(r.ReportId, r.Reference, r.Title, r.Priority, r.Category, r.Area, r.CreatedAt, r.AnswerBy, ask?.Body, ask?.CreatedAt);
+        }).ToList());
+    }
+
+    public async Task<WaitingCounts> CountWaitingAsync(DateTime now) =>
+        new(await WaitingQuery().CountAsync(), await WaitingQuery().CountAsync(r => r.AnswerBy < now));
+
+    // The same rule as "waiting too long" on the maps (LiveMapService): the time to answer counts from when the report was sent.
+    // The Work board asks for the reports in review with it too: the same promise counts for them.
+    private IQueryable<WaitingLine> WaitingQuery(string stage = Statuses.ReportStage.Waiting) =>
+        from r in db.Reports
+        where r.Stage == stage
+        select new WaitingLine
+        {
+            ReportId = r.Id, Reference = r.Reference, Title = r.Title, Priority = r.Priority, Category = r.Category.Name,
+            Area = db.Areas.Where(a => a.Id == r.AreaId).Select(a => a.Name).FirstOrDefault(), CreatedAt = r.CreatedAt,
+            AnswerBy = r.CreatedAt.AddHours(db.SlaTargets.Where(t => t.MunicipalityId == r.MunicipalityId && t.Priority == r.Priority)
+                .Select(t => (int?)t.RespondHours).FirstOrDefault() ?? SlaService.DefaultRespondHours),
+        };
+
+    private sealed class WaitingLine
+    {
+        public int ReportId { get; init; }
+        public string Reference { get; init; } = "";
+        public string Title { get; init; } = "";
+        public string Priority { get; init; } = "";
+        public string Category { get; init; } = "";
+        public string? Area { get; init; }
+        public DateTime CreatedAt { get; init; }
+        public DateTime AnswerBy { get; init; }
+    }
+
+    public async Task<Dictionary<string, List<BoardRow>>> ListBoardAsync(int? supervisorId, DateTime now, int take)
+    {
+        var today = AmmanTime.DayStart(now);
+        var found = new Dictionary<string, List<BoardTop>>
+        {
+            [WorkColumn.Review] = await NoCrewAsync(Statuses.ReportStage.Review),
+            [WorkColumn.Waiting] = await NoCrewAsync(Statuses.ReportStage.Waiting),
+            [WorkColumn.Fixing] = await WithCrewAsync([Statuses.ReportStage.Assigned, Statuses.ReportStage.InProgress]),
+            [WorkColumn.Check] = await WithCrewAsync([Statuses.ReportStage.Checking]),
+            // The same rule as the dashboard's "closed" (FigureRepository.CountClosedSinceAsync)
+            [WorkColumn.Done] = await (from r in db.Reports.OfSupervisor(db, supervisorId)
+                                       join c in db.ReportClosed on r.Id equals c.ReportId
+                                       where r.Stage == Statuses.ReportStage.Closed && c.ClosedAt >= today
+                                       orderby c.ClosedAt descending, r.Id descending
+                                       select new BoardTop(r.Id, null, c.ClosedAt)).Take(take).ToListAsync(),
+        };
+        var rows = await ToBoardRowsAsync(found.Values.SelectMany(v => v).ToList());
+        return found.ToDictionary(f => f.Key, f => f.Value.Select(t => rows[t.ReportId]).ToList());
+
+        Task<List<BoardTop>> NoCrewAsync(string stage) =>
+            WaitingQuery(stage).OrderByDescending(r => r.AnswerBy < now).ThenByDescending(r => r.Priority == Statuses.ReportPriority.Critical)
+                .ThenBy(r => r.CreatedAt).ThenBy(r => r.ReportId).Take(take).Select(r => new BoardTop(r.ReportId, r.AnswerBy, null)).ToListAsync();
+
+        // From the stage of the report, like the counts, and not from its job: a report whose job is missing still counts and still shows.
+        async Task<List<BoardTop>> WithCrewAsync(string[] stages) =>
+            (await (from r in db.Reports.OfSupervisor(db, supervisorId)
+                    where stages.Contains(r.Stage)
+                    select new { r.Id, r.Priority, r.CreatedAt, DueAt = db.WorkOrderDue.Where(d => d.WorkOrderId == db.WorkOrders.Where(w => w.ReportId == r.Id).Max(w => (int?)w.Id)).Select(d => (DateTime?)d.DueAt).FirstOrDefault() })
+                .OrderByDescending(r => r.DueAt != null && r.DueAt < now).ThenByDescending(r => r.Priority == Statuses.ReportPriority.Critical)
+                .ThenBy(r => r.CreatedAt).ThenBy(r => r.Id).Take(take).ToListAsync())
+            .Select(r => new BoardTop(r.Id, r.DueAt, null)).ToList();
+    }
+
+    private sealed record BoardTop(int ReportId, DateTime? Limit, DateTime? ClosedAt);
+
+    // The place, the crew, the newest picture and the counts of the cards of all columns together.
+    private async Task<Dictionary<int, BoardRow>> ToBoardRowsAsync(IReadOnlyList<BoardTop> cards)
+    {
+        var ids = cards.Select(c => c.ReportId).ToList();
+        var reports = await (from r in db.Reports
+                             where ids.Contains(r.Id)
+                             join a in db.Areas on r.AreaId equals a.Id into areas
+                             from a in areas.DefaultIfEmpty()
+                             select new { r.Id, r.Reference, r.Title, r.Priority, Category = r.Category.Name, Area = a.Name, r.Lat, r.Lng, r.CreatedAt }).ToDictionaryAsync(r => r.Id);
+        var jobs = (await (from w in db.WorkOrders
+                           where ids.Contains(w.ReportId)
+                           select new { w.Id, w.ReportId, Team = w.Team.Name, Notes = db.WorkNotes.Count(n => n.WorkOrderId == w.Id),
+                               SentAt = db.WorkOrderEvents.Where(e => e.WorkOrderId == w.Id && e.Step == Statuses.WorkOrderEventStep.Submitted).Max(e => (DateTime?)e.CreatedAt) }).ToListAsync())
+            .ToLookup(w => w.ReportId);
+        var work = (await (from p in db.WorkPhotos
+                           join w in db.WorkOrders on p.WorkOrderId equals w.Id
+                           where ids.Contains(w.ReportId)
+                           orderby p.TakenAt, p.Id
+                           select new { w.ReportId, p.Url }).ToListAsync()).ToLookup(p => p.ReportId, p => p.Url);
+        var sent = (await db.ReportPhotos.Where(p => ids.Contains(p.ReportId)).OrderBy(p => p.Id).Select(p => new { p.ReportId, p.Url }).ToListAsync())
+            .ToLookup(p => p.ReportId, p => p.Url);
+
+        return cards.ToDictionary(c => c.ReportId, c =>
+        {
+            var r = reports[c.ReportId];
+            var crew = jobs[r.Id].MaxBy(w => w.Id);
+            return new BoardRow(r.Id, r.Reference, r.Title, r.Priority, r.Category, r.Area, r.Lat, r.Lng, r.CreatedAt, c.Limit, c.ClosedAt,
+                crew?.Id, crew?.Team, crew?.SentAt, work[r.Id].LastOrDefault() ?? sent[r.Id].FirstOrDefault(),
+                sent[r.Id].Count() + work[r.Id].Count(), jobs[r.Id].Sum(w => w.Notes));
+        });
+    }
 
     private static AttentionRow ToAttention(OrderLine o) =>
         new(o.WorkOrderId, o.Code, o.ReportId, o.Reference, o.Title, o.Priority, o.Department, o.Area, o.Owner, o.Status, o.DueAt);
@@ -217,7 +358,7 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
 
     public async Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page, int size)
     {
-        var found = from r in db.Reports
+        var found = from r in db.Reports.OfSupervisor(db, filter.SupervisorId)
                     where !Statuses.OpenReportStages.Contains(r.Stage) && (filter.CityId == null || r.MunicipalityId == filter.CityId)
                     join c in db.ReportClosed on r.Id equals c.ReportId into closed
                     from c in closed.DefaultIfEmpty()

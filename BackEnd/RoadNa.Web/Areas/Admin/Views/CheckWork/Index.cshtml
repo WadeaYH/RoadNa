@@ -73,7 +73,7 @@
             var pairs = Math.Max(item.Before.Count, item.After.Count);
             <li><button type="button" class="job" aria-current="false"
                 data-id="@o.Id" data-report="@r.Id" data-status="@o.Status" data-code="@o.Code" data-ref="@r.Reference" data-title="@r.Title"
-                data-place="@PlaceText.Of(r.Address, item.AreaName)" data-team="@item.TeamName" data-prio="@r.Priority" data-prio-label="@CrewText.Priority(r.Priority)"
+                data-place="@PlaceText.Of(r.Address, item.AreaName)" data-team="@item.TeamName" data-leader="@item.LeaderName" data-phone="@item.LeaderPhone" data-prio="@r.Priority" data-prio-label="@CrewText.Priority(r.Priority)"
                 data-status-label="@WorkStatusText.Label(o.Status)" data-tone="@WorkStatusText.Tone(o.Status)" data-reopened="@item.ReopenedNote" data-sendbacks="@item.SendBacks"
                 data-result="@(o.Status == Statuses.WorkOrderStatus.Approved ? $"Approved {TimeAgo.Since(item.ApprovedAt ?? o.CreatedAt, now)}. Report {r.Reference} is closed and in the archive. The resident sees Fixed." : "")">
               <span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(item.TeamName)</span>
@@ -96,6 +96,7 @@
               }
               <ul data-part="notes">@foreach (var n in item.Notes) {<li>@n.Text<small>@n.By, @TimeAgo.Since(n.At, now)</small></li>}</ul>
               <ol data-part="steps">@foreach (var s in item.Steps) {<li class="step step--@s.Kind">@s.Text<small>@First(Moment(s.At))</small></li>}</ol>
+              <ol data-part="past">@await Html.PartialAsync("_JobPast", (item.Past, now))</ol>
               <div data-part="sentback">@if (item.LastSendBack is not null) {
                 <p><strong>Sent back by @item.LastSendBack.By, @TimeAgo.Since(item.LastSendBack.At, now).</strong> @item.LastSendBack.Reason</p>
                 if (!string.IsNullOrWhiteSpace(item.LastSendBack.Reassessment)) {<p>Note for the crew: @item.LastSendBack.Reassessment</p>}
@@ -132,6 +133,7 @@
           </section>
           <section class="panel" aria-labelledby="steps-title"><h2 class="panel__title" id="steps-title">How this job went</h2>
             <ol class="steps" id="d-steps"></ol>
+            <button class="link-more steps__all" type="button" id="past-open" aria-haspopup="dialog">See the full history</button>
           </section>
         </div>
       </div>
@@ -140,7 +142,8 @@
         <section class="panel decide__job" aria-labelledby="d-title">
           <p class="decide__top"><span id="d-code"></span><span class="chip" id="d-status"></span></p>
           <h2 id="d-title" tabindex="-1"></h2>
-          <p class="decide__meta"><span id="d-place"></span><br><span id="d-team"></span><br><span id="d-ref"></span></p>
+          <p class="decide__meta"><span id="d-place"></span><br><span id="d-ref"></span></p>
+          <div class="decide__crew"><span class="sq sq--crew" id="d-initials" aria-hidden="true"></span><p><strong id="d-team"></strong><span id="d-leader"></span></p><a class="round-call" id="d-call" hidden>@Ui.Icon("i-phone", 20)</a></div>
           <p><span class="urgency" id="d-prio"></span></p>
           <a class="link-more" id="d-job" href="/admin/job">Open the job and its messages</a>
           <p class="notice notice--amber" id="d-reopened" hidden></p>
@@ -178,4 +181,9 @@
 
 @section AfterShell {
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+  <dialog class="preview-dialog past" id="past" aria-labelledby="past-title">
+    <header class="past__head"><div><h2 id="past-title">Full history</h2><p id="past-about"></p></div><button class="icon-btn" type="button" id="past-close" aria-label="Close">@Ui.Icon("i-close", 20)</button></header>
+    <ol class="past__list" id="past-list" tabindex="0" aria-labelledby="past-title"></ol>
+    <a class="link-more past__job" id="past-job" target="_blank" rel="noopener">Open the job page<span class="sr-only"> (new tab)</span></a>
+  </dialog>
 }

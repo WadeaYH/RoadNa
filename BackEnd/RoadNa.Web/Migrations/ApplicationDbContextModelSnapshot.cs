@@ -407,6 +407,10 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("last_login_at");
 
+                    b.Property<DateOnly?>("LastSeenOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_seen_on");
+
                     b.Property<bool>("LockoutEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")

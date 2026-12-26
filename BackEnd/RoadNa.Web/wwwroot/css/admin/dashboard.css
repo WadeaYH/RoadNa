@@ -2,7 +2,8 @@
 .dash { container-type: inline-size; }
 .dash__grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s14); }
 .week, .dash__crews { grid-column: span 8; }
-.decisions, .dash__load, .dash__back { grid-column: span 4; }
+.decisions, .dash__map, .dash__back { grid-column: span 4; }
+.dash__load, .dash__vehicles { grid-column: span 6; }
 .dash__open, .dash__where, .dash__rating { grid-column: span 5; }
 .dash__time { grid-column: span 3; }
 .dash__due { grid-column: 1 / -1; }
@@ -98,6 +99,39 @@
 .facts dt { color: var(--muted); }
 .facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* ---------- The small map: the whole card opens the full one ---------- */
+.dash__map { position: relative; }
+.dash__map-link { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+.dash__map-link .icon { color: var(--accent-ink); }
+.dash__map-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-lg); }
+.dash__map:hover .dash__map-link { text-decoration: underline; text-underline-offset: 4px; }
+.dash__map-link:focus-visible { outline: none; }
+.dash__map-link:focus-visible::after { box-shadow: var(--focus-ring); }
+.dash__streets { flex: 1 1 210px; height: auto; min-height: 210px; margin-top: var(--s12); border-radius: var(--radius-md); overflow: hidden; }
+/* The map lies above the link but lets every press through, except on the credit of the map makers. */
+.dash__streets.rn-map { z-index: 2; pointer-events: none; }
+.dash__streets .leaflet-control-attribution { pointer-events: none; }
+.dash__streets .leaflet-control-attribution a { pointer-events: auto; }
+.dash__streets .leaflet-tile-pane { filter: saturate(.3) brightness(1.03); }
+:root:is([data-theme="dark"], [data-theme="glass"]) .dash__streets .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.22); }
+.map-key { display: flex; flex-wrap: wrap; gap: 6px var(--s16); margin-top: var(--s12); font-size: 13px; line-height: 20px; }
+.map-key li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.map-key b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Vehicles ---------- */
+.trucks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding-top: var(--s14); }
+.trucks li { grid-column: span 2; }
+/* Two, four or five vehicles fill their rows too: five stand as two and three. */
+.trucks li:first-child:is(:nth-last-child(2), :nth-last-child(4), :nth-last-child(5)), .trucks li:first-child:nth-last-child(5) + li, .trucks li:first-child:is(:nth-last-child(2), :nth-last-child(4)) ~ li { grid-column: span 3; }
+.truck { display: grid; grid-template-rows: 1fr auto; justify-items: center; height: 100%; padding: 8px 6px 10px; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: 13px; line-height: 18px; text-align: center; transition: background-color .2s; }
+.truck:hover { background: var(--surface-3); }
+.truck:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.truck.is-out { background: var(--red-tint); }
+.truck__picture { display: grid; place-items: center; width: 100%; min-height: 64px; color: var(--teal-ink); }
+.truck__picture img { width: min(100%, 122px); height: auto; }
+.truck__plate { font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.truck__out { color: var(--red-ink); font-weight: 500; }
+
 /* ---------- Load by department ---------- */
 .load { margin-top: 6px; }
 .load li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s12); padding: 9px 0; }
@@ -170,7 +204,7 @@
 @container (max-width: 900px) {
   .dash__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .week, .decisions, .dash__open, .dash__crews, .dash__back, .dash__when, .dash__rating { grid-column: 1 / -1; }
-  .dash__time, .dash__load, .dash__what, .dash__where { grid-column: span 3; }
+  .dash__time, .dash__map, .dash__load, .dash__vehicles, .dash__what, .dash__where { grid-column: span 3; }
   .tile .table th, .tile .table td { padding-inline: 5px; }
 }
 @container (max-width: 600px) {
