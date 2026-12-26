@@ -1,0 +1,9 @@
+@* One picture for a form in a dialog: choose it, see it, take it off again (js/picture-pick.js). The model is the field's id. *@
+@model string
+<div class="field picture" data-picture>
+  <span class="field__label" id="@Model-label">Picture (you can leave it empty)</span>
+  <div class="picture__chosen" hidden><img alt="The picture you chose"><button class="btn btn--ghost btn--sm" type="button">Remove picture</button></div>
+  <label class="btn btn--outline picture__add">@Ui.Icon("i-image", 18)Choose a picture<input class="sr-only" type="file" id="@Model" accept="image/png,image/jpeg" aria-labelledby="@Model-label" aria-describedby="@Model-hint"></label>
+  <p class="field__hint" id="@Model-hint">Residents see it. JPG or PNG, up to 10 MB.</p>
+  <p class="picture__error" role="alert" hidden></p>
+</div>

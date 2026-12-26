@@ -30,7 +30,17 @@ public sealed record RatingSummary(double? Average, int Count);
 public sealed record ArchiveRow(
     int ReportId, string Reference, string Title, string Category, string? Area, string Stage, string Priority,
     string? Department, DateTime CreatedAt, DateTime? ClosedAt, int? Stars,
-    string? Team, string? BeforeUrl, string? AfterUrl, decimal Lat, decimal Lng);
+    string? Team, string? BeforeUrl, string? AfterUrl, decimal Lat, decimal Lng)
+{
+    /// <summary>How it ended: "fixed", "merged", "withdrawn" or "rejected".</summary>
+    public string Outcome => Stage switch
+    {
+        Statuses.ReportStage.Closed => "fixed",
+        Statuses.ReportStage.Merged => "merged",
+        Statuses.ReportStage.Withdrawn => "withdrawn",
+        _ => "rejected",
+    };
+}
 
 /// <summary>The open work orders by how close their deadline is. <see cref="All"/> includes the other two.</summary>
 public sealed record OrderCounts(int All, int Close, int Late)
@@ -246,7 +256,10 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
                            select new ArchiveLine0(x.Report.Id, x.Report.Reference, x.Report.Title, x.Report.Category.Name, x.Area, x.Report.Stage, x.Report.Priority,
                                x.Report.CreatedAt, x.ClosedAt, (int?)rating.Stars, x.Report.Lat, x.Report.Lng))
             .ToPagedAsync(page, size);
-        return paged.With(await ToArchiveRowsAsync(paged.Items));
+        // The Excel file asks for thousands of rows at once: their crews and photos are read a thousand at a time.
+        var rows = new List<ArchiveRow>(paged.Items.Count);
+        foreach (var part in paged.Items.Chunk(1000)) rows.AddRange(await ToArchiveRowsAsync(part));
+        return paged.With(rows);
     }
 
     public Task<List<string>> ListArchiveDepartmentsAsync() =>

@@ -35,6 +35,8 @@
 .round, .theme-btn.round { display: inline-grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--text); }
 .round:hover { background: var(--surface-3); text-decoration: none; }
 .round:active { transform: scale(.95); }
+.crew-bar__bell { position: relative; }
+.crew-bar__bell[aria-current="page"] { background: var(--nav-active); color: var(--nav-active-text); }
 .face { display: inline-grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); border-radius: 15px; background: var(--teal-tint); color: var(--teal-ink); font-size: var(--f16); font-weight: 700; }
 .face--lg { width: 54px; height: 54px; border-radius: 17px; font-size: var(--f18); }
 .face--leader { background: var(--teal); color: #fff; }
@@ -423,3 +425,10 @@ a.truck:active { transform: scale(.99); }
 .choice { display: flex; align-items: center; gap: var(--s12); min-height: var(--h56); padding: 0 var(--s14); border: 1px solid var(--line-strong); border-radius: var(--radius-md); font-size: var(--f15); font-weight: 600; cursor: pointer; }
 .choice input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--teal-deep); }
 .choice:has(input:checked) { border: 2px solid var(--teal-deep); background: var(--teal-wash); }
+
+/* New messages about the job (/css/job-talk.css has the messages themselves) */
+.job-news { margin-bottom: var(--s14); }
+.page-crew #messages .talk { margin-top: 0; }
+.page-crew #messages .talk__list { flex: none; max-height: 420px; min-height: 0; }
+.page-crew #messages .hint { margin-top: -6px; }
+.page-crew #messages { scroll-margin-bottom: 120px; }

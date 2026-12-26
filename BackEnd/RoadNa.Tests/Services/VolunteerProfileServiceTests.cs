@@ -17,7 +17,7 @@ public class VolunteerProfileServiceTests : ServiceTest
         Assert.True((await Get<IVolunteerPolicyService>().SignAsync(userId, "Lina Obeidat", null)).Succeeded);
     }
 
-    private static ProfileInput Input(params int[] cityIds) => new(true, false, "Painting and small repairs", ["sat", "sun", "noday"], ["morning"], cityIds);
+    private static ProfileInput Input(params int[] cityIds) => new(true, false, "Painting and small repairs", [FreeTimesTests.EveryFriday], cityIds);
 
     private async Task<int> PostAdAsync(World w, int? reportId = null, string kind = Statuses.VolunteerAdKind.Work) =>
         (await Get<IVolunteerAdService>().PostAsync(w.Manager.Id, new NewAd(kind, "Help fix the school road", "School road", Clock.GetUtcNow().UtcDateTime.AddDays(1), 5, ReportId: reportId))).Value.Id;
@@ -37,15 +37,14 @@ public class VolunteerProfileServiceTests : ServiceTest
         await SignAsync(w, w.Resident.Id);
 
         Assert.False((await service.SaveAsync(w.Resident.Id, Input(w.City.Id) with { CanWork = false })).Succeeded);
-        Assert.False((await service.SaveAsync(w.Resident.Id, Input(w.City.Id) with { Days = ["noday"] })).Succeeded);
-        Assert.False((await service.SaveAsync(w.Resident.Id, Input(w.City.Id) with { Times = [] })).Succeeded);
+        Assert.False((await service.SaveAsync(w.Resident.Id, Input(w.City.Id) with { Times = [new FreeTimeInput(Kind: "someday")] })).Succeeded);
         Assert.False((await service.SaveAsync(w.Resident.Id, Input())).Succeeded);
         Assert.False((await service.SaveAsync(w.Resident.Id, Input(w.City.Id, 999999))).Succeeded);
         Assert.False((await service.SaveAsync(w.Manager.Id, Input(w.City.Id))).Succeeded); // staff are not volunteers
 
         var saved = await service.SaveAsync(w.Resident.Id, Input(w.City.Id));
         Assert.True(saved.Succeeded, saved.Error);
-        Assert.Equal("sun,sat", (await service.GetAsync(w.Resident.Id))!.FreeDays); // week order, unknown day dropped
+        Assert.Equal(32, Assert.Single((await service.GetAsync(w.Resident.Id))!.FreeTimes).Weekdays);
     }
 
     [Fact]
@@ -110,7 +109,7 @@ public class VolunteerProfileServiceTests : ServiceTest
         var adId = await PostAdAsync(w, reportId);
         var worker = (await ads.ApplyAsync(w.Resident.Id, adId, null)).Value;
         var waiting = (await ads.ApplyAsync(third.Id, adId, null)).Value;
-        var offer = (await offers.OfferAsync(second.Id, Statuses.VolunteerOfferKind.Resources, "Two wheelbarrows", "Any day")).Value;
+        var offer = (await offers.OfferAsync(second.Id, Statuses.VolunteerOfferKind.Work, "Two wheelbarrows", [FreeTimesTests.EveryFriday])).Value;
         Assert.Empty((await help.ListAsync(reportId))!); // nobody accepted yet
 
         Assert.False((await offers.RecordReceivedAsync(offer.Id, w.Manager.Id, null, "2 wheelbarrows")).Succeeded); // not accepted yet
@@ -141,7 +140,7 @@ public class VolunteerProfileServiceTests : ServiceTest
         await SignAsync(w, w.Resident.Id);
         var (reportId, _) = await AssignedJobAsync(w);
         var offers = Get<IVolunteerOfferService>();
-        var offer = (await offers.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can lay asphalt", "Fridays")).Value;
+        var offer = (await offers.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can lay asphalt", [FreeTimesTests.EveryFriday])).Value;
         await offers.AcceptAsync(offer.Id, w.Manager.Id, null, reportId);
         await offers.RecordReceivedAsync(offer.Id, w.Manager.Id, 5, null);
         await offers.RecordReceivedAsync(offer.Id, w.Manager.Id, 4, null);

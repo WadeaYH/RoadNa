@@ -1,0 +1,3 @@
+@* The picture of a vote. The card may cut its edges, so a press opens the whole picture. *@
+@model string
+@if (Model is not null) {<a class="vote__pic" href="@Model" target="_blank" rel="noopener"><img src="@Model" alt="Picture for this question, opens in a new tab" loading="lazy"></a>}

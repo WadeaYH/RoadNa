@@ -17,7 +17,7 @@
     @if (focus is not null)
     {
         var o = focus.Order;
-        var (amount, word) = CrewText.TimeLeft(o.DueAt, now);
+        var (amount, word) = CrewText.TimeLeft(focus.DueAt, now);
         var at = CrewStep.At(o.Status);
         <a class="on-it" href="/team/task/@o.Id">
           <span class="on-it__top"><strong>@(o.Status is Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress ? "You are on this one" : new FocusJob(focus, now, null, true).State)</strong><strong>@amount @word</strong></span>

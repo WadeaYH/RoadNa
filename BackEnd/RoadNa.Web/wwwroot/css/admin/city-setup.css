@@ -110,9 +110,16 @@ a.step__in:focus-visible { outline: none; box-shadow: var(--focus-ring); }
   .hours > div { grid-template-columns: minmax(0, 1fr) 84px 84px; }
   .step:not(:has([aria-current])) .step__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .step__text strong { white-space: nowrap; }
-  .step__in { grid-template-columns: minmax(0, 1fr); }   /* a long name may stick out of its column, the number may not */
+  /* The step you are on is as wide as its name; the others share the rest. So each piece of road is drawn in two halves, one in each step. */
+  .steps ol { display: flex; }
+  .step { flex: 1 1 0; min-width: 0; }
+  .step:has([aria-current]) { flex: none; }
+  .step__in { padding-inline: 6px; }
+  .step + .step::before { width: 50%; }
+  .step:not(:last-child)::after { content: ""; position: absolute; z-index: 0; top: 18px; left: 50%; width: calc(50% + 1px); height: 16px; background: var(--surface-3); }
+  .step--done:not(:last-child)::after { background: var(--green-line); }
   .step:first-child .step__in { justify-items: start; }
   .step:last-child .step__in { justify-items: end; }
-  .step:nth-child(2)::before { width: calc(150% - 20px); }
-  .step:last-child::before { right: 20px; width: calc(150% - 20px); }
+  .step:first-child::after { left: 20px; right: -1px; width: auto; }
+  .step:last-child::before { left: 0; right: 20px; width: auto; }
 }

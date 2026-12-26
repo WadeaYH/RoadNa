@@ -9,7 +9,7 @@ namespace RoadNa.Web.Services.Community;
 
 public enum ProposalState { Open, Closed, Decided }
 
-public sealed record NewProposal(string Question, string? Details, DateTime ClosesAt, IReadOnlyList<string> Options, int? AreaId = null);
+public sealed record NewProposal(string Question, string? Details, DateTime ClosesAt, IReadOnlyList<string> Options, int? AreaId = null, string? PhotoUrl = null);
 public sealed record OptionResult(int OptionId, string Label, int Votes);
 public sealed record ProposalResults(int ProposalId, int TotalVotes, IReadOnlyList<OptionResult> Options);
 
@@ -55,7 +55,7 @@ public sealed class ProposalService(
         var proposal = new Proposal
         {
             MunicipalityId = cityId, AreaId = request.AreaId, CreatedById = managerId, Question = question,
-            Details = request.Details?.Trim(), ClosesAt = request.ClosesAt, CreatedAt = now,
+            Details = request.Details?.Trim(), ClosesAt = request.ClosesAt, PhotoUrl = request.PhotoUrl, CreatedAt = now,
         };
         proposals.Add(proposal);
         for (var i = 0; i < labels.Count; i++)

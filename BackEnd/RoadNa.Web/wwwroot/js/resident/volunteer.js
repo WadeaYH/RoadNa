@@ -2,20 +2,25 @@
 
 // Volunteer work for residents. The page arrives with its data in #vol-data; every action is a small POST to
 // /resident/volunteer/<action>, after which the page asks /resident/volunteer/board for fresh data and draws it again.
-const { post, toast, esc } = window.RoadNa;
+const { post, toast, esc, timePick, thingForm, thingWords, thingCheck, checkChip, checkNote, draft } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
 const icon = (name, size = 24) => `<svg class="icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#${name}"/></svg>`;
 let data = JSON.parse($("vol-data").textContent);
 let pending = null; // what to do after signing (apply to an ad, send an offer)
 const canVolunteer = () => data.signedCurrent && data.available;
 
-async function act(action, values, message) {
-  const result = await post(`/resident/volunteer/${action}`, values);
-  if (!result.ok) return false;
-  data = await (await fetch("/resident/volunteer/board", { credentials: "same-origin" })).json();
-  renderAll();
+async function act(action, values, message, failed) {
+  const result = await post(`/resident/volunteer/${action}`, values, { quiet: Boolean(failed) });
+  if (!result.ok) { failed?.(result.error || "That did not work. Please try again."); return false; }
+  await refresh();
   if (message) toast(message);
-  return true;
+  return result;
+}
+async function refresh() {
+  const answer = await fetch("/resident/volunteer/board", { credentials: "same-origin" });
+  if (!answer.ok) return;
+  data = await answer.json();
+  renderAll();
 }
 
 // ---------- Your status ----------
@@ -34,11 +39,34 @@ $("avail").addEventListener("change", (e) => act("available", { on: e.target.che
 
 // ---------- Tabs ----------
 const tabs = [...document.querySelectorAll('.vol-tabs [role="tab"]')];
-// One offer form in two places: beside the big ad on wide screens, and on its own tab.
+// The form "My time" stands in two places: beside the big ad on wide screens, and on its own tab. "My things" needs the whole page, so it is only on the tab.
 const wide = window.matchMedia("(min-width: 1024px)");
-const placeOffer = () => (wide.matches && $("tab-ads").getAttribute("aria-selected") === "true" ? $("offer-here") : $("panel-offer")).append($("offer-form"));
+const onTab = (name) => $(`tab-${name}`).getAttribute("aria-selected") === "true";
+let changing = null, sent = false;   // the offer that is being changed; the last offer was just sent
+let checked = null;                  // the thing whose check is on the screen (its number), instead of the form
+let chosen = "work";
+const besideAd = () => wide.matches && onTab("ads") && !changing;
+const kindNow = () => (besideAd() ? "work" : chosen);
+const setKind = (kind) => { chosen = kind; };
+function placeOffer() {
+  const beside = besideAd(), things = kindNow() === "resources";
+  document.querySelector(`#offer-kinds [value="${kindNow()}"]`).checked = true;
+  if (beside) { $("offer-here").append($("offer-form")); $("offer-form").prepend($("offer-head")); }
+  else { $("panel-offer").prepend($("offer-head")); $("offer-kept").after($("offer-form")); }
+  $("offer-title").textContent = changing ? "Change your offer" : beside ? "I can help with" : things ? "Lend or give something" : "Offer your time";
+  $("offer-line").hidden = beside || !things;
+  $("offer-kinds").hidden = Boolean(changing);
+  const over = !beside && (sent || checked !== null);   // a result stands in the place of the form
+  $("offer-head").hidden = over;
+  $("offer-form").hidden = over || (!beside && things);
+  $("thing-form").hidden = !things || over;
+  $("offer-sent").hidden = !sent || checked !== null;
+  checkCard.draw(checked === null ? null : data.offers.find((o) => o.id === checked));
+  if (over) $("offer-kept").hidden = true;
+  document.body.classList.toggle("is-offering", onTab("offer") && things && !over);   // on a phone the steps fill the screen
+}
 wide.addEventListener("change", placeOffer);
-const showTab = (tab) => { tabs.forEach((t) => { const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; }); placeOffer(); };
+const showTab = (tab) => { if (tab !== $("tab-offer")) checked = null; tabs.forEach((t) => { const on = t === tab; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.getAttribute("aria-controls")).hidden = !on; }); placeOffer(); };
 tabs.forEach((t, i) => {
   t.addEventListener("click", () => showTab(t));
   t.addEventListener("keydown", (e) => { const n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!n) return; e.preventDefault(); const next = tabs[(i + n + tabs.length) % tabs.length]; next.focus(); showTab(next); });
@@ -64,18 +92,22 @@ function joinButton(a, cls, label) {
 function renderHero() {
   // The big one: an ad with free places, the resident's own city first
   const a = [...data.ads].sort((x, y) => (y.cityId === data.cityId) - (x.cityId === data.cityId)).find((x) => !x.full);
-  $("hero").innerHTML = !a ? '<h2>No open ads right now</h2><p>You can still offer your own help, or tell the cities which days you are free.</p><img class="ad-hero__pic" src="/images/public/scenes/volunteers.webp" width="1440" height="960" alt="">'
+  $("panel-ads").classList.toggle("is-quiet", !a);   // no open ads: the card gets small and the offer form gets the room
+  $("hero").innerHTML = !a ? `<div><h2>No open ads today</h2><p>Tell ${esc(data.city)} what you can do and when. It invites you when it needs you.</p></div>
+      <div class="vol-quiet"><button class="rs-btn rs-btn--now" type="button" data-to="offer">Offer help</button><button class="rs-btn vol-quiet__days" type="button" data-to="profile">Choose my days</button></div>`
     : `<h2>${esc(a.title)}</h2><p>${esc(a.when)}, ${esc(where(a))}.${a.details ? ` ${esc(a.details)}` : ""}</p>`
     + (a.spots > 1 && a.spots <= 40 ? `<div class="ad-hero__spots" aria-hidden="true">${Array.from({ length: a.spots }, (_, i) => `<span class="${i < a.filled ? "is-in" : ""}">${icon("i-account-circle", 22)}</span>`).join("")}</div>` : "")
+    + (a.photo ? `<div class="ad-hero__photo"><img src="${esc(a.photo)}" alt=""></div>` : "")
     + `<div class="ad-hero__foot">${joinButton(a, "rs-btn--now", "Join them")}<p>${joined(a)}${a.kind === "work" ? " joined" : ""}</p></div>`;
   return a?.id;
 }
 function renderAds() {
   const big = renderHero();
+  $("more").hidden = $("ads").hidden = !data.ads.length;
   const all = cityFilter.value === "all" && kindFilter.value === "all";
   const list = data.ads.filter((a) => (cityFilter.value === "all" || String(a.cityId) === cityFilter.value) && (kindFilter.value === "all" || a.kind === kindFilter.value) && !(all && a.id === big));
   $("ads").innerHTML = list.map((a) => `<li class="rs-card vol-ad">
-      <span class="rs-tile">${icon(a.kind === "work" ? "i-groups" : "i-pin-truck", 25)}</span>
+      ${a.photo ? `<img class="vol-ad__pic" src="${esc(a.photo)}" alt="" loading="lazy">` : `<span class="rs-tile">${icon(a.kind === "work" ? "i-groups" : "i-pin-truck", 25)}</span>`}
       <div><h3>${esc(a.title)}</h3><p>${esc(a.when)}</p><p>${esc(where(a))}</p>${a.details ? `<p class="vol-ad__more">${esc(a.details)}</p>` : ""}</div>
       <div class="vol-ad__foot"><span>${joined(a)}</span>${joinButton(a, "", "Join")}</div>
     </li>`).join("") || `<li class="rs-card vol-none">${data.ads.length > 1 ? "No ads here. Try all cities." : "No other ads right now."}</li>`;
@@ -83,84 +115,338 @@ function renderAds() {
 cityFilter.addEventListener("change", renderAds);
 kindFilter.addEventListener("change", renderAds);
 const apply = (adId) => act("apply", { adId }, "Sent. The city says yes or no, and we tell you.");
+/** Joins an ad, and asks for the signature before it when it is missing. */
+function join(adId) {
+  if (canVolunteer()) return apply(adId);
+  if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
+  else { pending = () => apply(adId); openSign(); }
+}
 $("panel-ads").addEventListener("click", (e) => {
+  const to = e.target.closest("[data-to]")?.dataset.to;
+  if (to === "offer" && wide.matches && kindNow() === "work") { $("offer-what").focus(); return; }   // the form is already on this tab
+  if (to) { showTab($(`tab-${to}`)); $(`tab-${to}`).focus(); return; }
   const b = e.target.closest("[data-apply]");
-  if (!b) return;
-  if (canVolunteer()) apply(b.dataset.apply);
-  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
-  else { pending = () => apply(b.dataset.apply); openSign(); }
+  if (b) join(b.dataset.apply);
 });
 
 // ---------- Offer your own help ----------
 const offerForm = $("offer-form");
-const sendOffer = async () => {
-  const ok = await act("offer", { kind: offerForm.elements.kind.value, what: $("offer-what").value.trim(), when: $("offer-when").value.trim() },
-    `Your offer is with ${data.city}.`);
-  if (ok) { offerForm.reset(); showTab($("tab-mine")); }
+const timeRow = (words, attribute, id) => `<li><span>${esc(words)}</span><button class="rs-square" type="button" ${attribute}="${id}" aria-label="${esc(`Remove: ${words}`)}">${icon("i-delete", 16)}</button></li>`;
+const MAX_TIMES = 10;
+let whenFor = null;   // the list that the window "When are you free?" adds to
+// The times of an offer. It starts with those of "My days"; they can be taken off or added to for this offer only.
+function timesBox(list, add, error, changed) {
+  let items = [], own = false;
+  const draw = () => {
+    if (!own) items = data.times.filter((t) => !t.over).map((t) => ({ words: t.words, time: { id: t.id } }));
+    list.innerHTML = items.map((t, i) => timeRow(t.words, "data-off", i)).join("");
+    add.hidden = items.length >= MAX_TIMES;
+  };
+  const set = (next) => { own = Boolean(next); items = next ?? []; error.hidden = true; draw(); };
+  const box = {
+    draw, set, items: () => items, kept: () => (own ? items : null), json: () => JSON.stringify(items.map((t) => t.time)),
+    missing: () => { error.hidden = items.length > 0; return !items.length; },
+    add: (time, words) => { set(items.some((t) => t.words === words) ? items : [...items, { words, time }]); changed(); },
+  };
+  list.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-off]");
+    if (!b) return;
+    set(items.filter((_, i) => i !== Number(b.dataset.off)));
+    changed();
+    (list.querySelector("button") ?? add).focus();
+  });
+  add.addEventListener("click", () => { whenFor = box; $("when-dialog").showModal(); });
+  return box;
+}
+$("when-close").addEventListener("click", () => $("when-dialog").close());
+timePick($("when-pick"), { today: data.today, button: "Add this time", add: async (time, words) => { whenFor.add(time, words); $("when-dialog").close(); return true; } });
+
+// What is written is kept in this browser until it is sent, also when the page closes or sending fails. A change of an old offer is not kept.
+const kept = draft(`offer-${data.me}`);
+let opened = false, saver = 0;
+const written = () => Boolean($("offer-what").value.trim()) || !thing.empty();
+const saveNow = () => {
+  clearTimeout(saver);
+  saver = 0;
+  if (!opened || changing) return;
+  if (written()) kept.save({ kind: chosen, what: $("offer-what").value, times: offerTimes.kept(), thing: thing.state(), thingTimes: thingTimes.kept() });
+  else kept.clear();
 };
-offerForm.addEventListener("input", (e) => { if (e.target.value.trim() && $(`${e.target.id}-error`)) { e.target.removeAttribute("aria-invalid"); $(`${e.target.id}-error`).hidden = true; } });
+const keep = () => { clearTimeout(saver); saver = setTimeout(saveNow, 300); };
+document.addEventListener("visibilitychange", () => { if (document.hidden && saver) saveNow(); });   // the page is being closed
+const showKept = (words, button) => { $("offer-kept").hidden = !words; $("offer-kept-text").textContent = words ?? ""; $("offer-fresh").textContent = button ?? ""; };
+
+const offerTimes = timesBox($("offer-times"), $("offer-add"), $("offer-when-error"), () => keep());
+const thingTimes = timesBox($("th-times"), $("th-when-add"), $("th-when-error"), () => { thing.update(); });
+const thing = thingForm({
+  today: data.today, times: thingTimes, changed: () => keep(), close: () => { if (changing) stopChanging(); else { setKind("work"); placeOffer(); $("tab-offer").focus(); } },
+  send: (body, name) => {
+    if (changing) body.append("offerId", changing.id);
+    whenAllowed(name, async () => {
+      const result = await act("thing", body, null, thing.failed);
+      if (!result) return;
+      if (changing) await stopChanging(false); else { emptyForms(); kept.clear(); }
+      openCheck(result.offerId);
+    });
+  },
+});
+
+const same = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
+/** Asks when the same thing is on its way already, and for the signature when it is missing. Then it sends. */
+async function whenAllowed(name, work) {
+  const twice = !changing && data.offers.some((o) => (o.status === "checking" || o.status === "new" || (o.status === "accepted" && !o.received)) && same(o.what) === same(name));
+  if (twice) {
+    const box = $("twice-dialog");
+    $("twice-text").textContent = `\u201c${name}\u201d is already under Mine, and it is not finished yet.`;
+    box.returnValue = "";
+    box.showModal();
+    await new Promise((done) => box.addEventListener("close", done, { once: true }));
+    if (box.returnValue !== "send") return;
+  }
+  if (canVolunteer()) work();
+  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
+  else { pending = work; openSign(); }
+}
+function emptyForms() {
+  clearTimeout(saver);
+  opened = false;
+  offerForm.reset();
+  offerTimes.set(null);
+  thingTimes.set(null);
+  thing.fill(null);
+  showKept(null);
+  opened = true;
+}
+/** After sending work: a changed offer goes back to the list, a new one offers to add another. */
+function finish() {
+  if (changing) { stopChanging(); toast("Your change is saved."); return; }
+  emptyForms();
+  kept.clear();
+  sent = true;
+  $("sent-text").textContent = `${data.city} reads it and answers you.`;
+  showTab($("tab-offer"));
+  scrollTo(0, 0);
+  $("sent-title").focus();
+}
+$("sent-more").addEventListener("click", () => { sent = false; placeOffer(); $("offer-what").focus(); });
+$("sent-mine").addEventListener("click", () => { sent = false; showTab($("tab-mine")); $("tab-mine").focus(); });
+$("offer-kinds").addEventListener("change", () => {
+  setKind(document.querySelector("#offer-kinds input:checked").value);
+  const jump = chosen === "resources" && !onTab("offer");
+  if (jump) showTab($("tab-offer")); else placeOffer();
+  keep();
+  if ($("offer-kinds").offsetParent) document.querySelector("#offer-kinds input:checked").focus(); else $("th-title").focus();
+});
+
+// ---------- The check of a thing ----------
+const checkCard = thingCheck({
+  units: data.units, city: data.city,
+  answer: (o, values, failed) => act("check-again", { offerId: o.id, ...values }, null, failed),
+  stop: (o) => act("stop-check", { offerId: o.id }),
+  change: (o) => { openOffer(o, true); thing.mark(o.check.problems); },
+  mine: () => { showTab($("tab-mine")); $("tab-mine").focus(); },
+  another: async (refused) => {
+    if (refused && !(await act("withdraw-offer", { offerId: refused.id }))) return;
+    checked = null;
+    setKind("resources");
+    placeOffer();
+    ($("th-title").offsetParent ? $("th-title") : $("th-name")).focus();
+  },
+});
+function openCheck(id) {
+  sent = false;
+  checked = id;
+  showTab($("tab-offer"));
+  scrollTo(0, 0);
+  checkCard.focus();
+}
+// While a thing is being checked the page asks how it goes, more slowly when the AI is off. A hidden page does not ask: then the answer comes as a message.
+let asking = 0;
+const waitingFor = (state) => data.offers.filter((o) => o.check?.state === state);
+function follow() {
+  clearTimeout(asking);
+  const now = waitingFor("checking"), all = [...now, ...waitingFor("waiting")];
+  if (!all.length || document.hidden) return;
+  asking = setTimeout(async () => {
+    let changed = false;
+    for (const o of all) {
+      const answer = await fetch(`/resident/volunteer/check?offerId=${o.id}`, { credentials: "same-origin" }).catch(() => null);
+      if (answer?.ok && (await answer.json()).state !== o.check.state) changed = true;
+    }
+    if (changed) await refresh();
+    const done = all.filter((o) => { const next = data.offers.find((x) => x.id === o.id); return changed && next && !["checking", "waiting"].includes(next.check?.state); });
+    if (done.length && checked !== done[0].id) toast(`RoadNa checked \u201c${done[0].what}\u201d. See Mine.`);
+    follow();
+  }, now.length ? 1200 : 10000);
+}
+document.addEventListener("visibilitychange", follow);
+
+// ---------- Change an offer, or offer it again ----------
+const asForm = (o) => (o.thing ? { ...o.thing, name: o.what, pictures: o.thing.photos.map((p) => ({ id: p.id, url: p.url })) } : { name: o.what.slice(0, 80) });
+function openOffer(o, change) {
+  emptyForms();
+  sent = false;
+  checked = null;
+  changing = change ? o : null;
+  setKind(o.kind);
+  const free = change ? o.free.filter((t) => !t.over).map((t) => ({ words: t.words, time: { id: t.id } })) : null;
+  if (o.kind === "work") { $("offer-what").value = o.what; offerTimes.set(free); }
+  else { thingTimes.set(free); thing.fill({ ...asForm(o), backBy: change || (o.thing?.backBy > data.today) ? o.thing?.backBy : "" }); }
+  $("offer-send").textContent = $("th-send").textContent = change ? "Save the change" : "Send my offer";
+  if (change) showKept(o.kind === "resources" ? "After a change RoadNa AI checks it again. Until then the city does not see it." : "The city sees the new words at once.", "Leave it as it was");
+  showTab($("tab-offer"));
+  scrollTo(0, 0);
+  if (!change) { keep(); toast("The form is filled. Look at it, then send it."); }
+  ($("th-title").offsetParent ? $("th-title") : o.kind === "work" ? $("offer-what") : $("th-name")).focus({ preventScroll: true });
+}
+async function stopChanging(toMine = true) {
+  changing = null;
+  $("offer-send").textContent = $("th-send").textContent = "Send my offer";
+  await openKept();
+  if (!toMine) return;
+  showTab($("tab-mine"));
+  $("tab-mine").focus();
+}
+async function openKept() {
+  const old = await kept.load();
+  emptyForms();
+  if (!old) { setKind("work"); return; }
+  opened = false;
+  setKind(old.kind);
+  $("offer-what").value = old.what;
+  offerTimes.set(old.times);
+  thingTimes.set(old.thingTimes);
+  thing.fill(old.thing);
+  opened = true;
+  showKept("We kept what you wrote here before.", "Start again");
+}
+$("offer-fresh").addEventListener("click", () => {
+  if (changing) { stopChanging(); return; }
+  emptyForms();
+  kept.clear();
+  (kindNow() === "work" ? $("offer-what") : $("th-name")).focus();
+});
+
+offerForm.addEventListener("input", (e) => {
+  if (e.target !== $("offer-what")) return;
+  if (e.target.value.trim().length >= 5) { e.target.removeAttribute("aria-invalid"); $("offer-what-error").hidden = true; }
+  keep();
+});
 offerForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  const what = $("offer-what"), when = $("offer-when");
-  [what, when].forEach((f) => { const bad = !f.value.trim(); f.setAttribute("aria-invalid", String(bad)); $(`${f.id}-error`).hidden = !bad; });
-  if (!what.value.trim()) { what.focus(); return; }
-  if (!when.value.trim()) { when.focus(); return; }
-  if (canVolunteer()) sendOffer();
-  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
-  else { pending = sendOffer; openSign(); }
+  const what = $("offer-what"), text = what.value.trim(), short = text.length < 5, none = offerTimes.missing();
+  what.setAttribute("aria-invalid", String(short));
+  $("offer-what-error").hidden = !short;
+  if (short) { what.focus(); return; }
+  if (none) { $("offer-add").focus(); return; }
+  whenAllowed(text, async () => {
+    const values = { what: text, times: offerTimes.json() };
+    if (!(await act(changing ? "change-offer" : "offer", changing ? { ...values, offerId: changing.id } : { ...values, kind: "work" }))) return;
+    finish();
+  });
 });
 
 // ---------- When and where I can help ----------
-const DAYS = { sat: "Sat", sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri" };
-const TIMES = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
+// Every change is saved at once. The first time makes the profile, and the policy is signed before it.
 const profileForm = $("profile-form");
-const pick = (name, value, label, on) => `<label class="rs-pick"><input type="checkbox" name="${name}" value="${value}"${on ? " checked" : ""}><span>${esc(label)}</span></label>`;
 function renderProfile() {
   const p = data.profile;
   profileForm.elements.work.checked = p?.work ?? true;
   profileForm.elements.lend.checked = p?.lend ?? false;
   $("profile-skills").value = p?.skills ?? "";
-  $("pick-days").innerHTML = Object.entries(DAYS).map(([id, name]) => pick("days", id, name, p?.days.includes(id))).join("");
-  $("pick-times").innerHTML = Object.entries(TIMES).map(([id, name]) => pick("times", id, name, p?.times.includes(id))).join("");
-  $("pick-cities").innerHTML = data.cities.map((c) => pick("cities", c.id, c.name, p ? p.cities.includes(c.id) : c.id === data.cityId)).join("");
+  $("pick-cities").innerHTML = data.cities.map((c) => `<label class="rs-pick"><input type="checkbox" name="cities" value="${c.id}"${(p ? p.cities.includes(c.id) : c.id === data.cityId) ? " checked" : ""}><span>${esc(c.name)}</span></label>`).join("");
 }
-const picked = (name) => [...profileForm.querySelectorAll(`[name="${name}"]:checked`)].map((box) => box.value);
-const saveProfile = async () => {
+function renderTimes() {
+  $("my-times").innerHTML = data.times.map((t) => timeRow(t.over ? `${t.words} (over)` : t.words, "data-remove", t.id)).join("");
+  $("my-none").hidden = data.times.length > 0;
+  $("my-none").textContent = data.profile ? "You have no times now. Cities still see your name, but not when you are free." : "Nothing here yet. Choose a time and add it.";
+  $("profile-note").textContent = data.profile ? "Every change is saved at once. These cities see your name, your area and these answers." : "This is saved together with your first time. The cities you choose see your name, your area and these answers.";
+  const repeats = data.times.filter((t) => !t.over && t.days.length), open = data.times.filter((t) => !t.over);
+  // The week in a small picture: one column for each day, midnight at the top.
+  $("week").hidden = !open.length;
+  $("week").innerHTML = `<div class="vol-week__head"><h2 class="rs-card__title" id="week-title">My days</h2><button class="rs-btn" type="button" data-to="profile">Change</button></div>
+    ${repeats.length ? `<div class="vol-week__days" aria-hidden="true">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name, d) => `<div><svg viewBox="0 0 50 96" preserveAspectRatio="none">${repeats.filter((t) => t.days.includes(d)).map((t) => `<rect x="5" y="${4 + (t.from ?? 0) / 1440 * 88}" width="40" height="${((t.to ?? 1440) - (t.from ?? 0)) / 1440 * 88}" rx="7"/>`).join("")}</svg><span>${name}</span></div>`).join("")}</div>` : ""}
+    <ul>${open.map((t) => `<li>${esc(t.words)}</li>`).join("")}</ul>`;
+}
+// Ads that fit the days, at most three. Another day or other hours never stop anybody.
+const FREE = { Yes: "You are free then", OtherHours: "Free that day, at other hours. You can still join", NotThatDay: "Not one of your days. You can still join" };
+function renderFitting() {
+  const rows = data.fitting.map((f) => ({ ...f, ad: data.ads.find((a) => a.id === f.adId) })).filter((f) => f.ad && FREE[f.when]);
+  $("fitting").hidden = !rows.length;
+  $("fitting").innerHTML = !rows.length ? "" : `<h2 id="fitting-title" tabindex="-1">${rows.some((f) => f.when !== "NotThatDay") ? "Ads that fit your days" : "Open ads"}</h2>
+    <ul>${rows.map(({ ad, when, helps }) => `<li><span class="rs-tile${when === "Yes" ? " is-free" : ""}">${icon(ad.kind === "work" ? "i-groups" : "i-pin-truck", 24)}</span>
+      <div><h3>${esc(ad.title)}</h3><p>${esc(ad.when)}, ${esc(where(ad))}</p><p class="vol-fit__when">${FREE[when]}.${helps ? " It fits what you can do." : ""}</p></div>${joinButton(ad, "", "Join")}</li>`).join("")}</ul>`;
+}
+$("fitting").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-apply]");
+  if (b && await join(b.dataset.apply)) ($("fitting").querySelector("[data-apply]") ?? $("tab-profile")).focus({ preventScroll: true });
+});
+// One after another, so two quick presses never overwrite each other.
+let saving = Promise.resolve();
+const saveProfile = (change, message) => (saving = saving.catch(() => {}).then(async () => {
+  const times = change(data.times.map((t) => ({ id: t.id })));
   const ok = await act("profile", {
     canWork: profileForm.elements.work.checked, canLend: profileForm.elements.lend.checked, skills: $("profile-skills").value.trim(),
-    days: picked("days"), times: picked("times"), cities: picked("cities"),
-  }, "Saved. The cities you chose can invite you now.");
-  if (ok) renderProfile();
-};
-profileForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const missing = !profileForm.elements.work.checked && !profileForm.elements.lend.checked ? ["Choose what you can give.", profileForm.elements.work]
-    : !picked("days").length ? ["Choose at least one day.", $("pick-days").querySelector("input")]
-      : !picked("times").length ? ["Choose at least one time of day.", $("pick-times").querySelector("input")]
-        : !picked("cities").length ? ["Choose at least one city.", $("pick-cities").querySelector("input")] : null;
-  $("profile-error").hidden = !missing;
-  if (missing) { $("profile-error").textContent = missing[0]; missing[1].focus(); return; }
-  if (data.signedCurrent) saveProfile();
-  else { pending = saveProfile; openSign(); }
+    times: JSON.stringify(times), cities: [...profileForm.querySelectorAll('[name="cities"]:checked')].map((box) => box.value),
+  }, message);
+  if (!ok) renderProfile();   // refused: show what is really saved
+  return Boolean(ok);
+}));
+const signedThen = (work) => new Promise((resolve) => {
+  if (data.signedCurrent) { resolve(work()); return; }
+  if (!data.policy) { openSign(); resolve(false); return; }
+  pending = Object.assign(() => resolve(work()), { cancel: () => resolve(false) });
+  openSign();
+});
+timePick($("pick-time"), {
+  today: data.today, button: "Add this time",
+  add: (time) => {
+    if (data.times.length >= MAX_TIMES) { toast(`You can add up to ${MAX_TIMES} times. Remove one first.`); return false; }
+    return signedThen(() => saveProfile((times) => [...times, time], data.profile ? "Added." : "Saved. The cities you chose can invite you now."));
+  },
+});
+$("my-times").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-remove]");
+  if (!b) return;
+  const id = Number(b.dataset.remove);
+  if (await signedThen(() => saveProfile((times) => times.filter((t) => t.id !== id), "Removed."))) ($("my-times").querySelector("button") ?? $("tab-profile")).focus();
+});
+profileForm.addEventListener("submit", (e) => e.preventDefault());
+profileForm.addEventListener("change", async () => {
+  if (data.profile && !(await signedThen(() => saveProfile((times) => times, "Saved.")))) renderProfile();
 });
 
 // ---------- My volunteering ----------
-const STATUS = { pending: ["", "Waiting for the city"], new: ["", "Waiting for the city"], accepted: ["st--fixed", "Accepted"], declined: ["st--rejected", "Not this time"], withdrawn: ["st--ended", "Taken back"] };
+const STATUS = { loan: ["st--fixed", "With the city"], back: ["st--ended", "You have it back"], pending: ["", "Waiting for the city"], new: ["", "Waiting for the city"], accepted: ["st--fixed", "Accepted"], declined: ["st--rejected", "Not this time"], withdrawn: ["st--ended", "Taken back"] };
 function renderMine() {
-  const row = (kind, title, line, note, status, button) => `<li class="rs-card vol-row"><span class="rs-tile">${icon(kind === "work" ? "i-groups" : "i-pin-truck", 24)}</span><div><h3>${esc(title)}</h3><p>${esc(line)}</p>${note ? `<p class="vol-row__note">${esc(note)}</p>` : ""}</div><div class="vol-row__end"><span class="st ${STATUS[status][0]}">${STATUS[status][1]}</span>${button}</div></li>`;
+  const row = (kind, title, line, note, status, button, photo) => `<li class="rs-card vol-row">${photo ? `<a class="vol-row__pic" href="${esc(photo)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="${esc(`Picture of ${title}, opens in a new tab`)}" loading="lazy"></a>` : `<span class="rs-tile">${icon(kind === "work" ? "i-groups" : "i-pin-truck", 24)}</span>`}<div><h3>${esc(title)}</h3>${[].concat(line).map((l) => `<p>${esc(l)}</p>`).join("")}${note ? `<p class="vol-row__note">${esc(note)}</p>` : ""}</div><div class="vol-row__end"><span class="st ${status[0]}">${status[1]}</span>${button}</div></li>`;
   const back = (attribute, id, title) => `<button class="rs-btn" type="button" ${attribute}="${id}" aria-label="${esc(`Take back: ${title}`)}">Take back</button>`;
-  const thanks = (given) => `You gave ${given}. Thank you.`;
+  const thanks = (given, lent) => `You ${lent ? "lent" : "gave"} ${given}. Thank you.`;
   const apps = data.applications.filter((a) => a.status !== "withdrawn");
   const given = [...apps, ...data.offers].filter((x) => x.given).length;
   const part = (title, rows, none) => `<h2 class="rs-h2">${title}</h2><ul class="vol-rows">${rows.join("") || `<li class="rs-card vol-none">${none}</li>`}</ul>`;
   $("mine").innerHTML = (given ? `<div class="vol-thanks"><strong>You helped ${given === 1 ? "once" : `${given} times`}</strong><span>Thank you for your time and your things.</span></div>` : "")
-    + part("Ads you joined", apps.map((a) => row(a.kind, a.title, `${a.when}, ${a.city}`, a.given ? thanks(a.given) : a.status === "accepted" ? `Meet at ${a.place}.` : "", a.status, !a.given && a.status !== "declined" ? back("data-withdraw", a.id, a.title) : "")), "Nothing yet. Pick an ad and join.")
-    + part("Help you offered", data.offers.map((o) => row(o.kind, o.what, o.when, o.reason || (o.given ? thanks(o.given) : ""), o.status, o.status === "new" ? back("data-withdraw-offer", o.id, o.what) : "")), "Nothing yet.");
+    + part("Ads you joined", apps.map((a) => row(a.kind, a.title, `${a.when}, ${a.city}`, a.given ? thanks(a.given) : a.status === "accepted" ? `Meet at ${a.place}.` : "", STATUS[a.status], !a.given && a.status !== "declined" ? back("data-withdraw", a.id, a.title) : "")), "Nothing yet. Pick an ad and join.")
+    + part("Help you offered", data.offers.map((o) => {
+      const t = o.thing, open = o.status === "new" || o.status === "checking", lent = t && !t.give && o.received;
+      const line = t ? [`${!t.amount ? "" : /\D$/.test(t.amount) ? `${t.amount}. ` : `How many: ${t.amount}. `}${thingWords(t)}`, ...o.times] : o.times;
+      const again = o.status === "declined" || (o.received && (!lent || t.returned));
+      const check = o.status === "checking" ? { fix: "Fix it", question: "Answer", refused: "See what to do", stopped: "Check it" }[o.check?.state] : null;
+      const buttons = (check ? `<button class="rs-btn rs-btn--teal" type="button" data-check="${o.id}" aria-label="${esc(`${check}: ${o.what}`)}">${check}</button>` : "")
+        + (open && !check && (o.kind === "work" || t) ? `<button class="rs-btn" type="button" data-change="${o.id}" aria-label="${esc(`Change: ${o.what}`)}">Change</button>` : "")
+        + (open ? back("data-withdraw-offer", o.id, o.what) : "") + (again ? `<button class="rs-btn" type="button" data-again="${o.id}" aria-label="${esc(`Offer it again: ${o.what}`)}">Offer it again</button>` : "");
+      return row(o.kind, o.what, line, o.status === "checking" ? checkNote(o) : o.reason || (o.given ? thanks(o.given, lent) : ""), o.status === "checking" ? checkChip(o) : STATUS[lent ? (t.returned ? "back" : "loan") : o.status], buttons, t?.photos[0]?.url);
+    }), "Nothing yet.");
 }
 $("mine").addEventListener("click", (e) => {
   const app = e.target.closest("[data-withdraw]"), offer = e.target.closest("[data-withdraw-offer]");
-  if (app) act("withdraw", { applicationId: app.dataset.withdraw }, "Taken back.");
-  else if (offer) act("withdraw-offer", { offerId: offer.dataset.withdrawOffer }, "Taken back.");
+  const check = e.target.closest("[data-check]");
+  if (check) openCheck(Number(check.dataset.check));
+  else if (app) act("withdraw", { applicationId: app.dataset.withdraw }, "Taken back.");
+  else if (e.target.closest("[data-change], [data-again]")) {
+    const { change, again } = e.target.closest("button").dataset;
+    openOffer(data.offers.find((o) => String(o.id) === (change ?? again)), Boolean(change));
+  } else if (offer) act("withdraw-offer", { offerId: offer.dataset.withdrawOffer }, "Taken back.");
 });
 
 // ---------- Read, agree and sign ----------
@@ -202,7 +488,7 @@ function openSign(again = false) {
   if (!again) { sizePad(); clearPad(); }
 }
 $("sign-open").addEventListener("click", () => { pending = null; openSign(data.signedCurrent); });
-dialog.addEventListener("close", () => { if (dialog.returnValue !== "signed") pending = null; });
+dialog.addEventListener("close", () => { if (dialog.returnValue !== "signed") { pending?.cancel?.(); pending = null; } dialog.returnValue = ""; });
 
 // The pen: pointer strokes on a canvas, smoothed, in ink colour. Typing your name is the keyboard alternative.
 const ctx = pad.getContext("2d");
@@ -245,8 +531,9 @@ signBtn.addEventListener("click", async () => {
   if (next) setTimeout(next, 400);
 });
 
-function renderAll() { renderStatus(); renderCityFilter(); renderAds(); renderMine(); renderPolicyText(); }
+function renderAll() { renderStatus(); renderCityFilter(); renderAds(); renderMine(); renderPolicyText(); renderTimes(); renderFitting(); offerTimes.draw(); thingTimes.draw(); if (checked !== null) placeOffer(); follow(); }
 renderAll();
 renderProfile(); // not part of renderAll: another action must not wipe answers that are not saved yet
 const startTab = $(`tab-${new URLSearchParams(location.search).get("tab")}`);
 showTab(startTab || $("tab-ads"));
+openKept().then(placeOffer);

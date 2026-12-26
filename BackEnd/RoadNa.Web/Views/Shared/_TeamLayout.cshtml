@@ -23,6 +23,8 @@
     // The computer menu and top bar read these
     ViewData["Active"] = $"/team/{tab}";
     ViewData["CrewTodo"] = shell.Todo;
+    ViewData["CrewUnread"] = shell.UnreadNotes;
+    var bellText = shell.UnreadNotes == 0 ? "Notifications" : $"{shell.UnreadNotes} unread notification{(shell.UnreadNotes == 1 ? "" : "s")}";
     ViewData["BarFigures"] = RoadNa.Web.Services.Figures.TopBarFigures.ForCrew(shell.Todo, shell.SentBack, shell.Checking);
 }
 @section Styles {
@@ -61,6 +63,10 @@
       {
           <a class="crew-bar__me" href="/team/profile" aria-label="My page, @shell.Name"><span class="face" aria-hidden="true">@shell.Initials</span><span class="crew-bar__who"><small>@(shell.TeamName ?? shell.RoleLabel)</small><strong>@shell.Name</strong></span></a>
           @await Html.PartialAsync("_ThemeButton", "round")
+          @if (shell.CanAct)
+          {
+              <a class="round crew-bar__bell" href="/team/notifications" aria-label="@bellText" title="@bellText" aria-current="@Cur("notifications")"><svg class="menu-icon" aria-hidden="true"><use href="#m-bell"/></svg>@if (shell.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
+          }
       }
       <button class="crew-bar__ai" type="button" data-ai-open data-ai-for="@(shell.TeamName ?? "you")" aria-label="Ask RoadNa AI" title="Ask RoadNa AI"></button>
     </header>

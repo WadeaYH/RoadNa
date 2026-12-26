@@ -1,0 +1,81 @@
+"""Skills and things for an ad: one word for each label, only from the list, and nothing unreadable ever counts."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.llm import FakeLlmProvider, LlmError
+from app.main import create_app
+from app.services.fit_judge import ANSWERS
+
+from conftest import HEADERS, make_store
+
+AD = {"kind": "work", "title": "Plant 40 olive trees", "details": "Gloves and water", "items": [
+    {"key": "a1", "type": "person", "words": "Gardener"}, {"key": "a2", "type": "person", "words": ""}, {"key": "a3", "type": "thing", "words": "Shovels (tools)"}]}
+GOOD = {"work": "planting", "a1": "helps", "a2": "no", "a3": "helps"}   # what the model says
+FITS = {"a1": "helps", "a2": "anyone", "a3": "helps"}                  # what the web app gets
+
+
+def ask(settings, answer=GOOD, headers=HEADERS, **form):
+    model = FakeLlmProvider({"fit-ad": answer if isinstance(answer, (str, Exception)) else json.dumps(answer)})
+    client = TestClient(create_app(settings, llm=FakeLlmProvider(), local_llm=model, store=make_store()))
+    return client.post("/fit-ad", json=AD | form, headers=headers), model
+
+
+def test_every_label_gets_one_word_from_the_local_model(settings):
+    reply, model = ask(settings)
+    assert reply.json() == {"fits": FITS, "model": "fake"}
+    assert [c[0] for c in model.calls] == ["fit-ad"]
+    assert json.loads(model.calls[0][2]) == {"job": {"title": "Plant 40 olive trees", "details": "Gloves and water", "asks_for": "work"},
+                                             "items": {"a1": {"skill": "Gardener"}, "a2": {"skill": "nothing said"}, "a3": {"thing": "Shovels (tools)"}}}
+
+
+@pytest.mark.parametrize("answer", [
+    {"work": "planting", "a1": "helps", "a2": "no"}, FITS,   # a label or "work" is missing
+    GOOD | {"a1": "perfect"}, GOOD | {"a3": "anyone"}, GOOD | {"work": "magic"},     # a word of its own
+    GOOD | {"a1": None}, ["helps"], "helps, all of them", LlmError("off"),
+])
+def test_an_answer_that_cannot_be_used_is_no_answer(settings, answer):
+    assert ask(settings, answer)[0].status_code == 503
+
+
+def test_the_kind_of_work_counts_the_same_for_everybody(settings):
+    unrelated = AD["items"] + [{"key": "a4", "type": "person", "words": "Teacher"}, {"key": "a5", "type": "thing", "words": "Chairs (equipment)"}]
+    fits = lambda work: ask(settings, GOOD | {"work": work, "a4": "no", "a5": "no"}, items=unrelated)[0].json()["fits"]
+    assert fits("planting") == FITS | {"a4": "anyone", "a5": "no"}   # the teacher and the one who wrote nothing; a thing is never "anyone"
+    assert fits("electricity_or_lights") == FITS | {"a2": "no", "a4": "no", "a5": "no"}
+
+
+def test_an_ad_for_things_has_no_anyone(settings):
+    said = {k: v for k, v in GOOD.items() if k != "work"}
+    assert ask(settings, said, kind="resources")[0].json()["fits"]["a2"] == "no"
+
+
+def test_who_wrote_nothing_never_helps(settings):
+    assert ask(settings, GOOD | {"a2": "helps"})[0].json()["fits"]["a2"] == "anyone"
+    assert ask(settings, GOOD | {"work": "teaching", "a2": "helps"})[0].json()["fits"]["a2"] == "no"
+
+
+def test_an_ad_for_things_has_its_own_question(settings):
+    _, work = ask(settings)
+    _, things = ask(settings, kind="resources")
+    assert work.calls[0][1] != things.calls[0][1]
+    assert json.loads(things.calls[0][2])["items"]["a1"] == {"says": "Gardener"}
+
+
+def test_only_the_labels_we_asked_for_come_back(settings):
+    assert ask(settings, GOOD | {"z9": "helps"})[0].json()["fits"] == FITS
+
+
+def test_bad_forms_and_the_key(settings):
+    assert ask(settings, headers={})[0].status_code == 401
+    item = AD["items"][0]
+    for wrong in ({"items": []}, {"items": [item] * 9}, {"kind": "money"}, {"title": ""}, {"items": [item | {"key": "Lina Odeh"}]}, {"items": [item | {"type": "vehicle"}]}, {"items": [item | {"words": "x" * 401}]}):
+        assert ask(settings, **wrong)[0].status_code == 422, wrong
+
+
+def test_the_words_are_the_ones_the_web_app_knows():
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[2] / "BackEnd/RoadNa.Web/Infrastructure/Statuses.Values.cs").read_text(encoding="utf-8")
+    block = text[text.index("class VolunteerFit\n"):]
+    assert [f'"{a}"' for a in ANSWERS if f'"{a}"' not in block[:block.index("\n    }")]] == []

@@ -35,6 +35,8 @@ public interface IOverviewService
     /// <summary>The newest finished reports, for a short "lately fixed" list.</summary>
     Task<List<ArchiveRow>> ListArchiveAsync(int take, int? cityId);
     Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page);
+    /// <summary>The archive as an Excel file: everything the filters find, newest first, up to <see cref="ArchiveWorkbook.MaxRows"/>.</summary>
+    Task<byte[]> ExportArchiveAsync(ArchiveFilter filter);
     Task<List<string>> ListArchiveDepartmentsAsync();
     /// <summary>Open reports and the ones fixed in the last 30 days, as pins for the operations map, with the live position of every vehicle.</summary>
     Task<OpsMapData> GetOpsMapAsync(int? kind = null);
@@ -78,6 +80,8 @@ public sealed class OverviewService(
 
     public async Task<List<ArchiveRow>> ListArchiveAsync(int take, int? cityId) => [.. (await overview.PageArchiveAsync(new ArchiveFilter(CityId: cityId), 1, take)).Items];
     public Task<Paged<ArchiveRow>> PageArchiveAsync(ArchiveFilter filter, int page) => overview.PageArchiveAsync(filter, page, Paging.Cards);
+    public async Task<byte[]> ExportArchiveAsync(ArchiveFilter filter) =>
+        ArchiveWorkbook.Build(await overview.PageArchiveAsync(filter, 1, ArchiveWorkbook.MaxRows), filter, clock.GetUtcNow().UtcDateTime);
     public Task<List<string>> ListArchiveDepartmentsAsync() => overview.ListArchiveDepartmentsAsync();
 
     public async Task<OpsMapData> GetOpsMapAsync(int? kind = null) =>

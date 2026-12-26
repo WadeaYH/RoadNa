@@ -1,5 +1,6 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Figures
 @model ArchivePage
 @{
     var query = Context.Request.Query;
@@ -30,6 +31,13 @@
     <div class="page-head__text">
       <h1>Archive</h1>
       <p>Every closed report, with its photos. Open one to see its history.</p>
+    </div>
+    <div class="page-head__actions arch-export" data-list="export">
+      @if (Model.Lines.Total > 0)
+      {
+        <a class="btn btn--outline" href="/admin/archive/export@(Context.Request.QueryString)" download>@Ui.Icon("i-download", 18)Export to Excel</a>
+        @if (Model.Lines.Total > ArchiveWorkbook.MaxRows) { <p>The file takes the newest @ArchiveWorkbook.MaxRows.ToString("N0", culture) of @Model.Lines.Total.ToString("N0", culture). Choose a shorter time for the rest.</p> }
+      }
     </div>
   </header>
 

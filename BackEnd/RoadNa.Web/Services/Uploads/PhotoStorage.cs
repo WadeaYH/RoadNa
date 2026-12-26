@@ -7,8 +7,10 @@ namespace RoadNa.Web.Services.Uploads;
 /// <summary>Keeps photos on disk under UPLOAD_ROOT_PATH. The database stores only the address ("/uploads/{name}").</summary>
 public interface IPhotoStorage
 {
-    /// <summary>Checks the file (type, size, real image bytes) and saves it under a new random name. Returns the address.</summary>
+    /// <summary>Checks the file (type, size, real image bytes), takes out hidden facts such as the place, and saves it under a new random name. Returns the address.</summary>
     Task<Result<string>> SaveAsync(Stream content, string originalName, CancellationToken cancel = default);
+    /// <summary>The same photo again under its own new name, for something else that uses it. Null when the file is gone or damaged.</summary>
+    Task<string?> CopyAsync(string url, CancellationToken cancel = default);
     /// <summary>Opens a saved photo by the name in its address. Null when the name is not one we made or the file is gone.</summary>
     (Stream Content, string ContentType)? Open(string name);
     /// <summary>Removes saved photos (used when a report could not be saved after its photos were).</summary>
@@ -18,6 +20,7 @@ public interface IPhotoStorage
 public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironment host) : IPhotoStorage
 {
     public const string UrlPrefix = "/uploads/";
+    public const long MaxUpload = 15_000_000;   // a form with one photo of up to 10 MB, with room for its words
 
     // Names we create: 32 hex letters and a known extension. Anything else is refused, so a name can never walk out of the folder.
     private static readonly System.Text.RegularExpressions.Regex ValidName = new(@"^[0-9a-f]{32}\.(jpg|png)$");
@@ -43,10 +46,25 @@ public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironme
         var kind = bytes.StartsWith(JpegStart) ? ".jpg" : bytes.StartsWith(PngStart) ? ".png" : null;
         if (kind is null) return Result<string>.Fail("That file is not a JPG or PNG photo.");
 
+        var clean = PhotoCleaner.Clean(bytes, kind == ".png");
+        if (clean is null) return Result<string>.Fail("We could not read that photo. Take it again, or choose another one.");
+        return Result<string>.Ok(await WriteAsync(clean, kind, cancel));
+    }
+
+    public async Task<string?> CopyAsync(string url, CancellationToken cancel = default)
+    {
+        var name = url.StartsWith(UrlPrefix) ? url[UrlPrefix.Length..] : "";
+        if (!ValidName.IsMatch(name) || !File.Exists(Path.Combine(Root, name))) return null;
+        var clean = PhotoCleaner.Clean(await File.ReadAllBytesAsync(Path.Combine(Root, name), cancel), name.EndsWith(".png"));
+        return clean is null ? null : await WriteAsync(clean, Path.GetExtension(name), cancel);
+    }
+
+    private async Task<string> WriteAsync(byte[] bytes, string extension, CancellationToken cancel)
+    {
         Directory.CreateDirectory(Root);
-        var name = Guid.NewGuid().ToString("N") + kind;
-        await File.WriteAllBytesAsync(Path.Combine(Root, name), buffer.ToArray(), cancel);
-        return Result<string>.Ok(UrlPrefix + name);
+        var name = Guid.NewGuid().ToString("N") + extension;
+        await File.WriteAllBytesAsync(Path.Combine(Root, name), bytes, cancel);
+        return UrlPrefix + name;
     }
 
     public (Stream Content, string ContentType)? Open(string name)

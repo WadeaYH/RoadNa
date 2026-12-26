@@ -13,6 +13,27 @@ public sealed class FakeAiClient : IAiClient
     public AiBriefingReply? Briefing { get; set; }
     public AiBriefingRequest? LastBriefing { get; private set; }
 
+    public AiThingReply? Thing { get; set; }
+    public AiThingRequest? LastThing { get; private set; }
+    /// <summary>Runs while a thing is being checked (its owner changes it, for example).</summary>
+    public Func<CancellationToken, Task>? WhileChecking { get; set; }
+    public async Task<AiThingReply?> CheckThingAsync(AiThingRequest request, CancellationToken cancel = default)
+    {
+        LastThing = request;
+        if (WhileChecking is not null) await WhileChecking(cancel);
+        cancel.ThrowIfCancellationRequested();
+        return Thing;
+    }
+
+    /// <summary>Answers about skills and things for an ad: a word for each text, or null for a service that is off.</summary>
+    public Func<AiFitItem, string>? Fit { get; set; }
+    public List<AiFitRequest> FitAsked { get; } = [];
+    public Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default)
+    {
+        FitAsked.Add(request);
+        return Task.FromResult(Fit is null ? null : new AiFitReply(request.Items.ToDictionary(i => i.Key, Fit), "fake"));
+    }
+
     public AiForYouReply? ForYou { get; set; }
     public AiForYouRequest? LastForYou { get; private set; }
     public Task<AiForYouReply?> WriteForYouAsync(AiForYouRequest request, CancellationToken cancel = default)

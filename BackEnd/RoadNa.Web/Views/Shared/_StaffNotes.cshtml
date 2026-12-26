@@ -1,0 +1,86 @@
+@* The messages of a staff or crew member (design 09-10): what needs them, the rest, and "How we tell you".
+   The same for /admin/notifications and /team/notifications; the page around it gives the frame. *@
+@using RoadNa.Web.Infrastructure
+@model RoadNa.Web.ViewModels.StaffNotificationsPage
+<div id="notes" data-base="@Model.Base">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Notifications</h1>
+      <p role="status" id="notes-status">@Model.Status</p>
+    </div>
+    @if (Model.Unread > 0 || Model.Email.Count > 0)
+    {
+      <div class="page-head__actions">
+        @if (Model.Email.Count > 0) { <a class="btn btn--ghost notes__jump" href="#tell">@Ui.Icon("i-mail", 18)Email choices</a> }
+        @if (Model.Unread > 0) { <button class="btn btn--outline" type="button" id="mark-all">Mark all as read</button> }
+      </div>
+    }
+  </header>
+
+  @if (TempData["NoteMessage"] is string message)
+  {
+    <p class="notes__message" role="status">@Ui.Icon("i-info", 20)@message</p>
+  }
+
+  <div class="notes-grid@(Model.Email.Count == 0 ? " notes-grid--one" : "")">
+    <div class="notes-grid__list" data-list="notes">
+      @* One form for every message: each title button posts to its own address and covers its whole row. *@
+      <form method="post" action="@Model.Base/mark-all-read" data-server>
+      @Html.AntiForgeryToken()
+      @foreach (var (id, heading, notes) in new[] { ("needs", "Needs you", Model.NeedsYou), ("rest", "Other messages", Model.Rest) })
+      {
+        if (notes.Count == 0) { continue; }
+        <section class="panel notes" aria-labelledby="notes-@id">
+          <h2 class="panel__title" id="notes-@id">@heading</h2>
+          <ul class="notes__list" role="list">
+            @foreach (var n in notes)
+            {
+              <li class="note@(n.Unread ? " is-unread" : "")">
+                <span class="note__icon note__icon--@n.Tone">@Ui.Icon(n.Icon, 23)</span>
+                <div class="note__text"><strong>@if (n.CanOpen) {<button class="note__open" type="submit" formaction="@Model.Base/open/@n.Id" aria-describedby="note-@n.Id">@n.Title</button>} else {@n.Title}</strong><p id="note-@n.Id" dir="auto">@n.Body</p></div>
+                <span class="note__when">@AmmanTime.Since(n.At, Model.Now)@if (n.Unread) {<span class="note__dot"><span class="sr-only">Not read</span></span>}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      </form>
+      @await Html.PartialAsync("_Pager", new PagerModel(Model.Notes, "your messages"))
+      @if (Model.Notes.Total == 0)
+      {
+        <section class="panel empty">
+          @Ui.RoadIcon("fixed")
+          <h2>No messages yet</h2>
+          <p>@(Model.Base.StartsWith("/team") ? "New jobs, work that was sent back and messages about a job show up here." : "New reports, late jobs and decisions show up here.")</p>
+        </section>
+      }
+    </div>
+
+    @if (Model.Email.Count > 0)
+    {
+      <section class="panel tell" id="tell" aria-labelledby="tell-h">
+        <h2 class="panel__title" id="tell-h">How we tell you</h2>
+        <p class="tell__sub">Every message is here on the website. Turn on the ones you also want by email.</p>
+        <table class="tell__table">
+          <thead><tr><th scope="col"><span class="sr-only">Message</span></th><th scope="col">Website</th><th scope="col">Email</th></tr></thead>
+          <tbody>
+            @foreach (var c in Model.Email)
+            {
+              <tr>
+                <th scope="row" id="tell-@c.Key">@c.Name<span>@c.What</span></th>
+                <td><span class="tell__always">Always</span></td>
+                <td><button class="tell__switch" type="button" data-email="@c.Key" aria-pressed="@(c.On ? "true" : "false")" aria-label="@c.Name, by email"><span class="tell__on">@Ui.Icon("i-check", 14)On</span><span class="tell__off">Off</span></button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="tell__quiet">@Ui.Icon("i-schedule", 20)<span>Quiet from 9:00 pm to 6:30 am, except when a job is dangerous.</span></p>
+        @if (!Model.EmailReady)
+        {
+          <p class="tell__quiet">@Ui.Icon("i-info", 20)<span>Email is not set up on this site yet. Your choices are saved.</span></p>
+        }
+        <p class="sr-only" role="status" id="tell-status"></p>
+      </section>
+    }
+  </div>
+</div>

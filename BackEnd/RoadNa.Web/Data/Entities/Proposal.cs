@@ -12,6 +12,8 @@ public class Proposal
     public int CreatedById { get; set; }
     public string Question { get; set; } = "";
     public string? Details { get; set; }
+    /// <summary>One picture the manager may add ("/uploads/{name}").</summary>
+    public string? PhotoUrl { get; set; }
     public DateTime ClosesAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

@@ -6,6 +6,7 @@ import * as THREE from '/js/cityworld/three.js';
 import { SIGN_TEXT } from '/js/cityworld/textures.js';
 
 const Pins = window.RoadNaPins;   // js/map-pins.js: the same pins as on every map
+const lateText = (issue) => Pins.lateText({ status: issue.live, late: issue.late });
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const icon = (id, size = 18) => `<svg class="icon" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#i-${id}"/></svg>`;
@@ -181,7 +182,7 @@ async function start() {
       }
       const look = `${issue.live}${issue.late}${issue.icon}`;
       if (it.look !== look) { it.look = look; it.el.innerHTML = Pins.html({ status: issue.live, late: issue.late, icon: issue.icon }, { stem: true }); }
-      const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${live.reportText(issue)}${issue.late ? ', late' : ''}`;
+      const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${live.reportText(issue)}${lateText(issue)}`;
       if (it.el.getAttribute('aria-label') !== label) { it.el.setAttribute('aria-label', label); it.el.title = `${issue.info.label}, ${issue.street}`; }
       it.el.classList.toggle('is-selected', issue === marked);
       it.hidden = !state.layers.reports;
@@ -353,7 +354,7 @@ async function start() {
         const action = unassigned(i) && canAssign
           ? `<button class="btn btn--primary btn--sm" type="button" data-act="assign" data-id="${i.id}">Assign</button>`
           : `<span class="chip ${unassigned(i) ? 'chip--progress' : 'chip--assigned'}">${esc(live.crewOf(i)?.code ?? 'No crew')}</span>`;
-        return `<li class="d-row"><button class="d-row__main" type="button" data-report="${i.id}"><strong>${esc(i.info.label)}${i.priority ? ` · ${esc(PRIORITY[i.priority])}` : ''}</strong><span>${esc(i.street)}, <bdi>${esc(i.code)}</bdi></span><span>${esc(live.reportText(i))}${i.late ? ', late' : ''}, ${waitText(i)}</span></button>${action}</li>`;
+        return `<li class="d-row"><button class="d-row__main" type="button" data-report="${i.id}"><strong>${esc(i.info.label)}${i.priority ? ` · ${esc(PRIORITY[i.priority])}` : ''}</strong><span>${esc(i.street)}, <bdi>${esc(i.code)}</bdi></span><span>${esc(live.reportText(i))}${lateText(i)}, ${waitText(i)}</span></button>${action}</li>`;
       }).join('');
       return `<p class="d-lede">${canAssign ? 'Give each waiting report to a free crew. Reject or merge one on Review and assign.' : 'The reviewer gives reports to crews. You see where each one stands.'}</p>
         <section class="d-section"><h3 class="d-h">Open reports</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">No report is open.</p>'}</section>`;

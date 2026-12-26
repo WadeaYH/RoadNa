@@ -159,3 +159,44 @@ class ForYouRequest(Camel):
 
 class ForYouReply(Camel):
     sentences: dict[str, str]
+
+
+# ---------- /fit-ad (do these skills and things help with an ad? no name, place, day or hour is ever sent) ----------
+class FitAdItem(Camel):
+    key: str = Field(pattern="^[a-z][0-9]{1,2}$")          # a neutral label, "a1"
+    type: Literal["person", "thing"]
+    words: str = Field(default="", max_length=400)         # empty: the person said nothing about skills
+
+
+class FitAdRequest(Camel):
+    kind: Literal["work", "resources"]
+    title: str = Field(min_length=1, max_length=200)
+    details: str | None = Field(default=None, max_length=600)
+    items: list[FitAdItem] = Field(min_length=1, max_length=8)
+
+
+class FitAdReply(Camel):
+    fits: dict[str, str]
+    model: str
+
+
+# ---------- /check-thing (a thing a resident lends or gives; no name, no phone, no address is ever sent) ----------
+class CheckThingRequest(Camel):
+    name: str = Field(min_length=1, max_length=80)
+    type: Literal["vehicle", "tools", "materials", "equipment", "space", "other"]
+    quantity: int = Field(ge=1, le=10_000)
+    give: bool
+    condition: Literal["new", "good", "used"] | None = None
+    note: str | None = Field(default=None, max_length=300)
+    explanation: str | None = Field(default=None, max_length=300)   # what the resident answered to an earlier check
+    unit: str | None = Field(default=None, pattern="^[a-z_]{2,12}$")   # the unit the resident chose when the check asked
+    pictures: list[str] = Field(min_length=1, max_length=3)          # base64, up to 10 MB each before that
+
+
+class CheckThingReply(Camel):
+    result: Literal["approved", "fix", "question", "refused"]
+    problems: list[str]
+    unit: str | None
+    other_unit: str | None
+    shows: str
+    model: str

@@ -17,10 +17,12 @@ class FakeLlmProvider:
 
     def __init__(self, replies: dict[str, Reply] | None = None):
         self.replies = replies or {}
+        self.images: list[int] = []                    # how many pictures each call had
         self.calls: list[tuple[str, str, str]] = []   # (task, system, prompt): tests look at what was sent
 
-    async def complete(self, task: str, system: str, prompt: str, max_tokens: int = 600, schema: dict | None = None) -> str:
+    async def complete(self, task: str, system: str, prompt: str, max_tokens: int = 600, schema: dict | None = None, images: list[bytes] | None = None) -> str:
         self.calls.append((task, system, prompt))
+        self.images.append(len(images or []))
         reply = self.replies.get(task)
         if isinstance(reply, Exception):
             raise reply

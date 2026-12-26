@@ -1,5 +1,6 @@
 """A model that runs on this computer through Ollama (http://localhost:11434). Nothing leaves the machine and no key is needed."""
 import asyncio
+import base64
 import logging
 
 import httpx
@@ -34,11 +35,15 @@ class OllamaProvider:
         except httpx.HTTPError as ex:
             log.warning("could not load %s: %s. Is Ollama running?", self.model, type(ex).__name__)
 
-    async def complete(self, task: str, system: str, prompt: str, max_tokens: int = 600, schema: dict | None = None) -> str:
-        """With `schema` (a JSON schema) the model can only write JSON of that shape."""
+    async def complete(self, task: str, system: str, prompt: str, max_tokens: int = 600, schema: dict | None = None,
+                       images: list[bytes] | None = None) -> str:
+        """With `schema` (a JSON schema) the model can only write JSON of that shape. `images` are JPEG or PNG files the model looks at."""
+        question = {"role": "user", "content": prompt}
+        if images:
+            question["images"] = [base64.b64encode(image).decode() for image in images]
         body = {
             "model": self.model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "messages": [{"role": "system", "content": system}, question],
             "stream": False,
             "think": False,          # thinking would only make the reader wait: the rules are in the prompt
             "keep_alive": self._keep_alive,

@@ -6,9 +6,24 @@
 .vol .ad-hero { min-height: 340px; padding: var(--s38); border-radius: 38px; }
 .vol .ad-hero h2 { max-width: 15em; text-wrap: wrap; font-size: var(--f46); line-height: 1.08; letter-spacing: -.035em; }
 .vol .ad-hero > p { max-width: 58ch; margin-top: var(--s14); font-size: var(--f17); line-height: var(--l26); }
-/* No ads yet: the picture shows what a volunteer day looks like. */
-.vol .ad-hero:has(.ad-hero__pic) { overflow: hidden; }
-.vol .ad-hero__pic { flex: 1; width: calc(100% + var(--s38) * 2); max-width: none; height: auto; min-height: 260px; max-height: 420px; margin: var(--s28) calc(-1 * var(--s38)) calc(-1 * var(--s38)); object-fit: cover; object-position: 50% 62%; }
+/* No open ads: a small card across the page, and the offer form gets the room under it, beside the resident's own days. */
+.is-quiet .ad-hero { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s18) var(--s24); min-height: 0; padding: var(--s28) var(--s32); }
+.is-quiet .ad-hero h2 { font-size: var(--f34); line-height: 1.15; }
+.is-quiet .ad-hero p { margin-top: 6px; font-size: var(--f17); line-height: var(--l26); }
+.vol-quiet { display: flex; flex-wrap: wrap; gap: var(--s10); }
+.vol-quiet .rs-btn { min-height: var(--h56); padding: 0 var(--s24); font-size: var(--f16); }
+.vol-quiet__days, .vol-quiet__days:hover { background: rgb(0 0 0 / 22%); color: #fff; }
+.vol-quiet__days:hover { background: rgb(0 0 0 / 34%); }
+.is-quiet #offer-here .vol-form { max-width: none; gap: var(--s20); }
+.vol-week { display: none; }
+.is-quiet .vol-week:not([hidden]) { display: grid; align-self: start; gap: var(--s18); padding: var(--s28); border-radius: 38px; }
+.vol-week__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); }
+.vol-week__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.vol-week__days svg { display: block; width: 100%; height: 96px; border-radius: 12px; background: var(--rs-well); }
+.vol-week__days rect { fill: var(--teal); }
+.vol-week__days span { display: block; margin-top: 6px; font-size: 13px; line-height: 18px; text-align: center; }
+.vol-week ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; line-height: var(--l23); }
+.is-quiet .vol-top:has(.vol-week[hidden]) #offer-here { grid-column: 1 / -1; }
 .vol .ad-hero__spots { gap: 9px var(--s12); margin-top: var(--s26); }
 .vol .ad-hero .st { padding: var(--s12) var(--s18); font-size: var(--f16); line-height: var(--l22); }
 .vol-form h2 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; }
@@ -17,13 +32,13 @@
 #offer-here .vol-form { align-content: start; gap: var(--s14); padding: var(--s28); border-radius: 38px; }
 #offer-here textarea { min-height: var(--h58); }
 #offer-here:empty { display: none; }
-.vol-top:has(#offer-here:empty) { grid-template-columns: minmax(0, 1fr); }
+.vol-panel:not(.is-quiet) .vol-top:has(#offer-here:empty) { grid-template-columns: minmax(0, 1fr); }
 .vol-kind { position: relative; display: block; box-sizing: border-box; padding: var(--s16) var(--s18); border: 1px solid var(--rs-option); border-radius: 21px; background: var(--surface); color: var(--text); font-family: inherit; text-align: start; cursor: pointer; }
 .vol-kind:hover { background: var(--rs-well); }
 .vol-kind strong { display: block; font-size: var(--f16); font-weight: 600; line-height: var(--l22); }
 .vol-kind small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 19px; }
 .vol-kind input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.vol-kind:has(input:checked) { padding: 15px 17px; border: 2px solid var(--accent); background: var(--rs-soft); }
+.vol-kind:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--rs-soft); }
 .vol-kind:has(input:checked) small { color: var(--text); }
 .vol-kind:has(input:focus-visible) { box-shadow: var(--focus-ring); }
 .vol-more { flex-wrap: wrap; }
@@ -34,6 +49,7 @@
 .vol-ad h3, .vol-row h3 { font: 600 var(--f18)/var(--l24) var(--font-head); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .vol-ad p, .vol-row p { color: var(--muted); font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
 .vol-ad .vol-ad__more, .vol-row .vol-row__note { margin-top: 6px; color: var(--text); }
+.vol-ad__pic { width: 104px; height: 104px; border-radius: 18px; object-fit: cover; }   /* the city's picture, in place of the drawn sign */
 .vol-ad__foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s12); font-size: var(--f15); }
 .vol-none { color: var(--muted); }
 
@@ -42,6 +58,41 @@
 .vol-form legend { margin-bottom: var(--s10); padding: 0; }
 .vol-form .rs-muted { line-height: var(--l23); }
 .vol-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s10); }
+
+/* A time in words with its bin */
+.vol-times { display: grid; margin: 0; padding: 0; list-style: none; }
+.vol-times li { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); padding: var(--s10) 0; }
+.vol-times li + li { border-top: 1px solid var(--rs-divider); }
+.vol-times span { min-width: 0; line-height: var(--l23); overflow-wrap: anywhere; }
+.vol-times .rs-square { width: 44px; height: 44px; border-radius: 14px; background: var(--rs-well); }
+.vol-times .rs-square:hover { background: var(--rs-red-soft); color: var(--rs-red-ink); }
+.vol-times:not(:empty) + button { margin-top: 6px; }
+
+/* My days: the control on the left, what is saved on the right */
+.vol-days__title { margin-top: 6px; font-size: var(--f34); }
+.vol-days__line { margin: 6px 0 var(--s20); font-size: var(--f16); line-height: var(--l24); }
+.vol-days { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: var(--s16); }
+.vol-days__pick { padding: var(--s28); border-radius: 34px; }
+.vol-days__mine { max-width: none; padding: var(--s24); }
+.vol-days__mine .vol-times { margin-top: 6px; }
+.vol-days__side { display: grid; gap: var(--s16); min-width: 0; }
+/* Ads that fit those days: the amber sign says "you are free then" */
+.vol-fit { padding: var(--s24); border-radius: 34px; background: var(--hero); color: var(--on-brand); }
+.vol-fit[hidden] { display: none; }
+.vol-fit h2 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; }
+.vol-fit h2:focus { outline: none; }
+.vol-fit ul { display: grid; gap: var(--s24); margin: var(--s18) 0 0; padding: 0; list-style: none; }
+.vol-fit li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s10) var(--s14); }
+.vol-fit li > div { overflow-wrap: anywhere; }
+.vol-fit li > .rs-btn { grid-column: 2; justify-self: start; }
+@media (min-width: 1200px) { .vol-fit li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; } .vol-fit li > .rs-btn { grid-column: 3; } }
+.vol-fit .rs-tile { background: rgb(0 0 0 / 18%); color: var(--on-brand); }
+.vol-fit .rs-tile.is-free { background: var(--now); color: var(--on-now); }
+.vol-fit h3 { font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
+.vol-fit p { font-size: var(--f15); line-height: var(--l22); }
+.vol-fit .vol-fit__when { font-weight: 600; }
+.vol-fit .rs-btn, .vol-fit .rs-btn:hover { background: rgb(0 0 0 / 22%); color: var(--on-brand); }
+.vol-fit .rs-btn:hover { background: rgb(0 0 0 / 34%); }
 
 #mine { display: grid; gap: var(--s12); }
 #mine .rs-h2:not(:first-child) { margin-top: var(--s18); }
@@ -80,6 +131,10 @@
 .vol-policy .rs-tile { width: 44px; height: 44px; border-radius: 15px; }
 .vol-policy h3 { font: 600 var(--f16)/var(--l22) var(--font-body); }
 .vol-policy p { color: var(--muted); font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
+/* The same control in a window, for an offer */
+.vol-when { width: min(860px, calc(100vw - 32px)); }
+.vol-when__head { display: flex; align-items: center; gap: var(--s14); margin-bottom: var(--s16); }
+.vol-when h2 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; }
 .vol-pad { padding: var(--s16); }
 .vol-pad[hidden] { display: none; }
 .vol-pad__head { display: flex; align-items: center; gap: 2px; }
@@ -89,11 +144,21 @@
 #pad { display: block; box-sizing: border-box; width: 100%; height: 170px; margin-top: 8px; border-radius: 20px; background: #eef4f4 linear-gradient(90deg, #7f9190 60%, transparent 0) 24px 134px / 10px 1.5px repeat-x; background-clip: content-box; touch-action: none; cursor: crosshair; }
 .vol-pad__name { display: flex; justify-content: space-between; gap: var(--s12); margin-top: 8px; font-size: 14px; }
 
-@media (max-width: 1023.98px) { .vol-top { grid-template-columns: minmax(0, 1fr); } .vol .ad-hero { min-height: 0; } }
+@media (max-width: 1023.98px) { .vol-top, .vol-days { grid-template-columns: minmax(0, 1fr); } .vol .ad-hero { min-height: 0; } }
 @media (max-width: 720px) {
   .vol-tabs { align-self: stretch; min-width: 0; margin-bottom: var(--s14); }
   .vol-tabs button { padding: 0 6px; }
-  .vol .ad-hero__pic { width: calc(100% + var(--s24) * 2); min-height: 200px; margin: var(--s20) calc(-1 * var(--s24)) calc(-1 * var(--s24)); }
+  .vol .is-quiet .ad-hero { padding: var(--s22); }
+  .is-quiet .vol-quiet { width: 100%; }
+  .vol-quiet .rs-btn { flex: 1; padding: 0 var(--s12); }
+  .is-quiet .vol-week:not([hidden]) { padding: var(--s20); border-radius: 30px; }
+  .vol-days__title { font-size: var(--f27); }
+  .vol-days__line { margin-bottom: var(--s16); }
+  .vol-days__pick { padding: var(--s16) var(--s14); border-radius: 30px; }
+  .vol-days__mine, .vol-fit { padding: var(--s20); }
+  .vol-when .rs-card { padding: var(--s16) var(--s14); }
+  .vol-when .tp__say { position: sticky; bottom: calc(-1 * var(--s30)); gap: var(--s10); padding: var(--s12) var(--s14); box-shadow: 0 0 0 10px var(--surface); }   /* the sentence and the button stay in reach */
+  .vol-when .tp__say p { font-size: var(--f15); line-height: var(--l21); }
   .vol .ad-hero { padding: var(--s24); border-radius: 32px; }
   .vol .ad-hero h2 { font-size: var(--f27); line-height: 33px; letter-spacing: -.025em; }
   .vol .ad-hero > p { margin-top: 8px; font-size: var(--f16); line-height: var(--l23); }

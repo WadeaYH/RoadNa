@@ -1,0 +1,48 @@
+/* Messages about a job: on the staff's job page and on the crew's job page. Mine are teal on the right, the others grey on the left. */
+.talk { display: flex; flex: 1; flex-direction: column; gap: var(--s14); min-height: 0; margin-top: var(--s14); }
+.talk__list { display: flex; flex: 1 1 0; flex-direction: column; gap: var(--s12); min-height: 280px; margin: 0; padding: 0 4px 0 0; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.talk__list > :first-child { margin-top: auto; }   /* a short talk stands at the bottom, beside the box */
+.talk__list:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+.talk__line { display: flex; align-items: flex-end; gap: var(--s10); max-width: 88%; }
+.talk__line.is-mine { align-self: flex-end; }
+.talk__face { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--teal-tint); color: var(--teal-ink); font-size: 13px; font-weight: 600; }
+.talk__bubble { min-width: 0; padding: var(--s10) var(--s14); border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 4px; background: var(--surface-3); color: var(--text); }
+.is-mine .talk__bubble { border-radius: var(--radius-md) var(--radius-md) 4px; background: var(--teal); color: var(--on-brand); }
+.talk__by { font-size: 13px; line-height: 18px; font-weight: 600; }
+.talk__by small { margin-inline-start: 6px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.talk__text { font-size: var(--f15); line-height: var(--l22); white-space: pre-line; overflow-wrap: anywhere; }
+.talk__when { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.is-mine .talk__when { color: var(--on-brand); }
+.talk__photo { display: block; margin: 6px 0; }
+.talk__photo img { width: 240px; max-width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); object-fit: cover; }
+.talk__new { display: flex; align-items: center; gap: var(--s10); font-size: 13px; font-weight: 600; color: var(--accent-ink); }
+.talk__new::before, .talk__new::after { content: ""; flex: 1; height: 1px; background: var(--teal-line); }
+.talk__none { display: grid; gap: 2px; margin-bottom: auto; text-align: center; font-size: var(--f15); color: var(--muted); }
+.talk__none strong { font-weight: 600; color: var(--text); }
+.talk__closed { padding: var(--s12) var(--s14); border-radius: var(--radius-md); background: var(--surface-2); font-size: 14px; color: var(--muted); }
+
+.talk__form { display: grid; gap: var(--s10); }
+.talk__ready { display: flex; flex-wrap: wrap; gap: 8px; }
+.talk__chip { min-height: var(--h44); padding: 0 var(--s14); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-3); color: var(--text); font: 500 14px/20px var(--font-body); cursor: pointer; transition: border-color .16s ease; }
+.talk__chip:hover { border-color: var(--accent); }
+.talk__box { display: flex; align-items: flex-end; gap: 4px; padding: 5px; border: 1px solid var(--line-strong); border-radius: calc(var(--radius-md) + 5px); background: var(--surface-2); }
+.talk__box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+.talk__box textarea { flex: 1; min-width: 0; max-height: 128px; padding: calc((var(--h44) - var(--l22)) / 2) 4px; border: 0; background: none; color: var(--text); font: 400 var(--f16)/var(--l22) var(--font-body); resize: none; field-sizing: content; }
+.talk__box textarea:focus { outline: none; box-shadow: none; }
+.talk__box textarea::placeholder { color: var(--muted); opacity: 1; }
+.talk__round { display: grid; place-items: center; flex: none; width: var(--h44); height: var(--h44); padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); cursor: pointer; transition: background-color .16s ease, transform .16s var(--ease-out); }
+.talk__round:hover { background: var(--surface-3); }
+.talk__round:active { transform: scale(.96); }
+.talk__round:focus-within, .talk__round:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.talk__send, .talk__send:hover { background: var(--accent); color: var(--on-accent); }
+.talk__send[aria-busy="true"] { opacity: .6; }
+.talk__picked { display: flex; align-items: center; gap: var(--s12); font-size: 14px; }
+.talk__picked[hidden] { display: none; }
+.talk__picked img { width: 56px; height: 56px; border-radius: var(--radius-sm); object-fit: cover; }
+.talk__picked span { flex: 1; }
+.talk__error { margin: 0; }
+#messages { scroll-margin-top: calc(var(--bar-h) + 16px); }
+
+/* A message that just arrived rises once. */
+@media (prefers-reduced-motion: no-preference) { .talk__line.is-in { animation: talk-in .28s var(--ease-out) both; } }
+@keyframes talk-in { from { opacity: 0; transform: translateY(8px); } }

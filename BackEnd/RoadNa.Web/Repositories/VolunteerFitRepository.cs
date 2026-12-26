@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Data;
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
+
+namespace RoadNa.Web.Repositories;
+
+/// <summary>What the suggestions for an ad need, and what the AI said about its skills and things.</summary>
+public interface IVolunteerFitRepository : IRepository<VolunteerFit>
+{
+    Task<List<VolunteerFit>> ListForAdsAsync(IReadOnlyCollection<int> adIds);
+    /// <summary>Deletes the answers of ads that are closed or over.</summary>
+    Task ForgetOldAsync(DateTime now);
+    /// <summary>The offers of this city that wait for its answer, with their times, their thing and who offers. Only to read.</summary>
+    Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId);
+    /// <summary>Who applied to these ads and did not take it back, also residents of other cities: they are not suggested again.</summary>
+    Task<ILookup<int, int>> ListAppliedAsync(IReadOnlyCollection<int> adIds);
+    /// <summary>How often each of these people helped this city in a year: work or things that really arrived.</summary>
+    Task<Dictionary<int, int>> CountHelpedAsync(int municipalityId, int year, IReadOnlyCollection<int> userIds);
+}
+
+public sealed class VolunteerFitRepository(ApplicationDbContext db) : Repository<VolunteerFit>(db), IVolunteerFitRepository
+{
+    public Task<List<VolunteerFit>> ListForAdsAsync(IReadOnlyCollection<int> adIds) => Set.AsNoTracking().Where(f => adIds.Contains(f.AdId)).ToListAsync();
+
+    public Task ForgetOldAsync(DateTime now) => Set.Where(f => f.Ad.ClosedAt != null || (f.Ad.EndsAt ?? f.Ad.StartsAt) < now).ExecuteDeleteAsync();
+
+    public Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId) =>
+        Db.VolunteerOffers.AsNoTracking().Include(o => o.User).Include(o => o.FreeTimes).ThenInclude(t => t.Dates).Include(o => o.Thing!.Photos.OrderBy(p => p.SortOrder)).AsSplitQuery()
+            .Where(o => o.MunicipalityId == municipalityId && o.Status == Statuses.VolunteerOfferStatus.New).OrderBy(o => o.Id).ToListAsync();
+
+    public async Task<ILookup<int, int>> ListAppliedAsync(IReadOnlyCollection<int> adIds) =>
+        (await Db.VolunteerApplications.IgnoreQueryFilters().Where(a => adIds.Contains(a.AdId) && a.Status != Statuses.VolunteerApplicationStatus.Withdrawn)
+            .Select(a => new { a.AdId, a.UserId }).ToListAsync()).ToLookup(a => a.AdId, a => a.UserId);
+
+    public async Task<Dictionary<int, int>> CountHelpedAsync(int municipalityId, int year, IReadOnlyCollection<int> userIds)
+    {
+        // The filters are off because people of other cities help too; the city that got the help is named in both questions.
+        var joined = await Db.VolunteerApplications.IgnoreQueryFilters()
+            .Where(a => userIds.Contains(a.UserId) && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt.Year == year && (a.HoursGiven != null || a.ItemsGiven != null))
+            .Select(a => a.UserId).ToListAsync();
+        var offered = await Db.VolunteerOffers.IgnoreQueryFilters()
+            .Where(o => userIds.Contains(o.UserId) && o.MunicipalityId == municipalityId && o.ReceivedAt != null && o.ReceivedAt.Value.Year == year)
+            .Select(o => o.UserId).ToListAsync();
+        return joined.Concat(offered).CountBy(id => id).ToDictionary();
+    }
+}

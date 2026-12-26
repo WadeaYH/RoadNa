@@ -39,7 +39,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
     /// <summary>
     /// A person who belongs to a city sees only that city's rows. The super admin (no city) and code that runs
     /// without a signed-in person (seeders, the first sign-in) see everything.
-    /// Volunteer ads are left out on purpose: residents of every city can see them.
+    /// Volunteer ads are left out on purpose: residents of every city can see them. What the AI says about an ad (volunteer_fit) names no person and goes with the ad.
     /// </summary>
     private void AddCityFilters(ModelBuilder modelBuilder)
     {
@@ -60,6 +60,9 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         modelBuilder.Entity<Team>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<WorkOrder>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Report.MunicipalityId == CurrentMunicipalityId || x.Report.ReporterId == CurrentResidentId);
+        // The messages about a job are for the staff of its city: a resident who reported it there never gets them (Services/Work/JobMessageService says who of the staff does).
+        modelBuilder.Entity<JobMessage>().HasQueryFilter(x => CurrentMunicipalityId == null || x.WorkOrder.Report.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<JobMessageRead>().HasQueryFilter(x => CurrentMunicipalityId == null || x.WorkOrder.Report.MunicipalityId == CurrentMunicipalityId);
         // A chat with the AI, and what "For you" counts, belong to one person: nobody else reads them, not the manager and not the super admin.
         // Only code without a signed-in person (the workers) gets past the first half.
         modelBuilder.Entity<AiChat>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));
@@ -68,5 +71,12 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         modelBuilder.Entity<UserActivity>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));
         modelBuilder.Entity<ForYouCard>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));
         modelBuilder.Entity<VolunteerOffer>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VolunteerThing>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Offer.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VolunteerThingPhoto>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Thing.Offer.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VolunteerThingCheck>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Thing.Offer.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VolunteerThingProblem>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Check.Thing.Offer.MunicipalityId == CurrentMunicipalityId);
+        // The times of an offer stay in the offer's city. Those of a profile are read by every city the person chose (VolunteerProfileRepository checks that).
+        modelBuilder.Entity<FreeTime>().HasQueryFilter(x => CurrentMunicipalityId == null || x.OfferId == null || x.Offer!.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<FreeTimeDate>().HasQueryFilter(x => CurrentMunicipalityId == null || x.FreeTime.OfferId == null || x.FreeTime.Offer!.MunicipalityId == CurrentMunicipalityId);
     }
 }

@@ -13,10 +13,10 @@ public static class ReviewTab
     public const string Returned = "returned";
 }
 
-/// <summary>One report in the review list, with the facts the detail panel shows.</summary>
+/// <summary>One report in the review list, with the facts the detail panel shows. <see cref="ReturnedTeamId"/>: the crew that had it, so another one is offered first.</summary>
 public sealed record ReviewItem(
     Report Report, string Tab, string CategoryName, string ReporterName, string AreaName, string? PhotoUrl,
-    IReadOnlyList<string> Flags, int DepartmentId, string DepartmentName, Report? EarlierDuplicate, string? ReturnedNote);
+    IReadOnlyList<string> Flags, int DepartmentId, string DepartmentName, Report? EarlierDuplicate, string? ReturnedNote, int? ReturnedTeamId = null);
 
 /// <summary>A kind of problem and the department that fixes it (the reviewer changes the category, the department follows).</summary>
 public sealed record BoardCategory(int Id, string Name, int DepartmentId, string DepartmentName);
@@ -99,7 +99,7 @@ public sealed class ReviewBoardService(
         foreach (var report in queue)
         {
             departmentOf.TryGetValue((report.MunicipalityId, report.CategoryId), out var departmentId);
-            returned.TryGetValue(report.Id, out var note);
+            var back = returned.TryGetValue(report.Id, out var had) ? had : default;
             items.Add(new ReviewItem(
                 report,
                 Tab: tab,
@@ -111,7 +111,7 @@ public sealed class ReviewBoardService(
                 DepartmentId: departmentId,
                 DepartmentName: departmentNames.GetValueOrDefault(departmentId, "No department yet"),
                 EarlierDuplicate: await EarlierDuplicateAsync(report),
-                ReturnedNote: note));
+                ReturnedNote: back.Note, ReturnedTeamId: back.TeamId));
         }
 
         var crews = await TeamsAsync(departmentNames);
@@ -164,9 +164,9 @@ public sealed class ReviewBoardService(
     }
 
     // For each waiting report whose newest job was given back by its crew: who gave it back and why.
-    private async Task<Dictionary<int, string>> ReturnedNotesAsync(IReadOnlyList<Report> waiting)
+    private async Task<Dictionary<int, (string? Note, int? TeamId)>> ReturnedNotesAsync(IReadOnlyList<Report> waiting)
     {
-        var notes = new Dictionary<int, string>();
+        var notes = new Dictionary<int, (string? Note, int? TeamId)>();
         if (waiting.Count == 0) return notes;
         var ids = waiting.Select(r => r.Id).ToList();
         var orders = (await workOrders.ListAsync(w => ids.Contains(w.ReportId))).GroupBy(w => w.ReportId).Select(g => g.MaxBy(w => w.Id)!)
@@ -174,13 +174,16 @@ public sealed class ReviewBoardService(
         if (orders.Count == 0) return notes;
 
         var orderIds = orders.Select(o => o.Id).ToList();
-        var teamNames = (await teams.ListAsync()).ToDictionary(t => t.Id, t => t.Name);
+        var crews = (await teams.ListAsync()).ToDictionary(t => t.Id);
         var events = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId) && e.Step == Statuses.WorkOrderEventStep.Returned))
             .GroupBy(e => e.WorkOrderId).ToDictionary(g => g.Key, g => g.MaxBy(e => e.Id)!);
         foreach (var order in orders)
         {
-            var reason = events.GetValueOrDefault(order.Id)?.Note ?? "no reason given";
-            notes[order.ReportId] = $"{teamNames.GetValueOrDefault(order.TeamId, "A crew")} returned it: {reason}";
+            var given = events.GetValueOrDefault(order.Id);
+            var reason = given?.Note ?? "no reason given";
+            var crew = crews.GetValueOrDefault(order.TeamId);
+            var takenBack = crew is { ClosedAt: null } && given?.ActorId == crew.SupervisorId;
+            notes[order.ReportId] = (takenBack ? $"The supervisor took it back from {crew!.Name}: {reason}" : $"{crew?.Name ?? "A crew"} returned it: {reason}", order.TeamId);
         }
         return notes;
     }

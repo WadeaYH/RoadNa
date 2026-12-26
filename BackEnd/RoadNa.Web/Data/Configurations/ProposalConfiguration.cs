@@ -18,6 +18,7 @@ public class ProposalConfiguration : IEntityTypeConfiguration<Proposal>
         b.Property(x => x.Question).HasColumnName("question").HasMaxLength(200).IsRequired();
         b.Property(x => x.Details).HasColumnName("details").HasMaxLength(1000);
         b.Property(x => x.ClosesAt).HasColumnName("closes_at");
+        b.Property(x => x.PhotoUrl).HasColumnName("photo_url").HasMaxLength(300);
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasOne(x => x.Municipality).WithMany().HasForeignKey(x => x.MunicipalityId).HasConstraintName("FK_proposal_municipality_id").OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Area).WithMany().HasForeignKey(x => x.AreaId).HasConstraintName("FK_proposal_area_id").OnDelete(DeleteBehavior.Restrict);

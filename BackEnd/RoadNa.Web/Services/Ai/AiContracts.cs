@@ -36,3 +36,16 @@ public sealed record AiChatPart(int Number, string Title, string Section, string
 public sealed record AiForYouCard(string Key, string Title, string About);
 public sealed record AiForYouRequest(string Role, IReadOnlyList<AiForYouCard> Cards);
 public sealed record AiForYouReply(Dictionary<string, string> Sentences);
+
+// ---------- /check-thing (a thing a resident lends or gives; it gets no name, phone number, email or address of a person) ----------
+/// <param name="Pictures">The pictures as files; JSON carries them as base64.</param>
+public sealed record AiThingRequest(string Name, string Type, int Quantity, bool Give, string? Condition, string? Note, string? Explanation, string? Unit, IReadOnlyList<byte[]> Pictures);
+/// <summary>Not trusted as it is: ThingChecks.Read says whether it can be used.</summary>
+public sealed record AiThingReply(string? Result, List<string>? Problems, string? Unit, string? OtherUnit, string? Shows, string? Model);
+
+// ---------- /fit-ad (do these skills and things help with an ad? Neutral labels: no name, no place, no days) ----------
+/// <param name="Type">"person" for what somebody can do, or "thing".</param>
+public sealed record AiFitItem(string Key, string Type, string Words);
+public sealed record AiFitRequest(string Kind, string Title, string? Details, IReadOnlyList<AiFitItem> Items);
+/// <summary>Not trusted as it is: FitWords.Read says whether it can be used.</summary>
+public sealed record AiFitReply(Dictionary<string, string>? Fits, string? Model);

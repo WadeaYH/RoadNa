@@ -5,6 +5,16 @@
 .vote__title { margin-top: 6px; font: 600 clamp(1.375rem, 1.1rem + 1vw, 1.75rem)/1.2 var(--font-head); letter-spacing: -.025em; text-wrap: balance; }
 .vote__meta, .vote__text { max-width: 68ch; color: var(--muted); }
 .vote__text { font-size: var(--f15); line-height: var(--l22); }
+.vote__pic { display: block; overflow: hidden; border-radius: 16px; background: var(--surface-2); }
+.vote__pic img { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 300px; object-fit: cover; }
+.vote__pic:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.vote > .vote__pic { margin-top: var(--s10); }
+/* An open vote with a picture: above the words on a narrow card, beside them on a wide one. */
+.open-votes__list li { container-type: inline-size; }
+.open-votes__row { display: grid; gap: var(--s12) var(--s18); }
+.open-votes__row > div { min-width: 0; }
+.open-votes__list .vote__pic { align-self: start; border-radius: 12px; }
+@container (min-width: 560px) { .open-votes__row:has(.vote__pic) { grid-template-columns: 240px minmax(0, 1fr); align-items: center; } }
 
 /* Each answer is a road that fills as far as its share of the votes (markup: _ProposalResults) */
 .results { display: grid; gap: 8px; margin-top: var(--s10); }

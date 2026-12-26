@@ -29,8 +29,8 @@
     var step = Model.CanAct ? CrewStep.For(status, Model.IsLeader, d.Before.Count > 0, hasNewAfter, reworked, leader, boss) : null;
     var dueText = approved ? $"Approved {TimeAgo.Since(d.ApprovedAt ?? o.CreatedAt, now)}"
         : status == Statuses.WorkOrderStatus.Checking ? $"Sent {TimeAgo.Since(d.SubmittedAt ?? o.CreatedAt, now)}"
-        : $"Due {AmmanTime.Label(o.DueAt, now)}";
-    var late = open && o.DueAt < now;
+        : $"Due {AmmanTime.Label(d.DueAt, now)}";
+    var late = open && d.DueAt < now;
     string When(DateTime time) => TaskCardModel.Cap(AmmanTime.Label(time, now));
     var lat = r.Lat.ToString(CultureInfo.InvariantCulture);
     var lng = r.Lng.ToString(CultureInfo.InvariantCulture);
@@ -47,6 +47,7 @@
   <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
   <link rel="stylesheet" href="/css/map.css">
   <link rel="stylesheet" href="/css/report-help.css">
+  <link rel="stylesheet" href="/css/job-talk.css">
 }
 @section Scripts {
   <script src="/lib/leaflet/leaflet.js" defer></script>
@@ -54,6 +55,7 @@
   <script src="/js/crew/crew.js" defer></script>
   <script src="/js/crew/photos.js" defer></script>
   <script src="/js/team/task.js" defer></script>
+  @if (Model.Talk is not null) {<script src="/js/job-talk.js" defer></script>}
 }
 
 @if (!Model.CanAct)
@@ -76,6 +78,10 @@
   <p class="sr-only" id="steps-text">@(approved ? "All five steps are done" : $"Step {at + 1} of {CrewStep.Names.Length}: {StepName(at)}")</p>
 </div>
 
+@if (Model.Talk is { NewCount: > 0 } waiting)
+{
+    <a class="note-link job-news" href="#messages">@Ui.Icon("i-chat", 20)<span>@(waiting.NewCount == 1 ? "1 new message" : $"{waiting.NewCount} new messages") about this job</span>@Ui.Icon("i-chevron-right", 18)</a>
+}
 <div class="task-layout@(onSite || !open ? " task-layout--site" : "")" id="task" data-order="@o.Id" data-lat="@lat" data-lng="@lng" data-place="@place" data-icon="@CategoryLook.Icon(d.Category)">
   <div class="task-layout__work">
     @if (reworked && open)
@@ -146,11 +152,20 @@
                 <label class="field__label" for="note-text">Or write it yourself</label>
                 <input class="input" id="note-text" name="note" maxlength="500" enterkeyhint="send" autocapitalize="sentences" autocomplete="off" aria-describedby="note-who">
                 <button class="btn btn--secondary" type="submit">@Ui.Icon("i-plus", 20)Add the note</button>
-                <p class="hint" id="note-who">Only your crew and the supervisor see the notes.</p>
+                <p class="hint" id="note-who">Your crew and the city staff see the notes, never the resident.</p>
               </form>
           }
           @if (d.Notes.Count > 0) {<ul class="notes-list">@foreach (var n in d.Notes.Reverse()) {<li class="note"><p>@n.Text</p><p class="note__by">@CrewText.ShortName(n.By), @AmmanTime.Label(n.At, now)</p></li>}</ul>}
           else if (!(Model.CanAct && onSite)) {<p class="hint">No notes yet.</p>}
+        </section>
+    }
+
+    @if (Model.Talk is not null)
+    {
+        <section class="card o-notes" id="messages" aria-labelledby="talk-title">
+          <h2 class="card__title" id="talk-title">Messages about this job</h2>
+          <p class="hint">Your crew, @boss and the reviewer see them.</p>
+          @await Html.PartialAsync("_JobTalk", new RoadNa.Web.ViewModels.JobTalkBox(Model.Talk, now, "/team/task"))
         </section>
     }
 

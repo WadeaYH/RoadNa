@@ -175,10 +175,10 @@ public class VolunteerServiceTests : ServiceTest
         var service = Get<IVolunteerOfferService>();
         var ad = (await ads.PostAsync(w.Manager.Id, Ad())).Value;
 
-        Assert.False((await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can paint benches.", "Fridays")).Succeeded); // not signed yet
+        Assert.False((await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can paint benches.", [FreeTimesTests.EveryFriday])).Succeeded); // not signed yet
         await SignAsync(w, w.Resident.Id);
-        Assert.False((await service.OfferAsync(w.Resident.Id, "money", "I can paint benches.", "Fridays")).Succeeded);
-        var offer = (await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can paint benches.", "Fridays after 4 pm")).Value;
+        Assert.False((await service.OfferAsync(w.Resident.Id, "money", "I can paint benches.", [FreeTimesTests.EveryFriday])).Succeeded);
+        var offer = (await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can paint benches.", [FreeTimesTests.EveryFriday])).Value;
 
         Assert.Equal(w.City.Id, offer.MunicipalityId);
         Assert.Equal([offer.Id], (await service.ListNewAsync()).Select(o => o.Id));
@@ -195,7 +195,7 @@ public class VolunteerServiceTests : ServiceTest
         var other = await SetUpWorldAsync("TB");
         var service = Get<IVolunteerOfferService>();
         await SignAsync(w, w.Resident.Id);
-        var offer = (await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Resources, "Two wheelbarrows.", "Any day")).Value;
+        var offer = (await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "Two wheelbarrows.", [FreeTimesTests.EveryFriday])).Value;
 
         Assert.False((await service.DeclineAsync(offer.Id, other.Manager.Id, "Not our resident.")).Succeeded);
         Assert.False((await service.DeclineAsync(offer.Id, w.Manager.Id, "no")).Succeeded);
@@ -209,7 +209,7 @@ public class VolunteerServiceTests : ServiceTest
         var w = await SetUpWorldAsync();
         var service = Get<IVolunteerOfferService>();
         await SignAsync(w, w.Resident.Id);
-        var offer = (await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can paint benches.", "Fridays")).Value;
+        var offer = (await service.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can paint benches.", [FreeTimesTests.EveryFriday])).Value;
 
         Assert.False((await service.WithdrawAsync(offer.Id, w.Reviewer.Id)).Succeeded);
         Assert.True((await service.WithdrawAsync(offer.Id, w.Resident.Id)).Succeeded);

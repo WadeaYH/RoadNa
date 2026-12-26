@@ -27,6 +27,7 @@ public class VolunteerAdConfiguration : IEntityTypeConfiguration<VolunteerAd>
         b.Property(x => x.Spots).HasColumnName("spots");
         b.Property(x => x.ReportId).HasColumnName("report_id");
         b.Property(x => x.ClosedAt).HasColumnName("closed_at");
+        b.Property(x => x.PhotoUrl).HasColumnName("photo_url").HasMaxLength(300);
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UQ_volunteer_ad_code");
         b.HasIndex(x => new { x.ClosedAt, x.StartsAt }).HasDatabaseName("IX_volunteer_ad_open");

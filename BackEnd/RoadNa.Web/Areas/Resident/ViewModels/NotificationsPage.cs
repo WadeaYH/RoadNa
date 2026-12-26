@@ -13,7 +13,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     public string Icon => Category is not null ? CategoryLook.Icon(Category) : Kind switch
     {
         NotificationKinds.ProposalDecided => "i-report-vote",
-        NotificationKinds.VolunteerInvite => "i-report-hand",
+        NotificationKinds.VolunteerInvite or NotificationKinds.ThingChecked => "i-report-hand",
         NotificationKinds.VolunteerAnswer => "i-report-talk",
         NotificationKinds.PolicyChanged => "i-report-paper",
         _ => "i-bell",
@@ -38,7 +38,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     {
         NotificationKinds.ProposalDecided => "/resident/community",
         NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite => "/resident/volunteer",
-        NotificationKinds.VolunteerAnswer => "/resident/volunteer?tab=mine",
+        NotificationKinds.VolunteerAnswer or NotificationKinds.ThingChecked => "/resident/volunteer?tab=mine",
         _ => null,
     };
 
@@ -62,6 +62,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.ProposalDecided => "The city decided on a vote",
         NotificationKinds.PolicyChanged => "The volunteer policy changed",
         NotificationKinds.VolunteerAnswer => "The city answered you",
+        NotificationKinds.ThingChecked => "RoadNa checked your offer",
         NotificationKinds.VolunteerInvite => "The city asks for your help",
         _ => "Update on your report",
     };

@@ -2,7 +2,7 @@ import pytest
 
 from app.llm import FakeLlmProvider, LlmError
 from app.roles import STAFF_ROLES
-from app.services.chat import NOT_FOUND
+from app.services.chat import NOT_FOUND, NOT_FOUND_AR
 
 
 def ask(client, role="manager", city=1, question="How fast must a critical report get a crew on site?", history=()):
@@ -184,6 +184,39 @@ def test_thanks_gets_a_short_answer(client, llm):
     assert llm.calls == []
 
 
-def test_an_unrelated_question_says_what_it_can_help_with(client):
-    text = ask(client, question="zzzzqqqq").json()["text"]
-    assert text == NOT_FOUND and "response times" in text
+def test_an_unrelated_question_gets_one_plain_sentence_and_no_source(client):
+    assert ask(client, question="zzzzqqqq").json() == {"text": "I could not find this in your city's documents.", "sources": []}
+
+
+@pytest.mark.parametrize("answer", [
+    "NO_ANSWER",
+    "NO_ANSWER.",
+    "The sources do not mention this. NO_ANSWER",
+    "The provided sources do not answer this question [1].",
+    "The documents do not contain this.",
+    "I could not find this in the sources. The documents don't say anything about it [1][2].",
+    "There is no information about this in the sources.",
+    "المصادر لا تذكر ذلك [1].",
+])
+def test_no_answer_in_the_documents_shows_no_source(make_client, answer):
+    assert ask(make_client(FakeLlmProvider({"chat": answer}))).json() == {"text": NOT_FOUND, "sources": []}
+
+
+def test_no_answer_to_an_arabic_question_is_in_arabic(make_client):
+    reply = ask(make_client(FakeLlmProvider({"chat": "NO_ANSWER"})), question="How fast critical report crew site? كم ساعة").json()
+    assert reply == {"text": NOT_FOUND_AR, "sources": []}
+
+
+@pytest.mark.parametrize("answer", [
+    "Within 4 hours. The sources do not mention weekends. [1]",
+    "No, a volunteer does not get paid. [1]",
+    "The documents do not have to be printed. [1]",
+])
+def test_a_real_answer_keeps_its_source(make_client, answer):
+    reply = ask(make_client(FakeLlmProvider({"chat": answer}))).json()
+    assert reply["text"] == answer and len(reply["sources"]) == 1
+
+
+def test_the_agreed_word_never_shows_beside_a_real_answer(make_client):
+    reply = ask(make_client(FakeLlmProvider({"chat": "Within 4 hours. [1] NO_ANSWER."}))).json()
+    assert reply["text"] == "Within 4 hours. [1]" and len(reply["sources"]) == 1

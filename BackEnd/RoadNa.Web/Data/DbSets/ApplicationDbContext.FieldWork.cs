@@ -10,6 +10,8 @@ public partial class ApplicationDbContext
     public DbSet<WorkOrderEvent> WorkOrderEvents => Set<WorkOrderEvent>();
     public DbSet<WorkPhoto> WorkPhotos => Set<WorkPhoto>();
     public DbSet<WorkNote> WorkNotes => Set<WorkNote>();
+    public DbSet<JobMessage> JobMessages => Set<JobMessage>();
+    public DbSet<JobMessageRead> JobMessageReads => Set<JobMessageRead>();
     public DbSet<WorkCheck> WorkChecks => Set<WorkCheck>();
     public DbSet<DeadlineExtension> DeadlineExtensions => Set<DeadlineExtension>();
     public DbSet<Escalation> Escalations => Set<Escalation>();

@@ -1,0 +1,111 @@
+/* "When are you free?" (js/time-pick.js), for the resident pages. Shapes and colours come from resident.css. */
+.tp { display: grid; gap: var(--s22); min-width: 0; container: tp / inline-size; }
+.tp h3 { font: 600 var(--f18)/var(--l24) var(--font-head); letter-spacing: -.015em; }
+.tp button { font-family: inherit; cursor: pointer; }
+.tp button:disabled { cursor: default; }
+.tp__kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s10); }
+.tp__kinds button { display: grid; justify-items: start; align-content: start; box-sizing: border-box; padding: var(--s16) var(--s18); border: 1px solid var(--rs-option); border-radius: 21px; background: var(--surface); color: var(--text); text-align: start; }
+.tp__kinds button:hover { background: var(--rs-well); }
+.tp__kinds .icon { width: 24px; height: 24px; margin-bottom: var(--s12); color: var(--rs-soft-ink); }
+.tp__kinds strong { font-size: var(--f16); font-weight: 600; line-height: var(--l22); }
+.tp__kinds small { margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 19px; }
+.tp__kinds [data-kind="period"] .icon { transform: rotate(90deg); }
+/* A chosen button gets a second line inside, so nothing moves. */
+.tp :is(.tp__kinds, .tp__names, .rs-picks) [aria-pressed="true"]:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--accent); }
+.tp__kinds [aria-pressed="true"] { border-color: var(--accent); background: var(--rs-soft); }
+.tp__kinds [aria-pressed="true"] small { color: var(--text); }
+
+.tp__days { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--s30); }
+.tp__side { grid-area: 1 / 2; display: grid; gap: var(--s14); min-width: 0; }
+.tp__cal { grid-area: 1 / 1; min-width: 0; }
+.tp__sets, .tp__often { display: grid; gap: var(--s10); }
+.tp__month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.tp__month strong { font-size: var(--f16); font-weight: 600; }
+.tp__turn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: var(--rs-well); color: var(--text); }
+.tp__turn:not(:disabled):hover { background: var(--rs-soft); color: var(--rs-soft-ink); }
+.tp__turn:disabled { color: var(--rs-option); }
+.tp__week, .tp__grid, .tp__names { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.tp__week { margin-bottom: 4px; }
+.tp__week span { display: grid; place-items: center; min-height: 38px; border-radius: 12px; background: var(--rs-strip); font-size: 13px; font-weight: 500; }
+.tp__week .is-on { background: var(--teal); color: #fff; font-weight: 600; }
+.tp__grid { min-height: calc(6 * 44px + 5 * 4px); align-content: start; }   /* a month with six rows does not push the page down */
+.tp__grid button { box-sizing: border-box; height: 44px; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--text); font-size: var(--f15); }
+.tp__grid button:not(:disabled):hover { background: var(--rs-well); }
+.tp__grid button:disabled { color: var(--rs-option); }
+.tp__grid .is-today { text-decoration: underline 2px; text-underline-offset: 5px; }
+.tp__grid button.is-on, .tp__grid button.is-on:hover { background: color-mix(in srgb, var(--rs-soft) 80%, var(--teal)); color: var(--text); font-weight: 600; }
+.tp__grid button.is-end, .tp__grid button.is-end:hover { background: var(--teal); color: #fff; font-weight: 600; }
+.tp__names button { min-width: 0; height: 44px; padding: 0; border: 1px solid var(--rs-option); border-radius: 14px; background: var(--surface); color: var(--text); font-size: 14px; }
+.tp__names button:hover { background: var(--rs-well); }
+.tp__names [aria-pressed="true"] { border-color: var(--accent); background: var(--rs-soft); color: var(--rs-soft-ink); font-weight: 600; }
+
+.tp__pill { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: var(--h44); padding: 0 var(--s16); border: 1px solid var(--rs-option); border-radius: 99px; background: var(--surface); color: var(--text); font-size: var(--f15); font-weight: 500; white-space: nowrap; }
+.tp__pill:hover { background: var(--rs-well); }
+.tp__pill[aria-pressed="true"] { border-color: var(--accent); background: var(--rs-soft); color: var(--rs-soft-ink); font-weight: 600; }
+.tp__pill--off .icon { width: 14px; height: 14px; color: var(--muted); }
+.tp__short { display: none; }
+.tp__link { padding: 0; border: 0; background: none; color: var(--accent-ink); font-size: inherit; font-weight: 600; line-height: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.tp__ends { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s10); margin: 0; }
+.tp__ends > div { padding: var(--s14) var(--s16); border-radius: 17px; background: var(--rs-well); }
+.tp__ends dt { color: var(--muted); font-size: 14px; line-height: 19px; }
+.tp__ends dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.tp__hours { display: grid; gap: var(--s14); padding-top: var(--s22); border-top: 1px solid var(--rs-divider); }
+.tp__top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s12); }
+.tp__set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); align-items: end; gap: var(--s14); }
+.tp__field > span { display: block; margin-bottom: 8px; font-weight: 500; }
+.tp__step { display: flex; align-items: center; box-sizing: border-box; padding: 4px; border: 1px solid var(--rs-option); border-radius: 18px; background: var(--surface); }
+.tp__step button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: var(--rs-well); color: var(--text); }
+.tp__step button:hover { background: var(--rs-soft); color: var(--rs-soft-ink); }
+.tp__step b { flex: 1; min-width: 0; align-self: stretch; display: grid; place-items: center; border-radius: 10px; font-size: var(--f16); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tp__step b:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tp__bar div { display: grid; grid-template-columns: repeat(17, 1fr); gap: 3px; }
+.tp__bar i { height: 12px; border-radius: 5px; background: var(--rs-track); }
+.tp__bar .is-on { background: var(--teal); }
+.tp__bar p { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 18px; }
+.tp .rs-muted { font-size: var(--f15); line-height: var(--l22); }
+
+.tp__say { display: flex; align-items: center; justify-content: space-between; gap: var(--s16); padding: var(--s16) var(--s18) var(--s16) var(--s22); border-radius: 24px; background: var(--rs-soft); color: var(--rs-soft-ink); }
+.tp__say p { font: 600 var(--f17)/var(--l25) var(--font-head); overflow-wrap: anywhere; }
+.tp__say .rs-btn { flex: none; min-height: var(--h54); }
+.tp__say.is-bad { background: var(--rs-red-soft); color: var(--rs-red-ink); }
+
+/* The control looks at its own width, because it stands in a wide card, a narrow one and a window. */
+@container tp (max-width: 640px) {
+  .tp__days { grid-template-columns: minmax(0, 1fr); }
+  .tp__side, .tp__cal { grid-area: auto; }
+  .tp__set { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tp__bar { grid-column: 1 / -1; }
+  .tp__kinds button { place-content: center; justify-items: center; padding: var(--s14) 6px; text-align: center; }
+  .tp__kinds { grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+  .tp__kinds :is(.icon, small) { display: none; }
+  .tp__kinds strong { font-size: 14px; line-height: 20px; }
+  /* Days that repeat: their names stand right above the calendar, in place of its own row of names. */
+  .tp[data-kind="repeat"] :is(.tp__side, .tp__cal) { display: contents; }
+  .tp[data-kind="repeat"] .tp__days { gap: 0; }
+  .tp[data-kind="repeat"] .tp__days .tp__week { display: none; }
+  .tp__sets { order: 1; }
+  .tp__month { order: 2; }
+  .tp[data-kind="repeat"] .tp__days .tp__month { margin-top: var(--s18); }
+  .tp__names { order: 3; margin-bottom: 4px; }
+  .tp__grid { order: 4; min-height: 0; }
+  .tp__often { order: 5; margin-top: var(--s18); }
+}
+@container tp (max-width: 440px) {
+  .tp__say { flex-direction: column; align-items: stretch; padding: var(--s16); }
+  .tp__sets .rs-picks { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
+  .tp__sets .tp__pill { justify-content: center; padding: 0 6px; }
+  .tp__long { display: none; }
+  .tp__short { display: inline; }
+  .tp__bar { display: none; }
+  .tp__set { gap: 8px; }
+  .tp__step { padding: 2px; border-radius: 16px; }
+  .tp__step button { width: 40px; }
+  .tp__step b { font-size: var(--f15); }
+  .tp__top .rs-picks { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; width: 100%; }
+  .tp__top .tp__pill { justify-content: center; padding: 0 4px; font-size: 14px; }
+}
+@container tp (max-width: 290px) {
+  .tp__top .rs-picks { grid-template-columns: 1fr 1fr; }
+  .tp__set { grid-template-columns: minmax(0, 1fr); }
+}

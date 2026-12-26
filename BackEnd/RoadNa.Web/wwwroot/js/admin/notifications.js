@@ -1,22 +1,24 @@
 "use strict";
 
-// "Mark all as read" on the staff notifications page. The server marks them; the page only updates what it shows.
+// The staff and crew notifications page: "Mark all as read" and the email switches. The server keeps both.
 (() => {
-  const button = document.getElementById("mark-all");
-  const csrf = document.querySelector('meta[name="roadna-csrf"]')?.content;
-  if (!button) return;
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    try {
-      const response = await window.RoadNa.sending(fetch("/admin/notifications/mark-all-read", { method: "POST", headers: { RequestVerificationToken: csrf ?? "" } }));
-      if (!response.ok) throw new Error("failed");
-      document.querySelectorAll(".note.is-unread").forEach((li) => { li.classList.remove("is-unread"); li.querySelector(".note__dot")?.remove(); });
-      document.querySelectorAll(".menu-bell__dot").forEach((dot) => dot.remove());   // the menu has a bell, and so has the phone's top bar
-      document.getElementById("notes-status").textContent = "You have read everything.";
-      button.remove();
-    } catch {
-      button.disabled = false;
-      document.getElementById("notes-status").textContent = "Could not mark them as read. Try again.";
-    }
+  const root = document.getElementById("notes");
+  if (!root) return;
+  const base = root.dataset.base;
+
+  // Reading can change what needs the person, so the page is drawn again by the server.
+  document.getElementById("mark-all")?.addEventListener("click", async () => {
+    const result = await window.RoadNa.post(`${base}/mark-all-read`);
+    if (result?.ok) location.reload();
+  });
+
+  root.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-email]");
+    if (!button) return;
+    const on = button.getAttribute("aria-pressed") !== "true";
+    const result = await window.RoadNa.post(`${base}/email`, { key: button.dataset.email, on });
+    if (!result?.ok) return;   // the shared post says what went wrong, and the switch stays as it was
+    button.setAttribute("aria-pressed", String(on));
+    document.getElementById("tell-status").textContent = `${button.getAttribute("aria-label")}: ${on ? "on" : "off"}.`;
   });
 })();

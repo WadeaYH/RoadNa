@@ -124,6 +124,7 @@ function renderDetail() {
   if (!current) return;
   const d = current.dataset;
   $("d-code").textContent = d.code;
+  $("d-job").href = `/admin/job/${d.id}`;
   $("d-ref").textContent = `Report ${d.ref}`;
   $("d-title").textContent = d.title;
   $("d-place").textContent = d.place;

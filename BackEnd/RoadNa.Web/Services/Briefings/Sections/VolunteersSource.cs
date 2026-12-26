@@ -4,7 +4,7 @@ using RoadNa.Web.Services.Volunteers;
 namespace RoadNa.Web.Services.Briefings.Sections;
 
 /// <summary>Volunteer work: people who wait for an answer and ads that still have free places. Residents' names are never used.</summary>
-public sealed class VolunteersSource(IVolunteerBoardService volunteers) : IBriefingSource
+public sealed class VolunteersSource(IVolunteerBoardService volunteers, IVolunteerProfileService profiles) : IBriefingSource
 {
     public string Key => BriefingSections.Volunteers;
 
@@ -30,14 +30,19 @@ public sealed class VolunteersSource(IVolunteerBoardService volunteers) : IBrief
                 $"{Say.Count(open.Count, "ad is", "ads are")} open. The next one, {Say.Title(next.Ad.Title)}, starts on {Say.Date(next.Ad.StartsAt)} with {next.Ad.Filled} of {next.Ad.Spots} places filled."));
         }
         else facts.Add(new("V3", BriefingLevel.Info, "No volunteer ad is open."));
+        var free = await profiles.CountFreeThisWeekendAsync(municipalityId);
+        if (free > 0) facts.Add(new("V5", BriefingLevel.Info, $"{Say.Count(free, "volunteer is", "volunteers are")} free this weekend."));
         if (board.HelpHours > 0) facts.Add(new("V4", BriefingLevel.Good, $"Volunteers gave {board.HelpHours:0.#} hours to the city this year."));
 
-        return new(BriefingSections.Volunteers, facts,
-            [
-                new("Waiting for an answer", (pending + offers.Count).ToString(), pending + offers.Count > 0 ? BriefingLevel.Watch : BriefingLevel.Good, Better: BriefingMetric.Lower),
-                new("Open ads", open.Count.ToString()),
-                new("Hours this year", board.HelpHours.ToString("0.#")),
-            ],
+        List<BriefingMetric> metrics =
+        [
+            new("Waiting for an answer", (pending + offers.Count).ToString(), pending + offers.Count > 0 ? BriefingLevel.Watch : BriefingLevel.Good, Better: BriefingMetric.Lower),
+            new("Open ads", open.Count.ToString()),
+            new("Hours this year", board.HelpHours.ToString("0.#")),
+        ];
+        // A number of its own as well, because the AI chooses which facts it writes about. The card shows the first three; the hours stand on the page itself too.
+        if (free > 0) metrics.Insert(2, new("Free this weekend", free.ToString()));
+        return new(BriefingSections.Volunteers, facts, metrics,
             open.Count == 0 ? "" : "Places filled in open ads",
             open.Take(5).Select(a => new BriefingBar(a.Ad.Title, Say.Percent(a.Ad.Filled, a.Ad.Spots), $"{a.Ad.Filled} of {a.Ad.Spots}")).ToList())
         { Steps = applications.Concat(offerKeys).ToDictionary(k => k, _ => (string?)null) };

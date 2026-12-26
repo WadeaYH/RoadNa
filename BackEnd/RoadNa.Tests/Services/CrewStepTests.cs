@@ -52,7 +52,7 @@ public sealed class CrewStepTests
     }
 
     private static TaskCard Card(int id, string status, string priority = Statuses.ReportPriority.Medium) =>
-        new(new WorkOrder { Id = id, Status = status }, new Report { Priority = priority }, "", null, null, null, "Roads Crew 4");
+        new(new WorkOrder { Id = id, Status = status }, new Report { Priority = priority }, "", null, null, null, "Roads Crew 4") { DueAt = DateTime.UnixEpoch };
     private static TaskList List(params TaskCard[] todo) => new("Roads Crew 4", "", "", "", "Eng. Rana Al-Khatib", null, todo, [], []);
 
     [Fact]

@@ -91,7 +91,7 @@
                 data-reporter="@item.ReporterName" data-cat="@r.CategoryId" data-prio="@r.Priority" data-ai-prio="@r.AiPriority" data-ai-summary="@r.AiSummary"
                 data-photo="@item.PhotoUrl" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
                 data-dup-id="@item.EarlierDuplicate?.Id" data-dup="@(item.EarlierDuplicate is null ? "" : $"{item.EarlierDuplicate.Reference} is the same kind of problem within 100 m, sent {TimeAgo.Since(item.EarlierDuplicate.CreatedAt, now)}.")"
-                data-returned="@item.ReturnedNote">
+                data-returned="@item.ReturnedNote" data-returned-team="@item.ReturnedTeamId">
               <span class="sq">@Ui.Icon(CategoryLook.Icon(item.CategoryName), 30)</span>
               <span class="q-item__main">
                 <strong>@r.Title</strong>

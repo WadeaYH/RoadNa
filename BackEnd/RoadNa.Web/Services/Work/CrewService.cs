@@ -22,7 +22,7 @@ public sealed record CrewView(
 }
 
 /// <summary>What the crew shell (sidebar, top bar, bottom tabs) shows about the signed-in person.</summary>
-public sealed record CrewShell(string Name, string RoleLabel, string? TeamName, int Todo, int SentBack, bool CanAct, int Checking = 0)
+public sealed record CrewShell(string Name, string RoleLabel, string? TeamName, int Todo, int SentBack, bool CanAct, int Checking = 0, int UnreadNotes = 0)
 {
     public string Initials => CrewText.Initials(Name);
 }
@@ -34,6 +34,8 @@ public interface ICrewService
     /// <summary>A crew member gets their own crew (or none). A supervisor gets the crews they check,
     /// a manager the crews of their city and the super admin every crew, to look at.</summary>
     Task<IReadOnlyList<CrewView>> GetCrewsAsync(int userId, string? role, int? municipalityId);
+    /// <summary>One crew with its people, or null. Also a closed one: an old job still says who had it.</summary>
+    Task<CrewView?> GetCrewAsync(int teamId);
     /// <summary>How many jobs a crew has finished (checked and approved).</summary>
     Task<int> CountFinishedAsync(int teamId);
 }
@@ -46,7 +48,8 @@ public sealed class CrewService(
     IRepository<StaffMember> staffMembers,
     IRepository<Department> departments,
     IRepository<Municipality> municipalities,
-    IRepository<Vehicle> vehicles) : ICrewService
+    IRepository<Vehicle> vehicles,
+    INotificationRepository notifications) : ICrewService
 {
     private static readonly string[] TodoStatuses =
     [
@@ -65,11 +68,12 @@ public sealed class CrewService(
         if (!IsCrew(role)) return new CrewShell(name, CrewText.Role(role), null, 0, 0, CanAct: false);
 
         var team = await teams.FindForMemberAsync(userId);
-        if (team is null) return new CrewShell(name, CrewText.Role(role), null, 0, 0, CanAct: true);
+        var unread = await notifications.CountUnreadAsync(userId);
+        if (team is null) return new CrewShell(name, CrewText.Role(role), null, 0, 0, CanAct: true, UnreadNotes: unread);
         var open = await workOrders.ListOpenForTeamAsync(team.Id);
         return new CrewShell(name, CrewText.Role(role), team.Name,
             open.Count(w => TodoStatuses.Contains(w.Status)), open.Count(w => w.Status == Statuses.WorkOrderStatus.SentBack), CanAct: true,
-            Checking: open.Count(w => w.Status == Statuses.WorkOrderStatus.Checking));
+            Checking: open.Count(w => w.Status == Statuses.WorkOrderStatus.Checking), UnreadNotes: unread);
     }
 
     public async Task<IReadOnlyList<CrewView>> GetCrewsAsync(int userId, string? role, int? municipalityId)
@@ -88,8 +92,15 @@ public sealed class CrewService(
         }
         else if (role == Statuses.AppUserRole.Admin) list = await teams.ListOpenAsync();
         else list = [];
+        return await ViewsAsync(list.OrderBy(t => t.Name).ToList());
+    }
+
+    public async Task<CrewView?> GetCrewAsync(int teamId) =>
+        await teams.FindAsync(teamId) is { } team ? (await ViewsAsync([team])).FirstOrDefault() : null;
+
+    private async Task<IReadOnlyList<CrewView>> ViewsAsync(List<Team> list)
+    {
         if (list.Count == 0) return [];
-        list = list.OrderBy(t => t.Name).ToList();
 
         var teamIds = list.Select(t => t.Id).ToList();
         var memberships = await teamMembers.ListAsync(m => teamIds.Contains(m.TeamId));

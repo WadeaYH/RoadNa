@@ -1004,6 +1004,169 @@ namespace RoadNa.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.FreeTime", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<byte>("EveryWeeks")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("every_weeks");
+
+                    b.Property<short?>("FromMinute")
+                        .HasColumnType("smallint")
+                        .HasColumnName("from_minute");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("OfferId")
+                        .HasColumnType("int")
+                        .HasColumnName("offer_id");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<short?>("ToMinute")
+                        .HasColumnType("smallint")
+                        .HasColumnName("to_minute");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<byte>("Weekdays")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("weekdays");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferId")
+                        .HasDatabaseName("IX_free_time_offer_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_free_time_user_id");
+
+                    b.ToTable("free_time", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_free_time_days", "([kind] = 'repeat' AND [weekdays] BETWEEN 1 AND 127 AND [every_weeks] IN (1,2)) OR ([kind] <> 'repeat' AND [weekdays] = 0 AND [every_weeks] = 1 AND [ends_on] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_free_time_hours", "([from_minute] IS NULL AND [to_minute] IS NULL) OR ([from_minute] >= 0 AND [to_minute] > [from_minute] AND [to_minute] <= 1440)");
+
+                            t.HasCheckConstraint("CK_free_time_kind", "[kind] IN ('dates','period','repeat')");
+
+                            t.HasCheckConstraint("CK_free_time_order", "[ends_on] IS NULL OR [ends_on] >= [starts_on]");
+
+                            t.HasCheckConstraint("CK_free_time_owner", "([user_id] IS NULL AND [offer_id] IS NOT NULL) OR ([user_id] IS NOT NULL AND [offer_id] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.FreeTimeDate", b =>
+                {
+                    b.Property<int>("FreeTimeId")
+                        .HasColumnType("int")
+                        .HasColumnName("free_time_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.HasKey("FreeTimeId", "Day");
+
+                    b.ToTable("free_time_date", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.JobMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("int")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("photo_url");
+
+                    b.Property<int>("WorkOrderId")
+                        .HasColumnType("int")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("IX_job_message_author_id");
+
+                    b.HasIndex("WorkOrderId")
+                        .HasDatabaseName("IX_job_message_work_order_id");
+
+                    b.ToTable("job_message", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_job_message_body", "[body] <> '' OR [photo_url] IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.JobMessageRead", b =>
+                {
+                    b.Property<int>("WorkOrderId")
+                        .HasColumnType("int")
+                        .HasColumnName("work_order_id");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("LastMessageId")
+                        .HasColumnType("int")
+                        .HasColumnName("last_message_id");
+
+                    b.HasKey("WorkOrderId", "UserId");
+
+                    b.HasIndex("LastMessageId")
+                        .HasDatabaseName("IX_job_message_read_last_message_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_job_message_read_user_id");
+
+                    b.ToTable("job_message_read", (string)null);
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.Municipality", b =>
                 {
                     b.Property<int>("Id")
@@ -1100,6 +1263,10 @@ namespace RoadNa.Web.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<DateTime?>("EmailedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("emailed_at");
+
                     b.Property<bool>("IsRead")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -1165,6 +1332,11 @@ namespace RoadNa.Web.Migrations
                     b.Property<int>("MunicipalityId")
                         .HasColumnType("int")
                         .HasColumnName("municipality_id");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("photo_url");
 
                     b.Property<string>("Question")
                         .IsRequired()
@@ -1845,6 +2017,18 @@ namespace RoadNa.Web.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("allow_contact");
 
+                    b.Property<DateTime?>("EmailDecisionSince")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("email_decision_since");
+
+                    b.Property<DateTime?>("EmailJobLateSince")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("email_job_late_since");
+
+                    b.Property<DateTime?>("EmailSentBackSince")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("email_sent_back_since");
+
                     b.Property<bool>("ForYou")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -2022,6 +2206,11 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("int")
                         .HasColumnName("municipality_id");
 
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("photo_url");
+
                     b.Property<string>("Place")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2138,6 +2327,49 @@ namespace RoadNa.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerFit", b =>
+                {
+                    b.Property<int>("AdId")
+                        .HasColumnType("int")
+                        .HasColumnName("ad_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Words")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)")
+                        .HasColumnName("words")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)")
+                        .HasColumnName("answer");
+
+                    b.Property<DateTime>("JudgedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("judged_at");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("model");
+
+                    b.HasKey("AdId", "Kind", "Words");
+
+                    b.ToTable("volunteer_fit", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_volunteer_fit_answer", "[answer] IN ('helps','anyone','no')");
+
+                            t.HasCheckConstraint("CK_volunteer_fit_kind", "[kind] IN ('person','thing')");
+                        });
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerOffer", b =>
                 {
                     b.Property<int>("Id")
@@ -2235,7 +2467,7 @@ namespace RoadNa.Web.Migrations
                         {
                             t.HasCheckConstraint("CK_volunteer_offer_kind", "[kind] IN ('work','resources')");
 
-                            t.HasCheckConstraint("CK_volunteer_offer_status", "[status] IN ('new','accepted','declined','withdrawn')");
+                            t.HasCheckConstraint("CK_volunteer_offer_status", "[status] IN ('checking','new','accepted','declined','withdrawn')");
                         });
                 });
 
@@ -2300,18 +2532,6 @@ namespace RoadNa.Web.Migrations
                     b.Property<bool>("CanWork")
                         .HasColumnType("bit")
                         .HasColumnName("can_work");
-
-                    b.Property<string>("FreeDays")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)")
-                        .HasColumnName("free_days");
-
-                    b.Property<string>("FreeTimes")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("nvarchar(40)")
-                        .HasColumnName("free_times");
 
                     b.Property<string>("Skills")
                         .HasMaxLength(400)
@@ -2392,6 +2612,204 @@ namespace RoadNa.Web.Migrations
                         {
                             t.HasCheckConstraint("CK_signature_mark", "[signature_png] IS NOT NULL OR [typed_name] IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThing", b =>
+                {
+                    b.Property<int>("OfferId")
+                        .HasColumnType("int")
+                        .HasColumnName("offer_id");
+
+                    b.Property<DateOnly?>("BackBy")
+                        .HasColumnType("date")
+                        .HasColumnName("back_by");
+
+                    b.Property<string>("Condition")
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)")
+                        .HasColumnName("condition");
+
+                    b.Property<string>("Delivery")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)")
+                        .HasColumnName("delivery");
+
+                    b.Property<bool>("Give")
+                        .HasColumnType("bit")
+                        .HasColumnName("give");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int")
+                        .HasColumnName("quantity");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("returned_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("unit");
+
+                    b.Property<bool?>("WithDriver")
+                        .HasColumnType("bit")
+                        .HasColumnName("with_driver");
+
+                    b.HasKey("OfferId");
+
+                    b.ToTable("volunteer_thing", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_volunteer_thing_back", "([give] = 1 AND [back_by] IS NULL AND [returned_at] IS NULL) OR ([give] = 0 AND [back_by] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_volunteer_thing_condition", "[condition] IN ('new','good','used')");
+
+                            t.HasCheckConstraint("CK_volunteer_thing_delivery", "[delivery] IN ('bring','collect')");
+
+                            t.HasCheckConstraint("CK_volunteer_thing_quantity", "[quantity] BETWEEN 1 AND 10000");
+
+                            t.HasCheckConstraint("CK_volunteer_thing_type", "[type] IN ('vehicle','tools','materials','equipment','space','other')");
+
+                            t.HasCheckConstraint("CK_volunteer_thing_unit", "[unit] IN ('piece','set','box','bag','roll','sheet','kg','tonne','litre','metre','square_metre','cubic_metre')");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingCheck", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AskedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("asked_at");
+
+                    b.Property<string>("ChosenUnit")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("chosen_unit");
+
+                    b.Property<string>("Explanation")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("explanation");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("model");
+
+                    b.Property<DateTime?>("NextTryAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("next_try_at");
+
+                    b.Property<int>("OfferId")
+                        .HasColumnType("int")
+                        .HasColumnName("offer_id");
+
+                    b.Property<string>("OtherUnit")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("other_unit");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Shows")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("shows");
+
+                    b.Property<short>("Tries")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tries");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AskedAt")
+                        .HasDatabaseName("IX_volunteer_thing_check_waiting")
+                        .HasFilter("[finished_at] IS NULL");
+
+                    b.HasIndex("OfferId")
+                        .HasDatabaseName("IX_volunteer_thing_check_offer_id");
+
+                    b.ToTable("volunteer_thing_check", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_volunteer_thing_check_finished", "([finished_at] IS NULL AND [result] IS NULL) OR ([finished_at] IS NOT NULL AND [result] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_volunteer_thing_check_result", "[result] IN ('approved','fix','question','refused','stopped')");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingPhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("OfferId")
+                        .HasColumnType("int")
+                        .HasColumnName("offer_id");
+
+                    b.Property<string>("PhotoUrl")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("photo_url");
+
+                    b.Property<byte>("SortOrder")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferId")
+                        .HasDatabaseName("IX_volunteer_thing_photo_offer_id");
+
+                    b.ToTable("volunteer_thing_photo", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingProblem", b =>
+                {
+                    b.Property<int>("CheckId")
+                        .HasColumnType("int")
+                        .HasColumnName("check_id");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasColumnName("kind");
+
+                    b.HasKey("CheckId", "Kind");
+
+                    b.ToTable("volunteer_thing_problem", (string)null);
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.WorkCheck", b =>
@@ -2563,6 +2981,10 @@ namespace RoadNa.Web.Migrations
                     b.Property<DateTime>("DueAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("due_at");
+
+                    b.Property<DateTime?>("LateToldAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("late_told_at");
 
                     b.Property<short>("QueuePosition")
                         .ValueGeneratedOnAdd()
@@ -3248,6 +3670,88 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.FreeTime", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerOffer", "Offer")
+                        .WithMany("FreeTimes")
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("FK_free_time_offer_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerProfile", "Profile")
+                        .WithMany("FreeTimes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("FK_free_time_user_id");
+
+                    b.Navigation("Offer");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.FreeTimeDate", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.FreeTime", "FreeTime")
+                        .WithMany("Dates")
+                        .HasForeignKey("FreeTimeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_free_time_date_free_time_id");
+
+                    b.Navigation("FreeTime");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.JobMessage", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_job_message_author_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.WorkOrder", "WorkOrder")
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_job_message_work_order_id");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("WorkOrder");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.JobMessageRead", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.JobMessage", "LastMessage")
+                        .WithMany()
+                        .HasForeignKey("LastMessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_job_message_read_last_message_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_job_message_read_user_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.WorkOrder", "WorkOrder")
+                        .WithMany()
+                        .HasForeignKey("WorkOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_job_message_read_work_order_id");
+
+                    b.Navigation("LastMessage");
+
+                    b.Navigation("User");
+
+                    b.Navigation("WorkOrder");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.Municipality", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
@@ -3766,6 +4270,18 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerFit", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerAd", "Ad")
+                        .WithMany()
+                        .HasForeignKey("AdId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_fit_ad_id");
+
+                    b.Navigation("Ad");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerOffer", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.VolunteerAd", "Ad")
@@ -3884,6 +4400,54 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("Policy");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThing", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerOffer", "Offer")
+                        .WithOne("Thing")
+                        .HasForeignKey("RoadNa.Web.Data.Entities.VolunteerThing", "OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_thing_offer_id");
+
+                    b.Navigation("Offer");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingCheck", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerThing", "Thing")
+                        .WithMany("Checks")
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_thing_check_offer_id");
+
+                    b.Navigation("Thing");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingPhoto", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerThing", "Thing")
+                        .WithMany("Photos")
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_thing_photo_offer_id");
+
+                    b.Navigation("Thing");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingProblem", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.VolunteerThingCheck", "Check")
+                        .WithMany("Problems")
+                        .HasForeignKey("CheckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_volunteer_thing_problem_check_id");
+
+                    b.Navigation("Check");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.WorkCheck", b =>
@@ -4045,9 +4609,35 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("Roles");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.FreeTime", b =>
+                {
+                    b.Navigation("Dates");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerOffer", b =>
+                {
+                    b.Navigation("FreeTimes");
+
+                    b.Navigation("Thing");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerProfile", b =>
                 {
                     b.Navigation("Cities");
+
+                    b.Navigation("FreeTimes");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThing", b =>
+                {
+                    b.Navigation("Checks");
+
+                    b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerThingCheck", b =>
+                {
+                    b.Navigation("Problems");
                 });
 #pragma warning restore 612, 618
         }

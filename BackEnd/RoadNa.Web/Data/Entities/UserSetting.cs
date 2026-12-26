@@ -16,5 +16,10 @@ public class UserSetting
     /// <summary>"Keep things ready for me": off means nothing this person opens or asks is counted.</summary>
     public bool ForYou { get; set; } = true;
 
+    // Email for a staff message: null is off, otherwise the moment it was turned on. Older messages are never emailed.
+    public DateTime? EmailJobLateSince { get; set; }
+    public DateTime? EmailDecisionSince { get; set; }
+    public DateTime? EmailSentBackSince { get; set; }
+
     public AppUser User { get; set; } = null!;
 }

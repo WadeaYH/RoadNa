@@ -10,8 +10,8 @@ public sealed record TasksPage(TaskList List, DateTime Now, bool IsLeader, bool 
 /// <summary>Team tasks as the supervisor, the manager and the super admin see it.</summary>
 public sealed record StaffTasksPage(StaffTaskList List, DateTime Now);
 
-/// <summary>One job. <see cref="IsLeader"/> decides who may submit the work or give the job back.</summary>
-public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct);
+/// <summary>One job. <see cref="IsLeader"/> decides who may submit the work or give the job back. <see cref="Talk"/>: the messages, only for the crew itself.</summary>
+public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct, JobTalk? Talk = null);
 
 /// <summary>
 /// Today: the one job to do now as the biggest thing on the page (<see cref="TaskList.Focus"/>), then the next jobs in order.
@@ -64,7 +64,7 @@ public sealed record TaskCardModel(TaskCard Card, string When, bool Late = false
         {
             Statuses.WorkOrderStatus.Checking => new(card, $"Sent {TimeAgo.Since(card.SubmittedAt ?? o.CreatedAt, now)}", Flag: flag, Directions: false),
             Statuses.WorkOrderStatus.Approved => new(card, $"Approved {TimeAgo.Since(card.ApprovedAt ?? o.CreatedAt, now)}", Flag: flag, Directions: false),
-            _ => new(card, $"Due {AmmanTime.Label(o.DueAt, now)}", o.DueAt < now, flag),
+            _ => new(card, $"Due {AmmanTime.Label(card.DueAt, now)}", card.DueAt < now, flag),
         };
     }
 }

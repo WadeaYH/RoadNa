@@ -15,8 +15,6 @@ public class VolunteerProfileConfiguration : IEntityTypeConfiguration<VolunteerP
         b.Property(x => x.CanWork).HasColumnName("can_work");
         b.Property(x => x.CanLend).HasColumnName("can_lend");
         b.Property(x => x.Skills).HasColumnName("skills").HasMaxLength(400);
-        b.Property(x => x.FreeDays).HasColumnName("free_days").HasMaxLength(40).IsRequired();
-        b.Property(x => x.FreeTimes).HasColumnName("free_times").HasMaxLength(40).IsRequired();
         b.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasOne(x => x.User).WithOne().HasForeignKey<VolunteerProfile>(x => x.UserId).HasConstraintName("FK_volunteer_profile_user_id").OnDelete(DeleteBehavior.Restrict);
     }

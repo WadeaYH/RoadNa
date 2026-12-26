@@ -10,7 +10,7 @@ const el = (selector) => document.querySelector(selector);
 
 const items = () => [...document.querySelectorAll(".q-item")];   // the list is replaced by a search, a tab or a page
 const teams = [...document.querySelectorAll(".crew-opt")].map((row) => ({
-  row, input: row.querySelector("input"), name: row.dataset.name, dept: row.dataset.dept,
+  row, id: row.dataset.teamId, input: row.querySelector("input"), name: row.dataset.name, dept: row.dataset.dept,
   busy: Boolean(row.dataset.busy), canBePulled: row.dataset.pull === "true",
 }));
 const detail = {
@@ -69,10 +69,12 @@ const currentDept = () => catSelect.selectedOptions[0]?.dataset.dept || "";
 
 // ----- The crews for the open report -----
 // The crews of its department come first and the free ones can be chosen; every other crew stays below, to look at.
+// The crew that just had the job comes after the other free ones, so it is not offered again first.
 const renderTeams = () => {
   const own = current ? teams.filter((t) => t.dept === currentDept()) : [];
+  const had = (t) => t.id === current?.dataset.returnedTeam;
+  own.sort((a, b) => Number(a.busy) - Number(b.busy) || Number(had(a)) - Number(had(b)));
   const free = own.filter((t) => !t.busy);
-  own.sort((a, b) => Number(a.busy) - Number(b.busy));
   teams.forEach((t) => {
     const mine = own.includes(t);
     t.input.disabled = !mine || t.busy || !canAct;
@@ -164,7 +166,7 @@ const select = (item) => {
   result.hidden = !returned;
   if (returned) result.textContent = `${d.returned}. Give it to another crew, or turn it down.`;
   detail.state.className = d.status === "review" ? "chip chip--submitted" : returned ? "chip chip--reopened" : "chip chip--progress";
-  detail.state.textContent = d.status === "review" ? "New" : returned ? "Returned by a crew" : "Waiting for a crew";
+  detail.state.textContent = d.status === "review" ? "New" : returned ? "Back from a crew" : "Waiting for a crew";
   checkOverride();
   renderTeams();
 };

@@ -11,9 +11,11 @@ public class VolunteerOffer
     public int MunicipalityId { get; set; }
     /// <summary>One of: work, resources (see Infrastructure/Statuses.Values.cs).</summary>
     public string Kind { get; set; } = "";
+    /// <summary>What they can do, or the name of the thing.</summary>
     public string What { get; set; } = "";
+    /// <summary>When they are free, in their own words. Only offers from before the calendar have it; newer ones have <see cref="FreeTimes"/>.</summary>
     public string Availability { get; set; } = "";
-    /// <summary>One of: new, accepted, declined, withdrawn (see Infrastructure/Statuses.Values.cs).</summary>
+    /// <summary>One of: checking, new, accepted, declined, withdrawn (see Infrastructure/Statuses.Values.cs).</summary>
     public string Status { get; set; } = "";
     public int? AdId { get; set; }
     public int? ReportId { get; set; }
@@ -31,4 +33,7 @@ public class VolunteerOffer
     public VolunteerAd? Ad { get; set; }
     public Report? Report { get; set; }
     public AppUser? DecidedBy { get; set; }
+    public List<FreeTime> FreeTimes { get; set; } = [];
+    /// <summary>The facts of a thing to lend or give. Null for work, and for things offered before there was a form for them.</summary>
+    public VolunteerThing? Thing { get; set; }
 }

@@ -6,6 +6,8 @@
 .arch-bar__tabs { background: var(--card); border-radius: 16px; }
 .arch-bar__tabs a { min-height: 38px; border-radius: 12px; }
 .arch-bar__select .select { width: 184px; }
+.arch-export { align-items: center; }
+.arch-export p { max-width: 34ch; font-size: 13px; line-height: 18px; color: var(--muted); }
 
 .arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--s14); margin: 0; padding: 0; list-style: none; }
 .arch-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-sm); }

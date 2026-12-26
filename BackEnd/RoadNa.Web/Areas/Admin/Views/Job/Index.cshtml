@@ -1,0 +1,166 @@
+@using System.Globalization
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.ViewModels
+@model JobPage
+@{
+    var d = Model.Detail;
+    var o = d.Order;
+    var r = d.Report;
+    var place = PlaceText.Of(r.Address, d.AreaName);
+    var crew = Model.Sheet.Crew;
+    var talk = Model.Sheet.Talk;
+    var steps = Model.Steps;
+    var waits = r.Stage == Statuses.ReportStage.Waiting;
+    var (left, word) = CrewText.TimeLeft(d.DueAt, Model.Now);
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = $"{r.Title}, {o.Code} | RoadNa JO Admin";
+    ViewData["Description"] = "One job: where it is, its photos and place, the time left, the crew and the messages.";
+    ViewData["BodyClass"] = "page-job";
+    ViewData["Active"] = User.IsInRole(Statuses.AppUserRole.Reviewer) ? "/admin/review-assign" : "/admin/sla-orders";
+    var small = d.ReportPhotos.Skip(1).Select(url => (Url: (string?)url, Text: "From the resident"))
+        .Concat(d.Before.Count == 0 ? [(null, "Before photo not taken yet")] : d.Before.Select(p => ((string?)p.Url, "Before")))
+        .Concat(d.After.Count == 0 ? [(null, "After photo not taken yet")] : d.After.Select(p => ((string?)p.Url, p.IsNew || !Model.Open ? "After" : "After, sent back"))).ToList();
+}
+@section Styles {
+    <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/job-talk.css">
+    <link rel="stylesheet" href="/css/admin/job.css">
+}
+@section Scripts {
+    <script src="/lib/leaflet/leaflet.js" defer></script>
+    <script src="/js/map.js" defer></script>
+    <script src="/js/job-talk.js" defer></script>
+    <script src="/js/admin/job.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main" data-job="@o.Id">
+  <header class="page-head">
+    <div class="page-head__text">
+      <p class="job-number"><bdi>@o.Code</bdi>, for report <bdi>@r.Reference</bdi></p>
+      <h1>@r.Title</h1>
+      <p class="job-place"><span>@place</span><span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span></p>
+    </div>
+    @if (Model.Sheet.CanGiveHour || Model.Sheet.CanTakeBack || Model.Next is not null)
+    {
+        <div class="page-head__actions">
+          @if (Model.Sheet.CanGiveHour) {<button class="btn btn--outline" type="button" data-hour="@Model.HourMore">Give 1 more hour</button>}
+          @if (Model.Sheet.CanTakeBack) {<button class="btn btn--outline" type="button" data-change-crew>Change the crew</button>}
+          @if (Model.Next is { } next) {<a class="btn btn--primary" href="@next.Href">@next.Text</a>}
+        </div>
+    }
+  </header>
+
+  <section class="tile job-road job-road--@Model.Tone" aria-label="Where the job is" data-at="@Model.At">
+    <span class="job-road__lane" aria-hidden="true"><i></i></span>
+    <ol>
+      @for (var i = 0; i < steps.Count; i++)
+      {
+          var reached = i <= Model.At;
+          <li class="@(i == Model.At ? "is-now" : reached ? "is-done" : null)" aria-current="@(i == Model.At ? "step" : null)"><strong>@steps[i].Name</strong>@if (reached && steps[i].At is { } at) {<span>@Model.Moment(at)</span>}</li>
+      }
+    </ol>
+  </section>
+
+  @if (Model.Status == Statuses.WorkOrderStatus.SentBack && d.LastSendBack is { } back)
+  {
+      <p class="job-why job-why--red"><strong>Sent back by @CrewText.ShortName(back.By):</strong> @back.Reason</p>
+  }
+  else if (Model.Returned)
+  {
+      <p class="job-why"><strong>This crew no longer has the job.</strong> @d.ReturnedReason</p>
+  }
+
+  <div class="job-grid">
+    <section class="tile job-photos" aria-label="Photos and place">
+      @if (d.ReportPhotos.Count > 0) {<a class="job-photos__main" href="@d.ReportPhotos[0]" target="_blank" rel="noopener" aria-label="Open the resident's photo"><img src="@d.ReportPhotos[0]" alt="The resident's photo of the problem" width="720" height="456" fetchpriority="high"></a>}
+      else {<div class="job-photos__main job-photos__main--none">@Ui.Icon(CategoryLook.Icon(d.Category), 72)<span>The resident sent no photo</span></div>}
+      <ul class="job-photos__small">
+        @foreach (var (url, text) in small)
+        {
+            <li>@if (url is null) {<span class="job-photos__empty">@text</span>} else {<a href="@url" target="_blank" rel="noopener"><img src="@url" alt="" width="200" height="120" loading="lazy"><span>@text</span></a>}</li>
+        }
+      </ul>
+      @if (!string.IsNullOrWhiteSpace(r.Description)) {<p class="job-photos__words" dir="auto">&ldquo;@r.Description&rdquo;</p>}
+      <div class="map-still job-map"><div class="rn-map" id="job-map" role="img" aria-label="Map of the job, @place" data-lat="@r.Lat.ToString(CultureInfo.InvariantCulture)" data-lng="@r.Lng.ToString(CultureInfo.InvariantCulture)" data-icon="@CategoryLook.Icon(d.Category)" data-place="@place"></div></div>
+    </section>
+
+    @if (talk is not null)
+    {
+        <section class="tile job-talk" id="messages" aria-labelledby="talk-title">
+          <div class="tile__head"><h2 id="talk-title">Messages about this job</h2></div>
+          <p class="tile__line">The crew, their supervisor and the reviewer see them.</p>
+          @await Html.PartialAsync("_JobTalk", new JobTalkBox(talk, Model.Now, "/admin/job"))
+        </section>
+    }
+    else
+    {
+        <section class="tile job-past" aria-labelledby="past-title">
+          <div class="tile__head"><h2 id="past-title">What happened so far</h2></div>
+          <ol>@foreach (var line in Model.Past) {<li><strong>@line.Text</strong><span>@line.By, @Model.TimeOnly(line.At)</span></li>}</ol>
+        </section>
+    }
+
+    <div class="job-side">
+      @if (Model.Open)
+      {
+          <section class="job-time@(Model.Late ? " job-time--late" : "")" aria-label="Deadline">
+            <h2>@(Model.Late ? "Late by" : "Time left")</h2>
+            <p class="job-time__left">@left</p>
+            <p>@(Model.Late ? "It was due" : "Due") @(d.DueAt.Date == Model.Now.Date || AmmanTime.Label(d.DueAt, Model.Now).StartsWith("today", StringComparison.Ordinal) ? $"at {Model.TimeOnly(d.DueAt)}" : AmmanTime.Label(d.DueAt, Model.Now))</p>
+          </section>
+      }
+      else
+      {
+          <section class="tile job-ended" aria-label="Result">
+            <h2>@(Model.Approved ? "The work is approved" : waits ? "Back with the reviewer" : "This job has ended")</h2>
+            <p>@(Model.Approved && d.ApprovedAt is { } ended ? $"Closed {AmmanTime.Label(ended, Model.Now)}. The resident sees it as fixed." : waits ? "The report waits for a new crew." : "The reviewer already decided what comes next.")</p>
+          </section>
+      }
+
+      @if (crew is not null)
+      {
+          <section class="tile job-crew" aria-labelledby="crew-title">
+            <div class="tile__head"><h2 id="crew-title">@crew.TeamName</h2></div>
+            <ul role="list">
+              @foreach (var person in crew.People)
+              {
+                  <li class="named"><span class="sq sq--crew" aria-hidden="true">@person.Initials</span><div><strong>@person.Name</strong><small>@(person.IsLeader ? "Leader" : person.JobTitle ?? "Team member")</small></div></li>
+              }
+              @if (crew.Supervisor is { } boss)
+              {
+                  <li class="named"><span class="sq" aria-hidden="true">@boss.Initials</span><div><strong>@boss.Name</strong><small>Supervisor, checks the work</small></div></li>
+              }
+            </ul>
+          </section>
+      }
+
+      @if (talk is not null)
+      {
+          <details class="tile job-past">
+            <summary><span>What happened so far</span>@Ui.Icon("i-expand-more", 14)</summary>
+            <ol>@foreach (var line in Model.Past) {<li><strong>@line.Text</strong><span>@line.By, @Model.TimeOnly(line.At)</span></li>}</ol>
+          </details>
+      }
+    </div>
+  </div>
+</main>
+
+@section AfterShell {
+  @if (Model.Sheet.CanTakeBack)
+  {
+      <dialog class="preview-dialog sheet" id="crew-dialog" aria-labelledby="crew-dialog-title">
+        <form id="crew-form" data-server>
+          <h2 id="crew-dialog-title">Change the crew</h2>
+          <p>The job goes back to the reviewer, who picks a new crew.</p>
+          <div class="field"><label class="field__label" for="crew-why">Why does it need another crew?</label>
+            <textarea class="textarea" id="crew-why" rows="3" required minlength="5" maxlength="300" aria-describedby="crew-hint"></textarea>
+            <p class="field__hint" id="crew-hint">The reviewer and the crew's leader read this. For example: their truck is in the garage.</p></div>
+          <p class="form-error" role="alert" id="crew-error" hidden></p>
+          <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Go back</button><button class="btn btn--primary" type="submit">Send it back</button></div>
+        </form>
+      </dialog>
+  }
+}

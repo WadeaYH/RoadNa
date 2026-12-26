@@ -8,9 +8,15 @@
     ViewData["Active"] = "/resident/volunteer";
 }
 @section Styles {
+  <link rel="stylesheet" href="/css/time-pick.css">
   <link rel="stylesheet" href="/css/resident/volunteer.css">
+  <link rel="stylesheet" href="/css/resident/thing.css">
 }
 @section Scripts {
+  <script src="/js/time-pick.js" defer></script>
+  <script src="/js/draft.js" defer></script>
+  <script src="/js/resident/thing.js" defer></script>
+  <script src="/js/resident/thing-check.js" defer></script>
   <script src="/js/resident/volunteer.js" defer></script>
 }
 
@@ -28,8 +34,9 @@
     <div class="vol-top">
       <div class="ad-hero" id="hero"></div>
       <div id="offer-here"></div>
+      <section class="rs-card vol-week" id="week" aria-labelledby="week-title" hidden></section>
     </div>
-    <div class="rs-row vol-more">
+    <div class="rs-row vol-more" id="more">
       <h2 class="rs-h2">More ways to help</h2>
       <div class="vol-filters">
         <label><span class="sr-only">City</span><select class="rs-input" id="f-city"></select></label>
@@ -39,34 +46,127 @@
     <ul class="vol-ads" id="ads"></ul>
   </section>
 
-  <section class="vol-panel" id="panel-offer" role="tabpanel" aria-labelledby="tab-offer" hidden>
-    <form class="rs-card vol-form" id="offer-form" novalidate>
-      <h2>I can help with</h2>
-      <fieldset class="vol-kinds"><legend class="sr-only">Kind of help</legend>
+  <section class="vol-panel vol-offer" id="panel-offer" role="tabpanel" aria-labelledby="tab-offer" hidden>
+    <div class="vol-head" id="offer-head">
+      <div><h2 id="offer-title">I can help with</h2><p class="rs-muted" id="offer-line" hidden>Your offer goes to @Model.Board.CityName. You never pay, and you are never paid.</p></div>
+      <fieldset class="vol-kinds" id="offer-kinds"><legend class="sr-only">Kind of help</legend>
         <label class="vol-kind"><input type="radio" name="kind" value="work" checked><strong>My time</strong><small>Work and skills</small></label>
         <label class="vol-kind"><input type="radio" name="kind" value="resources"><strong>My things</strong><small>Tools, a truck, a space</small></label>
       </fieldset>
-      <div class="rs-field"><label for="offer-what">Tell us more</label><textarea class="rs-input" id="offer-what" rows="3" placeholder="For example: I am an electrician" aria-describedby="offer-what-error"></textarea><p class="rs-error" id="offer-what-error" hidden>Write what you can give.</p></div>
-      <div class="rs-field"><label for="offer-when">When are you free?</label><input class="rs-input" id="offer-when" type="text" placeholder="For example: Saturday mornings" aria-describedby="offer-when-error" autocomplete="off"><p class="rs-error" id="offer-when-error" hidden>Write when you are free.</p></div>
+    </div>
+    <div class="vol-kept" id="offer-kept" hidden><p id="offer-kept-text"></p><button class="rs-btn" type="button" id="offer-fresh"></button></div>
+
+    <form class="rs-card vol-form" id="offer-form" novalidate>
+      <div class="rs-field"><label for="offer-what">Tell us more</label><textarea class="rs-input" id="offer-what" rows="3" maxlength="400" placeholder="For example: I am an electrician" aria-describedby="offer-what-error"></textarea><p class="rs-error" id="offer-what-error" hidden>Write what you can do, in 5 letters or more.</p></div>
+      <fieldset><legend class="rs-legend">When are you free?</legend>
+        <ul class="vol-times" id="offer-times"></ul>
+        <button class="rs-btn rs-btn--line" type="button" id="offer-add" aria-describedby="offer-when-error">@Ui.Icon("i-plus", 18)Add a time</button>
+        <p class="rs-error" id="offer-when-error" role="alert" hidden>Add a time when you are free.</p>
+      </fieldset>
       <p class="rs-muted">Your offer goes to <span id="offer-to">@Model.Board.CityName</span>. The city accepts it or tells you why not. You never pay, and you are never paid.</p>
-      <button class="rs-btn rs-btn--teal rs-btn--big" type="submit">Send my offer</button>
+      <button class="rs-btn rs-btn--teal rs-btn--big" type="submit" id="offer-send">Send my offer</button>
     </form>
+
+    @* On a phone these are four steps (js/resident/thing.js shows one at a time), on a computer one page. *@
+    <form class="th" id="thing-form" data-step="1" novalidate hidden>
+      <div class="th-top">
+        <button class="rs-square" type="button" id="th-back" aria-label="Back">@Ui.Icon("i-chevron-left", 22)</button>
+        <div><p class="rs-muted" id="th-count">Step 1 of 4</p><p class="th-bars" id="th-bars" aria-hidden="true"><i class="is-on"></i><i></i><i></i><i></i></p></div>
+        <button class="rs-square" type="button" id="th-close" aria-label="Close. What you wrote is kept">@Ui.Icon("i-close", 20)</button>
+      </div>
+      <h2 class="rs-h1 th-title" id="th-title" tabindex="-1">What do you have?</h2>
+
+      <div class="rs-card th-card">
+        <fieldset class="th-photos" data-at="1"><legend class="sr-only">Pictures of it</legend>
+          <label class="th-empty" id="th-empty"><span class="rs-tile">@Ui.Icon("i-photo-camera", 28)</span><strong>Add a picture</strong><span>From the camera or your photos</span><input class="sr-only" type="file" accept="image/png,image/jpeg" multiple data-photo aria-describedby="th-photo-hint th-photo-error"></label>
+          <div class="th-main" id="th-main" hidden><img alt="The first picture of it"><label class="rs-btn rs-btn--white">@Ui.Icon("i-photo-camera", 18)Change the picture<input class="sr-only" type="file" accept="image/png,image/jpeg" data-photo data-change></label></div>
+          <p class="rs-error" id="th-photo-error" role="alert" hidden></p>
+          <ul class="th-more" id="th-more" aria-label="More pictures"></ul>
+          <div class="th-photos__foot"><label class="rs-btn rs-btn--line" id="th-add" hidden>@Ui.Icon("i-plus", 18)Add a picture<input class="sr-only" type="file" accept="image/png,image/jpeg" multiple data-photo></label><p class="rs-muted" id="th-photo-hint">Up to 3. No faces, car plates or papers.</p></div>
+        </fieldset>
+        <div class="th-side">
+          <div class="rs-field" data-at="1"><label for="th-name">What is it?</label><input class="rs-input" id="th-name" name="name" type="text" maxlength="80" autocomplete="off" placeholder="For example: white plastic chairs" aria-describedby="th-name-error"><p class="rs-error" id="th-name-error" hidden></p></div>
+          <div class="rs-field" data-at="2" id="th-number"><label for="th-quantity">How many?</label>
+            <div class="tp__step th-step"><button type="button" data-by="-1" aria-label="One less">@Ui.Icon("i-remove", 18)</button><input id="th-quantity" name="quantity" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-describedby="th-unit th-quantity-error"><button type="button" data-by="1" aria-label="One more">@Ui.Icon("i-plus", 18)</button></div>
+            <p class="rs-error" id="th-quantity-error" hidden></p><p class="rs-muted" id="th-unit">RoadNa adds the unit, like pieces or bags, when it checks your offer.</p></div>
+          <fieldset data-at="1"><legend class="rs-legend">Kind</legend><div class="rs-picks">
+            @foreach (var (value, name) in new[] { ("vehicle", "Vehicle"), ("tools", "Tools"), ("materials", "Building materials"), ("equipment", "Equipment"), ("space", "A space"), ("other", "Something else") })
+            {
+              <label class="rs-pick"><input type="radio" name="type" value="@value"><span>@name</span></label>
+            }
+          </div><p class="rs-error" id="th-type-error" role="alert" hidden></p></fieldset>
+        </div>
+        <hr class="th-line">
+        <div class="th-block" id="th-lend" data-at="2">
+          <fieldset id="th-lend-choice"><legend class="rs-legend">Lend or give?</legend><div class="rs-picks">
+            <label class="rs-pick"><input type="radio" name="give" value="false" checked><span>Lend it</span></label>
+            <label class="rs-pick"><input type="radio" name="give" value="true"><span>Give it</span></label>
+          </div></fieldset>
+          <div class="rs-field" id="th-back-by"><label for="th-back-date" id="th-back-label">I need it back by</label><input class="rs-input" id="th-back-date" name="backBy" type="date" min="@Model.Board.Today.AddDays(1).ToString("yyyy-MM-dd")" max="@Model.Board.Today.AddDays(366).ToString("yyyy-MM-dd")" aria-describedby="th-back-error"><p class="rs-error" id="th-back-error" hidden></p></div>
+        </div>
+        <fieldset id="th-condition" data-at="2"><legend class="rs-legend">Condition</legend><div class="rs-picks">
+          <label class="rs-pick"><input type="radio" name="condition" value="new"><span>New</span></label>
+          <label class="rs-pick"><input type="radio" name="condition" value="good"><span>Good</span></label>
+          <label class="rs-pick"><input type="radio" name="condition" value="used"><span>Used</span></label>
+        </div><p class="rs-error" id="th-condition-error" role="alert" hidden></p></fieldset>
+        <div class="th-block" data-at="2">
+          <fieldset id="th-driver" hidden><legend class="rs-legend">Does it come with a driver?</legend><div class="rs-picks">
+            <label class="rs-pick"><input type="radio" name="driver" value="true"><span>Yes</span></label>
+            <label class="rs-pick"><input type="radio" name="driver" value="false" checked><span>No</span></label>
+          </div></fieldset>
+          <fieldset id="th-delivery"><legend class="rs-legend">How does it get there?</legend><div class="rs-picks">
+            <label class="rs-pick"><input type="radio" name="delivery" value="bring"><span>I bring it</span></label>
+            <label class="rs-pick"><input type="radio" name="delivery" value="collect"><span>The city collects it</span></label>
+          </div><p class="rs-error" id="th-delivery-error" role="alert" hidden></p></fieldset>
+        </div>
+        <fieldset class="th-when" data-at="3"><legend class="rs-legend">When can the city use it?</legend>
+          <ul class="vol-times" id="th-times"></ul>
+          <button class="rs-btn rs-btn--line" type="button" id="th-when-add" aria-describedby="th-when-error">@Ui.Icon("i-plus", 18)Add a time</button>
+          <p class="rs-error" id="th-when-error" role="alert" hidden>Add a time when the city can use it.</p>
+        </fieldset>
+        <div class="rs-field th-wide" data-at="3"><label for="th-note">Anything else? (optional)</label><textarea class="rs-input" id="th-note" name="note" rows="2" maxlength="300"></textarea></div>
+      </div>
+
+      <aside class="th-last" data-at="4">
+        <section class="rs-card th-see" aria-labelledby="th-see-title"><h3 id="th-see-title">What the city will see</h3><div id="th-see"></div></section>
+        <section class="rs-card th-send">
+          <p>RoadNa AI checks it first, without your name or phone number. When everything fits, it goes to the city by itself.</p>
+          <p class="rs-error" id="th-send-error" role="alert" hidden></p>
+          <button class="rs-btn rs-btn--now rs-btn--big" type="submit" id="th-send">Send my offer</button>
+        </section>
+      </aside>
+      <button class="rs-btn rs-btn--teal rs-btn--big th-next" type="button" id="th-next">Next</button>
+    </form>
+
+    <section class="rs-card tc" id="offer-check" aria-label="The check of your offer" hidden></section>
+    <p class="sr-only" id="check-said" role="status"></p>
+    <section class="rs-card vol-sent" id="offer-sent" aria-labelledby="sent-title" hidden>
+      <span class="rs-tile">@Ui.Icon("i-check", 26)</span>
+      <h2 id="sent-title" tabindex="-1">Your offer is sent</h2>
+      <p class="rs-muted" id="sent-text"></p>
+      <div><button class="rs-btn rs-btn--teal" type="button" id="sent-more">Add another offer</button><button class="rs-btn" type="button" id="sent-mine">See my offers</button></div>
+    </section>
   </section>
 
   <section class="vol-panel" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
-    <form class="rs-card vol-form" id="profile-form" novalidate>
-      <div><h2>When can you help?</h2><p class="rs-muted">The cities you choose see your name, area and these answers. They can invite you, and you decide each time.</p></div>
-      <fieldset><legend class="rs-legend">Days</legend><div class="rs-picks" id="pick-days"></div></fieldset>
-      <fieldset><legend class="rs-legend">Time of day</legend><div class="rs-picks" id="pick-times"></div></fieldset>
-      <fieldset><legend class="rs-legend">Cities</legend><div class="rs-picks" id="pick-cities"></div></fieldset>
-      <fieldset><legend class="rs-legend">I can give</legend><div class="rs-picks">
-        <label class="rs-pick"><input type="checkbox" name="work"><span>My time</span></label>
-        <label class="rs-pick"><input type="checkbox" name="lend"><span>My things</span></label>
-      </div></fieldset>
-      <div class="rs-field"><label for="profile-skills">Skills or things you have (optional)</label><textarea class="rs-input" id="profile-skills" rows="2" maxlength="400" placeholder="For example: electrician, own a pickup truck"></textarea></div>
-      <p class="rs-error" id="profile-error" role="alert" hidden></p>
-      <button class="rs-btn rs-btn--teal rs-btn--big" type="submit">Save</button>
-    </form>
+    <h2 class="rs-h1 vol-days__title">When are you free?</h2>
+    <p class="rs-muted vol-days__line">Add as many times as you like. A city can invite you, and you decide each time.</p>
+    <div class="vol-days">
+      <div class="rs-card vol-days__pick" id="pick-time"></div>
+      <div class="vol-days__side">
+      <form class="rs-card vol-form vol-days__mine" id="profile-form" novalidate>
+        <div><h2>Your times</h2><ul class="vol-times" id="my-times"></ul><p class="rs-muted" id="my-none" hidden></p></div>
+        <fieldset><legend class="rs-legend">Cities that can invite you</legend><div class="rs-picks" id="pick-cities"></div></fieldset>
+        <fieldset><legend class="rs-legend">I can give</legend><div class="rs-picks">
+          <label class="rs-pick"><input type="checkbox" name="work"><span>My time</span></label>
+          <label class="rs-pick"><input type="checkbox" name="lend"><span>My things</span></label>
+        </div></fieldset>
+        <div class="rs-field"><label for="profile-skills">Skills or things you have (optional)</label><textarea class="rs-input" id="profile-skills" rows="2" maxlength="400" placeholder="For example: electrician, own a pickup truck"></textarea></div>
+        <p class="rs-muted" id="profile-note"></p>
+      </form>
+      <section class="vol-fit" id="fitting" aria-labelledby="fitting-title" hidden></section>
+      </div>
+    </div>
   </section>
 
   <section class="vol-panel" id="panel-mine" role="tabpanel" aria-labelledby="tab-mine" hidden><div id="mine"></div></section>
@@ -91,6 +191,14 @@
       <p class="sr-only" id="read-hint" role="status"></p>
       <button class="rs-btn rs-btn--teal rs-btn--big" type="button" data-action id="sign-btn" disabled>Read to the end first</button>
     </form>
+  </dialog>
+  <dialog class="vol-sign vol-when" id="when-dialog" aria-labelledby="when-title">
+    <header class="vol-when__head"><button class="rs-square" type="button" id="when-close" aria-label="Close">@Ui.Icon("i-arrow-back", 21)</button><h2 id="when-title">When are you free?</h2></header>
+    <div class="rs-card" id="when-pick"></div>
+  </dialog>
+  <dialog class="vol-sign vol-twice" id="twice-dialog" aria-labelledby="twice-title">
+    <form method="dialog"><h2 id="twice-title">You already offered this</h2><p class="rs-muted" id="twice-text"></p>
+      <div><button class="rs-btn" value="cancel" autofocus>Go back</button><button class="rs-btn rs-btn--teal" value="send">Send it again</button></div></form>
   </dialog>
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
 </main>

@@ -20,6 +20,8 @@ public interface IWorkOrderService
     Task<Result> SubmitAsync(int orderId, int leaderId);
     /// <summary>The team leader says the crew cannot finish this job. The report goes back to the waiting list.</summary>
     Task<Result> ReturnJobAsync(int orderId, int leaderId, string reason);
+    /// <summary>The crew's supervisor takes a job back before the crew sets out, so the reviewer gives it to another crew.</summary>
+    Task<Result> TakeBackAsync(int orderId, int supervisorId, string reason);
 }
 
 public sealed class WorkOrderService(
@@ -176,15 +178,51 @@ public sealed class WorkOrderService(
         if (reason.Length is < 5 or > 300) return Result.Fail("Say why the crew cannot finish (5 to 300 characters).");
 
         // The job is closed as "returned"; the report waits for a reviewer to give it to a team again.
-        order.Status = Statuses.WorkOrderStatus.Returned;
-        report.Stage = Statuses.ReportStage.Waiting;
-        history.RecordWork(order, leaderId, Statuses.WorkOrderEventStep.Returned, reason);
-        history.RecordReport(report, leaderId, Statuses.ReportEventEventType.Reviewed, "Waiting for a team.");
-        var reviewers = await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive);
-        foreach (var reviewer in reviewers)
-            notifications.Send(reviewer.Id, report, NotificationKinds.JobReturned, $"{team.Name} returned {report.Reference}: {reason}");
+        await GiveBackAsync(order, report, leaderId, reason, NotificationKinds.JobReturned, $"{team.Name} returned {report.Reference}: {reason}");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
+    }
+
+    public async Task<Result> TakeBackAsync(int orderId, int supervisorId, string reason)
+    {
+        if ((await users.FindAsync(supervisorId))?.MunicipalityId is not int cityId) return Result.Fail("Job not found.");
+        // The leader may press "On my way" at this moment: both take the same lock, so only one of them goes through.
+        try
+        {
+            return await unitOfWork.LockedAsync(CrewRules.LockName(cityId), () => TakeBackLockedAsync(orderId, supervisorId, reason.Trim()));
+        }
+        catch (BusyException)
+        {
+            return Result.Fail("The crews are being changed. Try again in a moment.");
+        }
+    }
+
+    private async Task<Result> TakeBackLockedAsync(int orderId, int supervisorId, string reason)
+    {
+        var order = await workOrders.FirstOrDefaultAsync(w => w.Id == orderId);
+        var team = order is null ? null : await teams.FindAsync(order.TeamId);
+        var report = order is null ? null : await reports.FindAsync(order.ReportId);
+        if (order is null || team is null || report is null) return Result.Fail("Job not found.");
+        if (team.SupervisorId != supervisorId) return Result.Fail("Only the supervisor of this crew can change it.");
+        if (!Statuses.OpenWorkOrderStatuses.Contains(order.Status)) return Result.Fail("This job is already closed.");
+        if (order.Status != Statuses.WorkOrderStatus.Assigned) return Result.Fail("The crew has already set out, so it keeps this job.");
+        if (reason.Length is < 5 or > 300) return Result.Fail("Say why the job needs another crew (5 to 300 characters).");
+
+        await GiveBackAsync(order, report, supervisorId, reason, NotificationKinds.JobTakenBack, $"{report.Reference} needs another crew. It was with {team.Name}: {reason}");
+        notifications.Send(team.LeaderId, report, NotificationKinds.JobTakenBack, $"Your supervisor took back {order.Code}: {reason}");
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    // Closes the job as returned and tells the reviewers; the caller saves.
+    private async Task GiveBackAsync(WorkOrder order, Report report, int actorId, string reason, string kind, string message)
+    {
+        order.Status = Statuses.WorkOrderStatus.Returned;
+        report.Stage = Statuses.ReportStage.Waiting;
+        history.RecordWork(order, actorId, Statuses.WorkOrderEventStep.Returned, reason);
+        history.RecordReport(report, actorId, Statuses.ReportEventEventType.Reviewed, "Waiting for a team.");
+        var reviewers = await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive);
+        foreach (var reviewer in reviewers) notifications.Send(reviewer.Id, report, kind, message);
     }
 
     private async Task<Result<Job>> LoadAsync(int orderId, int userId)

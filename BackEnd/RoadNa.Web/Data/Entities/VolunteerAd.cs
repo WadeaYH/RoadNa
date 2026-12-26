@@ -20,6 +20,8 @@ public class VolunteerAd
     public int Spots { get; set; }
     public int? ReportId { get; set; }
     public DateTime? ClosedAt { get; set; }
+    /// <summary>One picture the manager may add ("/uploads/{name}").</summary>
+    public string? PhotoUrl { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Municipality Municipality { get; set; } = null!;

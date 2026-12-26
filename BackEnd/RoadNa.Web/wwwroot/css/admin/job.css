@@ -1,0 +1,91 @@
+/* One job for the staff (design 09-08): the road of the job, photos and place, messages, and the time left. */
+.page-job .page-head { margin-bottom: var(--s18); }
+.job-number { font-size: 14px; line-height: 20px; }
+.job-place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.page-head .job-place { color: var(--text); font-size: var(--f16); }
+
+/* The road fills to the step the job is on. Its colour is the state, and the step says it in words. */
+.job-road { --tone: var(--amber); --tone-ink: var(--amber-ink); }
+.job-road--teal { --tone: var(--accent); --tone-ink: var(--accent-ink); }
+.job-road--blue { --tone: var(--blue); --tone-ink: var(--blue-ink); }
+.job-road--red { --tone: var(--red); --tone-ink: var(--red-ink); }
+.job-road--violet { --tone: var(--violet); --tone-ink: var(--violet-ink); }
+.job-road--green { --tone: var(--green); --tone-ink: var(--green-ink); }
+.job-road--slate { --tone: var(--slate); --tone-ink: var(--slate-ink); }
+.job-road[data-at="0"] { --part: 1; } .job-road[data-at="1"] { --part: 2; } .job-road[data-at="2"] { --part: 3; }
+.job-road[data-at="3"] { --part: 4; } .job-road[data-at="4"] { --part: 5; } .job-road[data-at="5"] { --part: 6; }
+.job-road__lane { position: relative; display: block; height: 16px; border-radius: 8px; background: var(--surface-3); overflow: hidden; }
+.job-road__lane i { position: absolute; inset: 0; width: calc(var(--part) / 6 * 100%); border-radius: inherit; background: var(--tone); }
+.job-road__lane::after { content: ""; position: absolute; inset: 7px 12px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-status) 62%, transparent) 0 13px, transparent 13px 26px); }
+:root:is([data-theme="dark"], [data-theme="glass"]) .job-road__lane::after { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--page) 78%, transparent) 0 13px, transparent 13px 26px); }
+.job-road ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: var(--s12) 0 0; padding: 0; list-style: none; }
+.job-road li { font-size: 14px; line-height: 20px; color: var(--muted); }
+.job-road li strong { display: block; font-weight: 500; }
+.job-road li span { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.job-road .is-done strong { color: var(--text); }
+.job-road .is-now strong { font-weight: 600; color: var(--tone-ink); }
+@media (prefers-reduced-motion: no-preference) { .job-road__lane i { animation: job-road .7s var(--ease-out) both; } }
+@keyframes job-road { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+.job-why { margin-top: var(--s14); padding: var(--s14) var(--s18); border: 1px solid var(--slate-line); border-radius: var(--radius-md); background: var(--slate-wash); font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
+.job-why--red { border-color: var(--red-line); background: var(--red-tint); }
+.job-why--red strong { color: var(--red-ink); }
+
+.job-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(250px, .74fr); gap: var(--s14); margin-top: var(--s14); }
+.job-side { display: flex; flex-direction: column; gap: var(--s14); min-width: 0; }
+
+.job-photos { gap: var(--s12); padding: var(--s14); }
+.job-photos a { color: var(--muted); }
+.job-photos__main { display: block; overflow: hidden; border-radius: var(--radius-md); }
+.job-photos__main img { display: block; width: 100%; height: auto; aspect-ratio: 30 / 19; object-fit: cover; }
+.job-photos__main--none { display: grid; place-content: center; justify-items: center; gap: 8px; aspect-ratio: 30 / 19; background: var(--surface-2); color: var(--muted); font-size: 14px; }
+.job-photos__small { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--s10); margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 18px; }
+.job-photos__small img { display: block; width: 100%; height: 88px; margin-bottom: 4px; border-radius: var(--radius-sm); object-fit: cover; }
+.job-photos__empty { display: grid; place-items: center; height: 88px; padding: 0 var(--s12); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); text-align: center; text-wrap: balance; }
+.job-photos__words { padding: 0 4px; font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
+.job-map { flex: 1; min-height: 220px; overflow: hidden; border-radius: var(--radius-md); }
+.job-map .rn-map { height: 100%; min-height: 220px; }
+
+.job-talk { min-height: 520px; }
+
+/* Text straight on the amber, as on the drawing */
+.job-time { padding: var(--s18) var(--s20); border-radius: var(--radius-lg); background: var(--amber); color: var(--on-status); }
+.job-time--late { background: var(--red-solid); color: #fff; }
+.job-time h2 { font: 600 var(--f15)/20px var(--font-head); }
+.job-time__left { font-size: var(--f46); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.job-time p:last-child { font-size: 14px; line-height: 20px; }
+.job-ended h2 { font: 600 var(--f17)/var(--l24) var(--font-head); }
+.job-ended p { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
+
+.job-crew ul { display: grid; gap: var(--s12); margin: var(--s14) 0 0; padding: 0; list-style: none; }
+
+.job-past summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--h44); margin: calc(var(--s10) * -1) 0; font: 600 var(--f17)/var(--l24) var(--font-head); cursor: pointer; list-style: none; }
+.job-past summary::-webkit-details-marker { display: none; }
+.job-past[open] summary .icon { transform: rotate(180deg); }
+.job-past ol { display: grid; gap: var(--s14); margin: var(--s18) 0 0; padding: 0; list-style: none; }
+.job-past li { display: grid; padding-inline-start: var(--s14); border-inline-start: 3px solid var(--surface-3); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.job-past li strong { font-weight: 500; }
+.job-past li span { font-size: 13px; line-height: 18px; color: var(--muted); }
+
+/* A tablet: photos beside the time and the crew, messages under them */
+@media (max-width: 1180px) {
+  .job-grid { grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); }
+  .job-talk { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
+  .job-talk .talk__list { flex: none; max-height: 460px; min-height: 0; }
+}
+/* A phone: the road stands up, one step under the other; the time comes first */
+@media (max-width: 760px) {
+  .job-grid { grid-template-columns: minmax(0, 1fr); }
+  .job-side { display: contents; }
+  .job-time, .job-ended { order: -2; }
+  .job-talk { grid-row: auto; order: -1; }
+  .job-road { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: var(--s16); }
+  .job-road__lane { height: auto; }
+  .job-road__lane i { width: 100%; height: calc(var(--part) / 6 * 100%); }
+  .job-road__lane::after, :root:is([data-theme="dark"], [data-theme="glass"]) .job-road__lane::after { inset: 10px 6px; background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--on-status) 62%, transparent) 0 10px, transparent 10px 20px); }
+  .job-road ol { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
+  .job-road li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+  .page-job .page-head__actions { width: 100%; }
+  .page-job .page-head__actions .btn { flex: 1; }
+  @keyframes job-road { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+}

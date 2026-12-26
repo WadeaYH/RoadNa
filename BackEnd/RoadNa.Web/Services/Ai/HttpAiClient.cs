@@ -12,6 +12,9 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
     // Written in the background, by a local model that may first have to load into memory.
     private static readonly TimeSpan BriefingLimit = TimeSpan.FromMinutes(10);
 
+    // Up to three pictures, by a model that may first have to load into memory.
+    private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(90);
+
     public Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default) =>
         PostAsync<AiReportRequest, AiReportReply>("analyze-report", request, AnalyzeLimit, cancel);
 
@@ -20,6 +23,12 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
 
     public Task<AiForYouReply?> WriteForYouAsync(AiForYouRequest request, CancellationToken cancel = default) =>
         PostAsync<AiForYouRequest, AiForYouReply>("for-you", request, null, cancel);
+
+    public Task<AiThingReply?> CheckThingAsync(AiThingRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiThingRequest, AiThingReply>("check-thing", request, CheckLimit, cancel);
+
+    public Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiFitRequest, AiFitReply>("fit-ad", request, CheckLimit, cancel);
 
     public Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
         PostAsync<AiChatRequest, AiChatReply>("chat", request, null, cancel);

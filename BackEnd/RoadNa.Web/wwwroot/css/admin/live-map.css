@@ -41,7 +41,7 @@
 .muni-pick .pick__button { height: 46px; padding: 0 var(--s16); border: 0; border-radius: inherit; background: transparent; font: 600 14px/20px var(--font-body); }
 
 /* ---------- What to look at next: each press goes to the next one ---------- */
-.hud { position: absolute; top: var(--chips-top); left: var(--gutter); right: calc(400px + var(--gutter) * 2); z-index: 22; display: flex; gap: 8px; overflow-x: auto; margin: -4px; padding: 4px; scrollbar-width: none; pointer-events: none; }
+.hud { position: absolute; top: var(--chips-top); left: var(--gutter); right: var(--gutter); z-index: 22; display: flex; gap: 8px; overflow-x: auto; margin: -4px; padding: 4px; scrollbar-width: none; pointer-events: none; }
 .hud-chip { display: inline-flex; flex: none; align-items: center; gap: 9px; height: 44px; padding: 0 var(--s16); border-radius: var(--radius-pill); color: var(--text); font: 600 14px/20px var(--font-body); white-space: nowrap; cursor: pointer; pointer-events: auto; }
 .hud-chip strong { font-variant-numeric: tabular-nums; }
 /* The note about a full map stands beside the crew list, under the chips. */
@@ -238,7 +238,7 @@
 @keyframes live-slide { from { opacity: 0; transform: translateX(24px); } }
 @keyframes live-rise { from { opacity: 0; transform: translateY(8px); } }
 
-@media (max-width: 1240px) { .hud { right: var(--gutter); } .live-top .seg { display: none; } .live-dock { left: var(--gutter); right: var(--gutter); translate: none; } .live-dock :is(.chip-toggle, .dock-btn, .ins-switch) { padding-inline: 9px; } .live-dock:not(:has(.live-key[open])) { overflow-x: auto; scrollbar-width: none; } }
+@media (max-width: 1240px) { .live-top .seg { display: none; } .live-dock { left: var(--gutter); right: var(--gutter); translate: none; } .live-dock :is(.chip-toggle, .dock-btn, .ins-switch) { padding-inline: 9px; } .live-dock:not(:has(.live-key[open])) { overflow-x: auto; scrollbar-width: none; } }
 @media (max-width: 1100px) { .has-detail .live-list, .live-feed { display: none; } }
 @media (max-width: 820px) { .live-top__where > span { display: none; } .live-top__where { padding-block: 13px; } .ins-switch__track { display: none; } .ins-switch[aria-checked="true"] { background: var(--accent); color: var(--on-status); } }
 @media (max-width: 720px) {

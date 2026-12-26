@@ -61,7 +61,7 @@ public class VolunteerBoardServiceTests : ServiceTest
 
         await policy.SignAsync(w.Resident.Id, "Lina Obeidat", null);
         await Get<IVolunteerAdService>().ApplyAsync(w.Resident.Id, adId, null);
-        await Get<IVolunteerOfferService>().OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "Two people who can paint", "Saturdays");
+        await Get<IVolunteerOfferService>().OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "Two people who can paint", [FreeTimesTests.EveryFriday]);
 
         var after = (await Get<IVolunteerBoardService>().GetResidentBoardAsync(w.Resident.Id))!;
         Assert.True(after.SignedCurrent);

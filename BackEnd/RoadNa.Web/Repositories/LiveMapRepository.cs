@@ -12,7 +12,7 @@ public sealed record CrewRow(
 /// <summary>A report pin: where it is, which department fixes it, and its stage.</summary>
 public sealed record PinRow(
     int Id, string Reference, int MunicipalityId, string Title, string? Area, string? Address, string Department,
-    decimal Lat, decimal Lng, string Stage, string Priority, string Category, DateTime CreatedAt, DateTime? ClosedAt);
+    decimal Lat, decimal Lng, string Stage, string Priority, string Category, DateTime CreatedAt, DateTime? ClosedAt, int? JobId = null);
 
 public interface ILiveMapRepository
 {
@@ -96,7 +96,8 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
                           from a in areas.DefaultIfEmpty()
                           join k in db.Categories on r.CategoryId equals k.Id
                           orderby onCrew.Contains(r.Id) ? 0 : r.Stage == Statuses.ReportStage.Closed ? 2 : 1, r.CreatedAt descending, r.Id descending
-                          select new { r.Id, r.Reference, r.MunicipalityId, r.CategoryId, r.Title, Area = a.Name, r.Address, r.Lat, r.Lng, r.Stage, r.Priority, Category = k.Name, r.CreatedAt, x.ClosedAt })
+                          select new { r.Id, r.Reference, r.MunicipalityId, r.CategoryId, r.Title, Area = a.Name, r.Address, r.Lat, r.Lng, r.Stage, r.Priority, Category = k.Name, r.CreatedAt, x.ClosedAt,
+                              JobId = db.WorkOrders.Where(w => w.ReportId == r.Id).Max(w => (int?)w.Id) })
                          .Take(take).ToListAsync();
 
         // Which department fixes which category, per city (the routing table the reviewer uses).
@@ -107,6 +108,6 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
 
         return (rows.Select(r => new PinRow(r.Id, r.Reference, r.MunicipalityId, r.Title, r.Area, r.Address,
             departmentOf.GetValueOrDefault((r.MunicipalityId, r.CategoryId), "Not routed yet"),
-            r.Lat, r.Lng, r.Stage, r.Priority, r.Category, r.CreatedAt, r.ClosedAt)).ToList(), total, open);
+            r.Lat, r.Lng, r.Stage, r.Priority, r.Category, r.CreatedAt, r.ClosedAt, r.JobId)).ToList(), total, open);
     }
 }

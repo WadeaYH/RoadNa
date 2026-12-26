@@ -13,14 +13,12 @@ public class VolunteerProfile
     /// <summary>Lends things: a truck, tools, materials.</summary>
     public bool CanLend { get; set; }
     public string? Skills { get; set; }
-    /// <summary>Comma-separated days, for example "sat,sun" (see Statuses.VolunteerDay).</summary>
-    public string FreeDays { get; set; } = "";
-    /// <summary>Comma-separated parts of the day, for example "morning" (see Statuses.VolunteerTime).</summary>
-    public string FreeTimes { get; set; } = "";
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public AppUser User { get; set; } = null!;
     public List<VolunteerProfileCity> Cities { get; set; } = [];
+    /// <summary>"My days": when they are free.</summary>
+    public List<FreeTime> FreeTimes { get; set; } = [];
 }
 
 /// <summary>One city that may ask this volunteer for help. Mirrors the <c>volunteer_profile_municipality</c> table.</summary>

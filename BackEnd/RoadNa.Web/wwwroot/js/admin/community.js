@@ -2,7 +2,7 @@
 
 // Community votes (manager). The server draws the page. This script opens the question form, and sends the two small POSTs:
 // /admin/community/publish and /admin/community/decide. Ending a vote for good asks first.
-const { post, ask, reload } = window.RoadNa;
+const { post, ask, reload, picture, withPicture } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
 const say = (line, text) => { line.textContent = text; line.hidden = false; };
 
@@ -10,6 +10,7 @@ const say = (line, text) => { line.textContent = text; line.hidden = false; };
 const sheet = $("ask-dialog");
 if (sheet) {
   const form = $("publish-form"), box = $("p-options"), add = $("add-option"), end = $("p-end"), error = $("p-error");
+  const photo = picture(form);
   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
   end.min = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
 
@@ -29,10 +30,10 @@ if (sheet) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     error.hidden = true;
-    const result = await post("/admin/community/publish", {
+    const result = await post("/admin/community/publish", withPicture({
       question: $("p-title").value.trim(), details: $("p-text").value.trim(), closesOn: end.value,
       options: [...box.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean),
-    }, { quiet: true });
+    }, photo()), { quiet: true });
     if (!result.ok) { say(error, result.error || "That did not work. Please try again."); return; }
     reload("Your question is open. Residents can vote now.");
   });

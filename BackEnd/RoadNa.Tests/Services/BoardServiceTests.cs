@@ -70,6 +70,7 @@ public class BoardServiceTests : ServiceTest
         Assert.Equal(ReviewTab.Returned, item.Tab);
         Assert.Contains("The cover frame needs a crane.", item.ReturnedNote);
         Assert.Contains("Crew", item.ReturnedNote);
+        Assert.Equal(order.TeamId, item.ReturnedTeamId);   // the page offers this crew after the others
     }
 
     [Fact]

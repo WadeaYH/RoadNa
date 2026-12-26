@@ -15,8 +15,8 @@ public class PhotoStorageTests : IDisposable
 
     public void Dispose() { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
 
-    private static MemoryStream Jpeg(int size = 100) => new([0xFF, 0xD8, 0xFF, .. new byte[size]]);
-    private static MemoryStream Png() => new([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0]);
+    private static MemoryStream Jpeg(int size = 100) => new(TestPhoto.Jpeg(TestPhoto.Part(0xFE, new byte[Math.Min(size, 60_000)])).Concat(new byte[size]).ToArray());
+    private static MemoryStream Png() => new(TestPhoto.Png());
 
     [Fact]
     public async Task A_real_photo_is_saved_under_a_random_name_and_can_be_opened()
@@ -45,6 +45,20 @@ public class PhotoStorageTests : IDisposable
         Assert.False((await storage.SaveAsync(new MemoryStream("<script>alert(1)</script>"u8.ToArray()), "fake.jpg")).Succeeded); // not really an image
         Assert.False((await storage.SaveAsync(new MemoryStream(), "empty.jpg")).Succeeded);
         Assert.False((await storage.SaveAsync(Jpeg(2 * 1024 * 1024), "big.jpg")).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_copy_has_its_own_file_and_nothing_hidden()
+    {
+        Directory.CreateDirectory(folder);
+        var old = $"{Guid.NewGuid():N}.jpg";   // saved before photos were cleaned
+        await File.WriteAllBytesAsync(Path.Combine(folder, old), TestPhoto.Jpeg(TestPhoto.Part(0xFE, "GPS"u8.ToArray())));
+
+        var copy = await storage.CopyAsync("/uploads/" + old);
+        storage.Delete(["/uploads/" + old]);
+        Assert.False(TestPhoto.Has(await File.ReadAllBytesAsync(Path.Combine(folder, copy!["/uploads/".Length..])), "GPS"));
+        Assert.Null(await storage.CopyAsync("/uploads/" + old));
+        Assert.Null(await storage.CopyAsync("/uploads/../secret.jpg"));
     }
 
     [Theory]

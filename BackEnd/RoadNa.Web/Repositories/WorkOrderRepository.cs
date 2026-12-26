@@ -14,6 +14,10 @@ public interface IWorkOrderRepository : IRepository<WorkOrder>
     /// <summary>A team's open orders in route order (the queue position is the order of stops).</summary>
     Task<List<WorkOrder>> ListOpenForTeamAsync(int teamId);
     Task<List<WorkOrder>> ListByStatusAsync(string status);
+    /// <summary>The deadline each of these jobs has now: its newest extension, or its own.</summary>
+    Task<Dictionary<int, DateTime>> ListDeadlinesAsync(IReadOnlyCollection<int> orderIds);
+    /// <summary>Open jobs that passed their deadline and whose supervisor was not told since, each with its report and crew.</summary>
+    Task<List<WorkOrder>> ListNewlyLateAsync(DateTime now);
     /// <summary>One page of the city's jobs in these statuses, optionally of one crew. Sent-back jobs come first, then the crews' own order, or newest first.</summary>
     Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, int? teamId, bool newestFirst, int page, int size);
     /// <summary>How many of those jobs are past their deadline, and how many crews have one.</summary>
@@ -46,6 +50,15 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     public Task<List<WorkOrder>> ListByStatusAsync(string status) =>
         Set.Where(w => w.Status == status).OrderBy(w => w.DueAt).ToListAsync();
 
+    public Task<Dictionary<int, DateTime>> ListDeadlinesAsync(IReadOnlyCollection<int> orderIds) =>
+        Db.WorkOrderDue.Where(d => orderIds.Contains(d.WorkOrderId)).ToDictionaryAsync(d => d.WorkOrderId, d => d.DueAt);
+
+    public Task<List<WorkOrder>> ListNewlyLateAsync(DateTime now) =>
+        Set.Include(w => w.Report).Include(w => w.Team)
+            .Where(w => Statuses.OpenWorkOrderStatuses.Contains(w.Status)
+                && Db.WorkOrderDue.Any(d => d.WorkOrderId == w.Id && d.DueAt < now && (w.LateToldAt == null || w.LateToldAt < d.DueAt)))
+            .OrderBy(w => w.Id).ToListAsync();
+
     public Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, int? teamId, bool newestFirst, int page, int size)
     {
         var jobs = InStatuses(statuses, teamId);
@@ -58,7 +71,7 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
     public async Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, int? teamId, DateTime now)
     {
         var jobs = InStatuses(statuses, teamId);
-        return (await jobs.CountAsync(w => w.DueAt < now), await jobs.Select(w => w.TeamId).Distinct().CountAsync());
+        return (await jobs.CountAsync(w => Db.WorkOrderDue.Any(d => d.WorkOrderId == w.Id && d.DueAt < now)), await jobs.Select(w => w.TeamId).Distinct().CountAsync());
     }
 
     private IQueryable<WorkOrder> InStatuses(IReadOnlyCollection<string> statuses, int? teamId) =>

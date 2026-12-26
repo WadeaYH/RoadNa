@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/css/admin/community.css">
 }
 @section Scripts {
+    <script src="/js/picture-pick.js" defer></script>
     <script src="/js/admin/community.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
@@ -51,6 +52,7 @@
           <h2 class="vote__title" id="v-@p.Id">@p.Question</h2>
           <p class="vote__meta">@(p.TotalVotes switch { null or 0 => "Nobody voted.", 1 => "1 resident voted.", var n => $"{n:N0} residents voted." }) Closed on @CommunityText.ClosesDay(p).</p>
           @if (p.Details != null) { <p class="vote__text">@p.Details</p> }
+          @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
           @await Html.PartialAsync("_ProposalResults", p)
           @if (!Model.ViewOnly)
           {
@@ -83,13 +85,16 @@
         <ul class="open-votes__list" role="list">
           @foreach (var p in open)
           {
-            <li>
+            <li><div class="open-votes__row">
+              @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
+              <div>
               <h3>@p.Question</h3>
               @if (p.Details != null) { <p>@p.Details</p> }
               <p class="open-votes__choices">@string.Join(", ", p.Choices.Select(c => c.Label))</p>
               <span class="progress steps" aria-hidden="true"><span data-w="@CommunityText.TimePassed(p, Model.Now)"></span></span>
               <p>@char.ToUpperInvariant(CommunityText.TimeLeft(p, Model.Now)[0])@CommunityText.TimeLeft(p, Model.Now)[1..], closes @CommunityText.ClosesDay(p)</p>
-            </li>
+              </div>
+            </div></li>
           }
         </ul>
       }
@@ -108,6 +113,7 @@
               <summary><span class="past__q"><strong>@p.Question</strong><small>@CommunityText.When(p, Model.Now)</small></span><span class="chip @(go ? "chip--resolved" : "chip--closed")">@CommunityText.ChoiceLabel(d.Choice)</span>@Ui.Icon("i-expand-more", 12)</summary>
               <div class="past__body">
                 @if (p.Details != null) { <p class="vote__text">@p.Details</p> }
+                @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
                 @await Html.PartialAsync("_ProposalResults", p)
                 <p class="past__say"><strong>You told residents on @CommunityText.Day(d.DecidedAt)</strong>@d.Message</p>
                 @if (go && !Model.ViewOnly)
@@ -145,6 +151,7 @@
         <div class="field"><label class="field__label" for="p-end">Last day to vote</label>
           <input class="input" id="p-end" type="date" aria-describedby="p-end-hint" required>
           <p class="field__hint" id="p-end-hint">The vote closes by itself at the end of this day.</p></div>
+        @await Html.PartialAsync("_PicturePick", "p-photo")
         <p class="form-error" id="p-error" role="alert" hidden></p>
         <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Publish the question</button></div>
       </form>

@@ -1,0 +1,14 @@
+@model RoadNa.Web.ViewModels.StaffNotificationsPage
+@{
+    ViewData["Title"] = "Notifications | RoadNa JO Field Crew";
+    ViewData["Description"] = "The crew's messages: what needs you first, then the rest.";
+    ViewData["CrewTab"] = "notifications";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/notifications.css">
+}
+@section Scripts {
+    <script src="/js/admin/notifications.js" defer></script>
+}
+
+@await Html.PartialAsync("_StaffNotes", Model)

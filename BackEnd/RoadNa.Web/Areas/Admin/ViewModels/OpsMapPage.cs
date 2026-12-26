@@ -19,10 +19,12 @@ public sealed record OpsMapPage(OpsMapData Map, string Role, int CityId, DateTim
     };
 
     /// <summary>Where a report opens for this role, and what the button says; nothing when the role has no page for it.</summary>
-    public (string Text, string Href)? LinkFor(string status, string reference) => status switch
+    public (string Text, string Href)? LinkFor(string status, string reference, int? jobId = null) => status switch
     {
         "review" or "waiting" => ("Open the report", $"/admin/review-assign?q={Uri.EscapeDataString(reference)}"),
         "fixed" => ("Open the archive", "/admin/archive"),
+        "progress" when jobId is not null => ("Open the job", $"/admin/job/{jobId}"),
+        "check" when jobId is not null && Role == Statuses.AppUserRole.Reviewer => ("Open the job", $"/admin/job/{jobId}"),
         _ when Role == Statuses.AppUserRole.Reviewer => null,
         "check" => ("Open check work", "/admin/check-work"),
         _ => ("Open deadlines", "/admin/sla-orders"),
@@ -37,7 +39,7 @@ public sealed record OpsMapPage(OpsMapData Map, string Role, int CityId, DateTim
         reports = Map.Pins.Items.Select(r => new
         {
             id = r.Id, reference = r.Ref, title = r.Title, lat = r.Lat, lng = r.Lng, status = r.Status, priority = r.Priority, icon = r.Icon, late = r.Late,
-            open = LinkFor(r.Status, r.Ref)?.Text, href = LinkFor(r.Status, r.Ref)?.Href, place = r.Place, reported = AmmanTime.Label(r.CreatedAt, Now), closedAt = r.ClosedAt,
+            open = LinkFor(r.Status, r.Ref, r.JobId)?.Text, href = LinkFor(r.Status, r.Ref, r.JobId)?.Href, place = r.Place, reported = AmmanTime.Label(r.CreatedAt, Now), closedAt = r.ClosedAt,
         }),
         teams = Map.Vehicles.Select(v => new { id = v.VehicleId, name = v.TeamName ?? v.Plate, plate = v.Plate, kind = v.Kind, lat = v.Lat, lng = v.Lng, seen = AmmanTime.Label(v.RecordedAt, Now) }),
     };

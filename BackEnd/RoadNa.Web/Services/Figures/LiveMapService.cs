@@ -24,7 +24,7 @@ public sealed record MapCrew(
 /// </summary>
 public sealed record MapPin(
     int Id, string Ref, int MunicipalityId, string Title, string Place, string Dept, decimal Lat, decimal Lng,
-    string Status, string Priority, string Category, string Icon, bool Late, bool FixedToday, DateTime CreatedAt, DateTime? ClosedAt, MapEscalation? Escalation);
+    string Status, string Priority, string Category, string Icon, bool Late, bool FixedToday, DateTime CreatedAt, DateTime? ClosedAt, MapEscalation? Escalation, int? JobId = null);
 
 /// <summary>A kind of problem a map can be narrowed to.</summary>
 public sealed record MapKind(int Id, string Name);
@@ -57,7 +57,7 @@ public interface ILiveMapService
 
 /// <summary>Real crews, jobs, reports and escalations for the map views. Van positions are still simulated on the page: no vehicle sends GPS yet.</summary>
 public sealed class LiveMapService(
-    ILiveMapRepository map, IOverviewRepository overview, IFigureRepository figures, IRepository<WorkOrder> workOrders,
+    ILiveMapRepository map, IOverviewRepository overview, IFigureRepository figures, IWorkOrderRepository workOrders,
     IRepository<SlaTarget> targets, IRepository<Category> categories, TimeProvider clock) : ILiveMapService
 {
     public async Task<LiveMapData> GetAsync(int viewerId, int? municipalityId, int? kind = null)
@@ -82,9 +82,10 @@ public sealed class LiveMapService(
         // The deadline of each escalated job: "extend" moves it on from there.
         var codes = escalations.Values.Select(e => e.Code).ToList();
         var due = codes.Count == 0 ? new Dictionary<string, DateTime>()
-            : (await workOrders.ListAsync(w => codes.Contains(w.Code))).ToDictionary(w => w.Code, w => w.DueAt);
+            : await DeadlinesAsync(codes);
 
-        // Late means what it means on Deadlines; a report no crew has yet is late after the city's time to respond.
+        // Two rules, and the pages use two words (js/map-pins.js): a job past its deadline is "late", as on the dashboard and Deadlines;
+        // a report no crew has yet waits "too long" after the city's time to respond.
         var lateJobs = (await figures.ListOverdueAsync(now)).Select(o => o.ReportId).ToHashSet();
         var respond = (await targets.ListAsync()).ToDictionary(t => (t.MunicipalityId, t.Priority), t => (int)t.RespondHours);
 
@@ -99,9 +100,16 @@ public sealed class LiveMapService(
             return new MapPin(p.Id, p.Reference, p.MunicipalityId, p.Title, p.Area ?? p.Address ?? "", p.Department, p.Lat, p.Lng,
                 status, p.Priority, p.Category, CategoryLook.Icon(p.Category), late, FixedToday: p.ClosedAt >= today, p.CreatedAt, status == "fixed" ? p.ClosedAt : null,
                 esc is null ? null : new MapEscalation(esc.Id, esc.Code, esc.RaisedByName, esc.Reason, (int)Math.Max(0, (now - esc.RaisedAt).TotalMinutes),
-                    due.GetValueOrDefault(esc.Code, now)));
+                    due.GetValueOrDefault(esc.Code, now)), p.JobId);
         }).ToList();
         return new MapPins(pins, total, open, kind, kinds);
+    }
+
+    private async Task<Dictionary<string, DateTime>> DeadlinesAsync(List<string> codes)
+    {
+        var jobs = await workOrders.ListAsync(w => codes.Contains(w.Code));
+        var due = await workOrders.ListDeadlinesAsync(jobs.Select(w => w.Id).ToList());
+        return jobs.ToDictionary(w => w.Code, w => due.GetValueOrDefault(w.Id, w.DueAt));
     }
 
     /// <summary>The map's five stages: a job given to a crew counts as "crew on it" until the supervisor checks it.</summary>

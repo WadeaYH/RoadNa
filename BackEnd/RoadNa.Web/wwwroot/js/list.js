@@ -73,7 +73,8 @@
     timer = setTimeout(() => load(fromForm(), "replaceState"), 300);
   });
   document.addEventListener("change", (event) => {
-    if (event.target.matches("form[data-list-form] select")) load(fromForm(), "pushState");
+    // A date that is only half typed is not in the allowed range yet.
+    if (event.target.matches("form[data-list-form] select") || (event.target.matches("form[data-list-form] input[type=date]") && event.target.checkValidity())) load(fromForm(), "pushState");
   });
   document.addEventListener("submit", (event) => {
     if (!event.target.matches("form[data-list-form]")) return;

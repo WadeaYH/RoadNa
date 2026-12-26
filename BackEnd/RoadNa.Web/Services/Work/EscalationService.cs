@@ -13,6 +13,8 @@ public interface IEscalationService
     /// <summary>The manager answers. Choosing "extend" needs the new due date.</summary>
     Task<Result> DecideAsync(int escalationId, int managerId, string choice, string message, DateTime? newDueAt = null);
     Task<Result> ExtendDeadlineAsync(int orderId, int personId, DateTime newDueAt, string reason, string? note = null, bool residentsTold = true);
+    /// <summary>One more hour from the deadline, or from now when it has passed. A short wait, so the residents are not told.</summary>
+    Task<Result> GiveHourAsync(int orderId, int personId);
     Task<List<Escalation>> ListOpenAsync(int managerId);
 }
 
@@ -95,7 +97,18 @@ public sealed class EscalationService(
         return Result.Ok();
     }
 
+    public async Task<Result> GiveHourAsync(int orderId, int personId)
+    {
+        if (await workOrders.FindAsync(orderId) is not { } order) return Result.Fail("Job not found.");
+        var (due, now) = (await DeadlineAsync(order), clock.GetUtcNow().UtcDateTime);
+        return await ExtendDeadlineAsync(orderId, personId, (due < now ? now : due).AddHours(1), Statuses.DeadlineExtensionReason.Other, "1 more hour", residentsTold: false);
+    }
+
     public Task<List<Escalation>> ListOpenAsync(int managerId) => escalations.ListOpenForManagerAsync(managerId);
+
+    // The deadline now is the newest extension, or the order's own due date.
+    private async Task<DateTime> DeadlineAsync(WorkOrder order) =>
+        (await extensions.ListAsync(e => e.WorkOrderId == order.Id)).MaxBy(e => e.CreatedAt)?.NewDueAt ?? order.DueAt;
 
     // Adds the extension row and tells the residents; the caller saves.
     private async Task<Result> AddExtensionAsync(WorkOrder order, Report report, int personId, DateTime newDueAt, string reason, string? note, bool residentsTold)
@@ -103,9 +116,7 @@ public sealed class EscalationService(
         if (!Statuses.OpenWorkOrderStatuses.Contains(order.Status)) return Result.Fail("This job is already finished.");
         if (!Statuses.DeadlineExtensionReason.All.Contains(reason)) return Result.Fail("Choose one of the listed reasons.");
 
-        // The deadline now is the newest extension, or the order's own due date.
-        var current = (await extensions.ListAsync(e => e.WorkOrderId == order.Id)).MaxBy(e => e.CreatedAt)?.NewDueAt ?? order.DueAt;
-        if (newDueAt <= current) return Result.Fail("The new date must be later than the current deadline.");
+        if (newDueAt <= await DeadlineAsync(order)) return Result.Fail("The new date must be later than the current deadline.");
 
         extensions.Add(new DeadlineExtension
         {

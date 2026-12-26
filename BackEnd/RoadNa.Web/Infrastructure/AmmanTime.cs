@@ -12,6 +12,9 @@ public static class AmmanTime
 
     public static DateTime ToLocal(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).Add(Offset);
 
+    /// <summary>The date in Jordan now.</summary>
+    public static DateOnly Today(DateTime nowUtc) => DateOnly.FromDateTime(ToLocal(nowUtc));
+
     /// <summary>Midnight in Jordan of today (or some days back), as UTC: where a local day starts in the database.</summary>
     public static DateTime DayStart(DateTime nowUtc, int daysBack = 0) => ToUtc(ToLocal(nowUtc).Date.AddDays(-daysBack));
 

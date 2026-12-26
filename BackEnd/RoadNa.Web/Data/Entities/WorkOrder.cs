@@ -18,6 +18,9 @@ public class WorkOrder
     public DateTime DueAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>When the supervisor was told that the job is late. An older time than the deadline (it was moved since) counts as not told.</summary>
+    public DateTime? LateToldAt { get; set; }
+
     public Report Report { get; set; } = null!;
     public Team Team { get; set; } = null!;
     public AppUser AssignedBy { get; set; } = null!;

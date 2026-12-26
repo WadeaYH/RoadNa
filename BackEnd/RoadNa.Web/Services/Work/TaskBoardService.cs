@@ -7,7 +7,11 @@ namespace RoadNa.Web.Services.Work;
 /// <summary>One job on the crew's list. <see cref="Photo"/> is the resident's first photo, <see cref="StepAt"/> when the job got to the step it is on.</summary>
 public sealed record TaskCard(
     WorkOrder Order, Report Report, string AreaName, string? SentBackReason, DateTime? SubmittedAt, DateTime? ApprovedAt, string TeamName,
-    string? Photo = null, DateTime? StepAt = null, bool HasBefore = false, bool HasNewAfter = false, bool Reworked = false, string Category = "");
+    string? Photo = null, DateTime? StepAt = null, bool HasBefore = false, bool HasNewAfter = false, bool Reworked = false, string Category = "")
+{
+    /// <summary>The deadline now, with any extra time that was given (<c>Order.DueAt</c> is the first one).</summary>
+    public required DateTime DueAt { get; init; }
+}
 
 /// <summary>The crew's task list. <see cref="Todo"/> has the jobs to do, with a sent-back job first.</summary>
 public sealed record TaskList(
@@ -45,6 +49,11 @@ public sealed record TaskDetail(
     IReadOnlyList<TaskNote> Notes, IReadOnlyList<TaskHistoryLine> History, SendBackInfo? LastSendBack,
     DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null, string? SupervisorPhone = null, string Category = "")
 {
+    /// <summary>The deadline now, with any extra time that was given (<c>Order.DueAt</c> is the first one).</summary>
+    public required DateTime DueAt { get; init; }
+    /// <summary>When the job got to each step (see Statuses.WorkOrderEventStep), the newest time of each.</summary>
+    public required IReadOnlyDictionary<string, DateTime> StepAt { get; init; }
+
     /// <summary>The leader's first name, for "Tell Omar it's ready" on a member's screen.</summary>
     public string LeaderFirstName => LeaderName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? "the team leader";
 }
@@ -76,6 +85,7 @@ public sealed class TaskBoardService(
     IRepository<WorkNote> notes,
     IRepository<WorkCheck> checks,
     IRepository<WorkOrderEvent> workEvents,
+    IRepository<DeadlineExtension> extensions,
     ITrendRepository trends,
     TimeProvider clock) : ITaskBoardService
 {
@@ -150,11 +160,12 @@ public sealed class TaskBoardService(
         var allChecks = (await checks.ListAsync(c => c.WorkOrderId == orderId)).OrderBy(c => c.CheckedAt).ToList();
         var lastCheck = allChecks.LastOrDefault();
         var events = (await workEvents.ListAsync(e => e.WorkOrderId == orderId)).OrderBy(e => e.CreatedAt).ThenBy(e => e.Id).ToList();
+        var moved = (await extensions.ListAsync(e => e.WorkOrderId == orderId)).OrderBy(e => e.CreatedAt).ToList();
         var crewNotes = (await notes.ListAsync(n => n.WorkOrderId == orderId)).OrderBy(n => n.CreatedAt).ToList();
         var crewPhotos = (await photos.ListAsync(p => p.WorkOrderId == orderId)).OrderBy(p => p.TakenAt).ToList();
 
         var peopleIds = crewPhotos.Select(p => p.TakenById).Concat(crewNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId))
-            .Concat(events.Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Append(team.SupervisorId).Append(team.LeaderId).Distinct().ToList();
+            .Concat(events.Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Concat(moved.Select(e => e.ExtendedById)).Append(team.SupervisorId).Append(team.LeaderId).Distinct().ToList();
         var accounts = await users.ListAsync(u => peopleIds.Contains(u.Id));
         var people = accounts.ToDictionary(u => u.Id, u => u.FullName);
         foreach (var (id, name) in await visitors.ListReporterNamesAsync([report.Id])) people.TryAdd(id, name);   // reopened by a resident of another city
@@ -167,6 +178,7 @@ public sealed class TaskBoardService(
 
         var history = new List<TaskHistoryLine> { new(report.CreatedAt, "System", $"Report {report.Reference} received.") };
         history.AddRange(events.Select(e => new TaskHistoryLine(e.CreatedAt, Name(e.ActorId), StepText(e))));
+        history.AddRange(moved.Select(e => new TaskHistoryLine(e.CreatedAt, Name(e.ExtendedById), $"New deadline: {AmmanTime.Label(e.NewDueAt, clock.GetUtcNow().UtcDateTime)}.")));
         history.AddRange(allChecks.Select(c => new TaskHistoryLine(c.CheckedAt, Name(c.SupervisorId),
             c.Decision == Statuses.WorkCheckDecision.Approved ? "Approved. Report closed and archived." : $"Sent back for rework: {c.Reason}")));
 
@@ -183,7 +195,11 @@ public sealed class TaskBoardService(
             ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
             LeaderName: people.GetValueOrDefault(team.LeaderId),
             SupervisorPhone: accounts.FirstOrDefault(u => u.Id == team.SupervisorId)?.PhoneNumber,
-            Category: (await categories.FindAsync(report.CategoryId))?.Name ?? "");
+            Category: (await categories.FindAsync(report.CategoryId))?.Name ?? "")
+        {
+            DueAt = moved.LastOrDefault()?.NewDueAt ?? order.DueAt,
+            StepAt = events.GroupBy(e => e.Step).ToDictionary(g => g.Key, g => g.Max(e => e.CreatedAt)),
+        };
     }
 
     // Cards for a set of jobs, with their reports, areas and the newest send-back reason.
@@ -201,6 +217,8 @@ public sealed class TaskBoardService(
         var taken = (await photos.ListAsync(p => orderIds.Contains(p.WorkOrderId))).ToLookup(p => p.WorkOrderId);
         var sent = (await reportPhotos.ListAsync(p => reportIds.Contains(p.ReportId))).OrderBy(p => p.Id).ToLookup(p => p.ReportId);
 
+        var due = await workOrders.ListDeadlinesAsync(orderIds);
+
         var cards = new List<TaskCard>();
         foreach (var order in orders)
         {
@@ -217,7 +235,7 @@ public sealed class TaskBoardService(
                 HasBefore: taken[order.Id].Any(p => p.Kind == Statuses.WorkPhotoKind.Before),
                 HasNewAfter: taken[order.Id].Any(p => p.Kind == Statuses.WorkPhotoKind.After && (mine.Count == 0 || p.TakenAt > mine[^1].CheckedAt)),
                 Reworked: lastBack is not null,
-                Category: kinds.GetValueOrDefault(report.CategoryId, "")));
+                Category: kinds.GetValueOrDefault(report.CategoryId, "")) { DueAt = due.GetValueOrDefault(order.Id, order.DueAt) });
         }
         return cards;
     }

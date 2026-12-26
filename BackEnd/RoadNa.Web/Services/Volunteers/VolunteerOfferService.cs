@@ -4,51 +4,197 @@ using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
+using RoadNa.Web.Services.Uploads;
 
 namespace RoadNa.Web.Services.Volunteers;
 
 /// <summary>Free help a resident offers on their own. It always goes to the resident's own city, and that city's manager answers it.</summary>
 public interface IVolunteerOfferService
 {
-    Task<Result<VolunteerOffer>> OfferAsync(int userId, string kind, string what, string availability);
+    /// <summary>Work the resident can do. At least one time is needed. A time with an id is copied from the resident's own "My days".</summary>
+    Task<Result<VolunteerOffer>> OfferAsync(int userId, string kind, string what, IReadOnlyCollection<FreeTimeInput> times);
+    /// <summary>Changes an offer of work until the city answers it.</summary>
+    Task<Result> ChangeAsync(int offerId, int userId, string what, IReadOnlyCollection<FreeTimeInput> times);
+    /// <summary>
+    /// A thing to lend or give, new or changed (<paramref name="offerId"/>). It is saved as "checking" every time, so the city sees only what was approved.
+    /// The new pictures are saved before; when this fails, the caller removes them.
+    /// </summary>
+    Task<Result<VolunteerOffer>> SaveThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures);
     /// <summary>The new offers of the manager's city, oldest first.</summary>
     Task<List<VolunteerOffer>> ListNewAsync();
     /// <summary>Accepting links the offer to an ad or to a report of the city (one of them is needed).</summary>
     Task<Result> AcceptAsync(int offerId, int managerId, int? adId, int? reportId);
     /// <summary>After an accepted offer was used: the hours of work, the items, or both.</summary>
     Task<Result> RecordReceivedAsync(int offerId, int managerId, decimal? hours, string? items);
+    /// <summary>A lent thing went back to its owner.</summary>
+    Task<Result> RecordReturnedAsync(int offerId, int managerId);
     Task<Result> DeclineAsync(int offerId, int managerId, string reason);
     Task<Result> WithdrawAsync(int offerId, int userId);
 }
 
 public sealed class VolunteerOfferService(
     IRepository<VolunteerOffer> offers,
-    IRepository<VolunteerAd> ads,
+    IRepository<VolunteerThingPhoto> photos,
+    IRepository<FreeTime> freeTimes,
+    IVolunteerRepository ads,
+    IVolunteerProfileRepository profiles,
     IReportRepository reports,
     IRepository<AppUser> users,
     INotificationService notifications,
+    IThingCheckService checks,
+    IThingCheckQueue checkQueue,
+    IPhotoStorage storage,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IVolunteerOfferService
 {
-    public async Task<Result<VolunteerOffer>> OfferAsync(int userId, string kind, string what, string availability)
+    public async Task<Result<VolunteerOffer>> OfferAsync(int userId, string kind, string what, IReadOnlyCollection<FreeTimeInput> times)
     {
-        var user = await users.FindAsync(userId);
-        if (user is not { Role: Statuses.AppUserRole.Resident, MunicipalityId: int cityId }) return Result<VolunteerOffer>.Fail("Only residents of a city can offer help.");
-        if (!user.VolunteerAvailable) return Result<VolunteerOffer>.Fail("Read and sign the volunteer policy first.");
-        what = what.Trim();
-        availability = availability.Trim();
-        if (!Statuses.VolunteerOfferKind.All.Contains(kind)) return Result<VolunteerOffer>.Fail("An offer is \"work\" or \"resources\".");
-        if (what.Length is < 5 or > 400) return Result<VolunteerOffer>.Fail("Say what you can give (5 to 400 characters).");
-        if (availability.Length is < 2 or > 200) return Result<VolunteerOffer>.Fail("Say when you are free (up to 200 characters).");
-
-        var offer = new VolunteerOffer
-        {
-            UserId = userId, MunicipalityId = cityId, Kind = kind, What = what, Availability = availability,
-            Status = Statuses.VolunteerOfferStatus.New, CreatedAt = clock.GetUtcNow().UtcDateTime,
-        };
+        var city = await CityOfAsync(userId);
+        if (!city.Succeeded) return Result<VolunteerOffer>.Fail(city.Error);
+        if (kind != Statuses.VolunteerOfferKind.Work) return Result<VolunteerOffer>.Fail(kind == Statuses.VolunteerOfferKind.Resources ? "A thing needs its own form, with a picture." : "An offer is \"work\" or \"resources\".");
+        var now = clock.GetUtcNow().UtcDateTime;
+        var offer = new VolunteerOffer { UserId = userId, MunicipalityId = city.Value, Kind = kind, Status = Statuses.VolunteerOfferStatus.New, CreatedAt = now };
+        var written = await WriteWorkAsync(offer, what, times, now);
+        if (!written.Succeeded) return Result<VolunteerOffer>.Fail(written.Error);
         offers.Add(offer);
         await unitOfWork.SaveChangesAsync();
         return Result<VolunteerOffer>.Ok(offer);
+    }
+
+    public async Task<Result> ChangeAsync(int offerId, int userId, string what, IReadOnlyCollection<FreeTimeInput> times)
+    {
+        var offer = await ads.GetOfferAsync(offerId);
+        if (Closed(offer, userId) is { } problem) return Result.Fail(problem);
+        if (offer!.Kind != Statuses.VolunteerOfferKind.Work) return Result.Fail("A thing needs its own form, with a picture.");
+        var written = await WriteWorkAsync(offer, what, times, clock.GetUtcNow().UtcDateTime);
+        if (!written.Succeeded) return written;
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result<VolunteerOffer>> SaveThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures)
+    {
+        var gone = new List<string>();
+        try
+        {
+            var saved = await unitOfWork.LockedAsync(ThingCheckService.Lock(userId), () => WriteThingAsync(userId, offerId, input, times, pictures, gone));
+            if (!saved.Succeeded) return saved;
+            storage.Delete(gone);
+            checkQueue.Wake();
+            return saved;
+        }
+        catch (BusyException) { return Result<VolunteerOffer>.Fail("Please try again in a moment."); }
+    }
+
+    private async Task<Result<VolunteerOffer>> WriteThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures, List<string> gone)
+    {
+        static Result<VolunteerOffer> Fail(string error) => Result<VolunteerOffer>.Fail(error);
+        var city = await CityOfAsync(userId);
+        if (!city.Succeeded) return Fail(city.Error);
+        var offer = offerId is int id ? await ads.GetOfferAsync(id) : null;
+        if (offerId is not null && Closed(offer, userId) is { } problem) return Fail(problem);
+        if (offer is { Thing: null }) return Fail("This offer cannot be changed. Take it back and offer it again.");
+        if (await checks.TooManyAsync(userId) is { } wait) return Fail(wait);
+        if (pictures.Count == 0) return Fail("Add a picture of it.");
+        if (pictures.Count > Things.MaxPictures) return Fail($"Add up to {Things.MaxPictures} pictures.");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var free = await TimesAsync(userId, offer, times, now);
+        if (!free.Succeeded) return Fail(free.Error);
+        var facts = Things.Make(input, free.Value, AmmanTime.Today(now));
+        if (!facts.Succeeded) return Fail(facts.Error);
+
+        // Pictures of this offer stay. One of another offer of the same person ("Offer it again") is copied, so each offer has its own files.
+        var known = (await ads.ListPhotosAsync(userId, pictures.Select(p => p.Id).OfType<int>().ToList())).ToDictionary(p => p.Id);
+        if (pictures.Any(p => p.Id is int old && !known.ContainsKey(old)) || pictures.Select(p => p.Id).OfType<int>().GroupBy(x => x).Any(g => g.Count() > 1))
+            return Fail("One of the pictures is not there any more. Load the page again.");
+        var copies = new List<string>();
+        var done = false;
+        try
+        {
+            var next = new List<VolunteerThingPhoto>();
+            foreach (var picture in pictures)
+            {
+                var photo = picture.Id is int old ? known[old] : null;
+                if (photo is null || photo.OfferId != offer?.Id)
+                {
+                    var url = picture.NewUrl;
+                    if (photo is not null)
+                    {
+                        url = await storage.CopyAsync(photo.PhotoUrl);
+                        if (url is null) return Fail("One of the pictures cannot be used again. Take a new one.");
+                        copies.Add(url);
+                    }
+                    photo = new VolunteerThingPhoto { PhotoUrl = url! };
+                }
+                photo.SortOrder = (byte)next.Count;
+                next.Add(photo);
+            }
+
+            if (offer is null)
+            {
+                offer = new VolunteerOffer { UserId = userId, MunicipalityId = city.Value, Kind = Statuses.VolunteerOfferKind.Resources, CreatedAt = now, Thing = facts.Value };
+                offers.Add(offer);
+            }
+            else
+            {
+                var (thing, f) = (offer.Thing!, facts.Value);
+                (thing.Type, thing.Quantity, thing.Give, thing.BackBy, thing.Condition, thing.Delivery, thing.WithDriver, thing.Note) =
+                    (f.Type, f.Quantity, f.Give, f.BackBy, f.Condition, f.Delivery, f.WithDriver, f.Note);
+                foreach (var photo in thing.Photos.Except(next).ToList()) { gone.Add(photo.PhotoUrl); photos.Remove(photo); }
+            }
+            foreach (var photo in next.Where(p => p.Id == 0)) offer.Thing!.Photos.Add(photo);
+            offer.What = Things.Name(input.Name);
+            offer.Status = Statuses.VolunteerOfferStatus.Checking;   // also after a change: what the city saw before is not what it gets now
+            await checks.StartAsync(offer);
+            SetTimes(offer, free.Value, now);
+            await unitOfWork.SaveChangesAsync();
+            done = true;
+            return Result<VolunteerOffer>.Ok(offer);
+        }
+        finally { if (!done) storage.Delete(copies); }
+    }
+
+    // ---- shared by a new offer and a change ----
+
+    private async Task<Result<int>> CityOfAsync(int userId)
+    {
+        var user = await users.FindAsync(userId);
+        if (user is not { Role: Statuses.AppUserRole.Resident, MunicipalityId: int cityId }) return Result<int>.Fail("Only residents of a city can offer help.");
+        return user.VolunteerAvailable ? Result<int>.Ok(cityId) : Result<int>.Fail("Read and sign the volunteer policy first.");
+    }
+
+    // Why this person cannot change or take back this offer, or null when they can.
+    private static string? Closed(VolunteerOffer? offer, int userId) =>
+        offer is null || offer.UserId != userId ? "Offer not found."
+        : offer.Status is Statuses.VolunteerOfferStatus.New or Statuses.VolunteerOfferStatus.Checking ? null : "This offer was already answered.";
+
+    private async Task<Result> WriteWorkAsync(VolunteerOffer offer, string what, IReadOnlyCollection<FreeTimeInput> times, DateTime now)
+    {
+        what = what.Trim();
+        if (what.Length is < 5 or > 400) return Result.Fail("Say what you can give (5 to 400 characters).");
+        var free = await TimesAsync(offer.UserId, offer, times, now);
+        if (!free.Succeeded) return Result.Fail(free.Error);
+        offer.What = what;
+        SetTimes(offer, free.Value, now);
+        return Result.Ok();
+    }
+
+    // A time with an id is one of "My days", or one this offer has already.
+    private async Task<Result<List<FreeTime>>> TimesAsync(int userId, VolunteerOffer? offer, IReadOnlyCollection<FreeTimeInput> times, DateTime now)
+    {
+        if (times.Count == 0) return Result<List<FreeTime>>.Fail("Say when you are free.");
+        var saved = times.Any(t => t.Id is not null) ? (await profiles.GetWithCitiesAsync(userId))?.FreeTimes ?? [] : [];
+        var free = FreeTimes.Make(times, [.. saved, .. offer?.FreeTimes ?? []], now);
+        return free.Succeeded && free.Value.Any(t => FreeTimes.Over(t, AmmanTime.Today(now))) ? Result<List<FreeTime>>.Fail("One of these times is over. Remove it first.") : free;
+    }
+
+    // Times of "My days" are copied: changing them later does not change the offer.
+    private void SetTimes(VolunteerOffer offer, List<FreeTime> free, DateTime now)
+    {
+        foreach (var old in offer.FreeTimes.Except(free).ToList()) freeTimes.Remove(old);
+        foreach (var time in free.Except(offer.FreeTimes).ToList()) offer.FreeTimes.Add(time.UserId is null ? time : FreeTimes.Copy(time, now));
+        offer.Availability = "";
     }
 
     public async Task<List<VolunteerOffer>> ListNewAsync() =>
@@ -91,6 +237,18 @@ public sealed class VolunteerOfferService(
         return Result.Ok();
     }
 
+    public async Task<Result> RecordReturnedAsync(int offerId, int managerId)
+    {
+        var (_, error) = await LoadOfferAsync(offerId, managerId);
+        if (error.Length > 0) return Result.Fail(error);
+        var offer = (await ads.GetOfferAsync(offerId))!;
+        if (!Things.OnLoan(offer)) return Result.Fail("Only a lent thing that the city has can be given back.");
+        offer.Thing!.ReturnedAt = clock.GetUtcNow().UtcDateTime;
+        notifications.Send(offer.UserId, null, NotificationKinds.VolunteerAnswer, $"The city gave back what you lent: {offer.What}. Thank you.");
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
     public async Task<Result> DeclineAsync(int offerId, int managerId, string reason)
     {
         var (offer, error) = await LoadNewOfferAsync(offerId, managerId);
@@ -107,13 +265,19 @@ public sealed class VolunteerOfferService(
 
     public async Task<Result> WithdrawAsync(int offerId, int userId)
     {
-        var offer = await offers.FindAsync(offerId);
-        if (offer is null || offer.UserId != userId) return Result.Fail("Offer not found.");
-        if (offer.Status != Statuses.VolunteerOfferStatus.New) return Result.Fail("This offer was already answered.");
-
-        offer.Status = Statuses.VolunteerOfferStatus.Withdrawn;
-        await unitOfWork.SaveChangesAsync();
-        return Result.Ok();
+        try
+        {
+            return await unitOfWork.LockedAsync(ThingCheckService.Lock(userId), async () =>
+            {
+                var offer = await offers.FindAsync(offerId);
+                if (Closed(offer, userId) is { } problem) return Result.Fail(problem);
+                if (offer!.Status == Statuses.VolunteerOfferStatus.Checking) await checks.CloseAsync(offerId);
+                offer.Status = Statuses.VolunteerOfferStatus.Withdrawn;
+                await unitOfWork.SaveChangesAsync();
+                return Result.Ok();
+            });
+        }
+        catch (BusyException) { return Result.Fail("Please try again in a moment."); }
     }
 
     private void Decide(VolunteerOffer offer, int managerId, string status)
@@ -133,7 +297,7 @@ public sealed class VolunteerOfferService(
     {
         var offer = await offers.FindAsync(offerId);
         var manager = await users.FindAsync(managerId);
-        if (offer is null) return (null, "Offer not found.");
+        if (offer is null or { Status: Statuses.VolunteerOfferStatus.Checking }) return (null, "Offer not found.");   // a thing that waits for its check is not the city's yet
         if (!CityManagers.Manages(manager, offer.MunicipalityId)) return (null, "Only the manager of the resident's city can answer this offer.");
         return (offer, "");
     }

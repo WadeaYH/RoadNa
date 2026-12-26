@@ -3,6 +3,7 @@ using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Uploads;
 using RoadNa.Web.Services.Volunteers;
 
 namespace RoadNa.Web.Areas.Admin.Controllers;
@@ -13,26 +14,29 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Reviewer)]
 public class VolunteersController(
     IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
-    IVolunteerProfileService volunteers, ICurrentUser user) : Controller
+    IVolunteerProfileService volunteers, IAdMatchService matches, IPhotoStorage storage, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
-    // ?tab= the open tab, ?past= finished ads, ?done= answered offers, ?vols= volunteers with their filters ?kind= and ?day=.
-    public async Task<IActionResult> Index(string? kind, string? day, int past = 1, int done = 1, int vols = 1) =>
-        View(new VolunteersPage(await board.GetManagerBoardAsync(user.MunicipalityId, new VolunteerPages(past, done, vols, kind, day)),
-            user.Role == Statuses.AppUserRole.Manager));
+    // ?tab= the open tab, ?past= finished ads, ?done= answered offers, ?vols= volunteers with their filters ?kind=, ?day= and ?date=.
+    public async Task<IActionResult> Index(string? kind, string? day, DateOnly? date, int past = 1, int done = 1, int vols = 1) =>
+        View(new VolunteersPage(await board.GetManagerBoardAsync(user.MunicipalityId, new VolunteerPages(past, done, vols, kind, day, date)),
+            user.Role == Statuses.AppUserRole.Manager, user.MunicipalityId is int cityId ? await matches.ListForCityAsync(cityId) : []));
 
     /// <summary>The report pickers ask here while the manager types. Only what the list shows is sent.</summary>
     [HttpGet]
     public async Task<IActionResult> Reports(string? q) =>
         Json((await board.SearchReportsAsync(user.MunicipalityId, q)).Select(r => new { id = r.Id, number = r.Reference, title = r.Title, area = r.Area }));
 
+    /// <summary>One picture may go with the ad.</summary>
     [HttpPost]
-    public async Task<IActionResult> Post(string kind, string title, string place, string? details, int spots, DateTime? startsAt, DateTime? endsAt, int? reportId)
+    [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUpload)]
+    public async Task<IActionResult> Post(string kind, string title, string place, string? details, int spots, DateTime? startsAt, DateTime? endsAt, int? reportId,
+        IFormFile? photo, CancellationToken cancel)
     {
         if (startsAt is null) return Reply(Result.Fail("Choose when it starts."));
         var request = new NewAd(kind ?? "", title ?? "", place ?? "", AmmanTime.ToUtc(startsAt.Value), spots, details, endsAt is DateTime end ? AmmanTime.ToUtc(end) : null, reportId);
-        return Reply(await ads.PostAsync(Me, request));
+        return Reply(await storage.AttachAsync(photo, async url => await ads.PostAsync(Me, request with { PhotoUrl = url }), cancel));
     }
 
     [HttpPost] public async Task<IActionResult> Close(int adId) => Reply(await ads.CloseAsync(adId, Me));
@@ -42,6 +46,7 @@ public class VolunteersController(
 
     [HttpPost] public async Task<IActionResult> AcceptOffer(int offerId, int? adId, int? reportId) => Reply(await offers.AcceptAsync(offerId, Me, adId, reportId));
     [HttpPost] public async Task<IActionResult> OfferReceived(int offerId, decimal? hours, string? items) => Reply(await offers.RecordReceivedAsync(offerId, Me, hours, items));
+    [HttpPost] public async Task<IActionResult> OfferReturned(int offerId) => Reply(await offers.RecordReturnedAsync(offerId, Me));
     [HttpPost] public async Task<IActionResult> DeclineOffer(int offerId, string reason) => Reply(await offers.DeclineAsync(offerId, Me, reason ?? ""));
 
     [HttpPost] public async Task<IActionResult> Invite(int userId, int adId) => Reply(await volunteers.InviteAsync(Me, userId, adId));

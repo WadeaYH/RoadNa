@@ -26,9 +26,16 @@ public static class NotificationKinds
     public const string Comment = "report_comment";
     public const string PolicyChanged = "volunteer_policy";
     public const string VolunteerAnswer = "volunteer_answer";
+    public const string ThingChecked = "thing_checked";
     public const string VolunteerInvite = "volunteer_invite";
     public const string CrewChanged = "crew_changed";
+    public const string JobMessage = "job_message";
+    public const string JobTakenBack = "job_taken_back";
+    public const string JobLate = "job_late";
 }
+
+/// <summary>One page of a staff or crew member's messages. <see cref="Asking"/>: the ones that still need this person, on every page; they come first.</summary>
+public sealed record StaffMessages(Paged<Notification> Rows, IReadOnlySet<int> Asking, int Unread);
 
 public interface INotificationService
 {
@@ -41,6 +48,8 @@ public interface INotificationService
     /// <summary>The newest messages, for a short preview.</summary>
     Task<List<Notification>> ListAsync(int userId);
     Task<Paged<Notification>> PageAsync(int userId, bool unreadOnly, int page);
+    /// <summary>For staff and crews: what needs the person now comes first, then the rest, each newest first.</summary>
+    Task<StaffMessages> StaffPageAsync(int userId, int page);
     Task<int> CountUnreadAsync(int userId);
     Task MarkAllReadAsync(int userId);
 }
@@ -64,6 +73,14 @@ public sealed class NotificationService(
 
     public Task<List<Notification>> ListAsync(int userId) => notifications.ListForUserAsync(userId);
     public Task<Paged<Notification>> PageAsync(int userId, bool unreadOnly, int page) => notifications.PageForUserAsync(userId, unreadOnly, page, Paging.Rows);
+
+    public async Task<StaffMessages> StaffPageAsync(int userId, int page)
+    {
+        // Two messages can ask for the same thing (a new report, then the crew that returned it): only the newest one leads.
+        var asking = (await notifications.ListAskingAsync(userId, clock.GetUtcNow().UtcDateTime))
+            .GroupBy(n => (n.ReportId, IsMessage: n.Kind == NotificationKinds.JobMessage)).Select(g => g.Max(n => n.Id)).ToHashSet();
+        return new StaffMessages(await notifications.PageForStaffAsync(userId, asking, page, Paging.Rows), asking, await notifications.CountUnreadAsync(userId));
+    }
 
     public Task<int> CountUnreadAsync(int userId) => notifications.CountUnreadAsync(userId);
 

@@ -41,6 +41,7 @@
           <p class="rs-muted">@(open ? $"Closes on {AmmanTime.Day(p.ClosesAt)}" : $"Closed on {AmmanTime.Day(p.ClosesAt)}, {CommunityText.Votes(p)}")</p>
           <h2 id="vote-@p.Id">@p.Question</h2>
           @if (p.Details != null) {<p class="vote__text">@p.Details</p>}
+          @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
           @if (open)
           {
             <form class="vote__form" data-proposal="@p.Id" data-mine="@p.MyVote">

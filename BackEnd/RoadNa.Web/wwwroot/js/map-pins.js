@@ -1,7 +1,7 @@
 "use strict";
 
 // The pin of a report and the label of a crew, drawn the same way on every map (css/map-pins.css).
-// The picture is what is broken, the colour is where the job stands, the mark means late. A crew is a square label, not a pin.
+// The picture is what is broken, the colour is where the job stands, the mark means it needs a hurry. A crew is a square label, not a pin.
 // A report this browser has not shown yet lands once; after that its pin rests.
 window.RoadNaPins = (() => {
   const STATES = {
@@ -14,8 +14,12 @@ window.RoadNaPins = (() => {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const icon = (id, size) => `<svg class="${String(id).startsWith("i-report-") ? "icon ri" : "icon"}" width="${size}" height="${size}" aria-hidden="true" focusable="false"><use href="#${esc(id)}"/></svg>`;
 
-  // What a pin says in words: "Waiting for a crew, late".
-  const stateText = (r) => `${STATES[r.status] ?? STATES.review}${r.late ? ", late" : ""}`;
+  // The mark has two reasons, and each has its own words. A job past its deadline is "late", as on the dashboard and Deadlines.
+  // A report no crew has yet, after the city's time to respond, waits "too long". The server sends both as `late`.
+  const noCrew = (status) => status === "review" || status === "waiting";
+  const lateText = (r) => (!r.late ? "" : noCrew(r.status) ? ", too long" : ", late");
+  // What a pin says in words: "Being fixed, late" or "Waiting for a crew, too long".
+  const stateText = (r) => `${STATES[r.status] ?? STATES.review}${lateText(r)}`;
 
   // The pin itself. `stem` stands it on the street of the 3D city.
   const html = (r, { stem = false } = {}) =>
@@ -72,5 +76,5 @@ window.RoadNaPins = (() => {
   // A map that cannot draw every report says so and offers one kind at a time (Views/Shared/_MapCut.cshtml).
   document.addEventListener("change", (e) => e.target.closest?.("[data-map-cut]")?.requestSubmit());
 
-  return { STATES, stateText, html, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays };
+  return { STATES, noCrew, lateText, stateText, html, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays };
 })();

@@ -24,6 +24,7 @@ public class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
         b.Property(x => x.QueuePosition).HasColumnName("queue_position").HasDefaultValue((short)0);
         b.Property(x => x.DueAt).HasColumnName("due_at");
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("SYSUTCDATETIME()");
+        b.Property(x => x.LateToldAt).HasColumnName("late_told_at");
         b.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UQ_work_order_code");
         b.HasIndex(x => x.ReportId).IsUnique().HasFilter("[status] IN ('assigned','on_way','arrived','in_progress','checking','sent_back')").HasDatabaseName("UX_work_order_one_open");
         b.HasIndex(x => new { x.TeamId, x.Status, x.QueuePosition }).HasDatabaseName("IX_work_order_queue");

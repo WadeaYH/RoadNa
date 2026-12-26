@@ -1,0 +1,24 @@
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.ViewModels
+@model JobTalkBox
+@{
+    var talk = Model.Talk;
+    var firstNew = talk.Lines.FirstOrDefault(l => l.New)?.Id;
+}
+@if (talk.Lines.Count == 0)
+{
+    <li class="talk__none"><strong>No messages yet</strong><span>@(talk.CanWrite ? "Press a ready answer, or write the first message." : "Nothing was written about this job.")</span></li>
+}
+@foreach (var line in talk.Lines)
+{
+    if (line.Id == firstNew) {<li class="talk__new"><span>New</span></li>}
+    <li class="talk__line@(line.Mine ? " is-mine" : "")" data-id="@line.Id">
+      @if (!line.Mine) {<span class="talk__face" aria-hidden="true">@CrewText.Initials(line.By)</span>}
+      <div class="talk__bubble">
+        <p class="talk__by@(line.Mine ? " sr-only" : "")">@(line.Mine ? "You" : line.By)@if (!line.Mine) {<small>@line.Role</small>}</p>
+        @if (line.PhotoUrl is not null) {<a class="talk__photo" href="@line.PhotoUrl" target="_blank" rel="noopener" aria-label="Open the photo from @(line.Mine ? "you" : line.By)"><img src="@line.PhotoUrl" alt="Photo sent about the job" width="240" height="180" loading="lazy"></a>}
+        @if (line.Body.Length > 0) {<p class="talk__text" dir="auto">@line.Body</p>}
+        <p class="talk__when">@Model.When(line.At)@if (line.Mine) {<span>@JobTalkBox.ReadWords(line.ReadBy)</span>}</p>
+      </div>
+    </li>
+}

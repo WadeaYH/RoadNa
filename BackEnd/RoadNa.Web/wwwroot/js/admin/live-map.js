@@ -507,7 +507,8 @@ function start() {
   // What each button at the top counts, and what it says when there is nothing.
   const NEXT = {
     esc: [openEsc, 'Nothing is escalated', 'Supervisors send jobs here when they need a decision.'],
-    late: [() => reports.filter((r) => pinOf(r).late), 'Nothing is late', 'Every open report is inside its time.'],
+    late: [() => reports.filter((r) => pinOf(r).late && !Pins.noCrew(r.status)), 'No job is late', 'Every job a crew has is inside its deadline.'],
+    long: [() => reports.filter((r) => pinOf(r).late && Pins.noCrew(r.status)), 'No report waits too long', 'Every report without a crew is inside its response time.'],
     check: [() => reports.filter((r) => pinOf(r).status === 'check'), 'Nothing to check', 'No crew has sent work to be checked.'],
     way: [() => crews.filter((c) => goOf(c) === 'way'), 'No crew is on the way', ''],
     job: [() => crews.filter((c) => goOf(c) === 'job'), 'No crew is on a job', ''],
@@ -607,7 +608,7 @@ function start() {
     const crewLine = c ? (st === 'enroute' ? `${c.name} is on the way` : st === 'working' ? `${c.name} is on the job now` : `${c.name} has this job and has not left yet`) : st === 'fixed' ? 'The work is done' : st === 'check' ? 'The crew sent its work to be checked' : 'No crew yet';
     const escCard = r.escalation && !r.decided ? `<section class="d-card d-card--alert"><p class="d-card__eyebrow">Escalated to the manager ${span(r.escalation.minutes)} ago, ${esc(r.escalation.order)}</p><p class="d-card__title">“${esc(r.escalation.quote)}”</p><p class="d-muted">${esc(r.escalation.by)}</p>${canDecide ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-decide="${esc(r.id)}">Decide</button></div>` : ''}</section>`
       : r.decided ? `<section class="d-card d-card--done"><p class="d-card__eyebrow">Decided</p><p class="d-card__title">${esc(r.decided.choice)}</p><p class="d-muted">“${esc(r.decided.note)}”</p></section>` : '';
-    return `<p class="d-tags"><span class="d-tag" data-state="${pin.status}">${esc(STATE_TEXT[st])}${pin.late ? ', late' : ''}</span><span class="d-tag">${esc(r.priority[0].toUpperCase() + r.priority.slice(1))} priority</span></p>
+    return `<p class="d-tags"><span class="d-tag" data-state="${pin.status}">${esc(STATE_TEXT[st])}${Pins.lateText(pin)}</span><span class="d-tag">${esc(r.priority[0].toUpperCase() + r.priority.slice(1))} priority</span></p>
       ${escCard}
       <div class="d-stats">${stat('Place', r.place)}${stat('Department', r.dept)}${r.waitMin ? stat('Waiting', span(r.waitMin)) : ''}</div>
       ${canSend(r) ? whoBody(r) : `<section class="d-card"><p class="d-card__eyebrow">Crew</p><p class="d-card__title">${esc(crewLine)}</p>${c ? `<div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-crew="${c.id}">Show ${esc(c.short)}</button></div>` : ''}</section>`}`;
@@ -657,7 +658,7 @@ function start() {
   async function assign(r, c, quiet = false) {
     const result = await window.RoadNa.post('/admin/review-assign/assign', { id: r.dbId, teamId: c.id }, { quiet });
     if (!result.ok) return result;
-    r.status = 'progress'; c.plan.push(r.id);
+    r.status = 'progress'; r.late = false; c.plan.push(r.id);   // its deadline starts now
     note(`${r.id} given to ${c.name}`, `${r.place}. It is on the crew’s task list now.`, 'good');
     return result;
   }
@@ -740,7 +741,7 @@ function start() {
       if (look !== m.look) { m.look = look; m.el.innerHTML = Pins.html(pin, { stem: true }); }
       m.el.hidden = !onMap(m.r);
       m.el.classList.toggle('is-selected', state.report === m.r || (!!state.selected && state.selected.to === m.r.id));
-      m.el.setAttribute('aria-label', `${m.r.id}, ${m.r.title}, ${m.r.place}. ${STATE_TEXT[reportState(m.r)]}${pin.late ? ', late' : ''}${m.r.escalation && !m.r.decided ? '. Escalated to the manager' : ''}`);
+      m.el.setAttribute('aria-label', `${m.r.id}, ${m.r.title}, ${m.r.place}. ${STATE_TEXT[reportState(m.r)]}${Pins.lateText(pin)}${m.r.escalation && !m.r.decided ? '. Escalated to the manager' : ''}`);
     }
     for (const m of crewMarkers) {
       m.el.classList.toggle('is-selected', state.selected === m.c);

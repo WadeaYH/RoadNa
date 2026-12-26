@@ -26,6 +26,8 @@ public sealed class ServiceModule : IFeatureModule
         services.AddSingleton<IPhotoStorage, PhotoStorage>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<INotificationOpenService, NotificationOpenService>();
+        services.AddScoped<IStaffEmailService, StaffEmailService>();
+        services.AddHostedService<StaffNoticeWorker>();
         services.AddScoped<ISlaService, SlaService>();
         // The AI service is optional: AiReportAnalyzer falls back to the keyword version when it cannot answer.
         // No client-wide limit (the default is 100 s): each call sets its own, and the daily analysis takes minutes.
@@ -36,6 +38,11 @@ public sealed class ServiceModule : IFeatureModule
         services.AddSingleton<ChatQueue>();
         services.AddSingleton<IChatQueue>(s => s.GetRequiredService<ChatQueue>());
         services.AddHostedService<ChatWorker>();
+        services.AddScoped<IThingCheckService, ThingCheckService>();
+        services.AddSingleton<ThingCheckQueue>();
+        services.AddSingleton<IThingCheckQueue>(s => s.GetRequiredService<ThingCheckQueue>());
+        services.AddHostedService<ThingCheckWorker>();
+        services.AddHostedService<AdFitWorker>();
         services.AddScoped<IActivityCounter, ActivityCounter>();
         services.AddScoped<IForYouNumbers, ForYouNumbers>();
         services.AddScoped<IForYouService, ForYouService>();
@@ -48,7 +55,10 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IPublicPageService, PublicPageService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IWorkOrderService, WorkOrderService>();
+        services.AddScoped<IJobMessageService, JobMessageService>();
+        services.AddScoped<IJobPageService, JobPageService>();
         services.AddScoped<IEscalationService, EscalationService>();
+        services.AddScoped<ILateJobService, LateJobService>();
         services.AddScoped<IWorkCheckService, WorkCheckService>();
         services.AddScoped<IReviewBoardService, ReviewBoardService>();
         services.AddScoped<ICheckBoardService, CheckBoardService>();
@@ -67,6 +77,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IVolunteerOfferService, VolunteerOfferService>();
         services.AddScoped<IVolunteerBoardService, VolunteerBoardService>();
         services.AddScoped<IVolunteerProfileService, VolunteerProfileService>();
+        services.AddScoped<IAdMatchService, AdMatchService>();
         services.AddScoped<IReportHelpService, ReportHelpService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<ISlaTargetService, SlaTargetService>();

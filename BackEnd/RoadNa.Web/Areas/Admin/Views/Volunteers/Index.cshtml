@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/css/admin/volunteers.css">
 }
 @section Scripts {
+    <script src="/js/picture-pick.js" defer></script>
     <script src="/js/admin/volunteers.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
@@ -26,6 +27,7 @@
       <ul class="figs" aria-label="Volunteer work now">
         <li class="fig">Open ads <strong id="s-ads">0</strong></li>
         <li class="fig">New offers <strong id="s-off">0</strong></li>
+        <li class="fig">Things on loan <strong id="s-loan">0</strong></li>
         <li class="fig">Volunteers ready <strong id="s-vol">0</strong></li>
         <li class="fig">Free hours this year <strong id="s-hours">0</strong></li>
       </ul>
@@ -50,6 +52,15 @@
 
   <section id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" class="cols" hidden>
     <p class="vk-intro">Residents of @Model.Board.CityName offer free work, or something they can lend. Use an offer for a report or an ad, then write down what you received.</p>
+    @* These filters work in the page: every new offer is here already. *@
+    <div class="tile vk-find vk-find--offers" id="offer-find">
+      <div class="field"><label class="field__label" for="o-kind">Kind of help</label><select class="select" id="o-kind"><option value="">Time and things</option><option value="work">Time</option><option value="resources">All things</option><option value="vehicle">Vehicles</option><option value="tools">Tools</option><option value="materials">Building materials</option><option value="equipment">Equipment</option><option value="space">Spaces</option><option value="other">Other things</option></select></div>
+      <div class="field"><label class="field__label" for="o-day">Free on</label><select class="select" id="o-day"><option value="">Any day</option>@foreach (var (day, i) in new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }.Select((d, i) => (d, i))) {<option value="@i">@day</option>}</select></div>
+      <div class="field"><label class="field__label" for="o-date">Or free on a date</label><input class="input" id="o-date" type="date" min="@Model.Today.ToString("yyyy-MM-dd")"></div>
+      <button class="btn btn--ghost" type="button" id="o-clear" hidden>Show all</button>
+    </div>
+    <div class="cols__grid" id="new-offers"></div>
+    <section class="tile vk-match" id="matches" aria-labelledby="matches-title" hidden></section>
     <div class="cols__stack" id="offers"></div>
     <div data-list="done-pages" data-list-top="#done-title">@await Html.PartialAsync("_Pager", new PagerModel(Model.Board.Answered, "answered offers", "done"))</div>
   </section>
@@ -62,6 +73,7 @@
           <input type="hidden" name="tab" value="volunteers">
           <div class="field"><label class="field__label" for="v-kind">Can help with</label><select class="select" id="v-kind" name="kind"><option value="">Work or things to lend</option><option value="work" selected="@(query["kind"] == "work")">Work</option><option value="lend" selected="@(query["kind"] == "lend")">Things to lend</option></select></div>
           <div class="field"><label class="field__label" for="v-day">Free on</label><select class="select" id="v-day" name="day"><option value="">Any day</option>@foreach (var (day, name) in new[] { ("sun", "Sunday"), ("mon", "Monday"), ("tue", "Tuesday"), ("wed", "Wednesday"), ("thu", "Thursday"), ("fri", "Friday"), ("sat", "Saturday") }) {<option value="@day" selected="@(query["day"] == day)">@name</option>}</select></div>
+          <div class="field"><label class="field__label" for="v-date">Or free on a date</label><input class="input" id="v-date" name="date" type="date" value="@query["date"]" min="@Model.Today.ToString("yyyy-MM-dd")"></div>
         </form>
         @if (Model.CanChange) { <div class="field"><label class="field__label" for="v-ad">Invite to</label><select class="select" id="v-ad"></select></div> }
       </div>
@@ -101,6 +113,7 @@
           <p class="field__hint" id="p-bring-hint">For example: gloves and water. Tools are provided.</p></div>
         <div class="field"><label class="field__label" for="p-report">For a report (you can leave it empty)</label><select class="select" id="p-report" data-pick-url="/admin/volunteers/reports" aria-describedby="p-report-hint"></select>
           <p class="field__hint" id="p-report-hint">The people you accept then also show on that report.</p></div>
+        @await Html.PartialAsync("_PicturePick", "p-photo")
         <p class="form-error" role="alert" hidden></p>
         <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Post the ad</button></div>
       </form>

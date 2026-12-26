@@ -452,6 +452,13 @@ a.find__option:hover, .find__option[aria-selected="true"] { background: var(--su
 .sheet form { display: grid; gap: var(--s16); text-align: start; }
 .sheet form > p { margin: -8px 0 0; font-size: var(--f15); line-height: var(--l22); }
 .sheet .field__hint { margin: 0; font-size: 13px; line-height: 18px; }
+/* One picture in a form (_PicturePick) */
+.picture { align-items: flex-start; }
+.picture [hidden] { display: none; }
+.picture__add:has(:focus-visible) { box-shadow: var(--focus-ring); }
+.picture__chosen { display: grid; justify-items: start; gap: 8px; width: 100%; }
+.picture__chosen img { max-width: 100%; max-height: 220px; border-radius: 14px; }
+.preview-dialog .picture__error { margin: 0; color: var(--red-ink); font-size: 14px; line-height: 20px; }
 .sheet__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s16); }
 @media (max-width: 560px) { .sheet__two { grid-template-columns: minmax(0, 1fr); } .preview-dialog.sheet { padding: var(--s22) var(--s18); } }
 

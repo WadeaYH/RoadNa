@@ -1,0 +1,24 @@
+@* The messages about one job. The staff's job page and the crew's job page both draw it; /js/job-talk.js sends, refreshes and marks them read. *@
+@using RoadNa.Web.ViewModels
+@model JobTalkBox
+@{ var talk = Model.Talk; }
+<div class="talk" id="talk" data-base="@Model.Base" data-order="@talk.OrderId" data-open="@(talk.CanWrite ? "1" : null)">
+  <ol class="talk__list" id="talk-list" role="log" aria-label="Messages" tabindex="0">@await Html.PartialAsync("_JobTalkLines", Model)</ol>
+  @if (talk.CanWrite)
+  {
+      <form class="talk__form" id="talk-form" data-server>
+        <div class="talk__ready" role="group" aria-label="Ready answers">
+          @foreach (var words in Model.Ready) {<button class="talk__chip" type="button" data-ready="@words">@words</button>}
+        </div>
+        <div class="talk__picked" id="talk-picked" hidden><img alt="The photo you chose" width="56" height="56"><span></span><button class="talk__round" type="button" aria-label="Remove the photo">@Ui.Icon("i-close", 20)</button></div>
+        <div class="talk__box">
+          <label class="talk__round" title="Add a photo">@Ui.Icon("i-photo-camera", 22)<span class="sr-only">Add a photo</span><input class="sr-only" type="file" id="talk-photo" accept="image/png,image/jpeg"></label>
+          <label class="sr-only" for="talk-text">@Model.Placeholder</label>
+          <textarea id="talk-text" name="body" rows="1" maxlength="500" placeholder="@Model.Placeholder" dir="auto" enterkeyhint="send" autocomplete="off"></textarea>
+          <button class="talk__round talk__send" type="submit" aria-label="Send the message" title="Send">@Ui.Icon("i-arrow-up", 22)</button>
+        </div>
+        <p class="form-error talk__error" id="talk-error" role="alert" hidden></p>
+      </form>
+  }
+  else {<p class="talk__closed">This job is closed. The messages stay with it.</p>}
+</div>

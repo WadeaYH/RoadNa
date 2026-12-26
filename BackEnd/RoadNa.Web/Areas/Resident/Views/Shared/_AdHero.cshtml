@@ -8,5 +8,6 @@
   {
     <div class="ad-hero__spots" aria-hidden="true">@for (var i = 0; i < Model.Spots; i++){<span class="@(i < Model.Filled ? "is-in" : "")">@Ui.Icon("i-account-circle", 20)</span>}</div>
   }
+  @if (Model.PhotoUrl is { } photo) {<div class="ad-hero__photo"><img src="@photo" alt=""></div>}
   <div class="ad-hero__foot"><a class="rs-btn rs-btn--now" href="/resident/volunteer">Join them</a><p>@Model.Filled of @Model.Spots @(Model.Kind == "work" ? "people joined" : "found")</p></div>
 </section>

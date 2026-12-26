@@ -38,11 +38,11 @@
           var r = c.Report;
           var card = TaskCardModel.For(c, now);
           <tr>
-            <td><a href="/team/task/@o.Id">@r.Title</a><small>@o.Code, @PlaceText.Of(r.Address, c.AreaName)</small>@if (o.Status == Statuses.WorkOrderStatus.SentBack && c.SentBackReason is not null) {<small class="team-table__why">@c.SentBackReason</small>}</td>
+            <td><a href="/admin/job/@o.Id">@r.Title</a><small>@o.Code, @PlaceText.Of(r.Address, c.AreaName)</small>@if (o.Status == Statuses.WorkOrderStatus.SentBack && c.SentBackReason is not null) {<small class="team-table__why">@c.SentBackReason</small>}</td>
             <td data-label="Crew"><span class="team-table__crew"><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span>@c.TeamName</span></td>
             <td data-label="Urgency"><span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span></td>
             <td data-label="Status"><span class="chip chip--@WorkStatusText.Tone(o.Status)">@WorkStatusText.Label(o.Status)</span></td>
-            <td data-label="Deadline"><span class="@(card.Late ? "team-table__late" : null)">@TaskCardModel.Cap(AmmanTime.Label(o.DueAt, now))@if (card.Late) {<text>, late</text>}</span></td>
+            <td data-label="Deadline"><span class="@(card.Late ? "team-table__late" : null)">@TaskCardModel.Cap(AmmanTime.Label(c.DueAt, now))@if (card.Late) {<text>, late</text>}</span></td>
           </tr>
         }
       </tbody>
@@ -62,7 +62,7 @@
         <ul role="list">
           @foreach (var c in cards)
           {
-            <li><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span><div><a href="/team/task/@c.Order.Id">@c.Report.Title</a><p>@c.TeamName, @c.Order.Code</p></div><span class="team-side__when">@TaskCardModel.For(c, now).When</span></li>
+            <li><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span><div><a href="/admin/job/@c.Order.Id">@c.Report.Title</a><p>@c.TeamName, @c.Order.Code</p></div><span class="team-side__when">@TaskCardModel.For(c, now).When</span></li>
           }
         </ul>
       }

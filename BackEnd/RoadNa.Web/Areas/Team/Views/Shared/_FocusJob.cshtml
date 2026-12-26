@@ -5,7 +5,7 @@
     var job = Model.Job;
     var c = job.Card;
     var o = c.Order;
-    var (amount, word) = CrewText.TimeLeft(o.DueAt, job.Now);
+    var (amount, word) = CrewText.TimeLeft(c.DueAt, job.Now);
     var travel = o.Status is Statuses.WorkOrderStatus.Assigned or Statuses.WorkOrderStatus.OnWay;
 }
 <article class="focus" aria-labelledby="focus-h">

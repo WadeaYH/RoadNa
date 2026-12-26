@@ -7,7 +7,8 @@ using RoadNa.Web.Services.Notifications;
 
 namespace RoadNa.Web.Services.Volunteers;
 
-public sealed record NewAd(string Kind, string Title, string Place, DateTime StartsAt, int Spots, string? Details = null, DateTime? EndsAt = null, int? ReportId = null);
+public sealed record NewAd(string Kind, string Title, string Place, DateTime StartsAt, int Spots, string? Details = null, DateTime? EndsAt = null, int? ReportId = null,
+    string? PhotoUrl = null);
 
 /// <summary>
 /// Help a city asks for. Every city's ads are visible to residents of every city; the city that posted an ad
@@ -62,7 +63,7 @@ public sealed class VolunteerAdService(
         {
             Code = await ads.NextCodeAsync(now.Year), MunicipalityId = cityId, PostedById = managerId, Kind = request.Kind,
             Title = title, Details = request.Details?.Trim(), Place = place, StartsAt = request.StartsAt, EndsAt = request.EndsAt,
-            Spots = request.Spots, ReportId = request.ReportId, CreatedAt = now,
+            Spots = request.Spots, ReportId = request.ReportId, PhotoUrl = request.PhotoUrl, CreatedAt = now,
         };
         ads.Add(ad);
         await unitOfWork.SaveChangesAsync();

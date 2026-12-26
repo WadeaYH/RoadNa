@@ -5,6 +5,9 @@
 .vote { padding: var(--s26); border-radius: 32px; }
 .vote h2 { margin-top: 4px; font: 600 var(--f23)/var(--l29) var(--font-head); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .vote__text { margin-top: 8px; line-height: var(--l24); overflow-wrap: anywhere; }
+.vote__pic { display: block; margin-top: var(--s14); overflow: hidden; border-radius: 20px; background: var(--rs-well); }
+.vote__pic img { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 340px; object-fit: cover; }
+.vote__pic:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .vote__form { display: grid; gap: var(--s14); margin-top: var(--s18); }
 .vote__form fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .vote__form label { position: relative; display: block; }

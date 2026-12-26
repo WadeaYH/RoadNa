@@ -241,11 +241,109 @@ public static partial class Statuses
 
     public static class VolunteerOfferStatus
     {
+        /// <summary>A thing that is not approved yet. Only the resident sees it.</summary>
+        public const string Checking = "checking";
         public const string New = "new";
         public const string Accepted = "accepted";
         public const string Declined = "declined";
         public const string Withdrawn = "withdrawn";
-        public static readonly string[] All = [New, Accepted, Declined, Withdrawn];
+        public static readonly string[] All = [Checking, New, Accepted, Declined, Withdrawn];
+    }
+
+    /// <summary>What a resident can lend or give.</summary>
+    public static class ThingType
+    {
+        public const string Vehicle = "vehicle";
+        public const string Tools = "tools";
+        public const string Materials = "materials";
+        public const string Equipment = "equipment";
+        public const string Space = "space";
+        public const string Other = "other";
+        public static readonly string[] All = [Vehicle, Tools, Materials, Equipment, Space, Other];
+    }
+
+    public static class ThingCondition
+    {
+        public const string New = "new";
+        public const string Good = "good";
+        public const string Used = "used";
+        public static readonly string[] All = [New, Good, Used];
+    }
+
+    /// <summary>How a thing is counted. The AI service has the same list (AIService/app/services/thing_checker.py); any other word is refused.</summary>
+    public static class ThingUnit
+    {
+        public const string Piece = "piece";
+        public const string Set = "set";
+        public const string Box = "box";
+        public const string Bag = "bag";
+        public const string Roll = "roll";
+        public const string Sheet = "sheet";
+        public const string Kg = "kg";
+        public const string Tonne = "tonne";
+        public const string Litre = "litre";
+        public const string Metre = "metre";
+        public const string SquareMetre = "square_metre";
+        public const string CubicMetre = "cubic_metre";
+        public static readonly string[] All = [Piece, Set, Box, Bag, Roll, Sheet, Kg, Tonne, Litre, Metre, SquareMetre, CubicMetre];
+    }
+
+    /// <summary>How the check of a thing ended.</summary>
+    public static class ThingCheckResult
+    {
+        public const string Approved = "approved";
+        public const string Fix = "fix";
+        public const string Question = "question";
+        public const string Refused = "refused";
+        /// <summary>By the resident, or because the thing was changed.</summary>
+        public const string Stopped = "stopped";
+    }
+
+    /// <summary>What a check can find. The sentences are in Services/Volunteers/ThingChecks.cs.</summary>
+    public static class ThingProblem
+    {
+        public const string PictureOther = "picture_other";
+        public const string PictureUnclear = "picture_unclear";
+        public const string Face = "face";
+        public const string Plate = "plate";
+        public const string Paper = "paper";
+        public const string Kind = "kind";
+        public const string Number = "number";
+        public const string Condition = "condition";
+        public const string Weapon = "weapon";
+        public const string Medicine = "medicine";
+        public const string Fuel = "fuel";
+        public const string Chemical = "chemical";
+        public const string Unsafe = "unsafe";
+        public const string Sale = "sale";
+        /// <summary>The most important one first: this is the order a person reads them in.</summary>
+        public static readonly string[] All = [Weapon, Medicine, Fuel, Chemical, Unsafe, Sale, Face, Plate, Paper, PictureOther, PictureUnclear, Kind, Number, Condition];
+    }
+
+    /// <summary>How a thing gets to the city.</summary>
+    public static class ThingDelivery
+    {
+        public const string Bring = "bring";
+        public const string Collect = "collect";
+        public static readonly string[] All = [Bring, Collect];
+    }
+
+    /// <summary>What is judged for an ad: what a person can do, or a thing.</summary>
+    public static class VolunteerFitKind
+    {
+        public const string Person = "person";
+        public const string Thing = "thing";
+    }
+
+    /// <summary>Does it help with the work of an ad? The AI service has the same words (AIService/app/services/fit_judge.py); any other word is refused.</summary>
+    public static class VolunteerFit
+    {
+        public const string Helps = "helps";
+        /// <summary>The skill makes no difference: anybody can do this work.</summary>
+        public const string Anyone = "anyone";
+        /// <summary>The work needs another skill, or does not need this thing.</summary>
+        public const string No = "no";
+        public static readonly string[] All = [Helps, Anyone, No];
     }
 
     /// <summary>Days a volunteer is free, in the order of the week in Jordan.</summary>
@@ -254,9 +352,13 @@ public static partial class Statuses
         public static readonly string[] All = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
     }
 
-    public static class VolunteerTime
+    /// <summary>How a resident said when they are free: picked dates, from one date to another, or days that come back every week.</summary>
+    public static class FreeTimeKind
     {
-        public static readonly string[] All = ["morning", "afternoon", "evening"];
+        public const string Dates = "dates";
+        public const string Period = "period";
+        public const string Repeat = "repeat";
+        public static readonly string[] All = [Dates, Period, Repeat];
     }
 
     public static class AiDocumentStatus

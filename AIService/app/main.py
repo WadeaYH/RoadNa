@@ -12,13 +12,15 @@ from .llm import LlmProvider, OllamaProvider, make_provider
 from .rag import DocumentBody, DocumentStore, ManagedDocument, ManagedDocuments, Reranker, RetrievalSettings, Retriever
 from .rag.factory import build_embedder, build_reranker
 from .roles import STAFF_ROLES, is_staff
-from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, ForYouReply, ForYouRequest, SummarizeRequest, TextReply
+from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, CheckThingReply, CheckThingRequest, FitAdReply, FitAdRequest, ForYouReply, ForYouRequest, SummarizeRequest, TextReply
 from .security import require_api_key
 from .services.briefing import BriefingWriter
 from .services.chat import ChatService
+from .services.fit_judge import FitJudge, JudgeFailed
 from .services.for_you import ForYouWriter
 from .services.report_analyzer import ReportAnalyzer
 from .services.summarizer import Summarizer
+from .services.thing_checker import CheckFailed, ThingChecker
 
 log = logging.getLogger("roadna-ai")
 
@@ -57,6 +59,8 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     summarizer = Summarizer(llm, settings)
     briefings = BriefingWriter(local_llm, settings)
     for_you = ForYouWriter(local_llm, settings)
+    things = ThingChecker(local_llm)
+    fits = FitJudge(local_llm)
     retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
     chat = ChatService(llm, retriever, settings)
     protected = [Depends(require_api_key)]
@@ -81,18 +85,28 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     async def for_you_sentences(request: ForYouRequest):
         return await for_you.write(request)
 
+    @app.post("/check-thing", response_model=CheckThingReply, response_model_by_alias=True, dependencies=protected)
+    async def check_thing(request: CheckThingRequest, http: Request):
+        try:
+            return await until_hung_up(things.check(request), http)
+        except CheckFailed as ex:
+            log.warning("check thing: %s", ex)
+            raise HTTPException(status_code=503, detail="The check could not be made now.") from ex
+
+    @app.post("/fit-ad", response_model=FitAdReply, response_model_by_alias=True, dependencies=protected)
+    async def fit_ad(request: FitAdRequest):
+        try:
+            return await fits.judge(request)
+        except JudgeFailed as ex:
+            log.warning("fit ad: %s", ex)
+            raise HTTPException(status_code=503, detail="No answer now.") from ex
+
     @app.post("/chat", response_model=ChatReply, response_model_by_alias=True, dependencies=protected)
     async def chat_endpoint(request: ChatRequest, http: Request):
         # The role and the city come from the .NET server (the signed-in account), never from the browser.
         if not is_staff(request.role):
             raise HTTPException(status_code=403, detail=f"The chat is for staff roles only ({', '.join(STAFF_ROLES)}).")
-        # The person pressed Stop: the web app hangs up, and the model stops too instead of finishing for nobody.
-        work = asyncio.create_task(chat.answer(request))
-        while not (await asyncio.wait({work}, timeout=0.4))[0]:
-            if await http.is_disconnected():
-                work.cancel()
-                raise HTTPException(status_code=499, detail="The question was stopped.")
-        return work.result()
+        return await until_hung_up(chat.answer(request), http)
 
     # ---------- documents the web app manages (key protected; the web database is the source of truth) ----------
     @app.get("/documents", dependencies=protected)
@@ -132,6 +146,16 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
         return {"passages": len(store), "managedDocuments": len(managed)}
 
     return app
+
+
+async def until_hung_up(answer, http: Request):
+    """The person pressed Stop: the web app hangs up, and the model stops too instead of finishing for nobody."""
+    work = asyncio.create_task(answer)
+    while not (await asyncio.wait({work}, timeout=0.4))[0]:
+        if await http.is_disconnected():
+            work.cancel()
+            raise HTTPException(status_code=499, detail="The question was stopped.")
+    return work.result()
 
 
 class SyncBody(BaseModel):

@@ -1,10 +1,8 @@
-@using RoadNa.Web.Areas.Admin.ViewModels
-@using RoadNa.Web.Infrastructure
-@model StaffNotificationsPage
+@model RoadNa.Web.ViewModels.StaffNotificationsPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Notifications | RoadNa JO Admin";
-    ViewData["Description"] = "Your messages: new reports, returned jobs, escalations and decisions.";
+    ViewData["Description"] = "Your messages: what needs you first, then the rest, and which ones also come by email.";
     ViewData["BodyClass"] = "page-notes";
     ViewData["Active"] = "/admin/notifications";
 }
@@ -17,49 +15,5 @@
 }
 
 <main class="app-content" id="main">
-  <header class="page-head">
-    <div class="page-head__text">
-      <h1>Notifications</h1>
-      <p role="status" id="notes-status">@(Model.Unread == 0 ? "You have read everything." : $"{Model.Unread} not read yet.")</p>
-    </div>
-    @if (Model.Unread > 0) { <button class="btn btn--outline" type="button" id="mark-all">Mark all as read</button> }
-  </header>
-
-  @if (TempData["NoteMessage"] is string message)
-  {
-    <p class="notes__message" role="status">@Ui.Icon("i-info", 20)@message</p>
-  }
-
-  <div data-list="notes">
-  @* One form for every message: each title button posts to its own address and covers its whole row. *@
-  <form method="post" action="/admin/notifications/mark-all-read" data-server>
-  @Html.AntiForgeryToken()
-  @foreach (var (heading, notes) in new[] { ("Today", Model.Today), ("Earlier", Model.Earlier) })
-  {
-    if (notes.Count == 0) { continue; }
-    <section class="panel notes" aria-label="@heading">
-      <h2 class="panel__title">@heading</h2>
-      <ul class="notes__list" role="list">
-        @foreach (var n in notes)
-        {
-          <li class="note@(n.Unread ? " is-unread" : "")">
-            <span class="note__icon note__icon--@n.Tone">@Ui.Icon(n.Icon, 23)</span>
-            <div class="note__text"><strong>@if (n.CanOpen) {<button class="note__open" type="submit" formaction="/admin/notifications/open/@n.Id" aria-describedby="note-@n.Id">@n.Title</button>} else {@n.Title}</strong><p id="note-@n.Id">@n.Body</p></div>
-            <span class="note__when">@TimeAgo.Since(n.At, DateTime.UtcNow)@if (n.Unread) {<span class="note__dot"><span class="sr-only">Not read</span></span>}</span>
-          </li>
-        }
-      </ul>
-    </section>
-  }
-  </form>
-  @await Html.PartialAsync("_Pager", new PagerModel(Model.Notes, "your messages"))
-  @if (Model.Notes.Total == 0)
-  {
-    <section class="panel empty">
-      @Ui.RoadIcon("fixed")
-      <h2>No messages yet</h2>
-      <p>New reports, returned jobs and escalations show up here.</p>
-    </section>
-  }
-  </div>
+  @await Html.PartialAsync("_StaffNotes", Model)
 </main>

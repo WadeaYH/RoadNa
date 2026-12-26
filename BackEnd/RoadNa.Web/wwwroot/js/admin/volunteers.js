@@ -2,11 +2,10 @@
 
 // Volunteer work (manager). The page arrives with its data in #vol-data; every action is a small POST to
 // /admin/volunteers/<action>, after which js/list.js asks for the page again, with fresh data and page bars, and it is drawn.
-const { post, toast, esc, ask } = window.RoadNa;
+const { post, toast, esc, ask, picture, withPicture } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
 const KIND = { work: "Work", resources: "Things to lend" };
 const STATE = { pending: ["chip--submitted", "Waiting"], accepted: ["chip--resolved", "Accepted"], declined: ["chip--closed", "Not needed"], withdrawn: ["chip--closed", "Changed their mind"], new: ["chip--submitted", "New"] };
-const DAYS = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 let data = JSON.parse($("vol-data").textContent);
 const canChange = () => data.canChange;
@@ -33,6 +32,7 @@ function stats() {
   const newOffers = data.offers.filter((o) => o.status === "new").length;
   $("s-vol").textContent = data.ready;
   $("s-off").textContent = newOffers;
+  $("s-loan").textContent = data.offers.filter((o) => o.received).length;
   $("s-ads").textContent = data.ads.filter((a) => a.open).length;
   $("s-hours").textContent = Number(data.help.hours).toLocaleString("en");
   $("n-offers").textContent = newOffers;
@@ -81,11 +81,17 @@ function people(ad) {
 const facts = (ad) => `<ul class="vk-facts" role="list"><li>${icon("i-schedule")}${esc(ad.when)}</li><li>${icon("i-place")}${esc(ad.place)}${canChange() ? "" : `, ${esc(ad.city)}`}</li>${ad.report ? `<li>${icon("i-assignment-done")}For ${esc(ad.report)}</li>` : ""}</ul>`;
 const closer = (ad) => (canChange() ? `<button class="btn btn--sm vk-close" type="button" data-close-ad="${ad.id}">Close this ad</button>` : "");
 
+// An ad that has matches goes straight to them (tab Offers).
+const whoFits = (ad) => (data.matches.some((m) => m.adId === ad.id && m.total) ? `<button class="btn btn--sm vk-close" type="button" data-who-fits="${ad.id}">See who fits<span class="sr-only">: ${esc(ad.title)}</span></button>` : "");
+const adButtons = (ad) => `<span class="vk-buttons">${whoFits(ad)}${closer(ad)}</span>`;
+
+const pic = (ad) => (ad.photo ? `<img class="vk-pic" src="${esc(ad.photo)}" alt="" loading="lazy">` : "");
+
 /** The next ad: one mark for each place, filled when someone has it. */
 function nextAd(ad) {
   const marks = ad.spots <= 60 ? `<span class="vk-places" aria-hidden="true">${Array.from({ length: ad.spots }, (_, i) => `<i${i < ad.filled ? ' class="is-on"' : ""}>${icon("i-account-circle", 24)}</i>`).join("")}</span>` : "";
-  return `<article class="vk-next" aria-labelledby="next-title"><p class="vk-next__kind">${KIND[ad.kind]}</p><h2 id="next-title">${esc(ad.title)}</h2>${facts(ad)}
-    ${ad.details ? `<p>${esc(ad.details)}</p>` : ""}${marks}<div class="vk-next__foot"><strong>${ad.filled} of ${count(ad.spots, "person", "people")}</strong>${closer(ad)}</div>${people(ad)}</article>`;
+  return `<article class="vk-next" aria-labelledby="next-title"><p class="vk-next__kind">${KIND[ad.kind]}</p><h2 id="next-title">${esc(ad.title)}</h2>${pic(ad)}${facts(ad)}
+    ${ad.details ? `<p>${esc(ad.details)}</p>` : ""}${marks}<div class="vk-next__foot"><strong>${ad.filled} of ${count(ad.spots, "person", "people")}</strong>${adButtons(ad)}</div>${people(ad)}</article>`;
 }
 
 function renderAds() {
@@ -105,8 +111,8 @@ function renderAds() {
           ? `<span class="vk-answer"><button class="btn btn--ghost btn--sm" type="button" data-decline="${p.id}">Not now<span class="sr-only">, ${esc(p.name)}</span></button><button class="btn btn--primary btn--sm" type="button" data-accept="${p.id}">Say yes<span class="sr-only"> to ${esc(p.name)}</span></button></span>` : chip("pending")}</li>`).join("")}</ul>`
           : nothing("Nobody is waiting", "New people show here as soon as they apply to an ad.")}</section>
       ${others.length ? `<section class="tile" aria-labelledby="open-title"><div class="tile__head"><h2 id="open-title">Other open ads</h2></div><ul class="vk-ads" role="list">${others.map((ad) => `<li class="vk-ad">
-          <div class="vk-ad__head"><h3>${esc(ad.title)}</h3><span class="chip chip--plain">${KIND[ad.kind]}</span></div>${facts(ad)}${ad.details ? `<p>${esc(ad.details)}</p>` : ""}
-          <span class="progress" aria-hidden="true"><span data-w="${Math.min(100, (ad.filled / ad.spots) * 100)}"></span></span><div class="vk-ad__foot"><strong>${ad.filled} of ${count(ad.spots, "person", "people")}</strong>${closer(ad)}</div>${people(ad)}</li>`).join("")}</ul></section>` : ""}
+          <div class="vk-ad__head">${pic(ad)}<h3>${esc(ad.title)}</h3><span class="chip chip--plain">${KIND[ad.kind]}</span></div>${facts(ad)}${ad.details ? `<p>${esc(ad.details)}</p>` : ""}
+          <span class="progress" aria-hidden="true"><span data-w="${Math.min(100, (ad.filled / ad.spots) * 100)}"></span></span><div class="vk-ad__foot"><strong>${ad.filled} of ${count(ad.spots, "person", "people")}</strong>${adButtons(ad)}</div>${people(ad)}</li>`).join("")}</ul></section>` : ""}
     </div>
     <div class="cols__stack span-5">
       ${next ? nextAd(next) : `<section class="tile"><div class="tile__head"><h2>Open ads</h2></div>${nothing("No open ad", canChange() ? "Post one, and residents of every city can apply." : "The manager has no open ad now.")}</section>`}
@@ -120,7 +126,13 @@ $("ads").addEventListener("click", async (e) => {
   if (!button) return;
   if (button.dataset.accept) act("accept", { applicationId: button.dataset.accept }, "Accepted. They are told where and when to meet.");
   else if (button.dataset.decline) act("decline", { applicationId: button.dataset.decline }, "They are told that you do not need them this time.");
-  else if (button.dataset.closeAd) {
+  else if (button.dataset.whoFits) {
+    matchAd = Number(button.dataset.whoFits);
+    renderMatches();
+    showTab($("tab-offers"));
+    $("matches").scrollIntoView({ block: "start" });
+    $("matches-title").focus({ preventScroll: true });
+  } else if (button.dataset.closeAd) {
     const ad = data.ads.find((a) => String(a.id) === button.dataset.closeAd);
     const done = await ask({
       title: "Close this ad?", text: ad.title, yes: "Close the ad", danger: true,
@@ -153,37 +165,113 @@ function sheet(name, send) {
   });
   return () => { error.hidden = true; box.showModal(); };
 }
+const adPhoto = $("post-form") && picture($("post-form"));
 const openPost = sheet("post", async () => {
-  const result = await act("post", {
+  const result = await act("post", withPicture({
     kind: $("p-kind").value, title: $("p-title").value.trim(), place: $("p-place").value.trim(), details: $("p-bring").value.trim(),
     spots: $("p-spots").value, startsAt: $("p-start").value, endsAt: $("p-end").value, reportId: $("p-report").value,
-  }, "Your ad is posted. Residents of every city can apply.", { quiet: true });
+  }, adPhoto()), "Your ad is posted. Residents of every city can apply.", { quiet: true });
   return result.ok ? null : result.error || "That did not work. Please try again.";
 });
 $("post-open")?.addEventListener("click", () => { showTab($("tab-ads")); openPost(); });
 
-// ---------- Offers from this city's residents ----------
-function renderOffers() {
-  const open = data.ads.filter((a) => a.open);
-  const group = (label, rows) => (rows ? `<optgroup label="${label}">${rows}</optgroup>` : "");
-  const options = group("Reports", data.reports.map((r) => `<option value="report:${r.id}" data-note="${esc(r.area || "")}">${esc(r.label)}</option>`).join(""))
-    + group("Your ads", open.map((a) => `<option value="ad:${a.id}">${esc(a.title)}</option>`).join(""));
-  const about = (o) => `<div class="named">${person(o, `${o.area ? `${esc(o.area)}, ` : ""}free ${esc(o.when)}`)}</div><p class="vk-what">${esc(o.what)}</p>`;
-  const receive = (o) => `<form class="vk-receive" data-receive="${o.id}" novalidate>
-      <div class="field"><label class="field__label" for="oh-${o.id}">Hours</label><input class="input" id="oh-${o.id}" name="hours" type="number" inputmode="decimal" min="0.5" max="200" step="0.5" value="${o.hours ?? ""}"></div>
-      <div class="field"><label class="field__label" for="oi-${o.id}">Items</label><input class="input" id="oi-${o.id}" name="items" type="text" maxlength="300" value="${esc(o.items ?? "")}"></div>
-      <button class="btn btn--outline" type="submit">${o.received ? "Correct it" : "Save"}</button></form>`;
-  const fresh = data.offers.filter((o) => o.status === "new"), coming = data.offers.filter((o) => o.status === "accepted"), done = data.answered;
+// When they are free, in the words of FreeTimes.cs. The hours are a hint, so nobody is left out because of them.
+const freeTimes = (times) => (times.length ? `<p class="vk-free">${icon("i-schedule")}<span>${times.map((t) => `<span>${esc(t)}</span>`).join("")}</span></p>` : "");
 
+// ---------- Offers from this city's residents ----------
+const TYPE = { vehicle: "Vehicle", tools: "Tools", materials: "Building materials", equipment: "Equipment", space: "A space", other: "Something else" };
+const CONDITION = { new: "New", good: "Good", used: "Used" };
+const many = (o) => o.thing?.amount ?? "";   // "30 pieces"
+const lend = (t) => (t.give ? "To give" : t.type === "space" ? `The city can use it until ${t.backBy}` : `To lend, back by ${t.backBy}`);
+const delivery = (t) => (t.driver ? "It comes with a driver" : { bring: "The resident brings it", collect: "The city collects it" }[t.delivery] ?? "");
+const thingWords = (t) => [lend(t), t.condition && `${CONDITION[t.condition]} condition`, delivery(t)].filter(Boolean).map((x) => `${x}.`).join(" ");
+const thumb = (o) => (o.thing?.photos.length ? `<img class="vk-thumb" src="${esc(o.thing.photos[0])}" alt="" loading="lazy">` : `<span class="vk-thumb">${icon(o.kind === "work" ? "i-build" : "i-pin-truck", 24)}</span>`);
+
+// Free on a date: the same rule as FreeTimes.Covers. A day of the week counts when at least one such day in the next year fits.
+const dayOf = (iso) => Date.parse(iso) / 86400000, weekday = (n) => (n + 4) % 7, sunday = (n) => n - weekday(n);
+const covers = (t, n) => n >= dayOf(t.from) && (!t.until || n <= dayOf(t.until)) && (t.kind === "period" || (t.kind === "dates" ? t.dates.some((d) => dayOf(d) === n) : ((t.days >> weekday(n)) & 1) === 1 && ((sunday(n) - sunday(dayOf(t.from))) / 7) % t.every === 0));
+const freeOn = (o, day, date) => {
+  if (date) return o.free.some((t) => covers(t, dayOf(date)));
+  if (day === "") return true;
+  const today = dayOf(data.today), first = today + ((Number(day) - weekday(today) + 7) % 7);
+  return Array.from({ length: 54 }, (_, i) => first + i * 7).some((n) => o.free.some((t) => covers(t, n)));
+};
+const fits = (o) => { const kind = $("o-kind").value; return (!kind || o.kind === kind || o.thing?.type === kind) && freeOn(o, $("o-day").value, $("o-date").value); };
+
+// What RoadNa AI saw, for a thing it approved. A thing from before the check has none.
+const checked = (o) => (o.shows === null ? "" : `<div class="vk-checked"><img src="/images/logo.svg" width="40" height="40" alt=""><p><strong>Checked by AI</strong>${o.shows ? `<span>In the picture: ${esc(o.shows[0].toLowerCase() + o.shows.slice(1))}.</span>` : ""}</p></div>`);
+
+/** The week of the times that repeat, one track for each day. Other times are only said in words. */
+function week(o) {
+  const repeat = o.free.filter((t) => t.kind === "repeat" && (!t.until || t.until >= data.today));
+  if (!repeat.length) return "";
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return `<div class="vk-week" aria-hidden="true">${names.map((name, i) => `<div><svg viewBox="0 0 1440 12" preserveAspectRatio="none">${repeat.filter((t) => (t.days >> i) & 1).map((t) => `<rect x="${t.start ?? 0}" width="${(t.end ?? 1440) - (t.start ?? 0)}" height="12"/>`).join("")}</svg><span>${name}</span></div>`).join("")}</div>`;
+}
+
+let chosen = null;   // the offer that is open at the right
+function renderNew() {
+  const all = data.offers.filter((o) => o.status === "new"), rows = all.filter(fits), filtered = Boolean($("o-kind").value || $("o-day").value || $("o-date").value);
+  const o = rows.find((x) => x.id === chosen) ?? rows[0];
+  chosen = o?.id ?? null;
+  $("offer-find").hidden = all.length < 2 && !filtered;
+  $("o-clear").hidden = !filtered;
+  if (!o) {
+    $("new-offers").innerHTML = `<section class="tile" aria-labelledby="new-title"><div class="tile__head"><h2 id="new-title">New offers</h2></div>${all.length ? nothing("No offer matches", "Choose another kind, day or date.") : nothing("No new offers", "When a resident offers help, it shows here. A thing shows after RoadNa AI has checked it.")}</section>`;
+    return;
+  }
+  const open = data.ads.filter((a) => a.open), t = o.thing;
+  const group = (label, list) => (list ? `<optgroup label="${label}">${list}</optgroup>` : "");
+  const options = group("Reports", data.reports.map((x) => `<option value="report:${x.id}" data-note="${esc(x.area || "")}">${esc(x.label)}</option>`).join(""))
+    + group("Your ads", open.map((a) => `<option value="ad:${a.id}">${esc(a.title)}</option>`).join(""));
+  const fact = (name, value) => (value ? `<div><dt>${name}</dt><dd>${esc(value)}</dd></div>` : "");
+  const photos = t?.photos ?? [];
+  $("new-offers").innerHTML = `
+    <section class="tile span-5 vk-list" aria-labelledby="new-title"><div class="tile__head"><h2 id="new-title">New offers</h2><span class="tile__sub">${filtered ? `${rows.length} of ${all.length}` : all.length}</span></div>
+      <ul role="list">${rows.map((x) => `<li><button class="vk-pick" type="button" data-open="${x.id}" aria-pressed="${x === o}">${thumb(x)}<span class="vk-pick__text"><span><strong>${esc(x.what)}</strong>${many(x) ? `<b>${esc(many(x))}</b>` : ""}</span><small>${esc(x.from)}${x.area ? `, ${esc(x.area)}` : ""}</small><small>${esc(x.times[0] ?? "")}${x.times.length > 1 ? `, and ${x.times.length - 1} more` : ""}</small></span></button></li>`).join("")}</ul>
+      <p class="tile__line">Things that still wait for the AI check are not shown here.</p></section>
+    <section class="tile span-7 vk-detail" id="offer-detail" aria-labelledby="offer-title">
+      <div class="vk-detail__top${photos.length ? "" : " vk-detail__top--plain"}">
+        ${photos.length ? `<div class="vk-photos"><a href="${esc(photos[0])}" target="_blank" rel="noopener" aria-label="Open the picture of ${esc(o.what)}"><img src="${esc(photos[0])}" alt="Picture of ${esc(o.what)}"></a>${photos.length > 1 ? `<ul role="list">${photos.slice(1).map((p, i) => `<li><a href="${esc(p)}" target="_blank" rel="noopener" aria-label="Open picture ${i + 2}"><img src="${esc(p)}" alt="" loading="lazy"></a></li>`).join("")}</ul>` : ""}${checked(o)}</div>` : ""}
+        <div><h2 id="offer-title" tabindex="-1">${esc(o.what)}</h2>${many(o) ? `<p class="vk-many">${esc(many(o))}</p>` : ""}
+          <dl>${fact("From", `${o.from}${o.area ? `, ${o.area}` : ""}`)}${t ? fact("Kind", TYPE[t.type]) + fact(t.type === "space" ? "How long" : "Lend or give", lend(t)) + fact("Condition and delivery", [CONDITION[t.condition], delivery(t)].filter(Boolean).join(". ")) + fact("Note", t.note) : fact("Kind", o.kind === "work" ? "Time" : "Things to lend")}</dl></div>
+      </div>
+      <div class="vk-when"><div><ul role="list">${o.times.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${o.free.some((x) => x.start !== null) ? "<p>Hours are only a hint</p>" : ""}</div>${week(o)}</div>
+      ${canChange() ? `<div class="field"><label class="field__label" for="o-link">Use it for</label><select class="select" id="o-link" data-link data-pick-url="/admin/volunteers/reports" data-pick-prefix="report:" data-pick-group="Reports"><option value="">${options ? "Choose a report or an ad" : "Post an ad first"}</option>${options}</select></div>
+      <div class="vk-detail__answer"><button class="btn btn--primary" type="button" data-accept-offer>Accept it</button><button class="btn btn--ghost" type="button" data-decline>Say no</button></div>` : ""}</section>`;
+}
+for (const id of ["o-kind", "o-day", "o-date"]) $(id).addEventListener("change", () => {
+  if (id === "o-day" && $("o-day").value) $("o-date").value = "";
+  if (id === "o-date" && $("o-date").value) { $("o-day").value = ""; $("o-day").dispatchEvent(new CustomEvent("select:sync", { bubbles: true })); }
+  renderNew();
+});
+$("o-clear").addEventListener("click", () => {
+  for (const id of ["o-kind", "o-day", "o-date"]) { $(id).value = ""; $(id).dispatchEvent(new CustomEvent("select:sync", { bubbles: true })); }
+  renderNew();
+  $("new-offers").querySelector(".vk-pick").focus();
+});
+
+function renderOffers() {
+  renderNew();
+  const about = (o, times = o.times) => `<div class="vk-about">${o.thing ? thumb(o) : ""}<div><div class="named">${person(o, esc(o.area || "Your city"))}</div><p class="vk-what">${esc(o.what)}${many(o) ? `, ${esc(many(o))}` : ""}</p>${o.thing ? `<p class="vk-for">${esc(thingWords(o.thing))}</p>` : ""}${freeTimes(times)}`;
+  const link = (o) => (o.linkedTo ? `<p class="vk-for">For ${esc(o.linkedTo)}</p>` : "");
+  // Work is written down in hours; a thing in items, already filled in with what was offered.
+  const receive = (o) => {
+    const hours = !o.thing || o.thing.driver, items = o.items ?? (o.thing ? [o.what, many(o)].filter(Boolean).join(", ") : "");
+    return `<form class="vk-receive${hours ? "" : " vk-receive--thing"}" data-receive="${o.id}" novalidate>
+      ${hours ? `<div class="field"><label class="field__label" for="oh-${o.id}">Hours</label><input class="input" id="oh-${o.id}" name="hours" type="number" inputmode="decimal" min="0.5" max="200" step="0.5" value="${o.hours ?? ""}"></div>` : ""}
+      <div class="field"><label class="field__label" for="oi-${o.id}">${o.thing ? "What arrived" : "Items"}</label><input class="input" id="oi-${o.id}" name="items" type="text" maxlength="300" value="${esc(items)}"></div>
+      <button class="btn btn--outline" type="submit">${o.received ? "Correct it" : o.thing ? "Received" : "Save"}</button></form>`;
+  };
+  const coming = data.offers.filter((o) => o.status === "accepted" && !o.received), loan = data.offers.filter((o) => o.received), done = data.answered;
   $("offers").innerHTML = `
-    <section class="tile" aria-labelledby="new-title"><div class="tile__head"><h2 id="new-title">New offers</h2></div>${fresh.length ? `<ul class="vk-offers" role="list">${fresh.map((o) => `<li class="vk-offer" data-id="${o.id}">
-        <div>${about(o)}</div>${canChange() ? `<div class="vk-offer__use"><div class="field"><label class="field__label" for="l-${o.id}">Use it for</label><select class="select" id="l-${o.id}" data-link data-pick-url="/admin/volunteers/reports" data-pick-prefix="report:" data-pick-group="Reports"><option value="">${options ? "Choose a report or an ad" : "Post an ad first"}</option>${options}</select></div>
-        <span class="vk-answer"><button class="btn btn--ghost btn--sm" type="button" data-decline>Not now</button><button class="btn btn--primary btn--sm" type="button" data-accept-offer>Say yes</button></span></div>` : chip(o.status)}</li>`).join("")}</ul>` : nothing("No new offers", "When a resident offers help, it shows here.")}</section>
     ${coming.length ? `<section class="tile" aria-labelledby="coming-title"><div class="tile__head"><h2 id="coming-title">Waiting for the help</h2></div><p class="tile__line">When it arrives, write down what you received.</p><ul class="vk-offers" role="list">${coming.map((o) => `<li class="vk-offer">
-        <div>${about(o)}${o.linkedTo ? `<p class="vk-for">For ${esc(o.linkedTo)}</p>` : ""}</div>${canChange() ? receive(o) : chip(o.status)}</li>`).join("")}</ul></section>` : ""}
+        ${about(o)}${link(o)}</div></div>${canChange() ? receive(o) : chip(o.status)}</li>`).join("")}</ul></section>` : ""}
+    ${loan.length ? `<section class="tile" aria-labelledby="loan-title"><div class="tile__head"><h2 id="loan-title">On loan</h2></div><p class="tile__line">The city has these things now. Say it here when they are back with their owner.</p><ul class="vk-offers" role="list">${loan.map((o) => `<li class="vk-offer vk-offer--done">
+        ${about(o)}${link(o)}</div></div><div class="vk-loan"><span class="chip ${o.thing.late ? "chip--critical" : "chip--progress"}">${o.thing.late ? "Late, it was due" : "Back by"} ${esc(o.thing.backBy)}</span>${canChange() ? `<button class="btn btn--outline btn--sm" type="button" data-returned="${o.id}">Returned<span class="sr-only">: ${esc(o.what)}</span></button>` : ""}</div></li>`).join("")}</ul></section>` : ""}
     ${done.length ? `<section class="tile" aria-labelledby="done-title"><div class="tile__head"><h2 id="done-title">Answered</h2></div><ul class="vk-offers" role="list">${done.map((o) => `<li class="vk-offer vk-offer--done">
-        <div>${about(o)}<p class="vk-for">${o.received ? `Received ${esc(o.given)}${o.linkedTo ? `, for ${esc(o.linkedTo)}` : ""}` : `You said: ${esc(o.reason)}`}</p>${o.received && canChange() ? `<details class="vk-more" data-key="offer-${o.id}"><summary>Correct what was received${icon("i-expand-more", 12)}</summary>${receive(o)}</details>` : ""}</div>
-        <span class="chip ${o.received ? "chip--resolved" : "chip--closed"}">${o.received ? "Received" : "Not needed"}</span></li>`).join("")}</ul></section>` : ""}`;
+        ${about(o, [])}<p class="vk-for">${o.received ? `Received ${esc(o.given)}${o.linkedTo ? `, for ${esc(o.linkedTo)}` : ""}` : `You said: ${esc(o.reason)}`}</p>${o.received && canChange() ? `<details class="vk-more" data-key="offer-${o.id}"><summary>Correct what was received${icon("i-expand-more", 12)}</summary>${receive(o)}</details>` : ""}</div></div>
+        <span class="chip ${o.received ? "chip--resolved" : "chip--closed"}">${o.thing?.returned ? "Returned" : o.received ? "Received" : "Not needed"}</span></li>`).join("")}</ul></section>` : ""}`;
 }
 let refusing = null;
 const openNo = sheet("no", async () => {
@@ -192,27 +280,91 @@ const openNo = sheet("no", async () => {
   const result = await act("decline-offer", { offerId: refusing, reason }, "Sent. They are told, with your reason.", { quiet: true });
   return result.ok ? null : result.error || "That did not work. Please try again.";
 });
-$("offers").addEventListener("click", (e) => {
-  const row = e.target.closest(".vk-offer[data-id]");
-  if (!row) return;
-  if (e.target.closest("[data-accept-offer]")) {
-    const select = row.querySelector("[data-link]");
+$("new-offers").addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  if (button.dataset.open) {
+    chosen = Number(button.dataset.open);
+    renderNew();
+    $("new-offers").querySelector(`[data-open="${chosen}"]`).focus({ preventScroll: true });
+    // On a small screen the offer opens under the list.
+    if (matchMedia("(max-width: 1023.98px)").matches) { $("offer-detail").scrollIntoView({ block: "start" }); $("offer-title").focus({ preventScroll: true }); }
+  } else if ("acceptOffer" in button.dataset) {
+    const select = $("o-link");
     if (!select.value) { select.focus(); toast("Choose the report or the ad this help is for."); return; }
     const [target, id] = select.value.split(":");
-    act("accept-offer", { offerId: row.dataset.id, [target === "ad" ? "adId" : "reportId"]: id }, "Accepted. They are told. Write down the help when it arrives.");
-  } else if (e.target.closest("[data-decline]")) {
-    refusing = row.dataset.id;
-    $("no-about").textContent = data.offers.find((o) => String(o.id) === refusing).what;
+    act("accept-offer", { offerId: chosen, [target === "ad" ? "adId" : "reportId"]: id }, "Accepted. They are told. Write down the help when it arrives.");
+  } else if ("decline" in button.dataset) {
+    refusing = chosen;
+    $("no-about").textContent = data.offers.find((o) => o.id === refusing).what;
     openNo();
   }
+});
+$("offers").addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-returned]");
+  if (button) act("offer-returned", { offerId: button.dataset.returned }, "Saved. They are told that you gave it back.");
 });
 $("offers").addEventListener("submit", (e) => {
   const form = e.target.closest("[data-receive]");
   if (!form) return;
   e.preventDefault();
-  const hours = form.elements.hours.value, items = form.elements.items.value.trim();
-  if (!hours && !items) { form.elements.hours.focus(); toast("Write the hours or the items they gave."); return; }
+  const hours = form.elements.hours?.value ?? "", items = form.elements.items.value.trim();
+  if (!hours && !items) { (form.elements.hours ?? form.elements.items).focus(); toast(form.elements.hours ? "Write the hours or the items they gave." : "Write what arrived."); return; }
   act("offer-received", { offerId: form.dataset.receive, hours, items }, "Saved.");
+});
+
+// ---------- Best matches for an ad ----------
+// The order and the reasons come from the server. Nothing is invited or accepted by itself.
+let matchAd = null;   // the ad whose matches are shown
+function renderMatches() {
+  const box = $("matches"), all = data.matches, m = all.find((x) => x.adId === matchAd) ?? all.find((x) => x.total) ?? all[0];
+  box.hidden = !m;
+  if (!m) { box.innerHTML = ""; return; }
+  matchAd = m.adId;
+  const name = (x) => `${esc(x.title)}, ${esc(x.day)}`;
+  // Two ads stand side by side, more of them in a list.
+  const pick = all.length === 1 ? ""
+    : all.length === 2 ? `<div class="segmented vk-match__ads" role="group" aria-label="Your ad">${all.map((x) => `<button type="button" data-match-ad="${x.adId}" aria-pressed="${x === m}"><span>${esc(x.title)}</span><b>${esc(x.day)}</b></button>`).join("")}</div>`
+    : `<div class="vk-match__ads"><label class="sr-only" for="match-ad">Your ad</label><select class="select" id="match-ad">${all.map((x) => `<option value="${x.adId}"${x === m ? " selected" : ""}>${name(x)}</option>`).join("")}</select></div>`;
+  const row = (b) => {
+    const face = !b.thing ? `<span class="sq" aria-hidden="true">${esc(b.initials)}</span>` : b.photo ? `<img class="sq" src="${esc(b.photo)}" alt="" loading="lazy">` : `<span class="sq" aria-hidden="true">${icon("i-pin-truck", 22)}</span>`;
+    const title = b.offerId ? `<button class="vk-link" type="button" data-show-offer="${b.offerId}" aria-label="${esc(`See the offer: ${b.name}`)}">${esc(b.name)}</button>` : `<strong>${esc(b.name)}</strong>`;
+    const end = !canChange() ? "" : b.offerId ? `<button class="btn btn--ghost btn--sm" type="button" data-use="${b.offerId}">Use it for this ad<span class="sr-only">: ${esc(b.name)}</span></button>`
+      : b.invited ? '<span class="chip chip--closed">Invited</span>' : `<button class="btn btn--ghost btn--sm" type="button" data-invite="${b.userId}">Invite<span class="sr-only"> ${esc(b.name)}</span></button>`;
+    return `<li class="vk-fit">${face}<div class="vk-fit__text"><p class="vk-fit__name">${title}<span class="chip chip--plain ${b.fits ? "chip--resolved" : "chip--progress"}">${b.fits ? "Fits well" : "Ask first"}</span></p><p>${esc(b.why)}</p></div>${end}</li>`;
+  };
+  box.innerHTML = `<div class="vk-match__head"><div><h2 id="matches-title" tabindex="-1">Best matches for your ad</h2><p class="tile__line">${all.length === 1 ? `${name(m)}. ` : ""}${canChange() ? "RoadNa suggests. You choose, and they decide." : "RoadNa suggests. The manager chooses, and they decide."}</p></div>${pick}</div>
+    ${m.best.length ? `<ul class="vk-fits" role="list">${m.best.map(row).join("")}</ul>` : nothing("No match yet", "People and things show here when their days or skills fit this ad.")}
+    ${m.total > m.best.length ? `<p class="tile__line vk-match__more">These are the best ${m.best.length} of ${m.total}. <a href="/admin/volunteers?tab=volunteers&amp;date=${m.date}">See everybody who is free that day</a></p>` : ""}`;
+}
+$("matches").addEventListener("change", (e) => {
+  if (e.target.id !== "match-ad") return;
+  matchAd = Number(e.target.value);
+  renderMatches();
+  $("match-ad").focus();
+});
+$("matches").addEventListener("click", async (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  const { matchAd: ad, invite, use, showOffer } = button.dataset;
+  if (ad) {
+    matchAd = Number(ad);
+    renderMatches();
+    $("matches").querySelector(`[data-match-ad="${ad}"]`).focus({ preventScroll: true });
+  } else if (showOffer) {
+    if (!$("o-clear").hidden) $("o-clear").click();
+    chosen = Number(showOffer);
+    renderNew();
+    $("offer-detail").scrollIntoView({ block: "start" });
+    $("offer-title").focus({ preventScroll: true });
+  } else if (invite || use) {
+    const at = [...$("matches").querySelectorAll("[data-invite], [data-use]")].indexOf(button);
+    const done = invite ? await act("invite", { userId: invite, adId: matchAd }, "Invitation sent. They show under Ads if they apply.")
+      : await act("accept-offer", { offerId: use, adId: matchAd }, "Accepted for this ad. They are told. Write down the help when it arrives.");
+    if (!done.ok) return;
+    const left = $("matches").querySelectorAll("[data-invite], [data-use]");
+    (left[Math.min(at, left.length - 1)] ?? ($("matches").hidden ? $("tab-offers") : $("matches-title"))).focus({ preventScroll: true });
+  }
 });
 
 // ---------- Volunteers ----------
@@ -225,12 +377,15 @@ function renderVolunteers() {
   }
   $("vols").innerHTML = data.volunteers.map((v) => {
     const can = [v.work && "work", v.lend && "things to lend"].filter(Boolean).join(" and ");
-    const free = v.hasProfile ? `Free ${v.days.length === 7 ? "every day" : v.days.map((d) => DAYS[d]).join(", ")}, ${v.times.join(" or ")}` : "Has not said yet when they are free.";
+    const words = `${can ? `<strong>Can help with ${can}.</strong> ` : ""}${v.skills ? esc(v.skills) : ""}`;
     const end = !v.available ? '<span class="chip chip--closed">Not available now</span>'
       : canChange() ? `<button class="btn btn--outline btn--sm" type="button" data-invite="${v.id}"${open.length ? "" : " disabled"}>Invite<span class="sr-only"> ${esc(v.name)}</span></button>` : '<span class="chip chip--resolved">Ready</span>';
-    return `<li class="vk-row"><div class="named">${person(v, esc(v.area) || (v.away ? "Another city" : "Your city"))}</div><p class="vk-note">${can ? `<strong>Can help with ${can}.</strong> ` : ""}${v.skills ? `${esc(v.skills)} ` : ""}<span>${free}</span></p>${end}</li>`;
-  }).join("") || `<li>${data.volunteersAll ? nothing("Nobody matches", "Choose another day or kind of help.") : nothing("No volunteers yet", "People show here once they sign the policy or choose your city.")}</li>`;
+    return `<li class="vk-row"><div class="named">${person(v, esc(v.area) || (v.away ? "Another city" : "Your city"))}</div><div class="vk-note">${words ? `<p>${words}</p>` : ""}${freeTimes(v.times) || "<p>Has not said yet when they are free.</p>"}</div>${end}</li>`;
+  }).join("") || `<li>${data.volunteersAll ? nothing("Nobody matches", "Choose another day, date or kind of help.") : nothing("No volunteers yet", "People show here once they sign the policy or choose your city.")}</li>`;
 }
+// A day of the week or one date: the last one chosen counts. This runs before js/list.js asks the server.
+$("v-day").addEventListener("change", () => { if ($("v-day").value) $("v-date").value = ""; });
+$("v-date").addEventListener("change", () => { if ($("v-date").value) { $("v-day").value = ""; $("v-day").dispatchEvent(new CustomEvent("select:sync", { bubbles: true })); } });
 $("vols").addEventListener("click", (e) => {
   const button = e.target.closest("[data-invite]");
   if (button && $("v-ad").value) act("invite", { userId: button.dataset.invite, adId: $("v-ad").value }, "Invitation sent. They show under Ads if they apply.");
@@ -278,7 +433,7 @@ function renderReportChoices() {
 // Drawing again keeps the lists that were open, and gives the bars their size.
 function renderAll() {
   const open = [...document.querySelectorAll("details[data-key][open]")].map((d) => d.dataset.key);
-  stats(); renderReportChoices(); renderAds(); renderOffers(); renderVolunteers(); renderPolicy();
+  stats(); renderReportChoices(); renderAds(); renderOffers(); renderMatches(); renderVolunteers(); renderPolicy();
   document.querySelectorAll("details[data-key]").forEach((d) => { d.open = open.includes(d.dataset.key); });
   document.querySelectorAll("#ads [data-w]").forEach((el) => { el.style.width = `${el.dataset.w}%`; });
   document.querySelectorAll("#ads [data-h]").forEach((el) => { el.style.height = `${el.dataset.h}%`; });
