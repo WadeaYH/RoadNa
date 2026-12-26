@@ -23,7 +23,7 @@
       <ul class="figs" aria-label="All cities together">
         <li class="fig">Live cities <strong>@Model.Live.Count</strong></li>
         <li class="fig">Getting ready <strong>@Model.GettingReady.Count</strong></li>
-        <li class="fig">Open reports <strong>@Model.Open.ToString("N0")</strong></li>
+        <li class="fig">Open reports, all cities <strong>@Model.Open.ToString("N0")</strong></li>
         <li class="fig">Staff <strong>@Model.Staff.ToString("N0")</strong></li>
       </ul>
     </div>
@@ -57,7 +57,7 @@
             <div class="here__top">
               <div><p>@(city.Live ? "Live" : "Getting ready"), on RoadNa since @MunicipalitiesPage.Month(city.Joined)</p><h2 id="m-@(city.Id)-name">@city.ShortName</h2>@if (city.NameAr is not null) {<p class="here__ar" lang="ar" dir="rtl">@city.NameAr</p>}<p>In charge: @city.Manager</p></div>
               @if (city.Live) {
-                <div class="here__open">@if (city.Id == Model.WorkingIn) {<p>You work here now</p>}<button class="btn here__btn" type="button" data-open="@city.Id">Work in this city</button></div>
+                <div class="here__open">@if (city.Id == Model.WorkingIn) {<p>You work here now</p><a class="btn here__btn" href="/admin/dashboard">Open the dashboard</a>} else {<button class="btn here__btn" type="button" data-open="@city.Id">Work in this city</button>}</div>
               } else {
                 <div class="here__open"><a class="btn here__btn" href="@MunicipalitiesPage.SetupLink(city)">Continue setup</a></div>
               }

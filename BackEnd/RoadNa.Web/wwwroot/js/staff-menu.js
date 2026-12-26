@@ -9,6 +9,7 @@
 // 4. The drawer: the whole menu over the page, below 1024 px and on maps.
 // 5. Ctrl K or "/" goes to the search: in the top bar, or in the drawer where there is no top bar.
 // 6. "Full map" on a map hides the top bar and this menu; the same button or Esc brings them back.
+// 7. Says on <html> when the page is scrolled: the glass look then puts a card behind the top bar.
 (() => {
   const menu = document.getElementById("app-sidebar");
   if (!menu) return;
@@ -251,6 +252,13 @@
   for (const size of [bar, phone]) size.addEventListener("change", () => { setDrawer(false); clearTimeout(leaving); root.classList.remove("menu-leaving"); rest(); draw(); });
   draw();
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("menu-ready")));
+
+  // ---------- 7: the page is scrolled ----------
+  // A small mark at the very top of the page: when it is out of sight, the page is scrolled
+  const mark = document.createElement("div");
+  mark.className = "scroll-mark";
+  document.body.append(mark);
+  new IntersectionObserver(([entry]) => root.classList.toggle("page-scrolled", !entry.isIntersecting)).observe(mark);
 
   // A menu taller than its place scrolls, and fades out where there is more to see
   const scroller = $(".staff-menu__scroll");

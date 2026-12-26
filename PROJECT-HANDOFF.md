@@ -1250,3 +1250,14 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Not changed:** the commit in the document must be changed when he submits a later one. The pictures in the document and slides are from 25 December.
 - **Old versions:** `../RoadNa-docs/archive/2026-12-26-old-numbers`.
 - **Next:** his OK, then step 10 (the short real video).
+
+### Session 2026-12-26 - the glass top bar and the Cities page
+- **His wish:** the top bar in the glass look was still a dark strip that looked separate from the website. His OK for step 9 part C came with it. No video yet.
+- **Top bar, glass only:** at the top of the page there is no ground, blur or line behind the numbers, search, buttons and name. When the page is scrolled, a round glass card fades in behind them: corners, border and shine of the side menu, 11 px from the menu, 8 px from the top, never in the lane of the AI button. The space above the card is only blurred, so no half words stand there. With reduced motion it appears at once; with reduced transparency the card is solid. Dark and light are as before.
+- **How:** `css/staff.css` draws the card with `::before`, so the search results and the account menu still open over the page. `js/staff-menu.js` says when the page is scrolled (it watches a small mark at the top, no scroll events).
+- **Cities page:** the city you work in shows "You work here now" and "Open the dashboard"; the others keep "Work in this city". The number under the title is now "Open reports, all cities". An Arabic name on two lines (Aqaba) starts on the same side as the short ones.
+- **Checked** on the copy `RoadNa_Job1` in headless Edge: 13 pages (normal, map and the crew's computer pages) at 1440 and 1920 with the wide and the narrow menu, search and account menu over the card, Aqaba at 1440, 390 and 320. Lowest contrast in the bar 4.59. Map pages do not scroll, so the card never appears there.
+- **Tests:** build without warnings, 747 .NET tests passed (4 live AI skipped). Python was not touched.
+- **Not checked:** a real phone, Firefox, Safari.
+- **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-23-top-bar`.
+- **Next:** his look. Then, before the video: the Heat map like drawing 09-04, the blocks he chose (Dashboard, Deadlines and Check work, small staff extras), then ask him about Shifts (09-03) and Work board (02-05).

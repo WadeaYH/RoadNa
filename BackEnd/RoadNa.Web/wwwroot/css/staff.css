@@ -4,6 +4,7 @@
      menu-narrow  the page leaves room for the strip only
      menu-strip   the menu is drawn as icons
      menu-drawer  the full menu is open over the page
+     page-scrolled  the page is not at its top (the glass top bar then gets its card)
    One edge of 16px around everything and 20px between the menu and the page. Round things are buttons. */
 
 .app-shell--admin { --edge: 16px; --sidebar-w: 280px; --header-h: 0px; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
@@ -63,7 +64,26 @@
 /* ---------- The top bar of every page, from 1024px: the numbers, the search, the look, the bell and the person ----------
    Always 72px and always at the top of the window, so it never jumps between pages. */
 .staff-top { --edge: 16px; position: sticky; top: 0; z-index: var(--z-header); container: staff-top / inline-size; display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--s12); height: var(--bar-h); padding: var(--s16) var(--edge) 4px var(--s20); background: var(--page); font-size: 14px; line-height: 20px; }
-:root[data-theme="glass"] .staff-top { background: rgb(13 21 22 / 62%); backdrop-filter: blur(18px); }
+/* Glass: at the top of the page the bar has no ground of its own. When the page is scrolled, a glass card like the menu's fades in
+   behind it. The card is ::before and not the bar itself, so the search results and the account menu open over the page as always.
+   It stays 8px outside the page's cards, clear of the menu and of the lane of the AI button (--bar-end, below). */
+:root[data-theme="glass"] .staff-top { background: none; }
+:root[data-theme="glass"] .staff-top::before {
+  content: ""; position: absolute; inset: 8px var(--bar-end, 8px) -1px 8px; z-index: -1; pointer-events: none;
+  border: 1px solid var(--line); border-radius: 26px; background: var(--card); box-shadow: inset 0 1px 0 var(--shine);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); opacity: 0;
+}
+/* In the small space above the card the page is only blurred, without a colour, so no half words stand there. It fades out at its ends */
+:root[data-theme="glass"] .staff-top::after {
+  content: ""; position: absolute; inset: 0 var(--bar-end, 8px) auto 8px; z-index: -2; height: 34px; pointer-events: none;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0;
+  mask-image: linear-gradient(#000 60%, transparent), linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent); mask-composite: intersect;
+}
+:root[data-theme="glass"].page-scrolled .staff-top::before, :root[data-theme="glass"].page-scrolled .staff-top::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { :root[data-theme="glass"] .staff-top::before, :root[data-theme="glass"] .staff-top::after { transition: opacity .2s ease; } }
+@media (prefers-reduced-transparency: reduce) { :root[data-theme="glass"] .staff-top::before { background: var(--popover); -webkit-backdrop-filter: none; backdrop-filter: none; } :root[data-theme="glass"] .staff-top::after { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root[data-theme="glass"] .staff-top::before { background: var(--popover); } }
+.scroll-mark { position: absolute; top: 0; left: 0; width: 1px; height: 6px; pointer-events: none; }   /* staff-menu.js watches it */
 /* A number that does not fit moves to a second line, which is not shown: never half a pill */
 .bar-figs { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-content: flex-start; gap: 8px; min-width: 0; height: 32px; margin: 0; margin-inline-end: auto; padding: 0; overflow: hidden; list-style: none; }
 .bar-fig { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--s12); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); white-space: nowrap; }
@@ -326,7 +346,7 @@ a.find__option:hover, .find__option[aria-selected="true"] { background: var(--su
 /* ---------- A computer: smaller titles, and a lane at the right edge that only the AI button uses, so it never covers the page ---------- */
 @media (min-width: 1024px) {
   .app-shell--admin .page-head h1 { font-size: 1.625rem; }
-  :root:has(script[src$="/ai-chat.js"]):not(:has(#ai-page)) :is(.staff-top, .app-shell--admin .app-content, .crew-staff, .crew__main) { padding-inline-end: 72px; }
+  :root:has(script[src$="/ai-chat.js"]):not(:has(#ai-page)) :is(.staff-top, .app-shell--admin .app-content, .crew-staff, .crew__main) { --bar-end: 64px; padding-inline-end: 72px; }
   :root:has(script[src$="/ai-chat.js"]) .app-main > .mapwin.app-content { margin-inline-end: 72px; padding-inline-end: 0; }
 }
 

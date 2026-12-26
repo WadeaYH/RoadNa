@@ -23,8 +23,8 @@
 .here__top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s14) var(--s24); }
 .here__top p { font-size: 14px; line-height: 20px; }
 .here h2 { font: 600 var(--f40)/48px var(--font-head); letter-spacing: -.03em; }
-/* The Arabic name reads from the right, and sits under the start of the English one. */
-.here .here__ar { width: fit-content; margin-bottom: 6px; font-size: var(--f20); line-height: var(--l30); font-weight: 500; }
+/* The Arabic name reads from the right, and sits under the start of the English one, also when it takes two lines. */
+.here .here__ar { width: fit-content; text-align: left; margin-bottom: 6px; font-size: var(--f20); line-height: var(--l30); font-weight: 500; }
 .here__open { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s10) var(--s16); }
 .here__btn { background: #fff; color: #0a5960; }
 .here__btn:hover { background: #e3f3f3; }
@@ -38,7 +38,7 @@
 /* ---------- On time ---------- */
 .race { display: grid; gap: 2px; margin: var(--s12) calc(-1 * var(--s12)) 0; }
 .race button { display: grid; grid-template-columns: 148px minmax(0, 1fr) 46px 78px 72px; align-items: center; gap: 4px var(--s14); width: 100%; min-height: var(--h46); padding: 6px var(--s12); border: 0; border-radius: 12px; background: none; color: inherit; font-size: 14px; text-align: start; cursor: pointer; }
-:is(.race, .ready) small { display: block; width: fit-content; font-size: 14px; line-height: var(--l21); color: var(--muted); }
+:is(.race, .ready) small { display: block; width: fit-content; text-align: left; font-size: 14px; line-height: var(--l21); color: var(--muted); }
 .race button:hover { background: var(--surface-2); }
 .race [aria-pressed="true"] { background: var(--surface-3); }
 .race strong { font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
@@ -74,4 +74,3 @@
   .race__open { grid-column: 3; }
   .race__none { grid-column: 1; grid-row: 2; }
 }
-.race__name small { text-align: left; }
