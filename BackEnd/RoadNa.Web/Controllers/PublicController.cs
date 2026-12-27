@@ -11,7 +11,8 @@ public class PublicController(IPublicPageService pages, ICurrentUser user, ILogg
 {
     // The last city a visitor chose on this device (js/public/city-menu.js writes it after a press). It is checked like the one in the address.
     private const string LastCity = "roadna_visit";
-    private CityWish Wish(string? city, int? report = null) => new(city, user.IsSignedIn ? null : Request.Cookies[LastCity], report);
+    public static CityWish WishOf(HttpRequest request, ICurrentUser user, string? city, int? report = null) => new(city, user.IsSignedIn ? null : request.Cookies[LastCity], report);
+    private CityWish Wish(string? city, int? report = null) => WishOf(Request, user, city, report);
 
     // /public/help
     public IActionResult Help() => View();

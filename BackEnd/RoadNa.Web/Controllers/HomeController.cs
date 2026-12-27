@@ -8,9 +8,10 @@ namespace RoadNa.Web.Controllers;
 // The site's front door, the page-not-found screen and the error screen.
 public class HomeController(IPublicPageService pages, ICurrentUser user) : Controller
 {
-    // The home page of the site is the landing page.
+    // The home page of the site is the landing page, with the same ?city= as /public/landing. Its parts must stand in Views/Shared: from here Views/Public is not searched.
     [HttpGet("/")]
-    public async Task<IActionResult> Index() => View("~/Views/Public/Landing.cshtml", await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId));
+    public async Task<IActionResult> Index(string? city) =>
+        View("~/Views/Public/Landing.cshtml", await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId, PublicController.WishOf(Request, user, city)));
 
     // Program.cs shows this when a page failed. Opened by hand there is no failure, so the address does not exist.
     [Route("error")]

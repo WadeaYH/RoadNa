@@ -1369,3 +1369,9 @@ Part 1 was pushed as 000bae0. No table, migration or package in part 2. Two new 
 - **Tests:** 881 .NET tests passed, 4 live AI skipped. Browser on the copy `RoadNa_Job1`: `.verification/tools/part30-*.mjs` at 360, 390 and 1536 x 734, as visitor, resident, resident of another city, reviewer, manager and super admin. The AI service did not change, so its tests did not run again.
 - **Not checked:** a real phone, Firefox, Safari, a screen reader. That sending a crew works again was checked in the browser on the Live map, not on the City view (same server code).
 - **Next:** his look at part 2, then part 3 (account and sign up).
+
+### Session 2026-12-27 - an urgent fix after 10.1, and the plan of part 3
+- **Mistake of part 2, already pushed in 10.1:** the front page "/" answered with an error. It shows the landing page from another controller, which did not find the two new city menu parts. All checks had opened `/public/landing`. The parts now stand in `Views/Shared`, "/" follows `?city=` and the remembered city, `PublicPartsTests` guards it, and `.verification/tools/doors.mjs` opens every main page as every role.
+- **Phone road "Irbid to Aqaba":** the names and "Soon" stand at least 13 px from the road (measured at 360 and 390).
+- **Part 3:** scanned, four cards and the `.env` question answered. His rules stand in `.claude/HANDOFF.md`. The local model judged 40 test names, all right, about 2.3 seconds each. That is a small test. No code yet.
+- **Tests:** 882 .NET tests passed, 4 live AI skipped.
