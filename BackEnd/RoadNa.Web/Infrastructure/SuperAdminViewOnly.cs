@@ -47,4 +47,7 @@ public static class CurrentUserExtensions
 {
     /// <summary>The super admin: role admin, no city. Views use this to hide the action buttons.</summary>
     public static bool IsSuperAdmin(this ICurrentUser user) => user.Role == Statuses.AppUserRole.Admin;
+
+    /// <summary>The number of the signed-in account, for a shared part of a page that has no model.</summary>
+    public static int? IdOf(System.Security.Claims.ClaimsPrincipal person) => int.TryParse(person.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 }

@@ -93,7 +93,7 @@ public sealed class HttpAiDocumentClient(HttpClient http, IOptions<AiServiceOpti
     private HttpRequestMessage Request(HttpMethod method, string path, object? body)
     {
         var settings = options.Value;
-        var message = new HttpRequestMessage(method, new Uri(new Uri(settings.BaseUrl.TrimEnd('/') + "/"), path));
+        var message = new HttpRequestMessage(method, settings.Address(path));
         if (body is not null) message.Content = JsonContent.Create(body, options: HttpAiJson.Options);
         if (!string.IsNullOrWhiteSpace(settings.ApiKey)) message.Headers.Add("X-Api-Key", settings.ApiKey);
         return message;

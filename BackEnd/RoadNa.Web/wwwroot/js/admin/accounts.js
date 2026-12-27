@@ -23,7 +23,8 @@ const show = (person) => {
   const line = (name, value) => (value ? `<div><dt>${name}</dt><dd>${esc(value)}</dd></div>` : "");
   card.innerHTML = `<div class="tile__head"><h2 id="person-name">${esc(d.name)}</h2>${on ? "" : '<span class="chip chip--closed">Turned off</span>'}</div>
     <dl class="card-person__facts">${line("Role", d.roleName)}${line("Job title", d.job)}${line("City", d.city)}${line("Department", d.dept)}${line("Crew", d.team)}${line("Email", d.email)}${line("Last here", d.seen)}</dl>
-    ${d.fixed === "true" ? `<p class="look-only">${icon("i-lock")}The super admin account cannot be turned off here.</p>` : `<button class="btn ${on ? "btn--danger" : "btn--primary"} btn--block" type="button" data-toggle>${on ? "Turn this account off" : "Turn this account on"}</button>`}`;
+    ${d.fixed === "true" ? `<p class="look-only">${icon("i-lock")}The super admin account cannot be turned off here.</p>` : `<button class="btn ${on ? "btn--danger" : "btn--primary"} btn--block" type="button" data-toggle>${on ? "Turn this account off" : "Turn this account on"}</button>`}
+    ${person.querySelector(".face-photo") ? `<button class="btn btn--outline btn--block card__more" type="button" data-remove-photo>Remove the photo</button>` : ""}`;
   place();
 };
 // The rows are replaced when the page or the search changes, so the listener sits on the panel.
@@ -35,6 +36,11 @@ document.addEventListener("list:swapped", () => {
   keepTab();
 });
 card.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-remove-photo]")) {
+    const { id, name } = chosen.dataset;
+    if (await ask({ title: `Remove the photo of ${name}?`, text: "Their initials show again. They can add another photo.", yes: "Remove photo", danger: true, work: () => post("/account/remove-photo", { person: id }) })) reload("The photo is removed.");
+    return;
+  }
   if (!event.target.closest("[data-toggle]")) return;
   const d = chosen.dataset, on = d.active === "true";
   const send = () => post("/admin/accounts/set-active", { userId: d.id, active: !on });
@@ -42,6 +48,16 @@ card.addEventListener("click", async (event) => {
     ? { title: `Turn off the account of ${d.name}?`, yes: "Turn it off", danger: true, work: send, points: ["They can no longer sign in.", "Their past work, notes and photos stay.", "You can turn the account on again at any time."] }
     : { title: `Turn on the account of ${d.name}?`, yes: "Turn it on", work: send, points: ["They can sign in again with their own password.", `They get back the role ${d.roleName}${d.city ? `, ${d.city}` : ""}.`] });
   if (done) reload(on ? "The account is turned off." : "The account is turned on.");
+});
+
+// ---------- Names to look at. The account keeps working, whatever is pressed. ----------
+$("names")?.addEventListener("click", async (event) => {
+  const row = event.target.closest("li"), data = { userId: row?.dataset.id };
+  if (event.target.closest("[data-name-fine]") && (await post("/admin/accounts/name-fine", data)).ok) reload("The name is off the list.");
+  if (event.target.closest("[data-name-ask]")) {
+    const done = await ask({ title: `Ask ${row.dataset.name} for the real name?`, yes: "Send the message", work: () => post("/admin/accounts/ask-name", data), points: ["They get a message with a link to their profile.", "Their account keeps working."] });
+    if (done) reload("The message is sent.");
+  }
 });
 
 // ---------- Add a person. The departments offered are the ones of the chosen city. ----------

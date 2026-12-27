@@ -239,7 +239,7 @@ def write(r):
     bullets("A complete report path for seven roles, proven with one real run and 674 automatic tests.", "Data of many cities in one system, kept apart in the data layer.", "An AI helper that runs locally, names its sources, and is never needed for the website to work.", "Maps and a 3D city that show the reports in the database.")
     h2("8.3 Future Enhancements")
     table("Future work", "None of these is finished in this version.", [38, 44, 18], ("Proposed enhancement", "Expected benefit", "Priority"), ("Arabic screens", "Everyone in Jordan can use it with ease", "High"), ("Public hosting and a pilot with one city", "Real use and real feedback", "High"), ("Vehicle pages", "Mark a vehicle out of work and replace it", "High"),
-          ("City setup in five steps", "A new city can start sooner", "Medium"), ("AI chat for residents", "Quick answers about reports and rules", "Medium"), ("Vehicle GPS", "True positions on the live map", "Low"))
+          ("City setup in five steps", "A new city can start sooner", "Medium"), ("AI chat for residents", "Quick answers about reports and rules", "Medium"), ("A true check of who a person is", "The names are checked by rules and a local model only; a real check needs an official identity service", "Medium"), ("Vehicle GPS", "True positions on the live map", "Low"))
     h2("8.4 Lessons Learned")
     label("Lessons learned", "Agreeing on the flow before writing code saved time. A rule that lives in one place is easier to test. AI is most useful when the system also works without it. [[Add what you learned, in your own words]]")
 

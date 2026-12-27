@@ -10,7 +10,9 @@ using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Services.Auth;
 
-public sealed record RegisterRequest(string FullName, string Email, string Password, string Phone, int? CityId, int? AreaId);
+/// <param name="Browser">The random word in this browser's cookie: the email must be confirmed in the same browser (SignUpCodeService).</param>
+/// <param name="FoundCities">The cities the server itself found by location in this browser. Any other city counts as chosen by hand.</param>
+public sealed record RegisterRequest(string FullName, string Email, string Password, string Phone, int? CityId, int? AreaId, string? Browser = null, IReadOnlyCollection<int>? FoundCities = null);
 
 public enum SignInStatus { Success, WrongLogin, LockedOut, Disabled }
 
@@ -43,6 +45,9 @@ public sealed class AuthService(
     IRepository<UserSetting> settings,
     IUnitOfWork unitOfWork,
     IEmailService email,
+    ISignUpCodeService codes,
+    INameChecks names,
+    TimeProvider clock,
     IOptions<AppOptions> app) : IAuthService
 {
     private static readonly IdentityError LinkTooOld = new() { Code = nameof(IdentityErrorDescriber.InvalidToken), Description = "This link does not work any more. Ask for a new one." };
@@ -63,6 +68,9 @@ public sealed class AuthService(
 
     public async Task<IdentityResult> RegisterResidentAsync(RegisterRequest request)
     {
+        var name = NameRules.Tidy(request.FullName);
+        if (NameRules.Problem(name) is { } problem) return Refused("Name", problem);
+
         // Only ids come from the form, and both are checked here: an open city, and an area of that city.
         var places = await GetSignUpPlacesAsync();
         if (places.Open.Count == 0) return Refused("City", "RoadNa is not open in any city yet, so you cannot create an account now.");
@@ -71,11 +79,20 @@ public sealed class AuthService(
         var home = city.Areas.FirstOrDefault(a => a.Id == request.AreaId);
         if (home is null) return Refused("Area", $"Choose your area in {city.Name}.");
 
+        // Asked again here, whatever the page showed: without a confirmed email no account is made.
+        if (await codes.FindConfirmedAsync(request.Email, request.Browser) is not { } confirmed) return Refused("Email", codes.Closed ?? "Confirm your email first. Press \"Send a code\" beside it.");
+
+        // The question about the name started when the person left the first step, so this rarely waits.
+        var odd = await names.LooksOddAsync(name);
         var user = new AppUser
         {
             UserName = request.Email.Trim(),
             Email = request.Email.Trim(),
-            FullName = request.FullName.Trim(),
+            EmailConfirmed = true,
+            FullName = name,
+            NameState = odd ? Statuses.NameState.Look : null,
+            NameStateAt = odd ? clock.GetUtcNow().UtcDateTime : null,
+            CityFoundBy = request.FoundCities?.Contains(city.Id) == true ? Statuses.CityFoundBy.Location : Statuses.CityFoundBy.Hand,
             PhoneNumber = JordanPhone.Normalize(request.Phone),
             MunicipalityId = city.Id,
             HomeAreaId = home.Id,
@@ -87,7 +104,11 @@ public sealed class AuthService(
         {
             settings.Add(new UserSetting { UserId = user.Id });
             await unitOfWork.SaveChangesAsync();
+            await codes.UseAsync(confirmed);
         }
+        // Another tab made the account a moment ago: do not say so, the email of that account knows it.
+        else if (result.Errors.Any(e => e.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName)))
+            return Refused("Email", "Confirm your email first. Press \"Send a code\" beside it.");
         return result;
     }
 

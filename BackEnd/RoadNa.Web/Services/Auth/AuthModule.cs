@@ -77,6 +77,13 @@ public sealed class AuthModule : IFeatureModule
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IStaffAccountService, StaffAccountService>();
         services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<ISignUpCodeService, SignUpCodeService>();
+        services.AddScoped<IHomeCityService, HomeCityService>();
+        services.AddScoped<ISignUpMemory, SignUpMemory>();
+        services.AddMemoryCache();
+        services.AddSingleton<INameChecks, NameChecks>();
+        services.AddScoped<INameReviewService, NameReviewService>();
+        services.AddScoped<IPersonPhotoService, PersonPhotoService>();
         services.AddScoped<IPasskeyService, PasskeyService>();
         services.AddSingleton<SeenToday>();
         services.AddScoped<ILastSeen, LastSeen>();

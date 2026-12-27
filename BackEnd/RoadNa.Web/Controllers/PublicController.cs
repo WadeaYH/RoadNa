@@ -20,24 +20,13 @@ public class PublicController(IPublicPageService pages, ICurrentUser user, ILogg
     // /public/landing   (?city=zarqa shows another open city)
     public async Task<IActionResult> Landing(string? city) => View(await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId, Wish(city)));
 
-    // /public/find-city: which open city is this place in? After a press on "Use my location" only. The place is not saved and not written down,
-    // so an error says only its kind here: its text could hold the numbers.
+    // /public/find-city: which open city is this place in? After a press on "Use my location" only. The place is not saved and not written down (PlaceAnswer).
     [HttpPost, EnableRateLimiting(AskLimits.FindCity)]
-    public async Task<IActionResult> FindCity(decimal lat, decimal lng, int accuracyMeters)
+    public Task<IActionResult> FindCity(AskedPlace at) => this.AnswerPlaceAsync(log, async () =>
     {
-        Response.Headers.CacheControl = "no-store";
-        if (!ModelState.IsValid) return Json(new { ok = false, error = "We could not read your place. Choose your city from the list." });
-        try
-        {
-            var found = await pages.FindCityAsync(lat, lng, accuracyMeters);
-            return Json(new { ok = true, cities = found.Cities.Select(c => new { name = c.Name, slug = c.Slug }), sure = found.Sure, notOpen = found.NotOpen });
-        }
-        catch (Exception ex)
-        {
-            log.LogError("Finding a visitor's city failed ({Kind}).", ex.GetType().Name);
-            return Json(new { ok = false, error = "We could not find your city now. Choose it from the list." });
-        }
-    }
+        var found = await pages.FindCityAsync(at.Lat, at.Lng, at.AccuracyMeters);
+        return new { ok = true, cities = found.Cities.Select(c => new { name = c.Name, slug = c.Slug }), sure = found.Sure, notOpen = found.NotOpen };
+    });
 
     // /public/fix-photo/12: one of the two photos on the home page. Every other number answers "not found", and no browser keeps the photo,
     // so it is gone at once when somebody turns it off or the report is opened again.

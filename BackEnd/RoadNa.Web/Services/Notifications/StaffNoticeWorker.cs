@@ -6,7 +6,7 @@ using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Services.Notifications;
 
-/// <summary>Every minute, city by city: tells supervisors about jobs that became late, then sends the emails that wait.</summary>
+/// <summary>Every minute, city by city: tells supervisors about jobs that became late, then sends the emails that wait. Last, it removes the email codes of sign up that are older than a day.</summary>
 public sealed class StaffNoticeWorker(IServiceScopeFactory scopes, ILogger<StaffNoticeWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan Wait = TimeSpan.FromMinutes(1);
@@ -22,6 +22,7 @@ public sealed class StaffNoticeWorker(IServiceScopeFactory scopes, ILogger<Staff
                 await TryAsync(cityId, "look for late jobs", s => s.GetRequiredService<ILateJobService>().TellAsync(cityId));
                 await TryAsync(cityId, "send the staff emails", s => s.GetRequiredService<IStaffEmailService>().SendWaitingAsync(cityId));
             }
+            await TryAsync(null, "remove old sign up codes", s => s.GetRequiredService<ISignUpCodeService>().RemoveOldAsync());
             await Task.Delay(Wait, stop);
         }
     }

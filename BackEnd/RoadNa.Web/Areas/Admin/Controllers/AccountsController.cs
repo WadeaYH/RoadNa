@@ -14,13 +14,13 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [AllowRoles()]
 [AllCities]   // the super admin manages every city's accounts here, not only the working city's
-public class AccountsController(IStaffAccountService accounts, ICurrentUser user, IOptions<SmtpOptions> smtp) : Controller
+public class AccountsController(IStaffAccountService accounts, INameReviewService names, ICurrentUser user, IOptions<SmtpOptions> smtp) : Controller
 {
     private int Me => user.UserId ?? 0;
 
     // ?q= words, ?who= crews or a role, ?page= for the people, ?crews= for the page of crews.
     public async Task<IActionResult> Index(string? q, string? who, int page = 1, int crews = 1) =>
-        View(new AccountsPage(await accounts.GetBoardAsync(PagedQuery.Words(q), who, page, crews), smtp.Value.Enabled));
+        View(new AccountsPage(await accounts.GetBoardAsync(PagedQuery.Words(q), who, page, crews), smtp.Value.Enabled, await names.ListAsync()));
 
     [HttpPost, AllowSuperAdminAction]
     public async Task<IActionResult> Add(string name, string email, string role, int municipalityId, int? departmentId, string? jobTitle)
@@ -33,6 +33,21 @@ public class AccountsController(IStaffAccountService accounts, ICurrentUser user
     public async Task<IActionResult> SetActive(int userId, bool active)
     {
         var result = await accounts.SetActiveAsync(Me, userId, active);
+        return Reply(result.Succeeded, result.Error);
+    }
+
+    // "Names to look at": the account of the resident keeps working, whichever button is pressed.
+    [HttpPost, AllowSuperAdminAction]
+    public async Task<IActionResult> NameFine(int userId)
+    {
+        var result = await names.FineAsync(Me, userId);
+        return Reply(result.Succeeded, result.Error);
+    }
+
+    [HttpPost, AllowSuperAdminAction]
+    public async Task<IActionResult> AskName(int userId)
+    {
+        var result = await names.AskAsync(Me, userId);
         return Reply(result.Succeeded, result.Error);
     }
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Community;
 using RoadNa.Web.Services.Notifications;
@@ -125,5 +126,33 @@ public class ProposalServiceTests : ServiceTest
         Assert.Equal([open.Id], (await service.ListAsync(ProposalState.Open)).Select(p => p.Id));
         Assert.Equal([closed.Id], (await service.ListAsync(ProposalState.Closed)).Select(p => p.Id));
         Assert.Equal([decided.Id], (await service.ListAsync(ProposalState.Decided)).Select(p => p.Id));
+    }
+
+    [Fact]
+    public async Task The_manager_reads_how_many_voters_chose_their_city_by_hand_as_it_was_when_they_voted()
+    {
+        var (w, id) = await PublishedAsync();
+        var option = (await Get<IProposalService>().ListAsync(ProposalState.Open)).Count > 0 ? await Fresh().ProposalOptions.Where(o => o.ProposalId == id).Select(o => o.Id).FirstAsync() : 0;
+        async Task<string?> LineAsync()
+        {
+            var board = Get<IProposalBoardService>();
+            return (await board.ListByHandAsync((await board.GetBoardAsync(null)).Where(v => v.Id == id))).GetValueOrDefault(id);
+        }
+        var voters = new List<AppUser>();
+        for (var i = 0; i < 10; i++) voters.Add(await AddUserAsync(w.City));
+        await ChangeAsync(db =>
+        {
+            for (var i = 0; i < 10; i++) db.Users.Single(u => u.Id == voters[i].Id).CityFoundBy = i < 3 ? Statuses.CityFoundBy.Hand : i < 8 ? Statuses.CityFoundBy.Location : null;
+        });
+        foreach (var voter in voters.Take(9)) Assert.True((await Get<IProposalService>().VoteAsync(id, voter.Id, option)).Succeeded);
+        Assert.Null(await LineAsync());                                    // open
+
+        Clock.Advance(TimeSpan.FromDays(8));
+        Assert.Null(await LineAsync());                                    // closed, but only 9 voters
+        Clock.Advance(TimeSpan.FromDays(-8));
+        Assert.True((await Get<IProposalService>().VoteAsync(id, voters[9].Id, option)).Succeeded);
+        await ChangeAsync(db => db.Users.Single(u => u.Id == voters[0].Id).CityFoundBy = Statuses.CityFoundBy.Location);   // later, so the vote keeps its word
+        Clock.Advance(TimeSpan.FromDays(8));
+        Assert.Equal("3 of 10 voters chose their city by hand. For 2 it is not known.", await LineAsync());
     }
 }

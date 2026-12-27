@@ -76,4 +76,11 @@ public class AiTests : ServiceTest
             return Task.FromResult(answer(request));
         }
     }
+
+    [Theory]
+    [InlineData("http://localhost:8000", "http://127.0.0.1:8000/check-name")]      // Windows would wait 2 seconds for ::1 on every call
+    [InlineData("http://localhost:8000/", "http://127.0.0.1:8000/check-name")]
+    [InlineData("https://ai.example.org/v1", "https://ai.example.org/v1/check-name")]
+    public void The_service_on_this_computer_is_asked_without_a_wait(string setting, string address) =>
+        Assert.Equal(address, new RoadNa.Web.Infrastructure.Options.AiServiceOptions { BaseUrl = setting }.Address("check-name").ToString());
 }

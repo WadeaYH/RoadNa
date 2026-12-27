@@ -5,7 +5,7 @@
 }
 @if (User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Resident))
 {
-  <a class="rs-person" href="/resident/profile" aria-label="@name, your profile" title="Your profile">@initials</a>
+  <a class="rs-person" face="RoadNa.Web.Infrastructure.CurrentUserExtensions.IdOf(User)" href="/resident/profile" aria-label="@name, your profile" title="Your profile">@initials</a>
 }
 else
 {

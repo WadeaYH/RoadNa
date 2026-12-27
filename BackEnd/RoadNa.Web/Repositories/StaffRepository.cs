@@ -5,9 +5,14 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
-/// <summary>The pages of the super admin's accounts screen, and the day a person was last here. Residents are never in them.</summary>
+/// <summary>The photo of a member of staff: whose, of which city, and the name of its files.</summary>
+public sealed record StaffPhoto(int UserId, int? CityId, string Key);
+
+/// <summary>The pages of the super admin's accounts screen, the day a person was last here, and who has a photo. Residents are never in them.</summary>
 public interface IStaffRepository
 {
+    /// <summary>The staff and crews with a personal photo. Only for PersonPhotoService, which says who may see one.</summary>
+    Task<List<StaffPhoto>> ListPhotosAsync();
     /// <summary>One page of staff by city, then role, then name. The words look in the name, email, city, job title, crew and department.</summary>
     Task<Paged<AppUser>> PagePeopleAsync(string? words, IReadOnlyCollection<string>? roles, int page, int size);
     /// <summary>One page of crews by name.</summary>
@@ -18,6 +23,9 @@ public interface IStaffRepository
 
 public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
 {
+    public Task<List<StaffPhoto>> ListPhotosAsync() =>
+        db.AppUsers.Where(u => u.PhotoKey != null && u.Role != Statuses.AppUserRole.Resident).Select(u => new StaffPhoto(u.Id, u.MunicipalityId, u.PhotoKey!)).ToListAsync();
+
     public Task<Paged<AppUser>> PagePeopleAsync(string? words, IReadOnlyCollection<string>? roles, int page, int size)
     {
         var people = db.AppUsers.Where(u => u.Role != Statuses.AppUserRole.Resident);

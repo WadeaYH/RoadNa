@@ -49,3 +49,7 @@ public sealed record AiFitItem(string Key, string Type, string Words);
 public sealed record AiFitRequest(string Kind, string Title, string? Details, IReadOnlyList<AiFitItem> Items);
 /// <summary>Not trusted as it is: FitWords.Read says whether it can be used.</summary>
 public sealed record AiFitReply(Dictionary<string, string>? Fits, string? Model);
+
+// ---------- /check-name (could this text be a person's name? The one question that holds a name, so the AI service only ever asks the model on this computer) ----------
+public sealed record AiNameRequest(string Name);
+public sealed record AiNameReply(bool IsName);

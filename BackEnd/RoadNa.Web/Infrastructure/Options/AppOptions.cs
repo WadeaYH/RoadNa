@@ -34,6 +34,17 @@ public sealed class AiServiceOptions
     public string ApiKey { get; set; } = "";
     public int TimeoutSeconds { get; set; } = 60;
     public bool Configured => !string.IsNullOrWhiteSpace(BaseUrl);
+
+    /// <summary>
+    /// The full address of one path of the service. "localhost" is asked as 127.0.0.1: Windows tries the other kind of address (::1) first, where the service does not listen,
+    /// and that costs 2 seconds on every call.
+    /// </summary>
+    public Uri Address(string path)
+    {
+        var address = new UriBuilder(BaseUrl.TrimEnd('/') + "/" + path);
+        if (address.Host == "localhost") address.Host = "127.0.0.1";
+        return address.Uri;
+    }
 }
 
 /// <summary>Email for status updates. When SMTP is off, nothing is sent.</summary>
@@ -46,6 +57,12 @@ public sealed class SmtpOptions
     public string Password { get; set; } = "";
     public string From { get; set; } = "";
     public string FromName { get; set; } = "RoadNa JO";
+}
+
+/// <summary>The secret behind the email codes of sign up. It is not in the database, so a copy of the database does not give the codes away.</summary>
+public sealed class SignUpOptions
+{
+    public string CodeKey { get; set; } = "";
 }
 
 /// <summary>Development-only accounts, one per role. They are created when Identity is added.</summary>

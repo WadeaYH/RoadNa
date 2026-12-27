@@ -8,7 +8,7 @@ namespace RoadNa.Web.Repositories;
 public sealed record ReturnRow(int ReportId, string Title, string? Area, DateTime At, bool ByResident);
 
 /// <summary>A crew and its leader.</summary>
-public sealed record CrewNameRow(int TeamId, string Name, string Leader, string Department);
+public sealed record CrewNameRow(int TeamId, string Name, string Leader, string Department, int LeaderId);
 
 /// <summary>A job a crew still has to do.</summary>
 public sealed record CrewJobRow(int TeamId, string Title, string? Area, string Status, string Priority, DateTime DueAt);
@@ -87,8 +87,8 @@ public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
                 join d in db.Departments on t.DepartmentId equals d.Id
                 join l in db.AppUsers on t.LeaderId equals l.Id
                 orderby t.Name
-                select new { t.Id, t.Name, Leader = l.FullName, Department = d.Name }).ToListAsync())
-        .Select(x => new CrewNameRow(x.Id, x.Name, x.Leader, x.Department)).ToList();
+                select new { t.Id, t.Name, t.LeaderId, Leader = l.FullName, Department = d.Name }).ToListAsync())
+        .Select(x => new CrewNameRow(x.Id, x.Name, x.Leader, x.Department, x.LeaderId)).ToList();
 
     public async Task<List<CrewJobRow>> ListCrewJobsAsync() =>
         (await (from w in db.WorkOrders

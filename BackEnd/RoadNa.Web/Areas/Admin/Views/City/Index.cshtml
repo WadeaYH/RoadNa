@@ -59,7 +59,7 @@
       </div>
       <button class="full-map-btn" type="button" data-full-map aria-pressed="false">Full map</button>
       @await Html.PartialAsync("_ThemeButton", "")
-      <p class="city-top__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span></p>
+      <p class="city-top__who"><span class="avatar" face="RoadNa.Web.Infrastructure.CurrentUserExtensions.IdOf(User)" aria-hidden="true">@CrewText.Initials(Model.ViewerName)</span><span><strong>@Model.ViewerName</strong> @CrewText.Role(User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</span></p>
     </header>
 
     @await Html.PartialAsync("_MapCut", Model.Live.Pins)

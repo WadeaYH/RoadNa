@@ -55,7 +55,7 @@
               {
                   <li>
                     <span class="named">
-                      <span class="sq @(p.IsLeader ? "sq--crew" : "")" aria-hidden="true">@CrewText.Initials(p.Name)</span>
+                      <span class="sq @(p.IsLeader ? "sq--crew" : "")" face="p.Id" aria-hidden="true">@CrewText.Initials(p.Name)</span>
                       <span><strong>@p.Name</strong><small>@(p.IsLeader ? "Leader" : "Member")@(string.IsNullOrEmpty(p.JobTitle) ? "" : $", {p.JobTitle}")@(p.Active ? "" : ". Account turned off")</small></span>
                     </span>
                     <span class="seats__actions">

@@ -30,6 +30,9 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
     public Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default) =>
         PostAsync<AiFitRequest, AiFitReply>("fit-ad", request, CheckLimit, cancel);
 
+    public Task<AiNameReply?> CheckNameAsync(AiNameRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiNameRequest, AiNameReply>("check-name", request, Auth.NameChecks.Limit, cancel);
+
     public Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
         PostAsync<AiChatRequest, AiChatReply>("chat", request, null, cancel);
 
@@ -42,7 +45,7 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
         timeout.CancelAfter(limit ?? TimeSpan.FromSeconds(settings.TimeoutSeconds));
         try
         {
-            using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(settings.BaseUrl.TrimEnd('/') + "/"), path))
+            using var message = new HttpRequestMessage(HttpMethod.Post, settings.Address(path))
             {
                 Content = JsonContent.Create(body, options: HttpAiJson.Options)
             };

@@ -24,7 +24,7 @@ class Settings:
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"   # NVIDIA_BASE_URL
     model: str = "claude-haiku-5-5"        # AI_SERVICE_MODEL (small and fast: reports wait for the answer)
     # ---- The local model (Ollama). The daily analysis always uses it, whatever the provider above is. ----
-    ollama_url: str = "http://localhost:11434"   # OLLAMA_URL
+    ollama_url: str = "http://127.0.0.1:11434"   # OLLAMA_URL ("localhost" is slower on Windows: it tries ::1 first)
     local_model: str = "qwen3.5:9B"        # AI_SERVICE_LOCAL_MODEL
     local_keep_alive: str = "2h"           # AI_SERVICE_LOCAL_KEEP_ALIVE: how long the model stays in memory after its last answer
     briefing_timeout_seconds: float = 170.0   # one analysis of a whole city, written in the background

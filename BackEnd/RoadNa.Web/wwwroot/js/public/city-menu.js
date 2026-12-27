@@ -2,7 +2,7 @@
 
 // The city menu of the home page and the public map (Views/Public/_CityMenu.cshtml). The rows are plain links with ?city=zarqa.
 // 1. A visitor's choice is remembered on this device (a small cookie the server reads). A signed-in resident starts with their own city each time.
-// 2. "Use my location" asks the phone after a press only. The place goes to the server once, rounded to about 100 metres, and is not kept.
+// 2. "Use my location" asks the phone after a press only. The place goes to the server once and is not kept (js/find-place.js).
 (() => {
   const box = document.getElementById("city-menu"), button = document.querySelector(".city-menu__button");
   if (!box || !button) return;
@@ -53,20 +53,14 @@
   });
 
   const say = (words) => { answer.textContent = words; stand(); };
-  const where = () => new Promise((resolve) => {
-    if (!navigator.geolocation) { resolve(null); return; }
-    navigator.geolocation.getCurrentPosition((at) => resolve(at.coords), () => resolve(null), { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 });
-  });
   place.addEventListener("click", async () => {
     if (place.getAttribute("aria-disabled") === "true") return;
     place.setAttribute("aria-disabled", "true");
     choose.hidden = true;
     choose.replaceChildren();
     say("Finding your city.");
-    const at = await where();
-    const found = at && await window.RoadNa.post("/public/find-city", { lat: at.latitude.toFixed(3), lng: at.longitude.toFixed(3), accuracyMeters: Math.round(at.accuracy) }, { quiet: true });
+    const found = await window.RoadNa.findPlace("/public/find-city");
     place.removeAttribute("aria-disabled");
-    if (!at) { say("We could not get your place. Choose your city from the list."); return; }
     if (!found.ok) { say(found.error); return; }
     if (!found.cities.length) { say(found.notOpen ? `RoadNa is not open in ${found.notOpen} yet.` : "RoadNa is not open here yet."); return; }
     if (found.sure) {

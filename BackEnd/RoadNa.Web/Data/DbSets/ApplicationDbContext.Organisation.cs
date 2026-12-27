@@ -14,6 +14,7 @@ public partial class ApplicationDbContext
     public DbSet<Area> Areas => Set<Area>();
     public DbSet<AppUser> AppUsers => Set<AppUser>();
     public DbSet<UserSetting> UserSettings => Set<UserSetting>();
+    public DbSet<SignUpCode> SignUpCodes => Set<SignUpCode>();
     public DbSet<StaffMember> StaffMembers => Set<StaffMember>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<Team> Teams => Set<Team>();

@@ -7,7 +7,7 @@ using RoadNa.Web.Services.Notifications;
 namespace RoadNa.Web.Services.Work;
 
 /// <summary>One message as the reader sees it. <see cref="ReadBy"/> has the short names of the others who have seen it.</summary>
-public sealed record JobTalkLine(int Id, string By, string Role, string Body, string? PhotoUrl, DateTime At, bool Mine, bool New, IReadOnlyList<string> ReadBy, DateTime? PhotoRemovedAt = null);
+public sealed record JobTalkLine(int Id, int ById, string By, string Role, string Body, string? PhotoUrl, DateTime At, bool Mine, bool New, IReadOnlyList<string> ReadBy, DateTime? PhotoRemovedAt = null);
 
 /// <summary>The messages of one job, oldest first. <see cref="CanWrite"/> is false once the job is closed: they stay readable.</summary>
 public sealed record JobTalk(int OrderId, bool CanWrite, bool IsCrew, IReadOnlyList<JobTalkLine> Lines)
@@ -61,7 +61,7 @@ public sealed class JobMessageService(
         string Name(int id) => people.GetValueOrDefault(id)?.FullName ?? "A colleague";
 
         return new JobTalk(orderId, IsOpen(place.Order), CrewService.IsCrew(place.Me.Role), list.Select(m => new JobTalkLine(
-            m.Id, Name(m.AuthorId), CrewText.Role(people.GetValueOrDefault(m.AuthorId)?.Role), m.Body, m.PhotoUrl, m.CreatedAt,
+            m.Id, m.AuthorId, Name(m.AuthorId), CrewText.Role(people.GetValueOrDefault(m.AuthorId)?.Role), m.Body, m.PhotoUrl, m.CreatedAt,
             Mine: m.AuthorId == userId, New: m.AuthorId != userId && m.Id > mine,
             ReadBy: seen.Where(r => r.UserId != m.AuthorId && r.LastMessageId >= m.Id).Select(r => CrewText.ShortName(Name(r.UserId))).Order().ToList(),
             PhotoRemovedAt: m.PhotoRemovedAt)).ToList());

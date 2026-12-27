@@ -13,6 +13,8 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.ToTable("app_user", t =>
         {
             t.HasCheckConstraint("CK_app_user_role", "[role] IN ('resident','reviewer','team_member','team_leader','supervisor','manager','admin')");
+            t.HasCheckConstraint("CK_app_user_city_found_by", "[city_found_by] IS NULL OR [city_found_by] IN ('location','hand')");
+            t.HasCheckConstraint("CK_app_user_name_state", "[name_state] IS NULL OR [name_state] IN ('look','asked')");
         });
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).HasColumnName("id");
@@ -29,6 +31,10 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.Property(x => x.LastLoginAt).HasColumnName("last_login_at");
         // Written only by StaffRepository.MarkSeenAsync. Identity saves every column of a user it holds, so an older day could come back without this.
         b.Property(x => x.LastSeenOn).HasColumnName("last_seen_on").Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        b.Property(x => x.CityFoundBy).HasColumnName("city_found_by").HasMaxLength(10);
+        b.Property(x => x.NameState).HasColumnName("name_state").HasMaxLength(10);
+        b.Property(x => x.NameStateAt).HasColumnName("name_state_at");
+        b.Property(x => x.PhotoKey).HasColumnName("photo_key").HasMaxLength(32);
 
         // The columns ASP.NET Identity keeps (login name, lock-out, stamps).
         b.Property(x => x.UserName).HasColumnName("user_name").HasMaxLength(256).IsRequired();

@@ -15,5 +15,5 @@
 <div class="staff-tools">
   @await Html.PartialAsync("_ThemeButton", "")
   <a class="menu-round menu-bell" href="@notes" aria-label="@bellText" title="@bellText" aria-current="@here"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (unread > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
-  <div class="staff-person" data-profile="@(crew ? "/team/profile" : "/admin/profile")"><p class="role-chip"><strong>@fullName</strong>@roleName</p><span class="avatar" aria-hidden="true">@CrewText.Initials(fullName)</span></div>
+  <div class="staff-person" data-profile="@(crew ? "/team/profile" : "/admin/profile")"><p class="role-chip"><strong>@fullName</strong>@roleName</p><span class="avatar" face="RoadNa.Web.Infrastructure.CurrentUserExtensions.IdOf(User)" aria-hidden="true">@CrewText.Initials(fullName)</span></div>
 </div>

@@ -48,7 +48,7 @@ public sealed record TaskDetail(
     WorkOrder Order, Report Report, string TeamName, string? SupervisorName, string AreaName, string? ReturnedReason,
     IReadOnlyList<string> ReportPhotos, IReadOnlyList<TaskPhoto> Before, IReadOnlyList<TaskPhoto> After,
     IReadOnlyList<TaskNote> Notes, IReadOnlyList<TaskHistoryLine> History, SendBackInfo? LastSendBack,
-    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null, string? SupervisorPhone = null, string Category = "")
+    DateTime? SubmittedAt, DateTime? ApprovedAt, string? LeaderName = null, string? SupervisorPhone = null, string Category = "", int? SupervisorId = null)
 {
     /// <summary>The deadline now, with any extra time that was given (<c>Order.DueAt</c> is the first one).</summary>
     public required DateTime DueAt { get; init; }
@@ -192,7 +192,7 @@ public sealed class TaskBoardService(
             ApprovedAt: allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
             LeaderName: people.GetValueOrDefault(team.LeaderId),
             SupervisorPhone: accounts.FirstOrDefault(u => u.Id == team.SupervisorId)?.PhoneNumber,
-            Category: (await categories.FindAsync(report.CategoryId))?.Name ?? "")
+            Category: (await categories.FindAsync(report.CategoryId))?.Name ?? "", SupervisorId: team.SupervisorId)
         {
             DueAt = moved.LastOrDefault()?.NewDueAt ?? order.DueAt,
             StepAt = events.GroupBy(e => e.Step).ToDictionary(g => g.Key, g => g.Max(e => e.CreatedAt)),

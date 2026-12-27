@@ -108,7 +108,7 @@
                         }
                       </div>
                       <div class="named crew-card__leader">
-                        <span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(crew.Leader)</span>
+                        <span class="sq sq--crew" face="crew.LeaderId" aria-hidden="true">@CrewText.Initials(crew.Leader)</span>
                         <div><strong>@crew.Leader</strong><small>Leader, @(crew.Members == 0 ? "no members yet" : $"{crew.Members + 1} people")</small></div>
                       </div>
                       <div class="crew-card__actions">

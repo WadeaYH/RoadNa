@@ -1,0 +1,30 @@
+@* "Add a photo", "Change" and "Remove" on the three profile pages (js/account/photo.js, css/photo-pick.css). The model is the number of the signed-in account.
+   The crop happens in the browser and only two small squares are sent. *@
+@model int
+@inject RoadNa.Web.Services.Auth.IPersonPhotoService Photos
+@{
+    var has = await Photos.MarkAsync(Model) is not null;
+    var seen = User.IsInRole(RoadNa.Web.Infrastructure.Statuses.AppUserRole.Resident) ? "Only you see this photo." : "People who work in your city see this photo.";
+}
+<div class="photo-pick">
+  <p>@seen</p>
+  <div>
+    <button type="button" id="photo-open">@Ui.Icon("i-photo-camera", 18)<span>@(has ? "Change photo" : "Add a photo")</span></button>
+    @if (has) { <button type="button" id="photo-remove">Remove</button> }
+  </div>
+</div>
+<dialog class="preview-dialog photo-box" id="photo-box" aria-labelledby="photo-title">
+  <h2 id="photo-title">Your photo</h2>
+  <p id="photo-seen">@seen You do not need one.</p>
+  <div class="photo-box__from">
+    <label class="btn btn--outline">@Ui.Icon("i-image", 18)<span>Choose a photo</span><input class="sr-only" type="file" id="photo-file" accept="image/*"></label>
+    <label class="btn btn--outline photo-box__camera">@Ui.Icon("i-photo-camera", 18)<span>Take a photo</span><input class="sr-only" type="file" id="photo-camera" accept="image/*" capture="user"></label>
+  </div>
+  <div class="photo-box__crop" id="photo-crop" hidden>
+    <canvas id="photo-canvas" width="384" height="384" tabindex="0" role="application" aria-label="Your photo in a square. The arrow keys move it, plus and minus make it bigger or smaller."></canvas>
+    <label class="photo-box__size"><span>Size</span><input type="range" id="photo-size" min="100" max="400" step="1" value="100"></label>
+    <p class="photo-box__how">Move the photo until your face is in the square.</p>
+  </div>
+  <p class="form-error" id="photo-error" role="alert" hidden></p>
+  <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" id="photo-close">Go back</button><button class="btn btn--primary" type="button" id="photo-save" hidden>Save photo</button></div>
+</dialog>

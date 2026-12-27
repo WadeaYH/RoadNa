@@ -37,6 +37,8 @@ public static class NotificationKinds
     /// <summary>A reviewer asks the resident for another photo (see PhotoAsk), and the photo that came after it.</summary>
     public const string PhotoAsked = "photo_asked";
     public const string PhotoAdded = "photo_added";
+    /// <summary>The super admin asks a resident for their full name (see NameReviewService).</summary>
+    public const string NameAsked = "name_asked";
 }
 
 /// <summary>One page of a staff or crew member's messages. <see cref="Asking"/>: the ones that still need this person, on every page; they come first.</summary>

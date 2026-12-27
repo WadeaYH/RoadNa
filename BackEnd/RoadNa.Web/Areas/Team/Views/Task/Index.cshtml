@@ -178,7 +178,7 @@
     @if (open && d.SupervisorName is not null)
     {
         <section class="card checker o-checker" aria-label="Who checks this job">
-          <span class="face" aria-hidden="true">@CrewText.Initials(d.SupervisorName)</span>
+          <span class="face" face="d.SupervisorId" aria-hidden="true">@CrewText.Initials(d.SupervisorName)</span>
           <p><strong>@boss checks this job</strong>The after photo must be from the same spot as the before photo.</p>
         </section>
     }

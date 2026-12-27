@@ -37,6 +37,10 @@
 .me-form { display: grid; gap: var(--s18); padding: 8px 0 var(--s24); }
 .me-form .rs-muted { font-size: 14px; line-height: 20px; }
 .me-form .rs-input[readonly] { background: var(--rs-well); }
+.me-form__asked { padding: var(--s10) var(--s14); border-radius: 13px; background: var(--teal-tint); font-size: var(--f15); line-height: 1.45; }
+.me-place { padding: var(--s14); border-radius: 18px; background: var(--rs-well); }
+.me-place strong { font-size: var(--f15); font-weight: 600; }
+.me-place p:empty { display: none; }
 .me-form .rs-btn { justify-self: start; min-height: var(--h54); padding: 0 var(--s28); }
 .me .input-wrap .rs-input { padding-right: var(--s56); }
 @media (max-width: 1023.98px) { .me { grid-template-columns: minmax(0, 1fr); } }

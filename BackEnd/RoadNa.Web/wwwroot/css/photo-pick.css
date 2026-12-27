@@ -1,0 +1,26 @@
+/* The personal photo on the profile pages: the two buttons, and the box where it is cut to a square (js/account/photo.js). */
+.photo-pick { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.photo-pick p { font-size: 14px; line-height: 20px; }
+.photo-pick > div { display: flex; flex-wrap: wrap; gap: 0 var(--s16); }
+.photo-pick button { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h44); padding: 0; border: 0; border-radius: 8px; background: none; color: var(--accent-ink); font: 600 var(--f15)/20px var(--font-body); }
+.photo-pick button:hover span, #photo-remove:hover { text-decoration: underline; }
+.photo-pick button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.me-card .photo-pick, .me__card .photo-pick { grid-column: 1 / -1; }
+.me-card .photo-pick button { color: #fff; }
+.me-card .photo-pick button:focus-visible { box-shadow: 0 0 0 3px #fff; }
+
+.preview-dialog.photo-box { width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: var(--s24); overflow: auto; }
+.photo-box p { margin: 6px 0 var(--s14); font-size: var(--f15); line-height: var(--l22); }
+.photo-box__from { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-box__from label { flex: 1 1 140px; cursor: pointer; }
+.photo-box__from label:focus-within { box-shadow: var(--focus-ring); }
+@media (pointer: fine) { .photo-box__camera { display: none; } }        /* a computer's file box has no camera */
+.photo-box__crop { display: grid; justify-items: center; gap: 8px; margin-top: var(--s14); }
+.photo-box__crop[hidden] { display: none; }
+.photo-box canvas { width: min(280px, 100%, calc(100dvh - 370px)); min-width: 160px; aspect-ratio: 1; border-radius: 24px; background: var(--surface-3); touch-action: none; cursor: grab; }
+.photo-box canvas:active { cursor: grabbing; }
+.photo-box canvas:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.photo-box__size { display: flex; align-items: center; gap: var(--s12); width: min(280px, 100%); min-height: 44px; font-size: var(--f15); }
+.photo-box__size input { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); }
+.photo-box .photo-box__how { margin: 0; text-align: center; font-size: 14px; line-height: 20px; }
+.photo-box .preview-dialog__actions { margin-top: var(--s16); }

@@ -36,7 +36,7 @@
           {
               var me = p.Id == Model.Me;
               <li class="person">
-                <span class="face face--lg@(p.IsLeader ? " face--leader" : "")" aria-hidden="true">@p.Initials</span>
+                <span class="face face--lg@(p.IsLeader ? " face--leader" : "")" face="p.Id" aria-hidden="true">@p.Initials</span>
                 <span class="person__text"><strong>@p.Name</strong><span>@(p.IsLeader ? "Leader" : "Member")@(p.JobTitle is null ? "" : $", {char.ToLowerInvariant(p.JobTitle[0])}{p.JobTitle[1..]}")</span></span>
                 @if (me) {<span class="person__you">You</span>}
                 else if (!string.IsNullOrEmpty(p.Phone)) {<a class="round" href="tel:@p.Phone" aria-label="Call @p.Name" title="Call @p.Name">@Ui.Icon("i-phone", 22)</a>}
@@ -49,7 +49,7 @@
           @if (crew.Supervisor is { } boss)
           {
               <section class="card person" aria-label="Supervisor">
-                <span class="face face--lg" aria-hidden="true">@boss.Initials</span>
+                <span class="face face--lg" face="boss.Id" aria-hidden="true">@boss.Initials</span>
                 <span class="person__text"><strong>@boss.Name</strong><span>@(Model.CanAct ? "Checks your work" : "Checks this crew's work")</span></span>
                 @if (!string.IsNullOrEmpty(boss.Email)) {<a class="round" href="mailto:@boss.Email" aria-label="Email @boss.Name" title="Email @boss.Name">@Ui.Icon("i-mail", 22)</a>}
                 @if (!string.IsNullOrEmpty(boss.Phone)) {<a class="round" href="tel:@boss.Phone" aria-label="Call @boss.Name" title="Call @boss.Name">@Ui.Icon("i-phone", 22)</a>}

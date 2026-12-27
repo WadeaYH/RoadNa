@@ -153,11 +153,11 @@
             <ul role="list">
               @foreach (var person in crew.People)
               {
-                  <li class="named"><span class="sq sq--crew" aria-hidden="true">@person.Initials</span><div><strong>@person.Name</strong><small>@(person.IsLeader ? "Leader" : person.JobTitle ?? "Team member")</small></div></li>
+                  <li class="named"><span class="sq sq--crew" face="person.Id" aria-hidden="true">@person.Initials</span><div><strong>@person.Name</strong><small>@(person.IsLeader ? "Leader" : person.JobTitle ?? "Team member")</small></div></li>
               }
               @if (crew.Supervisor is { } boss)
               {
-                  <li class="named"><span class="sq" aria-hidden="true">@boss.Initials</span><div><strong>@boss.Name</strong><small>Supervisor, checks the work</small></div></li>
+                  <li class="named"><span class="sq" face="boss.Id" aria-hidden="true">@boss.Initials</span><div><strong>@boss.Name</strong><small>Supervisor, checks the work</small></div></li>
               }
             </ul>
           </section>

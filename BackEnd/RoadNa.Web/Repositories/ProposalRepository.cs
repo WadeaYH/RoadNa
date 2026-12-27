@@ -11,6 +11,8 @@ public interface IProposalRepository : IRepository<Proposal>
     Task<List<ProposalOption>> ListOptionsAsync(int proposalId);
     /// <summary>Votes per option (an option nobody picked is missing).</summary>
     Task<Dictionary<int, int>> CountVotesAsync(int proposalId);
+    /// <summary>How many votes came from people who chose their city by hand, and from how many it is not known, as it was when they voted.</summary>
+    Task<(int ByHand, int NotKnown)> CountByHandAsync(int proposalId);
     Task<ProposalVote?> FindVoteAsync(int proposalId, int userId);
     /// <summary>The proposals without a decision (open, or closed and waiting), newest first.</summary>
     Task<List<Proposal>> ListUndecidedAsync();
@@ -32,6 +34,12 @@ public sealed class ProposalRepository(ApplicationDbContext db) : Repository<Pro
     public async Task<Dictionary<int, int>> CountVotesAsync(int proposalId) =>
         await Db.ProposalVotes.Where(v => v.ProposalId == proposalId).GroupBy(v => v.OptionId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+
+    public async Task<(int ByHand, int NotKnown)> CountByHandAsync(int proposalId)
+    {
+        var votes = Db.ProposalVotes.Where(v => v.ProposalId == proposalId);
+        return (await votes.CountAsync(v => v.CityFoundBy == Statuses.CityFoundBy.Hand), await votes.CountAsync(v => v.CityFoundBy == null));
+    }
 
     public Task<List<Proposal>> ListUndecidedAsync() =>
         Set.Where(p => !Db.ProposalDecisions.Any(d => d.ProposalId == p.Id)).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToListAsync();

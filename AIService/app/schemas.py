@@ -180,6 +180,15 @@ class FitAdReply(Camel):
     model: str
 
 
+# ---------- /check-name (could this be a person's name? only for the model on this computer) ----------
+class CheckNameRequest(Camel):
+    name: str = Field(min_length=1, max_length=120)
+
+
+class CheckNameReply(Camel):
+    is_name: bool
+
+
 # ---------- /check-thing (a thing a resident lends or gives; no name, no phone, no address is ever sent) ----------
 class CheckThingRequest(Camel):
     name: str = Field(min_length=1, max_length=80)

@@ -90,11 +90,12 @@ public sealed class ProposalService(
 
         var vote = await proposals.FindVoteAsync(proposalId, userId);
         if (vote is null)
-            proposals.AddVote(new ProposalVote { ProposalId = proposalId, UserId = userId, OptionId = optionId, VotedAt = now });
+            proposals.AddVote(new ProposalVote { ProposalId = proposalId, UserId = userId, OptionId = optionId, VotedAt = now, CityFoundBy = user.CityFoundBy });
         else if (vote.OptionId != optionId)
         {
             vote.OptionId = optionId;
             vote.ChangedAt = now;
+            vote.CityFoundBy = user.CityFoundBy;
         }
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();

@@ -18,7 +18,12 @@ public class ProfileController(IProfileService profile, ICurrentUser user) : Con
         return view is null ? Forbid() : View(view);
     }
 
-    [HttpPost] public async Task<IActionResult> Details(string fullName, string? phone, int? homeAreaId) => Reply(await profile.UpdateDetailsAsync(Me, fullName ?? "", phone, homeAreaId));
+    [HttpPost] public async Task<IActionResult> Details(string fullName, string? phone, int? homeAreaId, bool nameIsRight)
+    {
+        var saved = await profile.UpdateDetailsAsync(Me, fullName ?? "", phone, homeAreaId, nameIsRight);
+        // Not saved yet: the page asks "Is this your full name?" first.
+        return saved is { Succeeded: true, Value: true } ? Json(new { ok = true, askName = true }) : Reply(saved);
+    }
     [HttpPost] public async Task<IActionResult> Privacy(bool showFirstName, bool allowContact) => Reply(await profile.SetPrivacyAsync(Me, showFirstName, allowContact));
     [HttpPost] public async Task<IActionResult> Password(string currentPassword, string newPassword) => Reply(await profile.ChangePasswordAsync(Me, currentPassword ?? "", newPassword ?? ""));
 

@@ -293,7 +293,7 @@
               {
                 var (status, chip) = Model.CrewStatus(c);
                 <tr>
-                  <td class="cell-main"><div class="crews__who"><span class="avatar" aria-hidden="true">@CrewText.Initials(c.Leader)</span><span><strong>@c.Name</strong><small>@c.Leader</small></span></div></td>
+                  <td class="cell-main"><div class="crews__who"><span class="avatar" face="c.LeaderId" aria-hidden="true">@CrewText.Initials(c.Leader)</span><span><strong>@c.Name</strong><small>@c.Leader</small></span></div></td>
                   <td data-label="Status"><span class="chip chip--@chip">@status</span></td>
                   <td data-label="Job now or next">@if (c.Title is null) { <span class="crews__none">No job waiting</span> } else { <div><span>@c.Title</span><small>@(c.Area ?? "No area")@if (c.DueAt is { } due) { <text>, </text><span class="nowrap @(Model.IsLate(due) ? "is-late" : null)">@(Model.IsLate(due) ? Model.Deadline(due) : $"due {AmmanTime.Label(due, Model.Now)}")</span> }</small></div> }</td>
                   <td data-label="Done today">@(c.Done + c.Left == 0 ? "No jobs" : $"{c.Done} of {c.Done + c.Left}")</td>

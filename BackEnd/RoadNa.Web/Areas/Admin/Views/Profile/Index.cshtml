@@ -12,9 +12,11 @@
 @section Styles {
     <link rel="stylesheet" href="/css/profile.css">
     <link rel="stylesheet" href="/css/admin/profile.css">
+    <link rel="stylesheet" href="/css/photo-pick.css">
 }
 @section Scripts {
     <script src="/js/account/profile.js" defer></script>
+    <script src="/js/account/photo.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
 
@@ -22,10 +24,11 @@
   <header class="page-head"><div class="page-head__text"><h1>My profile</h1></div></header>
   <div class="me">
     <section class="panel me__card" aria-labelledby="profile-name">
-      <span class="me__letters" aria-hidden="true">@Model.Initials</span>
+      <span class="me__letters" face="Model.UserId" face-large="true" aria-hidden="true">@Model.Initials</span>
       <h2 id="profile-name">@Model.FullName</h2>
       <p>@if (Model.JobTitle is not null) {<text>@Model.JobTitle<br></text>}@Model.Line</p>
       <span class="chip chip--plain chip--assigned">@Model.RoleLabel</span>
+      @await Html.PartialAsync("_PhotoPick", Model.UserId)
     </section>
 
     <div class="me__stack">

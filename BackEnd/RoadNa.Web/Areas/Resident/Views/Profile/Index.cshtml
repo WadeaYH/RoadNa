@@ -9,8 +9,12 @@
 }
 @section Styles {
   <link rel="stylesheet" href="/css/resident/profile.css">
+  <link rel="stylesheet" href="/css/photo-pick.css">
 }
 @section Scripts {
+  <script src="/js/find-place.js" defer></script>
+  <script src="/js/account/name-rules.js" defer></script>
+  <script src="/js/account/photo.js" defer></script>
   <script src="/js/resident/profile.js" defer></script>
 }
 
@@ -18,9 +22,10 @@
   @Html.AntiForgeryToken()
   <div class="me__side">
     <header class="me-card">
-      <span class="me-card__tile" aria-hidden="true">@Model.Initials</span>
+      <span class="me-card__tile" face="Model.UserId" face-large="true" aria-hidden="true">@Model.Initials</span>
       <div><h1>@Model.FullName</h1><p>@(Model.HomeArea ?? "Home area not chosen")</p></div>
       <p class="me-card__sum"><span><strong>@Model.Reports</strong> report@(Model.Reports == 1 ? "" : "s")</span><span><strong>@Model.Fixed</strong> fixed</span></p>
+      @await Html.PartialAsync("_PhotoPick", Model.UserId)
     </header>
 
     <section class="rs-card me-privacy" aria-label="Privacy">
@@ -42,10 +47,16 @@
     <details id="details">
       <summary>@Ui.Icon("i-account-circle", 21)<span>My details</span>@Ui.Icon("i-chevron-right", 19)</summary>
       <form class="me-form" id="details-form" data-post="/resident/profile/details" data-done="Your details are saved.">
-        <div class="rs-field"><label for="full-name">Full name</label><input class="rs-input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" required></div>
+        <div class="rs-field"><label for="full-name">Full name</label><input class="rs-input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" maxlength="160" required data-full-name="saved" aria-describedby="@(Model.NameAsked ? "name-asked" : null)">
+          @if (Model.NameAsked) { <p class="me-form__asked" id="name-asked">Please write your full name. The city uses it when it answers you.</p> }</div>
         <div class="rs-field"><label for="email">Email</label><input class="rs-input" id="email" name="email" type="email" value="@Model.Email" autocomplete="email" readonly aria-describedby="email-note"><p class="rs-muted" id="email-note">You sign in with this email. It cannot be changed here.</p></div>
         <div class="rs-field"><label for="phone">Mobile number</label><input class="rs-input" id="phone" name="phone" type="tel" value="@Model.Phone" autocomplete="tel"></div>
         <div class="rs-field"><label for="district">Home area</label><select class="rs-input" id="district" name="homeAreaId"><option value="">Not chosen</option>@foreach (var a in Model.Areas) {<option value="@a.Id" selected="@(a.Id == Model.HomeAreaId)">@a.Name</option>}</select><p class="rs-muted">Only the city sees it.</p></div>
+        @if (Model.CityByHand)
+        {
+          <div class="rs-field me-place"><strong>You chose @Model.City by hand</strong><p class="rs-muted">If you are there now, your location can confirm it. We save only that it was confirmed, not the place.</p>
+            <button class="rs-btn" type="button" id="find-city">@Ui.Icon("i-gps", 20)Find my city</button><p class="rs-muted" id="find-answer" role="status"></p></div>
+        }
         <button class="rs-btn rs-btn--teal" type="submit">Save</button>
       </form>
     </details>

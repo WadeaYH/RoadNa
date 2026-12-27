@@ -60,7 +60,7 @@
         {
           <li>
             <button type="button" class="person" aria-expanded="false" data-id="@p.Id" data-name="@p.Name" data-email="@p.Email" data-role-name="@AccountsPage.RoleLabel(p.Role)" data-city="@p.City" data-dept="@p.Department" data-team="@p.Team" data-job="@p.JobTitle" data-seen="@p.LastSeen" data-active="@(p.Active ? "true" : "false")" data-fixed="@(p.Role == "admin" ? "true" : "false")">
-              <span class="named"><span class="sq" aria-hidden="true">@CrewText.Initials(p.Name)</span><span class="person__name"><strong>@p.Name</strong><small>@(p.JobTitle ?? p.Email)</small></span></span>
+              <span class="named"><span class="sq" face="p.Id" aria-hidden="true">@CrewText.Initials(p.Name)</span><span class="person__name"><strong>@p.Name</strong><small>@(p.JobTitle ?? p.Email)</small></span></span>
               <span class="person__role">@AccountsPage.RoleLabel(p.Role)</span>
               <span class="person__place">@p.City.Replace(" Municipality", "")<small>@(p.Team != "" ? p.Team : p.Department)</small></span>
               <span class="person__seen">@if (!p.Active) {<span class="chip chip--closed">Turned off</span>}<span><span class="sr-only">Last here: </span>@p.LastSeen</span></span>
@@ -75,6 +75,21 @@
 
     <div class="cols__stack span-5" id="staff-side">
       <section class="tile card-person" id="person-card" aria-live="polite" aria-labelledby="person-name"><div class="tile__head"><h2 id="person-name">Choose a person</h2></div><p class="tile__line">Their city, crew and email show here, and you can turn the account off or on.</p></section>
+      @if (Model.Names.Count > 0)
+      {
+        <section class="tile" aria-labelledby="names-title">
+          <div class="tile__head"><h2 id="names-title">Names to look at (@Model.Names.Count)</h2></div>
+          <p class="tile__line">Residents with a name the computer was not sure about. Many real names are unusual. Their accounts keep working.</p>
+          <ul class="names" id="names" role="list">
+            @foreach (var n in Model.Names)
+            {
+              <li data-id="@n.UserId" data-name="@n.Name"><p><strong dir="auto">@n.Name</strong><small>@n.City, @(n.Asked ? "asked" : "since") @AmmanTime.Day(n.Since)</small></p>
+                <div><button class="btn btn--outline btn--sm" type="button" data-name-fine>The name is fine</button>
+                @if (!n.Asked) { <button class="btn btn--outline btn--sm" type="button" data-name-ask>Ask for the real name</button> }</div></li>
+            }
+          </ul>
+        </section>
+      }
       <section class="tile" aria-labelledby="add-title">
         <div class="tile__head"><h2 id="add-title">Add a person</h2></div>
         <form class="acc-add" id="add-form" data-server novalidate>

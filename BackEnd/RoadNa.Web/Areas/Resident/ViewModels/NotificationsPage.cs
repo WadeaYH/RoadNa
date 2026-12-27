@@ -16,6 +16,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.VolunteerInvite or NotificationKinds.ThingChecked => "i-report-hand",
         NotificationKinds.VolunteerAnswer => "i-report-talk",
         NotificationKinds.PolicyChanged => "i-report-paper",
+        NotificationKinds.NameAsked => "i-account-circle",
         _ => "i-bell",
     };
 
@@ -37,6 +38,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     public string? Link => ReportId is { } id ? $"/resident/report-details/{id}{(Kind == NotificationKinds.PhotoAsked ? "?photo=asked#report-photos" : "")}" : Kind switch
     {
         NotificationKinds.ProposalDecided => "/resident/community",
+        NotificationKinds.NameAsked => "/resident/profile#details",
         NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite => "/resident/volunteer",
         NotificationKinds.VolunteerAnswer or NotificationKinds.ThingChecked => "/resident/volunteer?tab=mine",
         _ => null,
@@ -65,6 +67,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.VolunteerAnswer => "The city answered you",
         NotificationKinds.ThingChecked => "RoadNa checked your offer",
         NotificationKinds.VolunteerInvite => "The city asks for your help",
+        NotificationKinds.NameAsked => "What is your full name?",
         _ => "Update on your report",
     };
 }

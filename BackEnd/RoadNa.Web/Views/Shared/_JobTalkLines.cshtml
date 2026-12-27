@@ -13,7 +13,7 @@
 {
     if (line.Id == firstNew) {<li class="talk__new"><span>New</span></li>}
     <li class="talk__line@(line.Mine ? " is-mine" : "")" data-id="@line.Id">
-      @if (!line.Mine) {<span class="talk__face" aria-hidden="true">@CrewText.Initials(line.By)</span>}
+      @if (!line.Mine) {<span class="talk__face" face="line.ById" aria-hidden="true">@CrewText.Initials(line.By)</span>}
       <div class="talk__bubble">
         <p class="talk__by@(line.Mine ? " sr-only" : "")">@(line.Mine ? "You" : line.By)@if (!line.Mine) {<small>@line.Role</small>}</p>
         @if (line.PhotoUrl is not null) {

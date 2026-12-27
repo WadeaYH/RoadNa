@@ -79,6 +79,24 @@
 .acct-certify { display: flex; align-items: flex-start; gap: var(--s12); min-height: var(--h44); cursor: pointer; }
 .acct-certify input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); }
 
+/* Sign up: the code for the email, the kind question about a name, and "Find my city" */
+.acct-send { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.acct-send:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
+.acct-send .acct-ghost { width: auto; padding-inline: var(--s14); border-radius: 15px; font-size: var(--f15); white-space: nowrap; }
+.acct-send .acct-ghost:disabled { color: var(--muted); }
+.acct-page [hidden] { display: none !important; }
+.acct-code .input { font-size: var(--f20); font-weight: 600; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.acct-ok { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--green-ink); font-size: var(--f15); font-weight: 600; outline: none; }
+.acct-ask { display: grid; gap: var(--s10); padding: var(--s12) var(--s16); border-radius: 15px; background: var(--teal-tint); font-size: var(--f15); line-height: 1.45; }
+.acct-ask div, .acct-find__choose { display: flex; flex-wrap: wrap; gap: 8px; }
+.acct-ask .acct-ghost, .acct-find__choose .acct-ghost { width: auto; min-height: var(--h44); padding-inline: var(--s16); border-radius: 13px; background: var(--field); font-size: var(--f15); }
+.acct-find { display: grid; gap: 7px; }
+.acct-find > .acct-ghost { display: flex; align-items: center; justify-content: center; gap: var(--s10); }
+.acct-find > .acct-ghost .icon { color: var(--accent-ink); }
+.acct-find__answer:empty { display: none; }
+.acct-find__answer { padding: var(--s10) var(--s14); border-radius: 13px; background: var(--teal-tint); font-size: var(--f15); line-height: 1.45; }
+.acct-find__choose .acct-ghost { background: var(--surface-3); }
+
 /* Areas as buttons (real radio buttons underneath) */
 .acct-areas > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 7px; }
 .acct-areas label { position: relative; display: grid; }
@@ -148,10 +166,12 @@
   .acct__lamps g:nth-of-type(4n+2) { animation-delay: .25s; }
   .acct__lamps g:nth-of-type(4n+3) { animation-delay: .4s; }
   .acct-badge--done path { animation: tick .5s .35s ease-out backwards; }
+  .acct-code:not([hidden]), .acct-ask:not([hidden]) { animation: open-down .32s cubic-bezier(.2, .8, .3, 1); }
   .acct-step:not([hidden]) { animation: card-in .3s cubic-bezier(.2, .8, .3, 1); }
 }
 @keyframes lamps { from { opacity: 0; } }
 @keyframes card-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes open-down { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes tick { from { stroke-dashoffset: 1; } }
 
 /* ---------- Smaller screens ---------- */

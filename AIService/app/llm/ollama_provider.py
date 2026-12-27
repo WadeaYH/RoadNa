@@ -9,7 +9,7 @@ from .base import LlmError
 
 log = logging.getLogger("roadna-ai.llm")
 
-DEFAULT_OLLAMA_URL = "http://localhost:11434"
+DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
 NUM_CTX = 8192
 
 

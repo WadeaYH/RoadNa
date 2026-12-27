@@ -64,7 +64,7 @@
     @if (crew.Supervisor is { } boss)
     {
         <section class="card person" aria-label="Supervisor">
-          <span class="face face--lg" aria-hidden="true">@boss.Initials</span>
+          <span class="face face--lg" face="boss.Id" aria-hidden="true">@boss.Initials</span>
           <span class="person__text"><strong>@(works ? "Is something wrong?" : "Need a vehicle?")</strong><span>@CrewText.ShortName(boss.Name), supervisor</span></span>
           @if (!string.IsNullOrEmpty(boss.Phone)) {<a class="round round--call" href="tel:@boss.Phone" aria-label="Call @boss.Name" title="Call @boss.Name">@Ui.Icon("i-phone", 22)</a>}
         </section>

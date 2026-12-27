@@ -42,6 +42,15 @@ public sealed class FakeAiClient : IAiClient
         return Task.FromResult(ForYou);
     }
 
+    /// <summary>What the model says about a name: true for a name, false for something else, null for a service that is off.</summary>
+    public Func<string, bool?>? IsName { get; set; }
+    public List<string> NamesAsked { get; } = [];
+    public Task<AiNameReply?> CheckNameAsync(AiNameRequest request, CancellationToken cancel = default)
+    {
+        NamesAsked.Add(request.Name);
+        return Task.FromResult(IsName?.Invoke(request.Name) is { } yes ? new AiNameReply(yes) : null);
+    }
+
     public Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default) => Task.FromResult(Report);
     public Task<AiBriefingReply?> WriteBriefingAsync(AiBriefingRequest request, CancellationToken cancel = default)
     {

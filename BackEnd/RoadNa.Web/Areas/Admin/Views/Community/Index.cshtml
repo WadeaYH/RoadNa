@@ -51,6 +51,7 @@
           <p><span class="chip chip--progress">Waiting for your decision</span></p>
           <h2 class="vote__title" id="v-@p.Id">@p.Question</h2>
           <p class="vote__meta">@(p.TotalVotes switch { null or 0 => "Nobody voted.", 1 => "1 resident voted.", var n => $"{n:N0} residents voted." }) Closed on @CommunityText.ClosesDay(p).</p>
+          @if (Model.ByHand.TryGetValue(p.Id, out var byHand)) { <p class="vote__meta">@byHand</p> }
           @if (p.Details != null) { <p class="vote__text">@p.Details</p> }
           @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
           @await Html.PartialAsync("_ProposalResults", p)
@@ -116,6 +117,7 @@
                 @if (p.Details != null) { <p class="vote__text">@p.Details</p> }
                 @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
                 @await Html.PartialAsync("_ProposalResults", p)
+                @if (Model.ByHand.TryGetValue(p.Id, out var byHand)) { <p class="vote__meta">@byHand</p> }
                 <p class="past__say"><strong>You told residents on @CommunityText.Day(d.DecidedAt)</strong>@d.Message</p>
                 @if (go && !Model.ViewOnly)
                 {

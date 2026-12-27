@@ -61,7 +61,7 @@
       }
       else
       {
-          <a class="crew-bar__me" href="/team/profile" aria-label="My page, @shell.Name"><span class="face" aria-hidden="true">@shell.Initials</span><span class="crew-bar__who"><small>@(shell.TeamName ?? shell.RoleLabel)</small><strong>@shell.Name</strong></span></a>
+          <a class="crew-bar__me" href="/team/profile" aria-label="My page, @shell.Name"><span class="face" face="RoadNa.Web.Infrastructure.CurrentUserExtensions.IdOf(User)" aria-hidden="true">@shell.Initials</span><span class="crew-bar__who"><small>@(shell.TeamName ?? shell.RoleLabel)</small><strong>@shell.Name</strong></span></a>
           @await Html.PartialAsync("_ThemeButton", "round")
           @if (shell.CanAct)
           {

@@ -11,6 +11,8 @@ public class ProposalVote
     public int OptionId { get; set; }
     public DateTime VotedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ChangedAt { get; set; }
+    /// <summary>How the voter's city was chosen when they voted (Statuses.CityFoundBy), or null when it was not known.</summary>
+    public string? CityFoundBy { get; set; }
 
     public Proposal Proposal { get; set; } = null!;
     public AppUser User { get; set; } = null!;

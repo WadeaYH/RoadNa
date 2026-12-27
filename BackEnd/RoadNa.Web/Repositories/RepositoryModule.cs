@@ -25,6 +25,7 @@ public sealed class RepositoryModule : IFeatureModule
         services.AddScoped<IEscalationRepository, EscalationRepository>();
         services.AddScoped<IProposalRepository, ProposalRepository>();
         services.AddScoped<IStaffRepository, StaffRepository>();
+        services.AddScoped<ISignUpCodeRepository, SignUpCodeRepository>();
         services.AddScoped<IVolunteerRepository, VolunteerRepository>();
         services.AddScoped<IThingCheckRepository, ThingCheckRepository>();
         services.AddScoped<IVolunteerProfileRepository, VolunteerProfileRepository>();

@@ -262,6 +262,10 @@ rn-number { white-space: nowrap; }                    /* a report or job number,
 /* Icons: inline SVG sprite, coloured through currentColor */
 .icon { flex: none; fill: currentColor; }
 
+/* A person's photo over the square with their initials (Infrastructure/FaceTagHelper.cs). The initials stay under it. */
+.has-face { position: relative; }
+.face-photo { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: inherit; object-fit: cover; }
+
 /* Report icons (i-report-* and the marks i-mark-*). The colour is the thing, --ri-broken is what is wrong with it,
    --ri-water is water, --ri-back is the surface behind the icon (it cuts the gaps). A tile or a pin sets these to
    match its own colours. The properties are inherited into <use>, so set them on the tile, never on a symbol. */

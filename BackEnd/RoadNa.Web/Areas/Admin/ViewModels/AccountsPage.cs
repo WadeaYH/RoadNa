@@ -10,7 +10,7 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 public sealed record ScreenAccess(string Name, string Href, IReadOnlySet<string> Roles);
 
 /// <summary>The super admin's accounts screen: staff, teams and departments of every city. EmailOn: real emails are sent.</summary>
-public sealed record AccountsPage(AccountsBoard Board, bool EmailOn = false)
+public sealed record AccountsPage(AccountsBoard Board, bool EmailOn, IReadOnlyList<NameToLookAt> Names)
 {
     public static string RoleLabel(string role) => role switch
     {

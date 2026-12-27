@@ -15,6 +15,8 @@ namespace RoadNa.Web.Controllers;
 /// </summary>
 public class AccountController(
     IAuthService auth,
+    ISignUpCodeService codes,
+    ISignUpMemory memory,
     IPasskeyService passkeys,
     UserManager<AppUser> users,
     ICurrentUser current,
@@ -91,11 +93,15 @@ public class AccountController(
 
         if (model.Errors.Count == 0)
         {
-            var result = await auth.RegisterResidentAsync(new RegisterRequest(model.FullName, model.Email, model.Password, model.Phone, model.City, model.Area));
-            if (result.Succeeded) return RedirectToAction(nameof(Login), new { registered = true });
-            // The email is also the user name, so Identity says the same thing twice.
-            foreach (var error in result.Errors.Where(e => e.Code != nameof(IdentityErrorDescriber.DuplicateUserName))) model.Refuse(error.Code, error.Description);
+            var result = await auth.RegisterResidentAsync(new RegisterRequest(model.FullName, model.Email, model.Password, model.Phone, model.City, model.Area, memory.Browser, memory.FoundCities));
+            if (result.Succeeded)
+            {
+                memory.Forget();
+                return RedirectToAction(nameof(Login), new { registered = true });
+            }
+            foreach (var error in result.Errors) model.Refuse(error.Code, error.Description);
         }
+        model.EmailConfirmed = await codes.FindConfirmedAsync(model.Email, memory.Browser) is not null;
         return View(model);
     }
 
@@ -169,6 +175,7 @@ public class AccountController(
     private async Task<RegisterViewModel> WithPlacesAsync(RegisterViewModel model)
     {
         model.Places = await auth.GetSignUpPlacesAsync();
+        model.CodesClosed = codes.Closed;
         // With one open city there is nothing to choose.
         if (model.Places.Open.Count == 1) model.City = model.Places.Open[0].Id;
         return model;

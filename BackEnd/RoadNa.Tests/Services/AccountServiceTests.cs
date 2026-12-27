@@ -36,6 +36,8 @@ public class AccountServiceTests : ServiceTest
         services.AddSingleton<IAuthService>(auth);
         services.AddScoped<IStaffRepository, StaffRepository>();
         services.AddScoped<IStaffAccountService, StaffAccountService>();
+        services.AddMemoryCache();
+        services.AddSingleton<INameChecks, NameChecks>();
         services.AddScoped<IProfileService, ProfileService>();
     }
 

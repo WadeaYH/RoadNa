@@ -228,12 +228,13 @@ window.RoadNaTenants?.flush();
 
     // The person and links are read when the sign opens, so they always match the preview role
     function build() {
-      let who, sub, initials, links;
+      let who, sub, initials, links, photo = "";
       if (kind === "console") {
         const chip = trigger.querySelector(".role-chip");
         who = chip.querySelector("strong")?.textContent.trim() || "Municipal staff";
         sub = [...chip.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() || "Operations console";
         initials = trigger.querySelector(".avatar")?.textContent.trim() || "";
+        photo = trigger.querySelector(".avatar .face-photo")?.outerHTML || "";      // written by the server
         // The sidebar already lists the work screens, so the sign keeps only the account lines
         links = [signedIn ? { label: "Your profile", href: trigger.closest(".staff-person").dataset.profile || "/admin/profile", icon: "profile" } : null, HELP, SWITCH].filter(Boolean);
       } else {
@@ -248,7 +249,7 @@ window.RoadNaTenants?.flush();
         return `<a class="acct-menu__item${extra}" href="${esc(l.href)}"${current ? ' aria-current="page"' : ""}>${svg(l.icon)}<span>${esc(l.label)}</span>${svg("arrow", 14, "icon acct-menu__arrow")}</a>`;
       };
       menu.innerHTML = `<div class="acct-menu__plate"><div class="acct-menu__face">`
-        + `<div class="acct-menu__head"><span class="acct-menu__avatar" aria-hidden="true">${esc(initials)}</span><span class="acct-menu__who"><strong>${esc(who)}</strong><small>${esc(sub)}</small></span></div>`
+        + `<div class="acct-menu__head"><span class="acct-menu__avatar${photo ? " has-face" : ""}" aria-hidden="true">${esc(initials)}${photo}</span><span class="acct-menu__who"><strong>${esc(who)}</strong><small>${esc(sub)}</small></span></div>`
         + `<nav class="acct-menu__links" aria-label="Your account">${links.map((l) => item(l)).join("")}</nav>`
         + `<span class="acct-menu__lane" aria-hidden="true"></span>`
         + item({ label: "Sign out", href: "/account/logout", icon: "logout" }, " acct-menu__item--exit")
@@ -310,6 +311,10 @@ window.RoadNaTenants?.flush();
     });
   }, { passive: true });
 })();
+
+// A person's photo that cannot be opened goes away, and the initials under it show again.
+document.addEventListener("error", (event) => { if (event.target.matches?.(".face-photo")) event.target.remove(); }, true);
+document.querySelectorAll(".face-photo").forEach((photo) => { if (photo.complete && !photo.naturalWidth) photo.remove(); });
 
 // Sizes drawn by the server (no inline styles in the page): <span data-w="62"> inside .progress is that long, data-sx=".4" scales a bar,
 // data-flex="74" sets a flex share, data-h="62" is 62% high, data-left and data-top put a mark at a place (in %) of its chart.

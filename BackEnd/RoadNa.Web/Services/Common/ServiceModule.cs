@@ -24,6 +24,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IHistory, History>();
 
         services.AddSingleton<IPhotoStorage, PhotoStorage>();
+        services.AddSingleton<IPersonPhotoFiles, PersonPhotoFiles>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<INotificationOpenService, NotificationOpenService>();
         services.AddScoped<IStaffEmailService, StaffEmailService>();

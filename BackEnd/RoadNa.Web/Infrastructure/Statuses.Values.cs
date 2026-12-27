@@ -23,6 +23,23 @@ public static partial class Statuses
         public static readonly string[] All = [Resident, Reviewer, TeamMember, TeamLeader, Supervisor, Manager, Admin];
     }
 
+    /// <summary>How a resident's city was chosen (app_user and proposal_vote). Null: not known, which never counts as "by hand".</summary>
+    public static class CityFoundBy
+    {
+        public const string Location = "location";
+        public const string Hand = "hand";
+        public static readonly string[] All = [Location, Hand];
+    }
+
+    /// <summary>A resident's name the super admin should look at (app_user.name_state). Null: nothing to look at.</summary>
+    public static class NameState
+    {
+        public const string Look = "look";
+        /// <summary>The super admin asked for the full name.</summary>
+        public const string Asked = "asked";
+        public static readonly string[] All = [Look, Asked];
+    }
+
     /// <summary>What a row of user_activity counts.</summary>
     public static class UserActivityKind
     {

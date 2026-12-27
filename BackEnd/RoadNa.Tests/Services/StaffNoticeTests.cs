@@ -15,6 +15,7 @@ public class StaffNoticeTests : ServiceTest
 {
     private sealed class Outbox : IEmailService
     {
+        public Task<bool> SendSecretAsync(string to, string subject, string body) => throw new NotSupportedException();
         public List<(string To, string Subject, string Body)> Sent { get; } = [];
         public Task SendAsync(string to, string subject, string body) { Sent.Add((to, subject, body)); return Task.CompletedTask; }
     }

@@ -74,7 +74,7 @@ public sealed record ReportTimes(IReadOnlyList<TimeSlot> Slots)
 /// </summary>
 public sealed record CrewToday(
     int TeamId, string Name, string Leader, string Department, string? Status,
-    string? Title, string? Area, DateTime? DueAt, int Done, int Left, int Checking, bool Emergency = false);
+    string? Title, string? Area, DateTime? DueAt, int Done, int Left, int Checking, bool Emergency = false, int? LeaderId = null);
 
 /// <summary>The five numbers of the dashboard's trends, for the city of the signed-in person.</summary>
 public sealed record CityTrends(
@@ -157,7 +157,7 @@ public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : 
             var status = job is not null && Statuses.BusyWorkOrderStatuses.Contains(job.Status) ? job.Status : null;
             return new CrewToday(c.TeamId, c.Name, c.Leader, c.Department, status, job?.Title, job?.Area, job?.DueAt,
                 handed?.Done ?? 0, jobs[c.TeamId].Count(), handed?.Checking ?? 0,
-                Emergency: job is not null && IsEmergency(job));
+                Emergency: job is not null && IsEmergency(job), LeaderId: c.LeaderId);
         }).OrderBy(c => c.Status is null).ThenBy(c => c.Status is null ? DateTime.MaxValue : c.DueAt).ThenBy(c => c.Name).ToList();
     }
 }

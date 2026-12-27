@@ -17,7 +17,7 @@ public class CommunityController(IProposalBoardService board, IProposalService p
     public async Task<IActionResult> Index(int page = 1)
     {
         var (current, decided) = await board.GetPagedAsync(null, page, Paging.Rows);
-        return View(new Areas.Admin.ViewModels.CommunityPage(current, decided, clock.GetUtcNow().UtcDateTime, false));
+        return View(new Areas.Admin.ViewModels.CommunityPage(current, decided, clock.GetUtcNow().UtcDateTime, false, await board.ListByHandAsync([.. current, .. decided.Items])));
     }
 
     /// <summary>Voting closes at the end of the chosen day, Jordan time. One picture may go with the question.</summary>

@@ -25,6 +25,10 @@ public class RegisterViewModel
     public int? Area { get; set; }
     public bool Certify { get; set; }
     public SignUpPlaces Places { get; set; } = new([], []);
+    // The next two are only shown. The server asks again itself before it makes an account, whatever a form sends.
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever] public bool EmailConfirmed { get; set; }
+    /// <summary>Why no code can be sent now, or null.</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever] public string? CodesClosed { get; set; }
     public List<string> Errors { get; set; } = [];
     /// <summary>The step the page opens at (1 to 4): the first one the server refused something in.</summary>
     public int Step { get; private set; } = 1;

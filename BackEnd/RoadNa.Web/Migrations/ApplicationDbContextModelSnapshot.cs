@@ -363,6 +363,11 @@ namespace RoadNa.Web.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("access_failed_count");
 
+                    b.Property<string>("CityFoundBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("city_found_by");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasMaxLength(100)
@@ -425,6 +430,15 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("int")
                         .HasColumnName("municipality_id");
 
+                    b.Property<string>("NameState")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("name_state");
+
+                    b.Property<DateTime?>("NameStateAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("name_state_at");
+
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -446,6 +460,11 @@ namespace RoadNa.Web.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("phone");
+
+                    b.Property<string>("PhotoKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("photo_key");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -489,6 +508,10 @@ namespace RoadNa.Web.Migrations
 
                     b.ToTable("app_user", null, t =>
                         {
+                            t.HasCheckConstraint("CK_app_user_city_found_by", "[city_found_by] IS NULL OR [city_found_by] IN ('location','hand')");
+
+                            t.HasCheckConstraint("CK_app_user_name_state", "[name_state] IS NULL OR [name_state] IN ('look','asked')");
+
                             t.HasCheckConstraint("CK_app_user_role", "[role] IN ('resident','reviewer','team_member','team_leader','supervisor','manager','admin')");
                         });
                 });
@@ -1447,6 +1470,11 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("changed_at");
 
+                    b.Property<string>("CityFoundBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("city_found_by");
+
                     b.Property<int>("OptionId")
                         .HasColumnType("int")
                         .HasColumnName("option_id");
@@ -1463,7 +1491,10 @@ namespace RoadNa.Web.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("proposal_vote", (string)null);
+                    b.ToTable("proposal_vote", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_proposal_vote_city_found_by", "[city_found_by] IS NULL OR [city_found_by] IN ('location','hand')");
+                        });
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.Rating", b =>
@@ -1809,6 +1840,64 @@ namespace RoadNa.Web.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("report_vote", (string)null);
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.SignUpCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BrowserHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("browser_hash");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("SentAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("sent_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<byte>("Tries")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)0)
+                        .HasColumnName("tries");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt")
+                        .HasDatabaseName("IX_sign_up_code_sent_at");
+
+                    b.HasIndex("Email", "SentAt")
+                        .HasDatabaseName("IX_sign_up_code_email");
+
+                    b.ToTable("sign_up_code", (string)null);
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.SlaTarget", b =>

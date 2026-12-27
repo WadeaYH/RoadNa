@@ -15,6 +15,8 @@ public interface IAiClient
     Task<AiThingReply?> CheckThingAsync(AiThingRequest request, CancellationToken cancel = default);
     /// <summary>Do these skills and things help with an ad? Always the model on our own machine. Background only.</summary>
     Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default);
+    /// <summary>Could this text be a person's name? Always the model on our own machine, and at most 4 seconds.</summary>
+    Task<AiNameReply?> CheckNameAsync(AiNameRequest request, CancellationToken cancel = default);
     /// <summary>Null when the service is off. Throws <see cref="OperationCanceledException"/> when the person stopped it (<paramref name="cancel"/>).</summary>
     Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default);
 }

@@ -6,12 +6,16 @@
     ViewData["SkipTo"] = "#full-name";
     ViewData["SkipText"] = "Skip to registration";
     ViewData["Headline"] = "Start from your own front door.";
+    ViewData["Csrf"] = true;                                    // the code, the name and the city are asked before there is an account
     var open = Model.Places.Open;
     var chosen = open.FirstOrDefault(c => c.Id == Model.City);
 }
 @section Scripts {
-    @if (open.Count > 0)
+    @if (open.Count > 0 && Model.CodesClosed is null)
     {
+        <script src="/js/find-place.js" defer></script>
+        <script src="/js/account/name-rules.js" defer></script>
+        <script src="/js/account/email-code.js" defer></script>
         <script src="/js/account/register.js" defer></script>
     }
 }
@@ -24,16 +28,27 @@
 {
     <p class="acct-notice">RoadNa is not open in any city yet, so you cannot create an account now.</p>
 }
+else if (Model.CodesClosed is { } closed)
+{
+    <p class="acct-notice">@closed</p>
+}
 else
 {
+<noscript><p class="acct-notice">This page needs JavaScript to send you a code. Please turn it on.</p></noscript>
 <div class="acct-steps"><p id="step-name" role="status">Step @Model.Step of 4</p><div aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
-<form class="acct-form register-form" method="post" action="/account/register" data-account-form data-server data-step-open="@Model.Step">
+<form class="acct-form register-form" method="post" action="/account/register" data-account-form data-server data-step-open="@Model.Step" data-confirmed="@(Model.EmailConfirmed ? "true" : "false")">
   @Html.AntiForgeryToken()
   <p class="account-summary" data-error-summary role="alert" hidden="@(Model.Errors.Count == 0)">@string.Join(" ", Model.Errors)@(Model.Errors.Count > 0 && Model.Step != 2 ? " Your password was not kept, so write it again." : "")</p>
   <fieldset class="acct-step" data-step="1" data-name="name and email">
     <legend class="sr-only">Name and email</legend>
-    <div class="field"><label for="full-name">Full name</label><input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" enterkeyhint="next" required aria-describedby="full-name-error"><p class="account-error" id="full-name-error" hidden></p></div>
-    <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" value="@Model.Email" placeholder="name@example.com" autocomplete="email" enterkeyhint="next" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
+    <div class="field"><label for="full-name">Full name</label><input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" enterkeyhint="next" maxlength="160" required data-full-name aria-describedby="full-name-error"><p class="account-error" id="full-name-error" hidden></p></div>
+    <div class="acct-ask" id="name-ask" role="status" hidden>
+      <p>Is this your full name? The city uses it when it answers you.</p>
+      <div><button class="acct-ghost" type="button" data-name-yes>Yes, it is</button><button class="acct-ghost" type="button" data-name-change>Change it</button></div>
+    </div>
+    <div class="field"><label for="email">Email address</label><div class="acct-send"><input class="input" id="email" name="email" type="email" value="@Model.Email" placeholder="name@example.com" autocomplete="email" enterkeyhint="next" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><button class="acct-ghost" type="button" id="send-code">Send a code</button></div><p class="account-error" id="email-error" role="alert" hidden></p>
+      <p class="acct-ok" id="email-done" tabindex="-1" hidden>@Ui.Icon("i-check", 18)<span>This email is confirmed.</span></p></div>
+    <div class="acct-code" id="code-box" hidden><div class="field"><label for="email-code">Code from the email</label><input class="input" id="email-code" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" maxlength="20" spellcheck="false" dir="ltr" aria-describedby="code-note email-code-error"><p class="account-error" id="email-code-error" role="alert" hidden></p><p class="field__hint" id="code-note" role="status"></p></div></div>
     <div class="acct-go"><button class="acct-submit" type="button" data-step-next>Next</button></div>
   </fieldset>
   <fieldset class="acct-step" data-step="2" data-name="password">
@@ -50,6 +65,12 @@ else
   </fieldset>
   <fieldset class="acct-step" data-step="3" data-name="where you live">
     <legend class="sr-only">Where you live</legend>
+    <div class="acct-find">
+      <button class="acct-ghost" type="button" id="find-city" aria-describedby="find-hint">@Ui.Icon("i-gps", 20)<span>Find my city</span></button>
+      <p class="field__hint" id="find-hint">Your location helps us find your city. You can also choose it yourself.</p>
+      <p class="acct-find__answer" id="find-answer" role="status"></p>
+      <div class="acct-find__choose" id="find-choose" role="group" aria-label="Cities near you" hidden></div>
+    </div>
     @if (open.Count == 1)
     {
       <input type="hidden" name="city" value="@open[0].Id" data-name="@open[0].Name">

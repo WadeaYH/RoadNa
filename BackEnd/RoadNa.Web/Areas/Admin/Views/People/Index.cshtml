@@ -51,7 +51,7 @@
             var p = row.Person;
             <li>
               <span class="named">
-                <span class="sq @(row.IsLeader ? "sq--crew" : "")" aria-hidden="true">@CrewText.Initials(p.Name)</span>
+                <span class="sq @(row.IsLeader ? "sq--crew" : "")" face="p.Id" aria-hidden="true">@CrewText.Initials(p.Name)</span>
                 <span><strong>@p.Name</strong><small>@(string.IsNullOrEmpty(p.JobTitle) ? (row.IsLeader ? "Team leader" : "Team member") : p.JobTitle)@(p.Active ? "" : ". Account turned off")</small></span>
               </span>
               <span class="roster__role">@(row.IsLeader ? "Leader" : "Member")<small>@row.Department</small></span>

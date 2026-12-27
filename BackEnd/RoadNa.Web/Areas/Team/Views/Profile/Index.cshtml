@@ -13,18 +13,21 @@
 @section Styles {
     <link rel="stylesheet" href="/css/profile.css">
     <link rel="stylesheet" href="/css/admin/profile.css">
+    <link rel="stylesheet" href="/css/photo-pick.css">
 }
 @section Scripts {
     <script src="/js/account/profile.js" defer></script>
+    <script src="/js/account/photo.js" defer></script>
 }
 
 <header class="crew-head"><h1>My page</h1></header>
 <div class="me">
   <section class="panel me__card" aria-labelledby="profile-name">
-    <span class="me__letters" aria-hidden="true">@me.Initials</span>
+    <span class="me__letters" face="me.UserId" face-large="true" aria-hidden="true">@me.Initials</span>
     <h2 id="profile-name">@me.FullName</h2>
     <p>@if (me.JobTitle is not null) {<text>@me.JobTitle<br></text>}@me.Line</p>
     <span class="chip chip--plain chip--assigned">@me.RoleLabel</span>
+      @await Html.PartialAsync("_PhotoPick", me.UserId)
   </section>
 
   <div class="me__stack">

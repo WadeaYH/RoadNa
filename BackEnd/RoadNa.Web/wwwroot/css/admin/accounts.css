@@ -79,3 +79,12 @@
   .access .is-yes::before { content: attr(data-label); }
   .access .is-no { display: none; }
 }
+
+/* Names to look at */
+.names { display: grid; gap: 8px; max-height: 340px; margin-top: var(--s12); overflow-y: auto; overscroll-behavior: contain; }
+.names li { display: grid; gap: 8px; padding: var(--s12) var(--s14); border-radius: 16px; background: var(--surface-2); }
+.names strong { display: block; font-size: var(--f16); line-height: var(--l22); overflow-wrap: anywhere; }
+.names small { font-size: 14px; line-height: 20px; color: var(--muted); }
+.names div { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (pointer: coarse) { .names .btn { min-height: 44px; } }
+.card__more { margin-top: 8px; }
