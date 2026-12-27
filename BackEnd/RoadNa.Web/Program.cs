@@ -48,6 +48,7 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add<LastSeenFilter>();
 });
 builder.Services.AddFeatureModules(builder.Configuration);
+builder.Services.AddAskLimits();      // how often a visitor may ask for their city
 
 var app = builder.Build();
 
@@ -108,6 +109,7 @@ app.UseRouting();
 // Who is it (the sign-in cookie), then may they open this page ([Authorize] on the controllers).
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseMiddleware<WorkingCityMiddleware>();   // the super admin's chosen city
 
 // The three role areas first: /admin/dashboard, /resident/home, /team/today. Each prefix opens its own front page.

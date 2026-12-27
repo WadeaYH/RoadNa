@@ -17,7 +17,7 @@ public static class ReviewTab
 public sealed record ReviewItem(
     Report Report, string Tab, string CategoryName, string ReporterName, string AreaName, string? PhotoUrl,
     IReadOnlyList<string> Flags, int DepartmentId, string DepartmentName, Report? EarlierDuplicate, string? ReturnedNote, int? ReturnedTeamId = null,
-    IReadOnlyList<ReviewPhoto>? Photos = null)
+    IReadOnlyList<ReviewPhoto>? Photos = null, PhotoAskNote? PhotoAsk = null)
 {
     /// <summary>What the page showed, sent back with the decision.</summary>
     public string SeenPhotos => ReportPhotos.Seen((Photos ?? []).Select(p => p.Id));
@@ -75,6 +75,7 @@ public sealed class ReviewBoardService(
     IRepository<ReportPhoto> photos,
     IRepository<ReportFlag> flags,
     IRepository<WorkOrderEvent> workEvents,
+    INotificationRepository notes,
     TimeProvider clock) : IReviewBoardService
 {
     private const int DuplicateMeters = 100;
@@ -103,6 +104,9 @@ public sealed class ReviewBoardService(
         var flagsOf = (await flags.ListAsync(f => ids.Contains(f.ReportId))).GroupBy(f => f.ReportId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(f => f.Flag).ToList());
         var returned = tab == ReviewTab.Returned ? await ReturnedNotesAsync(queue) : [];
 
+        var asks = tab == ReviewTab.Review ? await notes.ListPhotoAsksAsync(ids) : [];   // only while a report is to review
+        var now = clock.GetUtcNow().UtcDateTime;
+
         var items = new List<ReviewItem>();
         foreach (var report in queue)
         {
@@ -120,7 +124,8 @@ public sealed class ReviewBoardService(
                 DepartmentName: departmentNames.GetValueOrDefault(departmentId, "No department yet"),
                 EarlierDuplicate: await EarlierDuplicateAsync(report),
                 ReturnedNote: back.Note, ReturnedTeamId: back.TeamId,
-                Photos: photosOf[report.Id].Select(p => new ReviewPhoto(p.Id, p.Url, ReportPhotos.AddedLater(p, report) ? p.CreatedAt : null)).ToList()));
+                Photos: photosOf[report.Id].Select(p => new ReviewPhoto(p.Id, p.Url, ReportPhotos.AddedLater(p, report) ? p.CreatedAt : null)).ToList(),
+                PhotoAsk: PhotoAskNote.From(asks.GetValueOrDefault(report.Id), now)));
         }
 
         var crews = await TeamsAsync(departmentNames);

@@ -158,6 +158,32 @@ const showPhotos = (photos) => {
   show(0);
 };
 
+// ----- Ask the resident for another photo (while the report is new, once a day) -----
+const askBox = el("#ask-box"), askButton = el("#ask-btn");
+const showAsk = (open) => { askBox.hidden = !open; askButton.setAttribute("aria-expanded", String(open)); };
+const renderAsk = () => {
+  const d = current.dataset, said = [d.asked, d.newPhoto].filter(Boolean).join(". ");
+  askButton.hidden = !canAct || d.mayAsk === "false";
+  el("#ask-said").textContent = said;
+  el("#d-ask").hidden = d.status !== "review" || (askButton.hidden && !said);
+};
+askButton.addEventListener("click", () => showAsk(askBox.hidden));
+el("#ask-send").addEventListener("click", async () => {
+  const item = current, send = el("#ask-send");
+  send.disabled = true;
+  const reply = await window.RoadNa.post(`/admin/review-assign/ask-photo/${item.dataset.id}`, { reason: askBox.querySelector("input:checked").value });
+  send.disabled = false;
+  if (!reply.ok) return;
+  item.dataset.asked = reply.message;
+  item.dataset.mayAsk = "false";
+  item.dataset.newPhoto = "";
+  item.querySelector(".q-item__new")?.remove();
+  if (item !== current) return;
+  showAsk(false);
+  renderAsk();
+  detail.title.focus({ preventScroll: true });
+});
+
 // ----- Selecting a report -----
 const markSelected = () => items().forEach((i) => { i.classList.toggle("is-selected", i === current); i.setAttribute("aria-pressed", String(i === current)); });
 const select = (item) => {
@@ -169,6 +195,9 @@ const select = (item) => {
   if (none) { renderTeams(); return; }
   const d = item.dataset;
   showPhotos(JSON.parse(d.photos || "[]"));
+  showAsk(false);
+  askBox.querySelector('input[value=""]').checked = true;
+  renderAsk();
   showPlace(Number(d.lat), Number(d.lng));
   window.RoadNa.reportHelp(el("#d-help"), d.id);
   detail.id.textContent = d.ref;

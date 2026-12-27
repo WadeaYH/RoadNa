@@ -6,6 +6,7 @@
       Title, Description, ThemeColor, BodyClass    the page head and <body class>
       SkipTo, SkipText, SkipLink = false           the "skip to content" link (default: #main)
       Icons = false                                leave out the SVG icon sprite
+      Csrf = true                                  the page sends something to the server for a visitor who is not signed in
       Staff = true                                 a staff or crew screen: the Glass look works here, and the tab icon is the dark one
     and fills the sections Styles (page CSS), Scripts (page JS) and AfterShell (dialogs and toasts after the page frame).
 *@
@@ -32,6 +33,9 @@
   @if (User.Identity?.IsAuthenticated == true)
   {
     <meta name="roadna-role" content="@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value">
+  }
+  @if (User.Identity?.IsAuthenticated == true || ViewData["Csrf"] is true)
+  {
     <meta name="roadna-csrf" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
   }
   <title>@ViewData["Title"]</title>

@@ -34,6 +34,9 @@ public static class NotificationKinds
     public const string JobLate = "job_late";
     /// <summary>Somebody asks the reviewers for a crew (see CrewAsk).</summary>
     public const string CrewAsked = "crew_asked";
+    /// <summary>A reviewer asks the resident for another photo (see PhotoAsk), and the photo that came after it.</summary>
+    public const string PhotoAsked = "photo_asked";
+    public const string PhotoAdded = "photo_added";
 }
 
 /// <summary>One page of a staff or crew member's messages. <see cref="Asking"/>: the ones that still need this person, on every page; they come first.</summary>

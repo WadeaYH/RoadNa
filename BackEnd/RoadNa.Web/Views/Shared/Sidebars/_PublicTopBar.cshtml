@@ -5,16 +5,18 @@
 @inject ICurrentUser Me
 @{
     // On the home page the links jump within the page; from elsewhere they open it first
-    var home = Model == "home" ? "" : "/public/landing";
+    // The city the page shows stays with the visitor (the home page and the public map set it when there is more than one open city)
+    var city = ViewData["City"] is string slug ? $"?city={slug}" : "";
+    var home = Model == "home" ? "" : $"/public/landing{city}";
 }
 <header class="pub-top pub-top--@Model">
-  <a class="pub-top__logo" href="/public/landing" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
+  <a class="pub-top__logo" href="/public/landing@(city)" aria-label="RoadNa JO home">@await Html.PartialAsync("_Logo")</a>
   <nav class="pub-top__nav" aria-label="Main">
     <a href="@home#about">Why RoadNa</a>
     <a href="@home#how-it-works">How it works</a>
     <a href="@home#recent-fixes">Near you</a>
     <a href="@home#voices">Votes</a>
-    <a href="/public/public-map" aria-current="@(Model == "map" ? "page" : null)">Map</a>
+    <a href="/public/public-map@(city)" aria-current="@(Model == "map" ? "page" : null)">Map</a>
   </nav>
   <div class="pub-top__side">
     @await Html.PartialAsync("_ThemeButton", "pub-top__look")

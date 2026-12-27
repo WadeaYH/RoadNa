@@ -101,27 +101,34 @@ reopenForm?.addEventListener("submit", async (event) => {
 });
 
 // Photos (only while the report waits for review)
-const morePhotos = el("#more-photos"), moreError = el("#more-error");
-morePhotos?.addEventListener("change", async () => {
-  const files = [...morePhotos.files], room = Number(5 - document.querySelectorAll("#report-photos li").length);
-  morePhotos.value = "";
+const moreError = el("#more-error"), photoInputs = [...document.querySelectorAll("[data-photos]")];
+photoInputs.forEach((input) => input.addEventListener("change", async () => {
+  const files = [...input.files], room = Number(5 - document.querySelectorAll("#report-photos li").length);
+  input.value = "";
   if (!files.length) return;
   const wrong = files.some((f) => !/^image\/(png|jpeg)$/.test(f.type) || f.size > 10 * 1024 * 1024) ? "Use JPG or PNG photos up to 10 MB."
     : files.length > room ? `You can add ${room} more.` : "";
   moreError.textContent = wrong;
   moreError.hidden = !wrong;
   if (wrong) return;
-  const add = morePhotos.closest("label"), words = add.querySelector("span"), body = new FormData();
+  const words = input.closest("label").querySelector("span"), before = words.textContent, body = new FormData();
   files.forEach((f) => body.append("photos", f, f.name));
-  morePhotos.disabled = true;
+  photoInputs.forEach((i) => { i.disabled = true; });
   words.textContent = files.length > 1 ? "Sending the photos" : "Sending the photo";
   const done = await window.RoadNa.post(`/resident/report-details/add-photos/${reportId}`, body, { quiet: true });
   if (done.ok) { window.RoadNa.reload(files.length > 1 ? "Photos added." : "Photo added."); return; }
-  morePhotos.disabled = false;
-  words.textContent = "Add a photo";
+  photoInputs.forEach((i) => { i.disabled = false; });
+  words.textContent = before;
   moreError.textContent = done.error;
   moreError.hidden = false;
-});
+}));
+// From the message "The city asks for a photo": the photos are in view and the camera button is ready.
+if (el("#report-photos")?.dataset.asked) {
+  const box = el("#report-photos");
+  box.scrollIntoView({ block: "center", behavior: "instant" });
+  box.tabIndex = -1;
+  (el("#take-photo") ?? el("#more-photos") ?? box).focus({ preventScroll: true });
+}
 el("#report-photos")?.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-remove-photo]");
   if (!button) return;

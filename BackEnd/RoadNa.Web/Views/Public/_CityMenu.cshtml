@@ -1,0 +1,11 @@
+@model RoadNa.Web.Services.Reports.PublicCity
+@* The name of the city in a heading. With two or more open cities it is a menu (js/public/city-menu.js, css/public/city-menu.css).
+   The box it opens is _CityMenuBox, further down the page. *@
+@if (!Model.CanChange)
+{
+  @Model.ShortName
+}
+else
+{
+<span class="city-menu"><button class="city-menu__button" type="button" popovertarget="city-menu" aria-expanded="false" aria-label="@Model.ShortName. Change the city"><span>@Model.ShortName</span>@Ui.Icon("i-expand-more", 14)</button></span>
+}

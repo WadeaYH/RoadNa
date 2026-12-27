@@ -16,10 +16,11 @@ public class ReportDetailsController(
     private int Me => user.UserId ?? 0;
 
     [HttpGet("resident/report-details/{id:int}")]
-    public async Task<IActionResult> Index(int id)
+    public async Task<IActionResult> Index(int id, string? photo = null)   // ?photo=asked: from the message "The city asks for a photo"
     {
         var report = await details.GetAsync(id, Me);
         if (report is null) return RedirectToAction("Index", "MyReports");
+        ViewData["FromPhotoAsk"] = photo == "asked" && report.IsMine;
         return View(report);
     }
 

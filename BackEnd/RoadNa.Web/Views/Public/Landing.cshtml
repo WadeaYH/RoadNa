@@ -11,6 +11,12 @@
     ViewData["BodyClass"] = "page-landing";
 
     var city = Model.City?.ShortName ?? "your city";
+    // With more than one open city every link to the public map keeps the city of this page.
+    var change = Model.City?.CanChange == true;
+    var visiting = change && !Model.City!.Own;
+    string OnMap(int? report = null) => "/public/public-map" + (change ? $"?city={Model.City!.Slug}" : "") + (report is null ? "" : $"{(change ? "&" : "?")}report={report}");
+    ViewData["City"] = change ? Model.City!.Slug : null;
+    ViewData["Csrf"] = change;                                  // "Use my location" in the city menu
     var f = Model.Figures;
     var guest = !Me.IsSignedIn;
     var resident = Me.Role == Statuses.AppUserRole.Resident;
@@ -50,15 +56,20 @@
 @section Styles {
     <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
     <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/map-groups.css">
     <link rel="stylesheet" href="/css/public/public-top.css">
+    <link rel="stylesheet" href="/css/public/city-menu.css">
     <link rel="stylesheet" href="/css/public/landing.css">
 }
 @section Scripts {
     <script src="/lib/leaflet/leaflet.js" defer></script>
     <script src="/js/map.js" defer></script>
+    <script src="/js/map-groups.js" defer></script>
+    <script src="/js/map-group-view.js" defer></script>
     <script src="/js/public/story-track.js" defer></script>
     <script src="/js/public/story.js" defer></script>
     <script src="/js/public/landing.js" defer></script>
+    <script src="/js/public/city-menu.js" defer></script>
 }
 
 @await Html.PartialAsync("Sidebars/_PublicTopBar", "home")
@@ -259,7 +270,15 @@
 
   <section class="wrap near" id="recent-fixes">
     <div class="near__head">
-      <h2>@(resident ? "Near you" : $"Happening in {city}")</h2>
+      @if (change)
+      {
+        <h2>Happening in @await Html.PartialAsync("_CityMenu", Model.City)@if (Model.City!.Own) {<span class="city-own">Your city</span>}</h2>
+        @await Html.PartialAsync("_CityMenuBox", Model.City, new ViewDataDictionary(ViewData) { ["CityPage"] = "/public/landing", ["CityPart"] = "#recent-fixes" })
+      }
+      else
+      {
+        <h2>@(resident ? "Near you" : $"Happening in {city}")</h2>
+      }
       @if (Model.Near.Count > 1)
       {
         <div class="near__tabs" role="group" aria-label="Show">
@@ -277,13 +296,13 @@
         @for (var i = 0; i < Model.Near.Count; i++)
         {
           var g = Model.Near[i];
-          <ul class="near__list near__list--@g.Key" data-group="@g.Key" hidden="@(i > 0)">
+          <ul class="near__list near__list--@g.Key" data-group="@g.Key" data-label="@g.Label" hidden="@(i > 0)">
             @foreach (var r in g.Reports)
             {
               var icon = CategoryLook.Icon(r.Category);
               var tone = PublicText.Tone(r.Stage);
               <li>
-                <a href="/public/public-map?report=@r.Id" data-lat="@Coord(r.Lat)" data-lng="@Coord(r.Lng)" data-tone="@tone" data-icon="@icon" data-label="@r.Title">
+                <a href="@OnMap(r.Id)" data-id="@r.Id" data-lat="@Coord(r.Lat)" data-lng="@Coord(r.Lng)" data-tone="@tone" data-icon="@icon" data-label="@r.Title">
                   <i class="@(tone == "green" ? "is-fixed" : null)">@Ui.Icon(icon, 30)</i>
                   <span><b>@r.Title</b>@PlaceText.Of(r.Address, r.Area ?? "")</span>
                   <small>@PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now)</small>
@@ -292,7 +311,7 @@
             }
           </ul>
         }
-        <a class="more" href="/public/public-map">See all on the map<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+        <a class="more" href="@OnMap()">See all on the map<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
       </div>
     </div>
   </section>
@@ -322,11 +341,11 @@
       {
         var closes = AmmanTime.ToLocal(p.ClosesAt).ToString("d MMMM", CultureInfo.InvariantCulture);
         <form class="vote" id="proposal" data-proposal="@p.Id" data-end="@closes">
-          @{ var mine = resident ? p.Choices.FirstOrDefault(c => c.Id == p.MyChoiceId) : null; }
+          @{ var mine = resident && !visiting ? p.Choices.FirstOrDefault(c => c.Id == p.MyChoiceId) : null; }
           <p id="proposal-meta">@(mine is null ? $"Closes on {closes}" : $"You voted: {mine.Label}. You can change it until {closes}.")</p>
           <h3>@p.Question</h3>
           @if (p.Details is not null) {<p>@Short(p.Details, 180)</p>}
-          @if (resident)
+          @if (resident && !visiting)
           {
             <fieldset disabled="@(mine is not null)">
               <legend class="sr-only">Your vote</legend>
@@ -341,7 +360,11 @@
             @if (guest)
             {
               <a class="vote__go" href="/account/login?returnUrl=%2Fresident%2Fcommunity">Log in and vote</a>
-              <p class="vote__note">One vote for each resident account. Results show after the vote closes.</p>
+              <p class="vote__note">@(change ? $"One vote for each resident of {city}." : "One vote for each resident account.") Results show after the vote closes.</p>
+            }
+            else if (resident)
+            {
+              <p class="vote__note">Only residents of @city can vote here.</p>
             }
             else
             {
@@ -355,7 +378,7 @@
         <div class="vote">
           <h3>No open question right now</h3>
           <p>When @(Model.City?.Name ?? "your city") asks residents to decide something, the question shows here. Every resident account gets one vote.</p>
-          @if (resident) {<a class="vote__go" href="/resident/community">See past votes</a>}
+          @if (resident && !visiting) {<a class="vote__go" href="/resident/community">See past votes</a>}
         </div>
       }
       </div>

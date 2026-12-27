@@ -91,12 +91,14 @@
                 data-reporter="@item.ReporterName" data-cat="@r.CategoryId" data-prio="@r.Priority" data-ai-prio="@r.AiPriority" data-ai-summary="@r.AiSummary"
                 data-seen="@item.SeenPhotos" data-photos="@System.Text.Json.JsonSerializer.Serialize((item.Photos ?? []).Select(p => new { url = p.Url, added = p.AddedAt is { } at ? AmmanTime.Label(at, now) : null }))" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
                 data-dup-id="@item.EarlierDuplicate?.Id" data-dup="@(item.EarlierDuplicate is null ? "" : $"{item.EarlierDuplicate.Reference} is the same kind of problem within 100 m, sent {TimeAgo.Since(item.EarlierDuplicate.CreatedAt, now)}.")"
+                data-asked="@item.PhotoAsk?.Asked" data-may-ask="@(item.PhotoAsk?.CanAsk == false ? "false" : "true")" data-new-photo="@item.PhotoAsk?.New"
                 data-returned="@item.ReturnedNote" data-returned-team="@item.ReturnedTeamId">
               <span class="sq">@Ui.Icon(CategoryLook.Icon(item.CategoryName), 30)</span>
               <span class="q-item__main">
                 <strong>@r.Title</strong>
                 <span>@(item.AreaName.Length == 0 ? "No area" : item.AreaName), @TimeAgo.Since(r.CreatedAt, now)</span>
                 <span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span>
+                @if (item.PhotoAsk?.New is not null) { <span class="q-item__new">@Ui.Icon("i-photo-camera", 15)New photo</span> }
                 @if (item.EarlierDuplicate is not null) { <span class="q-item__flag">Maybe a duplicate</span> }
                 <span class="sr-only">@r.Reference @item.CategoryName</span>
               </span>
@@ -121,6 +123,19 @@
           <div class="detail__map rn-map" id="d-map" role="img" aria-label="Where it is"></div>
         </div>
         <div class="detail__more" id="d-photos" hidden><div class="detail__thumbs" role="group" aria-label="Photos of the resident"></div><p id="d-photo-note" role="status"></p></div>
+        <div class="photo-ask" id="d-ask" hidden>
+          <button class="btn btn--outline btn--sm" type="button" id="ask-btn" aria-expanded="false" aria-controls="ask-box">@Ui.Icon("i-photo-camera", 18)Ask for a photo</button>
+          <p id="ask-said" role="status"></p>
+          <fieldset class="photo-ask__box" id="ask-box" hidden>
+            <legend>What is wrong with the photo?</legend>
+            @foreach (var (key, name, _) in PhotoAsk.Reasons.Append(("", "No reason", "")))
+            {
+              <label class="photo-ask__opt"><input type="radio" name="ask-reason" value="@key" checked="@(key.Length == 0)"><span>@name</span></label>
+            }
+            <p>The resident reads the reason in the message.</p>
+            <button class="btn btn--primary btn--sm" type="button" id="ask-send">Send to the resident</button>
+          </fieldset>
+        </div>
         <div class="detail__text">
           <div class="detail__head"><h2 id="detail-title" tabindex="-1"></h2><span class="chip chip--submitted" id="d-state">New</span></div>
           <p class="detail__meta"><span id="d-place"></span>, <span id="d-time"></span><br><span id="d-id"></span>, sent by <span id="d-reporter"></span></p>

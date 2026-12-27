@@ -72,6 +72,10 @@
   }
 
   <div class="rd-main">
+    @if (ViewData["FromPhotoAsk"] is true && !Model.CanChange && status != ReportStatus.Withdrawn)
+    {
+      <p class="rd-seen" role="status">@Ui.Icon("i-info", 20)<span>@PhotoAsk.NotNeeded</span></p>
+    }
     <section class="rs-card" aria-labelledby="status-title">
       <div class="rd-now">
         @if (status == ReportStatus.Fixed)
@@ -143,7 +147,11 @@
       <section class="rs-card" id="manage" aria-labelledby="manage-title">
         <h2 class="rs-card__title" id="manage-title">Change your report</h2>
         <p class="rs-muted">You can do this until a reviewer picks it up.</p>
-        <div class="rd-pics" id="report-photos">
+        <div class="rd-pics@(Model.PhotoAsked is null ? "" : " rd-pics--asked")" id="report-photos" data-asked="@(ViewData["FromPhotoAsk"] is true ? "true" : null)">
+          @if (Model.PhotoAsked is { } question)
+          {
+            <p class="rd-pics__ask">@Ui.Icon("i-photo-camera", 22)<span>@question</span></p>
+          }
           <h3>Your photos, @(Model.Photos?.Count ?? 0) of @ReportService.MaxPhotos</h3>
           @if (Model.Photos is { Count: > 0 } mine)
           {
@@ -155,7 +163,13 @@
             </ul>
           }
           @if (Model.Photos?.Count == 1) {<p class="rs-muted">To change your only photo, add the new one first. Then you can remove this one.</p>}
-          @if ((Model.Photos?.Count ?? 0) < ReportService.MaxPhotos) {<label class="rs-btn rd-pics__add">@Ui.Icon("i-plus", 19)<span>Add a photo</span><input class="sr-only" type="file" id="more-photos" accept="image/png,image/jpeg" multiple></label>}
+          @if ((Model.Photos?.Count ?? 0) < ReportService.MaxPhotos)
+          {
+            <div class="rd-pics__go">
+              @if (Model.PhotoAsked is not null) {<label class="rs-btn rs-btn--teal rd-pics__add">@Ui.Icon("i-photo-camera", 20)<span>Take a photo</span><input class="sr-only" type="file" id="take-photo" data-photos accept="image/png,image/jpeg" capture="environment"></label>}
+              <label class="rs-btn rd-pics__add">@Ui.Icon("i-plus", 19)<span>Add a photo</span><input class="sr-only" type="file" id="more-photos" data-photos accept="image/png,image/jpeg" multiple></label>
+            </div>
+          }
           else {<p class="rs-muted">That is the most a report can have. Remove one to add another.</p>}
           <p class="rs-error" id="more-error" role="alert" hidden></p>
         </div>

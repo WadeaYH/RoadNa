@@ -68,12 +68,13 @@
 @keyframes pin-mark { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 
 /* How to read a pin (Views/Shared/_PinLegend.cshtml) */
-.pin-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin: 0; padding: 0; list-style: none; }
-.pin-legend li { display: flex; align-items: center; gap: 11px; }
+.pin-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 0; padding: 0; list-style: none; }
+.pin-legend li { display: flex; align-items: center; gap: 9px; }
 .pin-legend strong { display: block; font-size: 14px; line-height: 19px; color: var(--text); }
 .pin-legend small { display: block; font-size: 13px; line-height: 17px; color: var(--muted); }
 .pin-legend .mpin { width: 34px; height: 34px; }
 .pin-legend .mpin__head { width: 30px; height: 30px; border-width: 2px; box-shadow: 0 0 0 2px var(--pin-halo); }
+.pin-legend__many { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--pin-progress); border-right-color: var(--pin-check); border-top-color: var(--pin-check); color: var(--text); font-size: 13px; font-weight: 700; }
 .pin-legend .icon { width: 19px; height: 19px; }
 .pin-legend .mpin__late { position: static; }
 .pin-legend .mcrew { width: 32px; padding: 0; justify-content: center; box-shadow: none; }

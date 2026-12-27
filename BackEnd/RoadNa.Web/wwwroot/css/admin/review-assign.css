@@ -37,6 +37,20 @@
 .detail__thumbs [aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
 .detail__thumbs button:focus-visible { box-shadow: var(--focus-ring); }
 .detail__more p { font-size: 14px; line-height: 20px; color: var(--amber-ink); }
+/* Ask the resident for another photo */
+.photo-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--s14); padding-inline: 2px; }
+.photo-ask[hidden], .photo-ask__box[hidden], .photo-ask .btn[hidden] { display: none; }
+.photo-ask .btn { min-height: 44px; }
+.photo-ask p { font-size: 14px; line-height: 20px; color: var(--muted); }
+.photo-ask #ask-said:empty { display: none; }
+.photo-ask__box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin: 0; padding: var(--s14); border: 0; border-radius: 15px; background: var(--surface-2); }
+.photo-ask__box legend { float: left; width: 100%; padding: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.photo-ask__box > p { width: 100%; }
+.photo-ask__opt { display: flex; align-items: center; min-height: 44px; padding: 0 var(--s14) 0 var(--s12); gap: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface); font-size: 14px; cursor: pointer; }
+.photo-ask__opt:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.photo-ask__opt:has(:focus-visible) { box-shadow: var(--focus-ring); }
+.photo-ask__opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.q-item__new { display: inline-flex; align-items: center; gap: 5px; width: fit-content; font-weight: 600; color: var(--accent-ink); }
 .detail__map.rn-map { flex: 1 1 0; width: 0; min-height: 0; overflow: hidden; border-radius: 16px; }
 .detail__text { display: grid; gap: 6px; padding-inline: 6px; }
 .detail__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s12); }

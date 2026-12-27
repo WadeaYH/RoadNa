@@ -9,10 +9,10 @@ using RoadNa.Web.Services.Reports;
 namespace RoadNa.Web.Areas.Admin.Controllers;
 
 // Address: /admin/review-assign. The page, and the small actions on it (each answers with JSON the page script reads):
-// /admin/review-assign/assign/12, /reject/12, /merge/12. Only the reviewer acts; the others (and the super admin) only look.
+// /admin/review-assign/assign/12, /reject/12, /merge/12, /ask-photo/12. Only the reviewer acts; the others (and the super admin) only look.
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
-public class ReviewAssignController(IReviewBoardService board, IReviewService review, ISlaTargetService targets, ICurrentUser user, TimeProvider clock) : JsonReplyController
+public class ReviewAssignController(IReviewBoardService board, IReviewService review, IPhotoAskService photoAsks, ISlaTargetService targets, ICurrentUser user, TimeProvider clock) : JsonReplyController
 {
     private bool CanAct => user.Role == Statuses.AppUserRole.Reviewer;
     private int Me => user.UserId ?? 0;
@@ -26,7 +26,7 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
     public async Task<IActionResult> Assign(int id, int? teamId, string? priority, int? categoryId, string? photos)
     {
         if (!CanAct) return ViewOnly();
-        var result = await review.AssignAsync(id, Me, teamId, priority, categoryId, photos ?? "");
+        var result = await review.AssignAsync(id, Me, teamId, priority, categoryId, Seen(photos));
         if (!result.Succeeded) return Decided(result);
 
         var (outcome, order, paused) = result.Value;
@@ -40,11 +40,23 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
 
     [HttpPost]
     public async Task<IActionResult> Reject(int id, string reason, string? photos) =>
-        CanAct ? Decided(await review.RejectAsync(id, Me, reason, photos ?? ""), "Report rejected. The resident sees the reason.") : ViewOnly();
+        CanAct ? Decided(await review.RejectAsync(id, Me, reason, Seen(photos)), "Report rejected. The resident sees the reason.") : ViewOnly();
 
     [HttpPost]
     public async Task<IActionResult> Merge(int id, int intoId, string? photos) =>
-        CanAct ? Decided(await review.MergeAsync(id, intoId, Me, photos ?? ""), "Merged. The resident now follows the earlier report.") : ViewOnly();
+        CanAct ? Decided(await review.MergeAsync(id, intoId, Me, Seen(photos)), "Merged. The resident now follows the earlier report.") : ViewOnly();
+
+    /// <summary>Asks the resident for another photo. <paramref name="reason"/> is dark, close, street or empty.</summary>
+    [HttpPost]
+    public async Task<IActionResult> AskPhoto(int id, string? reason)
+    {
+        if (!CanAct) return ViewOnly();
+        var asked = await photoAsks.AskAsync(id, Me, reason);
+        return Reply(asked, asked.Succeeded ? asked.Value : null);
+    }
+
+    // The photos the page showed. The maps show none and do not send the field, so there is nothing to compare for them.
+    private string? Seen(string? photos) => Request.Form.ContainsKey("photos") ? photos ?? "" : null;
 
     // "look": the resident changed the photos while the page was open, so the page shows the new ones before the reviewer decides again.
     private IActionResult Decided(Result result, string? message = null)

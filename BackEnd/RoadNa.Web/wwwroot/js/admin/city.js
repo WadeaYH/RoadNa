@@ -166,7 +166,7 @@ async function start() {
   const pins = new Map(), tags = new Map(), glows = new Map();
   const landing = Pins.fresh(DB.cityId, DB.live.reports.filter((r) => r.municipalityId === DB.cityId && r.status !== 'fixed').map((r) => r.id));
   function syncPins(landDelay = 0) {
-    const open = openIssues(), marked = selected();
+    const open = openIssues(), marked = selected(), news = [];
     for (const [issue, it] of pins) if (!open.includes(issue)) { overlay.remove(it); pins.delete(issue); }
     for (const issue of open) {
       let it = pins.get(issue);
@@ -185,9 +185,11 @@ async function start() {
       const label = `${issue.code}, ${issue.info.label}, ${issue.street}. ${live.reportText(issue)}${lateText(issue)}`;
       if (it.el.getAttribute('aria-label') !== label) { it.el.setAttribute('aria-label', label); it.el.title = `${issue.info.label}, ${issue.street}`; }
       it.el.classList.toggle('is-selected', issue === marked);
-      it.hidden = !state.layers.reports;
-      if (isFirst && (issue.isNew || landing.has(issue.dbId))) { Pins.land(it.el, landDelay); if (issue.isNew) Pins.fresh(DB.cityId, [issue.dbId]); }
+      if (isFirst && (issue.isNew || landing.has(issue.dbId))) { news.push(issue.dbId); if (issue.isNew) Pins.fresh(DB.cityId, [issue.dbId]); }
     }
+    showGroups();
+    // A new report lands on its own pin, or on the mark it is under.
+    for (const id of news) setTimeout(() => { if (!together.land(id)) Pins.land([...pins].find(([issue]) => issue.dbId === id)?.[1].el); }, landDelay * 1000);
   }
   // A green glow where something was fixed: only with the Fixed switch on, for the days chosen beside it.
   function syncGlows() {
@@ -202,8 +204,59 @@ async function start() {
         it = overlay.add(b, new THREE.Vector3(spot.x, 0.1, spot.z));
         glows.set(ref, it);
       }
-      it.hidden = !state.layers.fixed || !Pins.fixedWithin(spot.closedAt, DB.now, state.days);
     }
+    showGroups();
+  }
+  // --- Reports in the same place share one mark (js/map-groups.js) ------------------------------
+  // How many pixels one step on the ground is, in half steps of the zoom. It changes only when the camera comes closer or goes back.
+  const levelNow = () => Math.round(2 * Math.log2(rig.view.h / (2 * Math.tan(THREE.MathUtils.degToRad(rig.goal.fov) / 2) * rig.goal.dist))) / 2;
+  let level = levelNow(), onStreets = new Map();
+  const standing = (id) => { const r = onStreets.get(id); return r?.issue ? pins.get(r.issue) : glows.get(r?.ref); };
+  const together = window.RoadNaGroupView.create({
+    host: app, states: Object.keys(Pins.STATES), near: 62,
+    where: (r) => ({ x: r.x * 2 ** level, y: r.z * 2 ** level }),
+    closest: () => rig.goal.dist <= rig.limits.minDist * 1.2,
+    openId: () => selected()?.dbId ?? null,
+    put(el, id, dx, dy) {
+      const spot = document.createElement('div'), up = el.classList.contains('mfan') ? 0 : -36;
+      spot.className = 'mgroup-spot'; spot.append(el);
+      const it = overlay.add(spot, new THREE.Vector3());
+      const move = (to, x, y) => { it.pos.copy(standing(to).pos); it.dx = x; it.dy = y + up; };
+      move(id, dx, dy);
+      return { move, remove: () => overlay.remove(it) };
+    },
+    pin(id, shown, dx, dy) { const it = standing(id); if (it && shown) { it.dx = dx; it.dy = dy; } },
+    row: (r) => ({ pin: Pins.html(r), title: r.title, state: Pins.stateText(r), time: r.time }),
+    pick: (r) => (r.issue ? openReport(r.issue) : PLACES.archive ? openPlace('archive') : null),
+    zoomIn(list) {
+      const mid = (k) => (Math.min(...list.map((r) => r[k])) + Math.max(...list.map((r) => r[k]))) / 2;
+      rig.focus({ x: mid('x'), y: 0, z: mid('z') }, rig.goal.dist / 2);      // two steps of the zoom, never closer than the camera may
+    },
+  });
+  function showGroups() {
+    const shown = [];
+    if (state.layers.reports) {
+      for (const [issue, it] of pins) shown.push({ id: issue.dbId, issue, x: it.pos.x, z: it.pos.z, status: issue.live, late: issue.late, icon: issue.icon, title: issue.info.label, time: `${waitText(issue)} ago` });
+      if (state.layers.fixed) for (const [ref, spot] of live.glows) if (Pins.fixedWithin(spot.closedAt, DB.now, state.days)) shown.push({ id: spot.id, ref, x: spot.x, z: spot.z, status: 'fixed', late: false, icon: 'i-check', title: spot.title, time: spot.closedAt ? Pins.dayTime(spot.closedAt) : 'Now' });
+    }
+    onStreets = new Map(shown.map((r) => [r.id, r]));
+    together.show(shown);
+    hideGrouped();
+  }
+  // A pin is off the streets when a filter hides it or a mark holds it.
+  function hideGrouped() {
+    const under = together.hidden(), out = new Set([...onStreets.keys()].filter((id) => !under.has(id)));
+    for (const [issue, it] of pins) it.hidden = !out.has(issue.dbId);
+    for (const [ref, it] of glows) it.hidden = !out.has(live.glows.get(ref)?.id);
+  }
+  // Only when the camera rests: while it moves, the marks stay as they are.
+  function regroup() {
+    if (Math.abs(rig.goal.dist - rig.cur.dist) > rig.goal.dist * 0.01) return;
+    const now = levelNow();
+    if (now === level) return;
+    level = now;
+    together.again({ zoomed: true });
+    hideGrouped();
   }
   function syncTags() {
     for (const crew of live.crews) {
@@ -732,6 +785,7 @@ async function start() {
     document.querySelectorAll(`[data-layer="${name}"]`).forEach((b) => b.setAttribute('aria-pressed', String(on)));
     if (name === 'heat') { heat.visible = on; if (on) syncHeat(); }
     if (name === 'fixed') { daysSwitch.box.hidden = !on; syncGlows(); }
+    if (name === 'reports') showGroups();
     if (name === 'labels') labels.forEach((it) => { it.hidden = !on; });
     if (name === 'names') { labels.forEach((it) => { it.w = 0; }); app.classList.toggle('all-names', on); if (on && !state.layers.labels) setLayer('labels', true); return; }
     app.classList.toggle(`no-${name}`, !on);
@@ -858,6 +912,8 @@ async function start() {
     // The ringed pin stays clear: names step aside for it.
     const ringed = pins.get(selected());
     if (ringed?.vis && !ringed.hidden && !isPhone()) boxes.push({ x0: ringed.x - 20, x1: ringed.x + 20, y0: ringed.y - 58, y1: ringed.y });
+    // A mark with a number is never under a name either.
+    if (!isPhone()) for (const it of overlay.items) if (it.vis && !it.hidden && it.el.firstElementChild?.classList.contains('mgroup')) boxes.push({ x0: it.x - 27, x1: it.x + 31, y0: it.y - 31, y1: it.y + 27 });
     for (const it of shown) {
       // A name that is open only for the pointer never pushes the others: every label keeps its place while you point at it.
       const open = !isPhone() && (it.open || state.layers.names);
@@ -873,7 +929,7 @@ async function start() {
       if (it.dy !== dy) { it.dy = dy; it.el.style.setProperty('--dy', `${-dy}px`); it.el.classList.toggle('is-lifted', dy > 0); }
     }
   }
-  engine.afterFrame(() => { overlay.update(); declutter(); });
+  engine.afterFrame(() => { regroup(); overlay.update(); declutter(); });
 
   // --- Go -------------------------------------------------------------------------------------------
   buildPlacesList(openPlace);

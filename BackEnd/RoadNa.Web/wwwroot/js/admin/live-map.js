@@ -23,6 +23,7 @@ const KIND_COLOR = { roads: '#e0862f', lighting: '#d6a72a', sanitation: '#3f9a6d
 const VEHICLE = { patch: 'Asphalt patch truck', bucket: 'Bucket truck', compactor: 'Compactor truck', jetter: 'Jetter tanker' };
 const FILE_KEYS = { IR: 'irbid', AM: 'amman', ZA: 'zarqa' }; // the name a city has in the stored files, by its code
 const BUILDINGS = ['irbid', 'amman', 'zarqa']; // municipalities with stored building footprints
+const Pixels = window.RoadNaGroups.pixels;
 const drives = (c) => Boolean(c.vehicle && !c.vehicleNote);
 const SPEED = 8; // a van on the way is drawn eight times faster than real time
 const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
@@ -65,6 +66,7 @@ function fromServer(MUNICIPALITIES, DB) {
   const REPORTS = DB.reports.map((r) => ({
     id: r.ref, dbId: r.id, municipality_id: r.municipalityId, title: r.title, place: r.place || r.category, dept: r.dept,
     lng: Number(r.lng), lat: Number(r.lat), status: r.status, priority: r.priority, icon: r.icon, late: r.late, createdAt: r.createdAt, closedAt: r.closedAt,
+    jobId: r.jobId, dueAt: r.dueAt, photo: r.photoAsk,
     escalation: r.escalation ? { id: r.escalation.id, order: r.escalation.order, by: r.escalation.by, quote: r.escalation.quote, minutes: r.escalation.minutes, dueAt: r.escalation.dueAt } : null,
   }));
   const known = new Set(REPORTS.map((r) => r.id));
@@ -344,7 +346,7 @@ function start() {
   // --- Markers and data layers ---------------------------------------------------------------------------
   function reportMarker(r) {
     const el = document.createElement('button');
-    el.type = 'button'; el.className = 'rep-pin';
+    el.type = 'button'; el.className = 'rep-pin'; el.hidden = true;     // js/map-group-view.js shows it, or the mark it is under
     el.addEventListener('click', (e) => { e.stopPropagation(); selectReport(r); });
     return { r, el, look: '', marker: new ML.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([r.lng, r.lat]) };
   }
@@ -352,6 +354,33 @@ function start() {
   const seenKey = DB.municipalityId ?? 'all';
   const landing = Pins.fresh(seenKey, reports.filter((r) => r.status !== 'fixed').map((r) => r.dbId));
   const reportMarkers = reports.map(reportMarker);
+  // Reports in the same place share one mark (js/map-groups.js). Its zoom goes in half steps, so a group does not change on every frame;
+  // turning or leaning the map changes nothing. Crews are never in a group.
+  const byDbId = () => new Map(reportMarkers.map((m) => [m.r.dbId, m]));
+  let markerOf = byDbId(), level = null;
+  const levelNow = () => Math.round(map.getZoom() * 2) / 2;
+  const together = window.RoadNaGroupView.create({
+    host: app, states: Object.keys(Pins.STATES), near: 80,   // the map leans, so what stands behind comes closer together
+    where: (p) => Pixels(p.lat, p.lng, levelNow(), 512),
+    closest: () => levelNow() >= 18.5,
+    openId: () => (state.report ?? reportById.get(state.selected?.to))?.dbId ?? null,
+    put(el, id, dx, dy) {
+      const spot = document.createElement('div'), r = (key) => markerOf.get(key).r;
+      spot.className = 'mgroup-spot'; spot.append(el);
+      const up = el.classList.contains('mfan') ? 0 : -36;      // a mark stands as high as the head of a pin
+      const marker = new ML.Marker({ element: spot, anchor: 'center', offset: [dx, dy + up] }).setLngLat([r(id).lng, r(id).lat]).addTo(map);
+      return { move: (to, x, y) => marker.setLngLat([r(to).lng, r(to).lat]).setOffset([x, y + up]), remove: () => marker.remove() };
+    },
+    pin(id, shown, dx, dy) { const m = markerOf.get(id); if (!m) return; m.el.hidden = !shown; m.marker.setOffset([dx, 4 + dy]); },
+    row: (p) => ({ pin: Pins.html(p), title: p.title, state: Pins.stateText(p), time: Pins.dayTime(p.status === 'fixed' && p.closedAt ? p.closedAt : p.createdAt) }),
+    pick: (p) => selectReport(markerOf.get(p.dbId).r),
+    zoomIn(list) {
+      const box = list.reduce((b, p) => b.extend([p.lng, p.lat]), new ML.LngLatBounds([list[0].lng, list[0].lat], [list[0].lng, list[0].lat]));
+      flyTo({ center: box.getCenter(), zoom: Math.min(19, Math.max(map.cameraForBounds(box, { padding: 90 })?.zoom ?? 0, map.getZoom() + 1.5)) }, 1200);
+    },
+  });
+  const showPins = (options) => { markerOf = byDbId(); together.show(state.layers.reports ? reports.filter(onMap).map((r) => ({ ...pinOf(r), id: r.dbId })) : [], options); };
+  map.on('zoom', () => { const now = levelNow(); if (now === level) return; level = now; together.again({ zoomed: true }); });
   const crewMarkers = crews.map((c) => {
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'van-tag';
@@ -408,7 +437,8 @@ function start() {
     cityMarkers.forEach((m) => m.addTo(map));
     app.dataset.state = 'ready'; $('#live-loading').hidden = true;
     renderList(); syncMarkers(); updateHud();
-    if (!reduced) reportMarkers.filter((m) => landing.has(m.r.dbId)).forEach((m) => Pins.land(m.el, scope.all ? 0.4 : 4.8)); // after the camera has come down
+    // After the camera has come down: a new report lands on its own pin, or on the mark it is under.
+    if (!reduced && landing.size) setTimeout(() => landing.forEach((id) => { if (!together.land(id)) Pins.land(markerOf.get(id)?.el); }), scope.all ? 400 : 4800);
     if (!scope.all) { if (reduced) map.jumpTo(STREETS()); else setTimeout(() => fly('streets', 4200), 600); }
     requestAnimationFrame(loop);
     mini = smallMap({ map, scope, fitBox, reports: () => (state.layers.reports ? reports.filter(onMap).map(pinOf) : []), follow: () => { state.follow = false; updateFollowBtn(); }, home: () => fly('streets'), reduced });
@@ -429,7 +459,7 @@ function start() {
 
   // --- Camera -------------------------------------------------------------------------------------------
   const padding = () => (isPhone() ? { top: 170, bottom: 260, left: 20, right: 20 } : { top: 140, bottom: 90, left: 360, right: detail.hidden ? 40 : 430 });
-  function flyTo(o, duration = 2200) { if (reduced) map.jumpTo(o); else map.flyTo({ ...o, duration, essential: true, padding: padding() }); }
+  function flyTo(o, duration = 2200) { const at = { padding: padding(), ...o }; if (reduced) map.jumpTo(at); else map.flyTo({ ...at, duration, essential: true }); }
   function fly(where, duration) {
     document.querySelectorAll('[data-fly]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fly === where)));
     state.follow = false;
@@ -463,7 +493,7 @@ function start() {
     if (layer === 'replay') setReplay(on);
     vis('coverage', state.layers.coverage || replay.on); vis('coverage-glow', state.layers.coverage || replay.on);
     app.classList.toggle(`no-${layer}`, !on); app.classList.toggle(`is-${layer}`, on);
-    if (layer === 'reports') mini?.draw();
+    if (layer === 'reports') { mini?.draw(); showPins(); }
     updateInsight(); map.triggerRepaint();
   }
   document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => setLayer(b.dataset.layer, !state.layers[b.dataset.layer])));
@@ -567,6 +597,7 @@ function start() {
   function closeDetail() {
     detail.hidden = true; app.classList.remove('has-detail');
     state.selected = null; state.report = null; state.follow = false;
+    pinMenu.show(null);
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
     (lastFocus && document.contains(lastFocus) ? lastFocus : $('#crew-list button'))?.focus({ preventScroll: true });
   }
@@ -593,6 +624,7 @@ function start() {
   function updateFollowBtn() { const b = $('#follow-btn'); if (b) { b.setAttribute('aria-pressed', String(state.follow)); b.querySelector('span').textContent = state.follow ? 'Following' : 'Follow'; } }
   function selectCrew(c, o = {}) {
     state.selected = c; state.report = null; state.follow = o.follow ?? true;
+    pinMenu.show(null);
     showDetail({ eyebrow: c.dept, title: c.name, iconHtml: `<span class="crew-badge">${icon(drives(c) ? 'pin-truck' : 'groups', 22)}</span>`, body: crewBody(c), foot: followBtn() });
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
     flyTo({ center: replay.on ? replayAt(c, replay.t).pos : c.pos, zoom: Math.max(map.getZoom(), 16), pitch: 62, bearing: map.getBearing() }, 1600);
@@ -615,6 +647,7 @@ function start() {
       : r.decided ? `<section class="d-card d-card--done"><p class="d-card__eyebrow">Decided</p><p class="d-card__title">${esc(r.decided.choice)}</p><p class="d-muted">“${esc(r.decided.note)}”</p></section>` : '';
     return `<p class="d-tags"><span class="d-tag" data-state="${pin.status}">${esc(STATE_TEXT[st])}${Pins.lateText(pin)}</span><span class="d-tag">${esc(r.priority[0].toUpperCase() + r.priority.slice(1))} priority</span></p>
       ${escCard}
+      ${r.photo && r.status === 'review' ? `<p class="d-lede">${esc([r.photo.asked, r.photo.new].filter(Boolean).join('. '))}</p>` : ''}
       <div class="d-stats">${stat('Place', r.place)}${stat('Department', r.dept)}${r.waitMin ? stat('Waiting', span(r.waitMin)) : ''}</div>
       ${canSend(r) ? whoBody(r) : `<section class="d-card"><p class="d-card__eyebrow">Crew</p><p class="d-card__title">${esc(crewLine)}</p>${c ? `<div class="d-actions"><button class="btn btn--outline btn--sm" type="button" data-show-crew="${c.id}">Show ${esc(c.short)}</button></div>` : ''}</section>`}`;
   }
@@ -636,13 +669,119 @@ function start() {
     state.report = r; state.selected = null; state.follow = false;
     state.pick = null;
     showDetail({ eyebrow: r.id, title: r.title, iconHtml: `<svg class="icon ri${r.status === "fixed" ? " is-fixed" : ""}" width="28" height="28" aria-hidden="true" focusable="false"><use href="#${esc(r.icon)}"/></svg>`, body: reportBody(r), foot: reportFoot(r) });
+    pinMenu.show(r);
     map.getSource('active')?.setData(activeData()); syncMarkers(); renderList();
-    flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 16), pitch: 58 }, 1400);
+    // On a phone the pin stands to the right, so the menu beside it has room.
+    flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 16), pitch: 58, ...(isPhone() && pinMenu.open ? { padding: { top: 200, bottom: Math.round(innerHeight * .42) + 64, left: 212, right: 12 } } : {}) }, 1400);
     $('#detail-title').focus({ preventScroll: true });
+  }
+  // --- The menu around the open report's pin: what this person may do with it -------------------------------
+  // The server decides again on every press; the menu only offers what it would accept.
+  const WORDS = JSON.parse($('#live-words').textContent);
+  function actionsFor(r) {
+    const status = pinOf(r).status, list = [];
+    if (canSend(r)) list.push(pickedFor(r) ? { key: 'send', name: 'Send a crew', icon: 'truck', now: true } : { key: 'send', name: 'No crew is free', icon: 'truck', off: true });
+    if (canAssign && status === 'review') list.push(r.photo && !r.photo.canAsk ? { key: 'photo', name: r.photo.asked, icon: 'photo-camera', off: true } : { key: 'photo', name: 'Ask for a photo', icon: 'photo-camera' });
+    if (canAssign && ['review', 'waiting'].includes(status)) list.push({ key: 'same', name: 'Same as another', icon: 'copy' });
+    if (canDecide && status === 'progress' && r.jobId && r.dueAt) list.push({ key: 'more', name: 'More time', icon: 'schedule' });
+    return list;
+  }
+  const pinMenu = (() => {
+    const box = document.createElement('div'), GAP = 54;
+    box.className = 'pin-menu'; box.setAttribute('role', 'group');
+    let marker = null, drawn = '';
+    // The pills stand in a shallow arc left of the pin; each has a thin line to it.
+    const draw = (r, list) => {
+      const top = -((list.length - 1) * GAP) / 2, half = Math.max(1, (list.length - 1) / 2);
+      const spots = list.map((_, i) => ({ y: top + i * GAP, x: list.length === 1 ? 56 : 58 - 14 * Math.abs((i - (list.length - 1) / 2) / half) }));
+      box.setAttribute('aria-label', `What you can do with ${r.id}`);
+      box.innerHTML = `<svg class="pin-menu__lines" width="70" height="${list.length * GAP}" viewBox="-70 ${-(list.length * GAP) / 2} 70 ${list.length * GAP}" aria-hidden="true" focusable="false">${spots.map((s) => `<path d="M${-s.x} ${s.y}C${-s.x + 16} ${s.y} ${-36} ${s.y * .25} -22 ${s.y * .12}"/>`).join('')}</svg>${list.map((a, i) => `<button type="button" class="pin-menu__act${a.now ? ' is-now' : ''}" data-act="${a.key}"${a.off ? ' disabled' : ''}>${icon(a.icon, 19)}<span>${esc(a.name)}</span></button>`).join('')}`;
+      box.querySelectorAll('.pin-menu__act').forEach((b, i) => { b.style.setProperty('--x', `${spots[i].x}px`); b.style.setProperty('--y', `${spots[i].y}px`); b.style.setProperty('--i', i); });
+    };
+    box.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const act = e.target.closest('[data-act]')?.dataset.act, r = state.report;
+      if (act && r) ({ send: chooseCrew, photo: askPhoto, same: sameAs, more: moreTime })[act](r);
+    });
+    return {
+      get open() { return Boolean(marker); },
+      show(r) {
+        const list = r ? actionsFor(r) : [];
+        app.classList.toggle('has-pin-menu', list.length > 0);
+        if (!list.length) { marker?.remove(); marker = null; drawn = ''; return; }
+        const key = `${r.id}|${list.map((a) => a.key + a.name)}`;
+        if (key === drawn) return;                          // nothing new: the refresh does not touch it
+        const same = drawn.startsWith(`${r.id}|`), held = same && box.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+        box.classList.toggle('is-new', !same);              // it opens once, a later change is not an entrance
+        drawn = key;
+        draw(r, list);
+        if (!marker) marker = new ML.Marker({ element: box, anchor: 'center', offset: [0, -36] }).setLngLat([r.lng, r.lat]).addTo(map);
+        else marker.setLngLat([r.lng, r.lat]);
+        if (held) (box.querySelector(`[data-act="${held}"]:not(:disabled)`) ?? $('#detail-title')).focus({ preventScroll: true });
+      },
+    };
+  })();
+  // "Send a crew" leads to the crews in the panel, where one is picked and sent.
+  function chooseCrew() {
+    const first = $('#detail-body .who[aria-pressed="true"]') ?? $('#detail-body .who:not(:disabled)') ?? $('#detail-title');
+    first.scrollIntoView({ block: 'center', behavior: reduced ? 'instant' : 'smooth' });
+    first.focus({ preventScroll: true });
+  }
+  function askPhoto(r) {
+    openModal({
+      eyebrow: r.id, title: 'Ask for a photo', submit: 'Send to the resident',
+      body: opts('reason', 'What is wrong with the photo?', WORDS.photo.map((x) => opt('reason', x.key, x.name)).join('') + opt('reason', '', 'No reason', '', { checked: true })) + '<p class="m-note">The resident reads the reason in the message. The report stays in the queue.</p>',
+      async onSubmit(data, fail) {
+        const result = await window.RoadNa.post('/admin/review-assign/ask-photo', { id: r.dbId, reason: data.get('reason') ?? '' }, { quiet: true });
+        if (!result.ok) return fail(result.error || 'The question was not sent. Try again.');
+        r.photo = { asked: result.message, canAsk: false, new: null };
+        note('Photo asked', `${r.id}, ${r.place}`, 'good');
+        redraw();
+      },
+    });
+  }
+  // The same problem, reported twice: the open reports near it, the nearest first.
+  const NEAR_M = 300;
+  function sameAs(r) {
+    const near = reports.filter((x) => x !== r && x.municipality_id === r.municipality_id && pinOf(x).status !== 'fixed')
+      .map((x) => ({ x, far: meters([r.lng, r.lat], [x.lng, x.lat]) })).filter((n) => n.far <= NEAR_M).sort((a, b) => a.far - b.far).slice(0, 8);
+    if (!near.length) { openModal({ eyebrow: r.id, title: 'Same as another', body: `<p class="m-note">There is no other open report within ${NEAR_M} m.</p>`, submit: 'Close', onSubmit: () => {} }); return; }
+    openModal({
+      eyebrow: r.id, title: 'Same as another', submit: 'Merge into it',
+      body: opts('into', 'Which report is the same problem?', near.map(({ x, far }) => opt('into', x.id, x.title, `${x.id}, ${far < 5 ? 'same place' : `${Math.round(far / 5) * 5} m away`}, ${STATE_TEXT[reportState(x)].toLowerCase()}`)).join(''))
+        + '<p class="m-note">This report closes, and its resident follows the other one from now on.</p>',
+      async onSubmit(data, fail) {
+        const into = reportById.get(data.get('into')); if (!into) return fail('Choose a report.', 'into');
+        const result = await window.RoadNa.post('/admin/review-assign/merge', { id: r.dbId, intoId: into.dbId }, { quiet: true });
+        if (!result.ok) return fail(result.error || 'The reports were not merged. Try again.');
+        note(`${r.id} merged`, `It is the same as ${into.id}.`, 'good');
+        await refreshLive();                                // the merged report leaves the map
+        if (reportById.has(into.id)) { returnTo = null; selectReport(into); }
+      },
+    });
+  }
+  function moreTime(r) {
+    const base = Math.max(Date.parse(`${String(r.dueAt).replace(/Z$/, '')}Z`), Date.now()), at = (h) => new Date(base + h * 3600e3);
+    const said = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Amman', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+    openModal({
+      eyebrow: r.id, title: 'More time', submit: 'Give more time',
+      body: `<p class="m-note">${r.late ? 'Was due' : 'Due'} <strong>${said(Date.parse(`${String(r.dueAt).replace(/Z$/, '')}Z`))}</strong></p>`
+        + opts('hours', 'How much?', [[4, '4 more hours'], [24, '1 more day'], [48, '2 more days']].map(([h, label], i) => opt('hours', h, label, `until ${said(at(h))}`, { checked: i === 0 })).join(''))
+        + `<div class="field"><label class="field__label" for="m-why">Why?</label><select class="select" id="m-why" name="why">${WORDS.more.map((x) => `<option value="${esc(x.key)}">${esc(x.name)}</option>`).join('')}</select></div>`
+        + '<label class="opt"><input type="checkbox" name="tell" checked><span>Tell the residents who follow this report</span></label>',
+      async onSubmit(data, fail) {
+        const due = at(Number(data.get('hours')));
+        const result = await window.RoadNa.post('/admin/sla-orders/extend', { orderId: r.jobId, newDueAt: due.toISOString().slice(0, 19), reason: data.get('why'), residentsTold: data.get('tell') === 'on' }, { quiet: true });
+        if (!result.ok) return fail(result.error || 'The deadline was not moved. Try again.');
+        r.dueAt = due.toISOString().slice(0, 19); r.late = false;
+        note('More time given', `${r.id}, until ${said(due)}`, 'good');
+        redraw();
+      },
+    });
   }
   function redraw() {
     if (state.selected) { $('#detail-body').innerHTML = crewBody(state.selected); map.getSource('active')?.setData(activeData()); }
-    else if (state.report) { $('#detail-body').innerHTML = reportBody(state.report); $('#detail-foot').innerHTML = reportFoot(state.report); }
+    else if (state.report) { $('#detail-body').innerHTML = reportBody(state.report); $('#detail-foot').innerHTML = reportFoot(state.report); pinMenu.show(state.report); }
     map.getSource('routes')?.setData(routesData()); syncMarkers(); renderList(); updateHud();
   }
   detail.addEventListener('click', async (e) => {
@@ -745,10 +884,10 @@ function start() {
     for (const m of reportMarkers) {
       const pin = pinOf(m.r), look = `${pin.status}${pin.late}`;
       if (look !== m.look) { m.look = look; m.el.innerHTML = Pins.html(pin, { stem: true }); }
-      m.el.hidden = !onMap(m.r);
       m.el.classList.toggle('is-selected', state.report === m.r || (!!state.selected && state.selected.to === m.r.id));
       m.el.setAttribute('aria-label', `${m.r.id}, ${m.r.title}, ${m.r.place}. ${STATE_TEXT[reportState(m.r)]}${Pins.lateText(pin)}${m.r.escalation && !m.r.decided ? '. Escalated to the manager' : ''}`);
     }
+    showPins();
     for (const m of crewMarkers) {
       m.el.classList.toggle('is-selected', state.selected === m.c);
       m.el.dataset.go = goOf(m.c);
@@ -758,7 +897,7 @@ function start() {
   // A crew's label keeps clear of the other labels and of the report pins, so both can be read: over its job's pin,
   // not under it. Where the pins are too close together for a free place, the label is drawn over them.
   function stackLabels() {
-    const placed = [], pins = state.layers.reports ? reportMarkers.filter((m) => !m.el.hidden).map((m) => map.project(m.marker.getLngLat())) : [];
+    const placed = [], pins = state.layers.reports ? [...reportMarkers.filter((m) => !m.el.hidden).map((m) => m.r), ...together.groups.map((g) => markerOf.get(g.at)?.r).filter(Boolean)].map((r) => map.project([r.lng, r.lat])) : [];
     for (const m of crewMarkers) {
       const at = map.project(m.marker.getLngLat()), half = (m.el.offsetWidth || 90) / 2;
       const nearby = pins.filter((p) => Math.abs(p.x - at.x) < half + 26 && Math.abs(p.y - at.y) < 230);
@@ -794,13 +933,13 @@ function start() {
     for (const row of data.REPORTS) {
       if (!ids.has(row.municipality_id)) continue;
       const r = reportById.get(row.id);
-      if (r) { changed ||= r.status !== row.status || r.late !== row.late || !!r.escalation !== !!row.escalation; Object.assign(r, { status: row.status, priority: row.priority, late: row.late, escalation: row.escalation, closedAt: row.closedAt }); }
+      if (r) { changed ||= r.status !== row.status || r.late !== row.late || !!r.escalation !== !!row.escalation || r.photo?.asked !== row.photo?.asked || r.photo?.new !== row.photo?.new || r.dueAt !== row.dueAt; Object.assign(r, { photo: row.photo, jobId: row.jobId, dueAt: row.dueAt, status: row.status, priority: row.priority, late: row.late, escalation: row.escalation, closedAt: row.closedAt }); }
       else {
         changed = true;
         const fresh = { ...row, waitMin: 0, decided: null };
         reports.push(fresh); reportById.set(fresh.id, fresh);
         const m = reportMarker(fresh); reportMarkers.push(m); m.marker.addTo(map); syncMarkers();
-        if (!reduced) Pins.land(m.el);
+        if (!reduced && !together.land(fresh.dbId)) Pins.land(m.el);
         Pins.fresh(seenKey, [fresh.dbId]);
         note(`New report: ${fresh.title}`, `${fresh.id}, ${fresh.place}`, 'warn');
       }
@@ -856,6 +995,7 @@ function start() {
         if (!modal.open && (!detail.contains(document.activeElement) || document.activeElement === $('#detail-title') || document.activeElement?.id === 'follow-btn')) repaint($('#detail-body'), crewBody(state.selected));
         state.selected.ping = 0;
       } else if (state.report && !modal.open && (!detail.contains(document.activeElement) || document.activeElement === $('#detail-title'))) { repaint($('#detail-body'), reportBody(state.report)); repaint($('#detail-foot'), reportFoot(state.report)); }
+      if (state.report && !modal.open) pinMenu.show(state.report);
     }
     map.triggerRepaint();
     requestAnimationFrame(loop);

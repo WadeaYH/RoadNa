@@ -1,0 +1,21 @@
+@model RoadNa.Web.Services.Reports.PublicCity
+@* The box the city menu opens. It stands outside the heading, so a screen reader reads the heading as one short line.
+   ViewData["CityPage"]: the page a row opens again, and ViewData["CityPart"]: the part of it to go to. The rows are plain links, so they work without a script. *@
+@{
+    var address = (string)ViewData["CityPage"]!;
+    var part = ViewData["CityPart"] as string ?? "";
+}
+<div class="city-box" id="city-menu" popover aria-label="Cities on RoadNa" role="dialog" data-page="@address" data-part="@part" data-city="@Model.Slug" data-remember="@(User.Identity?.IsAuthenticated == true ? "no" : "yes")">
+  <ul>
+    @foreach (var c in Model.Open)
+    {
+      <li><a href="@address?city=@c.Slug@part" data-city="@c.Slug" aria-current="@(c.Slug == Model.Slug ? "true" : null)"><span>@c.Name</span>@if (c.Own) {<small>Your city</small>}@if (c.Slug == Model.Slug) {@Ui.Icon("i-check", 14)}</a></li>
+    }
+  </ul>
+  <div class="city-box__find">
+    <button type="button" class="city-box__place">@Ui.Icon("i-gps", 20)<span>Use my location</span></button>
+    <p class="city-box__answer" role="status"></p>
+    <div class="city-box__choose" hidden></div>
+    <p class="city-box__note">Used once to find your city. We do not save it.</p>
+  </div>
+</div>

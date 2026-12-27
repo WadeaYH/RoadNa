@@ -18,14 +18,14 @@ const onMap = (r) => r.status !== "fixed" || Pins.fixedWithin(r.closedAt, data.n
 const height = (r) => (r.status === "fixed" ? -500 : r.late ? 500 : r.status === "waiting" ? 200 : 0);
 
 const map = M.create(document.querySelector("#ops-map"), { zoom: 14, wheel: true, center: M.CITY, label: "Operations map. Pins are reports, square labels are crews." });
-const groups = Object.fromEntries(Object.keys(LAYERS).map((key) => [key, L.layerGroup()]));
+const crews = L.layerGroup();      // never in a group with reports
 // ?show=progress (the Work board): only this kind, and the list beside the map holds all of it.
 const only = ["review", "waiting", "progress", "check"].find((key) => key === new URLSearchParams(location.search).get("show"));
 const visible = new Set(only ? [only] : [...data.startStatuses, ...(data.startWithTeams ? ["crews"] : [])]);
 const markers = new Map();
 const fresh = Pins.fresh(data.cityId, data.reports.filter((r) => r.status !== "fixed").map((r) => r.id));
 
-function addMarker(key, group, at, html, className, label, z, onPick) {
+function addMarker(key, at, html, className, label, z, onPick) {
   const marker = L.marker([at.lat, at.lng], {
     icon: L.divIcon({ className: `rn-marker ${className}`, html, iconSize: [44, 44], iconAnchor: [22, 22] }), riseOnHover: true, zIndexOffset: z,
   });
@@ -39,17 +39,30 @@ function addMarker(key, group, at, html, className, label, z, onPick) {
   });
   marker.on("click", onPick);
   marker.on("keypress", (e) => { if (e.originalEvent.key === " ") { e.originalEvent.preventDefault(); onPick(); } });
-  groups[group].addLayer(marker);
   markers.set(key, marker);
+  return marker;
 }
 let picked = null;
-data.reports.forEach((r) => addMarker(`r${r.id}`, r.status, r, Pins.html(r), "rn-marker--pin", `${r.title}, ${r.reference}. ${Pins.stateText(r)}`, height(r), () => showReport(r)));
-data.teams.forEach((t) => addMarker(`t${t.id}`, "crews", t, Pins.crewHtml(t.name), "rn-marker--crew", t.name, 800, () => showCrew(t)));
+data.reports.forEach((r) => addMarker(`r${r.id}`, r, Pins.html(r), "rn-marker--pin", `${r.title}, ${r.reference}. ${Pins.stateText(r)}`, height(r), () => showReport(r)));
+data.teams.forEach((t) => crews.addLayer(addMarker(`t${t.id}`, t, Pins.crewHtml(t.name), "rn-marker--crew", t.name, 800, () => showCrew(t))));
+
+// ----- Reports in the same place share one mark (js/map-groups.js) -----
+const reportById = new Map(data.reports.map((r) => [r.id, r]));
+const together = window.RoadNaGroupView.leaflet({
+  map, host: document.querySelector("#main"), states: Object.keys(Pins.STATES), reports: () => reportById,
+  markers: new Map(data.reports.map((r) => [r.id, markers.get(`r${r.id}`)])),
+  openId: () => (picked?.startsWith("r") ? Number(picked.slice(1)) : null),
+  row: (r) => ({ pin: Pins.html(r), title: r.title, state: Pins.stateText(r), time: r.reported }),
+  pick: (r) => { showReport(r); if (!sideFits()) card.scrollIntoView({ block: "nearest" }); },
+  room: () => sidePad() ?? { paddingTopLeft: [50, 50], paddingBottomRight: [50, 50] },
+});
+const showPins = (options) => together.show(data.reports.filter((r) => visible.has(r.status) && onMap(r)), options);
 
 // ----- The card -----
 const text = (tag, value, className) => Object.assign(document.createElement(tag), { textContent: value, className: className ?? "" });
 function show(key, nodes) {
   picked = key;
+  together.again();
   card.replaceChildren(...nodes);
   markers.forEach((marker, k) => marker.getElement()?.classList.toggle("is-active", k === key));
   attention.querySelectorAll("button").forEach((b) => (b.dataset.key === key ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
@@ -85,9 +98,8 @@ const daysSwitch = Pins.fixedDays((picked) => { days = picked; fillFixed(); }, "
 range.append(daysSwitch.box);
 chips.get("fixed").parentElement.after(range);
 function fillFixed() {
-  groups.fixed.clearLayers();
-  data.reports.filter((r) => r.status === "fixed" && onMap(r)).forEach((r) => groups.fixed.addLayer(markers.get(`r${r.id}`)));
-  chips.get("fixed").querySelector("strong").textContent = String(groups.fixed.getLayers().length);
+  chips.get("fixed").querySelector("strong").textContent = String(data.reports.filter((r) => r.status === "fixed" && onMap(r)).length);
+  if (visible.has("fixed")) showPins();
 }
 
 // ----- Needs attention: late first, then the ones no crew has -----
@@ -112,15 +124,15 @@ function renderAttention() {
 }
 
 function applyLayers() {
-  Object.entries(groups).forEach(([key, group]) => {
-    visible.has(key) ? group.addTo(map) : group.remove();
-    chips.get(key).setAttribute("aria-pressed", String(visible.has(key)));
-  });
+  visible.has("crews") ? crews.addTo(map) : crews.remove();
+  showPins();
+  chips.forEach((chip, key) => chip.setAttribute("aria-pressed", String(visible.has(key))));
   range.hidden = !visible.has("fixed");
   renderAttention();
 }
 
 // The room the panels take on a wide screen: what you look for is never behind them.
+const sideFits = () => !stacked.matches;
 const sidePad = () => (stacked.matches ? null : { paddingTopLeft: [40, 100], paddingBottomRight: [400, 110] });
 const fit = () => {
   const shown = data.reports.filter((r) => visible.has(r.status) && onMap(r)).concat(visible.has("crews") ? data.teams : []);
@@ -131,7 +143,7 @@ map.invalidateSize({ animate: false });
 fillFixed();
 fit();
 applyLayers();
-if (!calm.matches) fresh.forEach((id) => { const node = markers.get(`r${id}`)?.getElement(); if (node) Pins.land(node, 0.3); });
+if (!calm.matches) fresh.forEach((id) => { if (together.land(id)) return; const node = markers.get(`r${id}`)?.getElement(); if (node) Pins.land(node, 0.3); });
 
 // A report found by the top-bar search arrives as ?q=: its layer is shown and its card opened.
 const wanted = new URLSearchParams(location.search).get("q")?.toUpperCase();

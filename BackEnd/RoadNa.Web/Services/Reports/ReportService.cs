@@ -60,6 +60,8 @@ public sealed class ReportService(
     IRepository<AppUser> users,
     IRepository<Category> categories,
     IVisitorReportRepository visitors,
+    INotificationRepository notes,
+    ICityFinder finder,
     IMunicipalityRepository cities,
     IRepository<ReportEvent> reportEvents,
     IRepository<ReportFlag> flagRows,
@@ -123,7 +125,7 @@ public sealed class ReportService(
         var categoryId = request.CategoryId ?? analysis.CategoryId;
         if (categoryId is null || allCategories.All(c => c.Id != categoryId)) return Result<Report>.Fail("Pick what kind of problem it is.");
 
-        var area = await NearestAreaAsync(cityId, request.Lat, request.Lng);
+        var area = await finder.NearestAreaAsync(cityId, request.Lat, request.Lng);
 
         var report = new Report
         {
@@ -192,9 +194,19 @@ public sealed class ReportService(
         if (problem is not null) return Result.Fail(problem);
         if (taken.Count >= MaxPhotos) return Result.Fail($"A report has up to {MaxPhotos} photos. Remove one first.");
         photoRows.Add(new ReportPhoto { ReportId = reportId, Url = url, CreatedAt = clock.GetUtcNow().UtcDateTime });
+        await TellAboutPhotoAsync(reportId);
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }, Result.Fail);
+
+    // The first photo after a reviewer's question answers it; more photos after that one send no more messages.
+    private async Task TellAboutPhotoAsync(int reportId)
+    {
+        if ((await notes.ListPhotoAsksAsync([reportId])).GetValueOrDefault(reportId) is not { AddedAt: null }) return;
+        var report = (await reports.FindAsync(reportId))!;
+        foreach (var reviewerId in await visitors.ListReviewerIdsAsync(report.MunicipalityId))
+            notifications.Send(reviewerId, report, NotificationKinds.PhotoAdded, $"A new photo for {report.Reference}: {report.Title}");
+    }
 
     public Task<Result<string?>> RemovePhotoAsync(int reportId, int photoId, int reporterId) => WithPhotosAsync(reportId, async () =>
     {
@@ -317,11 +329,6 @@ public sealed class ReportService(
         if (other is not null) return Result<ReportPlace>.Ok(new(other.Id, CityName.Greater(other.Name), Elsewhere: true));
         return Result<ReportPlace>.Fail(open ? $"This place is outside {name}. RoadNa is not open there yet." : $"RoadNa is not open in {name} yet.");
     }
-
-    // The nearest district centre of the city: the resident never picks an area, the place decides it.
-    private async Task<Area?> NearestAreaAsync(int cityId, decimal lat, decimal lng) =>
-        (await visitors.ListAreasAsync(cityId))
-            .OrderBy(a => (a.CenterLat - lat) * (a.CenterLat - lat) + (a.CenterLng - lng) * (a.CenterLng - lng)).FirstOrDefault();
 
     public Task<List<Report>> ListMineAsync(int reporterId) => reports.ListForReporterAsync(reporterId);
     public Task<Paged<Report>> PageMineAsync(int reporterId, IReadOnlyCollection<string>? stages, string? words, bool oldestFirst, int page) =>

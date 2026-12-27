@@ -25,7 +25,12 @@
 .rd-pics li { display: grid; flex: none; justify-items: center; scroll-snap-align: start; }
 .rd-pics img { width: 108px; height: 86px; border-radius: 16px; object-fit: cover; }
 .rd-pics li button { min-width: 108px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--red-ink); font: 500 14px/20px var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rd-pics:focus { outline: none; }
+.rd-pics__go { display: flex; flex-wrap: wrap; gap: var(--s10); }
 .rd-pics__add { justify-self: start; position: relative; }
+.rd-pics__ask, .rd-seen { display: flex; align-items: flex-start; gap: var(--s12); padding: var(--s14) var(--s16); border-radius: 16px; background: var(--rs-soft); color: var(--rs-soft-ink); font-size: var(--f15); line-height: var(--l22); }
+:is(.rd-pics__ask, .rd-seen) .icon { flex: none; margin-top: 1px; }
+.rd-pics__ask + h3 { margin-top: 4px; }
 .rd-pics__add:has(:focus-visible) { box-shadow: var(--focus-ring); }
 .rd-kept { padding-inline: 4px; }
 

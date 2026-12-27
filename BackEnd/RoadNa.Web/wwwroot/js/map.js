@@ -74,9 +74,10 @@
       interactive,
       keyboard: interactive,
       riseOnHover: interactive,
-    }).addTo(map);
-    const node = marker.getElement();
-    if (node) {
+    });
+    // Leaflet makes the element again each time the pin comes back onto the map (js/map-group-view.js takes it off and on).
+    marker.on("add", () => {
+      const node = marker.getElement();
       if (interactive) {
         node.setAttribute("role", "button");
         node.setAttribute("aria-label", label);
@@ -84,8 +85,8 @@
       } else {
         node.setAttribute("aria-hidden", "true");
       }
-    }
-    return marker;
+    });
+    return marker.addTo(map);
   }
 
   function ring(map, { lat, lng, radius = 260 }) {

@@ -1,0 +1,92 @@
+/* Several reports in the same place: one round mark with the number, and the list it opens (js/map-group-view.js).
+   The parts of the ring have the colours of the pins (css/map-pins.css), or of the public status pins. */
+.mgroup {
+  position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; border-radius: 50%;
+  background: light-dark(#ffffff, #14191a); color: light-dark(#12201f, #f1f5f4); font: 700 17px/1 var(--font-body); font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px light-dark(rgb(8 40 42 / 20%), rgb(255 255 255 / 20%)), 0 6px 16px rgb(0 0 0 / 28%); cursor: pointer; pointer-events: auto; transition: transform .2s var(--ease-out);
+}
+.mgroup.is-many { font-size: 14px; }
+.mgroup__ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke-width: 6; }
+.mgroup__ring circle { stroke: var(--pin, var(--pin-review)); }
+.mgroup__ring [data-state="review"] { --pin: var(--pin-review); }
+.mgroup__ring [data-state="waiting"] { --pin: var(--pin-waiting); }
+.mgroup__ring [data-state="progress"] { --pin: var(--pin-progress, var(--amber)); }
+.mgroup__ring [data-state="check"] { --pin: var(--pin-check); }
+.mgroup__ring [data-state="fixed"] { --pin: var(--pin-fixed); }
+.mgroup__ring [data-state="submitted"] { --pin: var(--teal); }
+.mgroup__ring [data-state="resolved"] { --pin: #2e9e5b; }
+.mgroup__count { position: relative; }
+.mgroup > .mpin__late { display: grid; top: -4px; right: -4px; }
+.mgroup:hover { transform: scale(1.07); }
+.mgroup:active { transform: scale(.97); }
+.mgroup:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-gap), 0 0 0 6px var(--accent); }
+.mgroup[aria-expanded="true"] { box-shadow: 0 0 0 3px light-dark(#ffffff, #0b0e0f), 0 0 0 6px var(--now), 0 6px 16px rgb(0 0 0 / 28%); }
+/* The part the map library makes is only a frame, and never takes a press itself */
+.rn-marker--group { width: 0; height: 0; pointer-events: none; }
+
+/* On the two 3D maps the mark stands on the street, like a pin on its stem */
+.mgroup-spot { width: 0; height: 0; z-index: 2; pointer-events: none; }
+.mgroup-spot .mgroup::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 100%; width: 3px; height: 11px; background: var(--pin-rim); translate: -50% 0; }
+.is-far .mgroup-spot { display: none; }
+
+/* The lines from the pins to the spot they share */
+.mfan { position: absolute; left: 0; top: 0; pointer-events: none; }
+.mfan svg { display: block; overflow: visible; }
+.mfan line { stroke: light-dark(#33484a, #f1f5f4); stroke-width: 2; opacity: .75; }
+.mfan circle { fill: light-dark(#33484a, #f1f5f4); stroke: light-dark(#ffffff, #0b0e0f); stroke-width: 2; }
+
+/* A mark that comes from a group opening or closing, and a new report in a group. Both play once. */
+@media (prefers-reduced-motion: no-preference) {
+  .mgroup.is-new { animation: group-in .22s var(--ease-out) backwards; }
+  .mgroup.is-landing { animation: group-land .7s var(--ease-out); }
+  .mgroup.is-landing::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--now); border-radius: 50%; animation: group-ring .9s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) { .mgroup { transition: none; } }
+@keyframes group-in { from { opacity: 0; transform: scale(.7); } }
+@keyframes group-land { 0%, 100% { transform: none; } 35% { transform: scale(1.18); } }
+@keyframes group-ring { from { opacity: .9; } to { opacity: 0; transform: scale(1.9); } }
+
+/* ----- The list ----- */
+.mlist {
+  position: fixed; top: var(--list-top, 24px); right: var(--list-right, 24px); bottom: var(--list-bottom, auto); z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(380px, calc(100vw - 48px)); max-height: calc(100dvh - var(--list-top, 24px) - 24px); overflow: hidden; border: 1px solid var(--line); border-radius: 22px;
+  background: light-dark(#ffffff, #1a2122); color: var(--text); box-shadow: 0 18px 50px light-dark(rgb(8 40 42 / 24%), rgb(0 0 0 / 50%)); font-family: var(--font-body);
+}
+.mlist[hidden] { display: none; }
+.mlist__head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 12px 12px 20px; }
+.mlist__head > div { flex: 1; min-width: 0; }
+.mlist h2 { margin: 0; font: 600 20px/26px var(--font-head); letter-spacing: -.015em; outline: none; }
+.mlist__head p { margin: 2px 0 0; color: var(--red-ink); font-size: 14px; line-height: 20px; font-weight: 600; }
+.mlist__head p[hidden], .mlist__foot[hidden] { display: none; }
+.mlist__close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -6px 0 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+.mlist__close:hover { background: var(--surface-2); }
+.mlist__rows { display: grid; align-content: start; gap: 6px; margin: 0; padding: 2px 12px 12px; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mlist__row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 9px 12px; border: 0; border-radius: 14px; background: light-dark(#f1f5f5, #232b2c); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.mlist__row:hover { background: var(--surface-3); }
+.mlist :is(.mlist__row, .mlist__close, .btn):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.mlist__row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.mlist__pin { display: grid; place-items: center; width: 38px; height: 38px; }
+.mlist__pin .mpin { width: 38px; height: 38px; }
+.mlist__pin :is(.mpin__head, .rn-pin), .mlist__pin .mpin[data-state="fixed"]:not(.mpin--dot) .mpin__head { width: 34px; height: 34px; margin: 0; border-width: 0; box-shadow: none; transform: none; }
+.mlist__pin .rn-pin { border-radius: 11px; }
+.mlist__pin :is(.mpin, .rn-pin, .status-pin) .icon { width: 20px; height: 20px; }
+.mlist__words strong { display: -webkit-box; overflow: hidden; font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.mlist__words > span { display: block; color: var(--muted); font-size: 13px; line-height: 18px; }
+.mlist__time { max-width: 92px; color: var(--muted); font-size: 13px; line-height: 17px; text-align: end; }
+.mlist__foot { padding: 12px 20px 18px; border-top: 1px solid var(--line); }
+.mlist__foot .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; }
+@media (prefers-reduced-motion: no-preference) { .mlist:not([hidden]) { animation: list-in .22s var(--ease-out); } }
+@keyframes list-in { from { opacity: 0; transform: translateX(14px); } }
+
+/* Under the bar of each page, and clear of its edge */
+body:is(.page-ops-map, .page-live, .page-city) { --list-top: 88px; --list-right: 36px; }
+body:is(.page-map, .page-landing) { --list-top: 92px; }
+
+/* Phones: from the bottom, over the lower half of the map */
+@media (max-width: 859.98px) {
+  .mlist { top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: min(64dvh, 560px); border-width: 1px 0 0; border-radius: 24px 24px 0 0; }
+  .mlist__foot { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .mlist__rows:has(+ .mlist__foot[hidden]) { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 859.98px) and (prefers-reduced-motion: no-preference) { .mlist:not([hidden]) { animation-name: list-up; } }
+@keyframes list-up { from { opacity: 0; transform: translateY(24px); } }

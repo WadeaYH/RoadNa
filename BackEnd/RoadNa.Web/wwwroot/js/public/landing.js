@@ -76,19 +76,29 @@
   if (box) seen([box], () => {
     const center = (box.dataset.center || "").split(",").map(Number);
     const map = window.RoadNaMap?.create(box, { center: center.length === 2 ? center : undefined, zoom: 13, label: "Map of the reports in the list" });
-    let pins = [];
+    const pins = new Map(), reports = new Map();
+    // Reports in the same place share one mark, as on every map (js/map-groups.js).
+    const together = map && window.RoadNaGroupView.leaflet({
+      map, host: document.body, states: ["submitted", "progress", "resolved"], markers: pins, reports: () => reports, openId: () => null,
+      row: (r) => ({ pin: `<span class="status-pin">${r.look}</span>`, title: r.title, state: r.label, time: r.time }),
+      pick: (r) => { location.href = r.href; },
+    });
     const show = (key) => {
       groups.forEach((g) => { g.hidden = g.dataset.group !== key; });
       tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.near === key)));
       if (!map) return;
+      together.closeList();
       pins.forEach((p) => p.remove());
+      pins.clear(); reports.clear();
       const links = $$(`[data-group="${key}"] a`);
-      pins = links.map((a) => {
-        const pin = window.RoadNaMap.pin(map, { lat: Number(a.dataset.lat), lng: Number(a.dataset.lng), tone: a.dataset.tone, icon: a.dataset.icon, label: a.dataset.label, className: a.dataset.tone === "green" ? "status-pin is-fixed" : "status-pin" });
+      links.forEach((a) => {
+        const id = Number(a.dataset.id), pin = window.RoadNaMap.pin(map, { lat: Number(a.dataset.lat), lng: Number(a.dataset.lng), tone: a.dataset.tone, icon: a.dataset.icon, label: a.dataset.label, className: a.dataset.tone === "green" ? "status-pin is-fixed" : "status-pin" });
         pin.on("click", () => { location.href = a.href; });
-        return pin;
+        pins.set(id, pin);
+        reports.set(id, { id, status: key, lat: Number(a.dataset.lat), lng: Number(a.dataset.lng), href: a.href, title: a.dataset.label, label: tabs.find((t) => t.dataset.near === key)?.textContent ?? groups[0].dataset.label, time: a.querySelector("small").textContent, look: pin.getElement().innerHTML });
       });
       window.RoadNaMap.fit(map, links.map((a) => [Number(a.dataset.lat), Number(a.dataset.lng)]), 64, 15);
+      together.show([...reports.values()]);
     };
     tabs.forEach((t) => t.addEventListener("click", () => show(t.dataset.near)));
     if (groups.length) show(groups[0].dataset.group);

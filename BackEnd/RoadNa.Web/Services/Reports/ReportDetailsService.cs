@@ -12,12 +12,14 @@ public sealed record CommentEntry(string Author, bool IsStaff, string Body, Date
 /// <summary>
 /// Everything the resident's report page shows, gathered once. <c>Is...</c> and <c>Can...</c> flags are already worked out for the viewer.
 /// <c>OtherCity</c> is the city that has the report when it is not the viewer's own.
+/// <c>PhotoAsked</c> is the reviewer's question for another photo, for the person who sent the report, until a photo comes.
 /// <c>FixPhotoUrl</c> is the crew's photo of the approved repair; it is null when the report is not fixed or no photo was taken.
 /// </summary>
 public sealed record ReportDetails(
     Report Report, IReadOnlyList<string> PhotoUrls, IReadOnlyList<string> Flags, IReadOnlyList<StatusStep> Timeline,
     IReadOnlyList<CommentEntry> Comments, int Votes, int Followers, bool IsMine, bool HasVoted, bool IsFollowing,
-    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped, string? FixPhotoUrl, string? OtherCity = null, IReadOnlyList<ReviewPhoto>? Photos = null);
+    int? MyStars, bool CanRate, bool CanReopen, bool CanChange, int VolunteersHelped, string? FixPhotoUrl, string? OtherCity = null, IReadOnlyList<ReviewPhoto>? Photos = null,
+    string? PhotoAsked = null);
 
 public interface IReportDetailsService
 {
@@ -38,6 +40,7 @@ public sealed class ReportDetailsService(
     IVisitorReportRepository visitors,
     IReportActivityService activity,
     IReportHelpService help,
+    INotificationRepository notes,
     TimeProvider clock) : IReportDetailsService
 {
     private const int ReopenDays = ReportService.ReopenDays;
@@ -79,7 +82,8 @@ public sealed class ReportDetailsService(
             VolunteersHelped: await help.CountHelpedAsync(reportId),
             FixPhotoUrl: closed ? await FixPhotoAsync(reportId) : null,
             OtherCity: homeId is int home && home != report.MunicipalityId ? CityName.Greater(report.Municipality.Name) : null,
-            Photos: photoRows.Select(p => new ReviewPhoto(p.Id, p.Url, ReportPhotos.AddedLater(p, report) ? p.CreatedAt : null)).ToList());
+            Photos: photoRows.Select(p => new ReviewPhoto(p.Id, p.Url, ReportPhotos.AddedLater(p, report) ? p.CreatedAt : null)).ToList(),
+            PhotoAsked: isMine && (await notes.ListPhotoAsksAsync([reportId])).GetValueOrDefault(reportId) is { AddedAt: null } ask ? ask.Body : null);
     }
 
     // Only the repair the city approved: photos of a try that was sent back are not shown to residents.

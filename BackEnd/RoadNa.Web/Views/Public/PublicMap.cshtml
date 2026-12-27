@@ -13,6 +13,12 @@
     Layout = resident ? "~/Views/Shared/_ResidentLayout.cshtml" : "~/Views/Shared/_PublicLayout.cshtml";
     var city = Model.City?.ShortName ?? "your city";
     var picked = ViewData["Picked"] as int?;
+    var change = Model.City?.CanChange == true;
+    // A resident who looks at another city: the server takes "Me too" and following only in their own (ReportActivityService), so neither shows.
+    var away = change && !Model.City!.Own;
+    string Here(int report) => "/public/public-map?" + (change ? $"city={Model.City!.Slug}&" : "") + $"report={report}";
+    ViewData["City"] = change ? Model.City!.Slug : null;
+    ViewData["Csrf"] = change;                                  // "Use my location" in the city menu
     ViewData["Active"] = "/public/public-map";
     ViewData["ThemeColor"] = "#eef4f4";
     ViewData["Title"] = "Public reports map | RoadNa JO";
@@ -36,11 +42,11 @@
         };
         return new
         {
-            id = r.Id.ToString(), status = key, label, when, title = r.Title, place = PlaceText.Of(r.Address, r.Area ?? ""),
+            id = r.Id.ToString(), status = key, label, when, ago = PublicText.Ago(r.ClosedAt ?? r.CreatedAt, Model.Now), title = r.Title, place = PlaceText.Of(r.Address, r.Area ?? ""),
             tone = PublicText.Tone(r.Stage), icon = CategoryLook.Icon(r.Category), votes = r.Votes, lat = r.Lat, lng = r.Lng,
-            me = !resident ? guest ? "guest" : "staff" : Model.Viewer.Sent.Contains(r.Id) ? "mine" : Model.Viewer.Voted.Contains(r.Id) ? "voted" : "free",
-            more = resident ? $"/resident/report-details/{r.Id}" : guest ? LoginTo($"/resident/report-details/{r.Id}") : "",
-            login = guest ? LoginTo($"/public/public-map?report={r.Id}") : "",
+            me = !resident ? guest ? "guest" : "staff" : Model.Viewer.Sent.Contains(r.Id) ? "mine" : away ? "away" : Model.Viewer.Voted.Contains(r.Id) ? "voted" : "free",
+            more = resident ? away && !Model.Viewer.Sent.Contains(r.Id) ? "" : $"/resident/report-details/{r.Id}" : guest ? LoginTo($"/resident/report-details/{r.Id}") : "",
+            login = guest ? LoginTo(Here(r.Id)) : "",
         };
     }).ToDictionary(p => p.id);
 }
@@ -53,12 +59,17 @@
       <link rel="stylesheet" href="/css/public/public-top.css">
     }
     <link rel="stylesheet" href="/css/map.css">
+    <link rel="stylesheet" href="/css/map-groups.css">
     <link rel="stylesheet" href="/css/public/public-map.css">
+    <link rel="stylesheet" href="/css/public/city-menu.css">
 }
 @section Scripts {
     <script src="/lib/leaflet/leaflet.js" defer></script>
     <script src="/js/map.js" defer></script>
+    <script src="/js/map-groups.js" defer></script>
+    <script src="/js/map-group-view.js" defer></script>
     <script src="/js/public/public-map.js" defer></script>
+    <script src="/js/public/city-menu.js" defer></script>
 }
 
 @if (!resident)
@@ -71,7 +82,7 @@
 
   <section class="pm__panel" aria-labelledby="panel-title">
     <div class="pm__head">
-      <h1 id="panel-title">What is happening in @city</h1>
+      <h1 id="panel-title">What is happening in @if (change) {@await Html.PartialAsync("_CityMenu", Model.City)} else {@city}</h1>
       <div class="pm__switch" role="group" aria-label="Map or list">
         <button type="button" data-show="map" aria-pressed="true">Map</button><button type="button" data-show="list" aria-pressed="false">List</button>
       </div>
@@ -84,6 +95,7 @@
     </div>
     <form class="pm__tools" method="get" action="/public/public-map" data-list-form data-server>
       <input type="hidden" name="status" value="@status">
+      @if (change) {<input type="hidden" name="city" value="@Model.City!.Slug">}
       <label class="pm__search">@Ui.Icon("i-search", 18)<input type="search" id="report-search" name="q" value="@query["q"]" placeholder="Search a problem or place" aria-label="Search the reports" autocomplete="off"></label>
       <select class="pm__pick" id="category-filter" name="category" aria-label="Kind of problem">
         <option value="">All kinds</option>
@@ -113,7 +125,7 @@
               _ => label,
           };
           <li>
-            <a class="pm__row" href="/public/public-map?report=@r.Id" aria-current="@(picked == r.Id ? "true" : null)" data-id="@r.Id" data-status="@key">
+            <a class="pm__row" href="@Here(r.Id)" aria-current="@(picked == r.Id ? "true" : null)" data-id="@r.Id" data-status="@key">
               <i class="pm__tile@(key == "resolved" ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Category), 28)</i>
               <span><b>@r.Title</b>@when<span class="sr-only">, @PlaceText.Of(r.Address, r.Area ?? "")</span></span>
             </a>
@@ -124,6 +136,8 @@
     </div>
     <div data-list="pins" hidden><script type="application/json" id="pm-data">@Ui.Json(pins)</script></div>
   </section>
+
+  @if (change) {@await Html.PartialAsync("_CityMenuBox", Model.City, new ViewDataDictionary(ViewData) { ["CityPage"] = "/public/public-map" })}
 
   <section class="pm__card" id="picked" aria-labelledby="picked-title" hidden>
     <button class="pm__close" type="button" id="picked-close" aria-label="Close this report">@Ui.Icon("i-close", 18)</button>

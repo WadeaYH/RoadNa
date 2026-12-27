@@ -200,7 +200,7 @@ export function createLiveCity(engine, { cityId }) {
       byRef.delete(ref);
     }
     const done = mine.filter((r) => r.status === 'fixed');
-    for (const r of done) glows.set(r.ref, { ...(glows.get(r.ref) ?? glowSpot(r.ref)), ref: r.ref, title: r.title, place: r.place, closedAt: r.closedAt, today: r.fixedToday });
+    for (const r of done) glows.set(r.ref, { ...(glows.get(r.ref) ?? glowSpot(r.ref)), id: r.id, ref: r.ref, title: r.title, place: r.place, closedAt: r.closedAt, today: r.fixedToday });
     for (const ref of [...glows.keys()]) if (!done.some((r) => r.ref === ref)) glows.delete(ref);
     for (const c of teams) {
       const crew = crewById.get(c.id) ?? addCrew(c);

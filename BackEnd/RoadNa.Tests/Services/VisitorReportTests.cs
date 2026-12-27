@@ -189,7 +189,10 @@ public class VisitorReportTests : ServiceTest
         Assert.Empty(await me.GetRequiredService<IOverviewService>().ListArchiveAsync(60, home.City.Id));
         Assert.Empty(await me.GetRequiredService<IPublicRepository>().ListReportsAsync(home.City.Id, since, 50));
         // In the other city the words of the rating stay, without a name its residents may not see.
-        var quote = Assert.Single(await SignedIn(away.Resident).GetRequiredService<IPublicRepository>().ListQuotesAsync(away.City.Id, 5));
-        Assert.Equal(("Very quick.", null), (quote.Comment, quote.FirstName));
+        foreach (var reader in new[] { SignedIn(away.Resident).GetRequiredService<IPublicRepository>(), me.GetRequiredService<IPublicRepository>(), Get<IPublicRepository>() })
+        {
+            var quote = Assert.Single(await reader.ListQuotesAsync(away.City.Id, 5));
+            Assert.Equal(("Very quick.", null), (quote.Comment, quote.FirstName));
+        }
     }
 }

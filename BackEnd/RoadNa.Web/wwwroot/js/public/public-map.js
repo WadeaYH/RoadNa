@@ -20,14 +20,27 @@
     label: "Map of the reports. The list has the same reports. Use the arrow keys to move the map, plus and minus to zoom.",
   }) ?? null;
   const pins = new Map();
+  // Reports in the same place share one mark (js/map-groups.js). The groups count with numbers, the list and the address with words.
+  const byNumber = new Map(), pinByNumber = new Map();
+  const statusPin = (r) => `<span class="status-pin"><span class="rn-pin rn-pin--${r.tone}"><svg class="icon ri${r.status === "resolved" ? " is-fixed" : ""}" width="20" height="20" aria-hidden="true" focusable="false"><use href="#${r.icon}"/></svg></span></span>`;
+  const together = map && window.RoadNaGroupView.leaflet({
+    map, host: page, states: ["submitted", "progress", "resolved"], markers: pinByNumber, reports: () => byNumber,
+    openId: () => (picked ? Number(picked) : null),
+    row: (r) => ({ pin: statusPin(r), title: r.title, state: r.label, time: r.ago }),
+    pick: (r) => pick(String(r.id), { focus: true }),
+    room: () => free(),
+  });
   const drawPins = () => {
     pins.forEach((pin) => pin?.remove());
-    pins.clear();
+    pins.clear(); byNumber.clear(); pinByNumber.clear();
     reports.forEach((report, id) => {
       const pin = window.RoadNaMap?.pin(map, { ...place(report), tone: report.tone, icon: report.icon, label: `${report.label}: ${report.title}`, className: report.status === "resolved" ? "status-pin is-fixed" : "status-pin" });
       pin?.on("click", () => pick(id));
       pins.set(id, pin);
+      pinByNumber.set(Number(id), pin);
+      byNumber.set(Number(id), { ...report, ...place(report), id: Number(id) });
     });
+    together?.show([...byNumber.values()]);
   };
   // The part of the map that no panel covers
   const free = () => {
@@ -45,9 +58,9 @@
     card.dataset.status = d.status;
     $("picked-road").setAttribute("aria-label", `Status: ${d.label}`);
     $("picked-votes").textContent = d.me === "mine" ? `This is your report. ${wantText(votes).replace(" too", "")}` : fixed && !votes ? "This one is done" : wantText(votes);
-    if ($("picked-more")) $("picked-more").href = d.more;
+    if ($("picked-more")) { $("picked-more").hidden = !d.more; $("picked-more").href = d.more; }
     if (!meToo) return;
-    meToo.hidden = fixed || d.me === "mine";
+    meToo.hidden = fixed || d.me === "mine" || d.me === "away";
     if (d.me === "guest") { meToo.href = d.login; return; }
     meToo.setAttribute("aria-pressed", String(d.me === "voted"));
     meToo.textContent = d.me === "voted" ? "Voted" : "Me too";
@@ -66,6 +79,7 @@
     const report = reports.get(String(id ?? ""));
     const before = picked;
     picked = report ? String(id) : null;
+    together?.again();
     mark();
     card.hidden = !report;
     keepPicked();

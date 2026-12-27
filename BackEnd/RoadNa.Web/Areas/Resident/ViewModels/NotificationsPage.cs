@@ -27,14 +27,14 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.Fixed => ("i-mark-ok", "ok"),
         NotificationKinds.Rejected => ("i-mark-no", "no"),
         NotificationKinds.Merged => ("i-mark-more", "more"),
-        NotificationKinds.Comment => ("i-mark-talk", "talk"),
+        NotificationKinds.Comment or NotificationKinds.PhotoAsked => ("i-mark-talk", "talk"),
         _ => null,
     };
 
     public bool IsFixed => Kind == NotificationKinds.Fixed;
 
     /// <summary>Where the message leads: the report, the votes, volunteer work, or nowhere.</summary>
-    public string? Link => ReportId is { } id ? $"/resident/report-details/{id}" : Kind switch
+    public string? Link => ReportId is { } id ? $"/resident/report-details/{id}{(Kind == NotificationKinds.PhotoAsked ? "?photo=asked#report-photos" : "")}" : Kind switch
     {
         NotificationKinds.ProposalDecided => "/resident/community",
         NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite => "/resident/volunteer",
@@ -58,6 +58,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.Merged => ReportStatus.Merged.Headline,
         NotificationKinds.Reopened => "Report reopened",
         NotificationKinds.Comment => "New comment on a report",
+        NotificationKinds.PhotoAsked => "The city asks for a photo",
         NotificationKinds.DeadlineMoved => "The repair takes longer",
         NotificationKinds.ProposalDecided => "The city decided on a vote",
         NotificationKinds.PolicyChanged => "The volunteer rules changed",

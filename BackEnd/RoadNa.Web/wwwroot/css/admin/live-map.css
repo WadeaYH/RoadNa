@@ -152,6 +152,17 @@
 .van-tag .mcrew { border-color: var(--go); border-width: 3px; height: 34px; }
 .van-tag .icon { padding: 0; }
 .no-reports .rep-pin, .no-crews .van-tag, .is-far :is(.rep-pin, .van-tag), .rep-pin[hidden] { display: none; }
+/* The menu around the open report's pin (drawing 03-02) */
+.pin-menu { z-index: 5; width: 0; height: 0; }
+.is-far .pin-menu, .no-reports .pin-menu, .is-replay .pin-menu { display: none; }
+.pin-menu__lines { position: absolute; right: 0; top: 0; translate: 0 -50%; max-width: none; overflow: visible; pointer-events: none; }
+.pin-menu__lines path { fill: none; stroke: var(--now); stroke-width: 1.5; }
+.pin-menu__act { position: absolute; right: var(--x); top: var(--y); translate: 0 -50%; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 var(--s16) 0 var(--s14); border: 1px solid color-mix(in srgb, var(--now) 60%, transparent); border-radius: var(--radius-pill); background: var(--popover); color: var(--text); font: 600 14px/20px var(--font-body); white-space: nowrap; cursor: pointer; }
+.pin-menu__act:hover:not(:disabled) { background: var(--surface-3); }
+.pin-menu__act:active:not(:disabled) { scale: .98; }
+.pin-menu__act:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.pin-menu__act.is-now, .pin-menu__act.is-now:hover { border-color: var(--now); background: var(--now); color: var(--on-now); }
+.pin-menu__act:disabled { border-color: var(--line-strong); color: var(--muted); cursor: default; }
 .city-dot { position: relative; display: none; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .is-far .city-dot { display: block; }
 .city-dot__ring { position: absolute; inset: 3px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 3px rgb(255 255 255 / 18%); }
@@ -254,9 +265,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .live-detail { animation: live-slide .28s both var(--ease-out); }
+  .pin-menu.is-new .pin-menu__act { animation: pin-act .26s calc(var(--i) * 40ms) both var(--ease-out); }
   .live-modal[open], .feed-item { animation: live-rise .24s both var(--ease-out); }
 }
 @keyframes live-slide { from { opacity: 0; transform: translateX(24px); } }
+@keyframes pin-act { from { opacity: 0; transform: translateX(14px); } }
 @keyframes live-rise { from { opacity: 0; transform: translateY(8px); } }
 
 @media (max-width: 1240px) { .live-top .seg { display: none; } .live-dock { left: var(--gutter); right: var(--gutter); translate: none; } .live-dock :is(.chip-toggle, .dock-btn, .ins-switch) { padding-inline: 9px; } .live-dock:not(:has(.live-key[open])) { overflow-x: auto; scrollbar-width: none; } }
@@ -274,6 +287,7 @@
   .live-top .theme-btn { order: 3; }
   .live .live-list { top: auto; right: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); width: auto; max-height: 30vh; }
   .live-detail { top: auto; left: var(--gutter); bottom: calc(var(--gutter) + 56px + var(--gap)); width: auto; max-height: 56vh; }
+  .has-pin-menu .live-detail { max-height: 42vh; }
   .replay-bar { left: var(--gutter); right: var(--gutter); width: auto; translate: none; flex-wrap: wrap; }
   .is-replay .live-list, .live-insight { display: none; }
   .live .fixed-days--float { top: var(--hud-top); right: var(--gutter); bottom: auto; left: auto; translate: none; }

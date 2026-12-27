@@ -12,12 +12,15 @@
 }
 @section Styles {
     <link rel="stylesheet" href="/css/map-pins.css">
+    <link rel="stylesheet" href="/css/map-groups.css">
     <link rel="stylesheet" href="/css/admin/city.css">
 }
 @section Scripts {
     @* The city's real figures for the building drawers, and its real crews and reports for the streets. *@
     <script type="application/json" id="city-db">@Ui.Json(Model.Data)</script>
     <script src="/js/map-pins.js" defer></script>
+    <script src="/js/map-groups.js" defer></script>
+    <script src="/js/map-group-view.js" defer></script>
     <script type="module" src="/js/admin/city.js"></script>
 }
 

@@ -57,6 +57,10 @@ window.RoadNaPins = (() => {
   // One fixed while the page is open has no date yet: it is new, so it shows.
   const fixedWithin = (closedAt, now, days) => !closedAt || when(String(now)) - when(String(closedAt)) <= days * DAY;
 
+  // "23 Dec, 11:09 am" in Jordan's time, as the server writes it on the Operations map
+  const DAY_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Amman", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  const dayTime = (iso) => DAY_TIME.format(when(String(iso)));
+
   /** The two buttons "7 days" and "30 days". */
   function fixedDays(onPick, className = "") {
     const box = document.createElement("div");
@@ -79,5 +83,5 @@ window.RoadNaPins = (() => {
   // A map that cannot draw every report says so and offers one kind at a time (Views/Shared/_MapCut.cshtml).
   document.addEventListener("change", (e) => e.target.closest?.("[data-map-cut]")?.requestSubmit());
 
-  return { STATES, noCrew, lateText, stateText, html, dotHtml, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays };
+  return { STATES, noCrew, lateText, stateText, html, dotHtml, crewHtml, shortName, fresh, land, FIXED_FIRST, fixedWithin, fixedDays, dayTime };
 })();

@@ -53,7 +53,7 @@ public sealed class AuthService(
     {
         var check = await checks.ListAsync();
         var cities = (await municipalities.ListAsync())
-            .Select(c => (Id: c.Id, Name: PublicPageService.ShortName(c), Open: check[c.Id].SignUpOpen))
+            .Select(c => (Id: c.Id, Name: CityName.Short(c.Name), Open: check[c.Id].SignUpOpen))
             .OrderBy(c => c.Name)
             .ToList();
         return new SignUpPlaces(

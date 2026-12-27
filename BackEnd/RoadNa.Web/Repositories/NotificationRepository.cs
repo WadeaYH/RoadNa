@@ -8,6 +8,9 @@ namespace RoadNa.Web.Repositories;
 
 public sealed record AskingNote(int Id, int? ReportId, string Kind);
 
+/// <summary>The last time a reviewer asked the resident for a photo, and when a new photo came after it (null while it is awaited).</summary>
+public sealed record PhotoAskRow(DateTime AskedAt, string Body, DateTime? AddedAt);
+
 public interface INotificationRepository : IRepository<Notification>
 {
     /// <summary>A person's messages, newest first, each with its report and the report's category.</summary>
@@ -21,6 +24,8 @@ public interface INotificationRepository : IRepository<Notification>
     /// <summary>The city's messages to send by email now, oldest first, each with its person and report: the person asked for this kind before
     /// the message came, has not read it, it still waits for them, and it was not emailed. At night only the dangerous ones.</summary>
     Task<List<Notification>> ListToEmailAsync(DateTime now, bool dangerousOnly, int take);
+    /// <summary>The reports among these that were asked for a photo, by report.</summary>
+    Task<Dictionary<int, PhotoAskRow>> ListPhotoAsksAsync(IReadOnlyCollection<int> reportIds);
     Task<int> CountUnreadAsync(int userId);
     /// <summary>Marks the person's unread messages as read. Call the unit of work to save.</summary>
     Task MarkAllReadAsync(int userId);
@@ -50,6 +55,19 @@ public sealed class NotificationRepository(ApplicationDbContext db) : Repository
                     || (EmailChoices.SentBackKinds.Contains(n.Kind) && s.EmailSentBackSince <= n.CreatedAt))))
             .OrderBy(n => n.CreatedAt).ThenBy(n => n.Id).Take(take).ToListAsync();
 
+    public async Task<Dictionary<int, PhotoAskRow>> ListPhotoAsksAsync(IReadOnlyCollection<int> reportIds)
+    {
+        if (reportIds.Count == 0) return [];
+        var rows = await Set.Where(n => n.ReportId != null && reportIds.Contains(n.ReportId.Value) && (n.Kind == NotificationKinds.PhotoAsked || n.Kind == NotificationKinds.PhotoAdded))
+            .Select(n => new { n.Id, ReportId = n.ReportId!.Value, n.Kind, n.Body, n.CreatedAt }).ToListAsync();
+        return rows.Where(n => n.Kind == NotificationKinds.PhotoAsked).GroupBy(n => n.ReportId).ToDictionary(g => g.Key, g =>
+        {
+            var asked = g.MaxBy(n => n.Id)!;
+            var added = rows.Where(n => n.ReportId == g.Key && n.Kind == NotificationKinds.PhotoAdded && n.Id > asked.Id).MinBy(n => n.Id);
+            return new PhotoAskRow(asked.CreatedAt, asked.Body, added?.CreatedAt);
+        });
+    }
+
     // What each message waits for. Reports and jobs carry the city filter, so work of another city never asks.
     private static readonly string[] ToReview = [NotificationKinds.NewReport, NotificationKinds.JobReturned, NotificationKinds.JobTakenBack, NotificationKinds.Reopened, NotificationKinds.CrewAsked];
     private static readonly string[] ToCheck = [NotificationKinds.WorkSubmitted, NotificationKinds.Reopened];
@@ -58,6 +76,8 @@ public sealed class NotificationRepository(ApplicationDbContext db) : Repository
         // The reviewer: the report still has no crew
         (ToReview.Contains(n.Kind) && n.User.Role == Statuses.AppUserRole.Reviewer
             && (n.Report!.Stage == Statuses.ReportStage.Review || n.Report.Stage == Statuses.ReportStage.Waiting))
+        // The reviewer: a photo they asked for came, and nobody decided yet
+        || (n.Kind == NotificationKinds.PhotoAdded && n.User.Role == Statuses.AppUserRole.Reviewer && n.Report!.Stage == Statuses.ReportStage.Review)
         // The supervisor: the work still waits for the check, or the job is still late
         || (ToCheck.Contains(n.Kind) && Db.WorkOrders.Any(w => w.ReportId == n.ReportId && w.Status == Statuses.WorkOrderStatus.Checking && w.Team.SupervisorId == n.UserId))
         || (n.Kind == NotificationKinds.JobLate && Db.WorkOrders.Any(w => w.ReportId == n.ReportId && Statuses.OpenWorkOrderStatuses.Contains(w.Status)

@@ -1,6 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Reports;
 using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Services.Figures;
@@ -20,11 +21,13 @@ public sealed record MapCrew(
 /// <summary>
 /// A report on the map. <see cref="Status"/> is the map's word: review, waiting, progress, check or fixed.
 /// <see cref="Icon"/> is the picture of what is broken. <see cref="Late"/>: its job is past the deadline, or no crew
-/// has it although the city's time to respond is over.
+/// has it although the city's time to respond is over. <see cref="DueAt"/>: the deadline of a job that is with a crew.
+/// <see cref="PhotoAsk"/>: the reviewer asked the resident for a photo (only while it is to review).
 /// </summary>
 public sealed record MapPin(
     int Id, string Ref, int MunicipalityId, string Title, string Place, string Dept, decimal Lat, decimal Lng,
-    string Status, string Priority, string Category, string Icon, bool Late, bool FixedToday, DateTime CreatedAt, DateTime? ClosedAt, MapEscalation? Escalation, int? JobId = null);
+    string Status, string Priority, string Category, string Icon, bool Late, bool FixedToday, DateTime CreatedAt, DateTime? ClosedAt, MapEscalation? Escalation, int? JobId = null,
+    DateTime? DueAt = null, PhotoAskNote? PhotoAsk = null);
 
 /// <summary>A kind of problem a map can be narrowed to.</summary>
 public sealed record MapKind(int Id, string Name);
@@ -58,7 +61,7 @@ public interface ILiveMapService
 /// <summary>Real crews, jobs, reports and escalations for the map views. Van positions are still simulated on the page: no vehicle sends GPS yet.</summary>
 public sealed class LiveMapService(
     ILiveMapRepository map, IOverviewRepository overview, IFigureRepository figures, IWorkOrderRepository workOrders,
-    IRepository<SlaTarget> targets, IRepository<Category> categories, TimeProvider clock) : ILiveMapService
+    IRepository<SlaTarget> targets, IRepository<Category> categories, INotificationRepository notes, TimeProvider clock) : ILiveMapService
 {
     public async Task<LiveMapData> GetAsync(int viewerId, int? municipalityId, int? kind = null)
     {
@@ -91,6 +94,9 @@ public sealed class LiveMapService(
 
         var (rows, total, open) = await map.ListPinsAsync(now.AddDays(-MapRules.FixedDays), MapRules.Pins, kind);
         var kinds = (await categories.ListAsync()).OrderBy(c => c.Name).Select(c => new MapKind(c.Id, c.Name)).ToList();
+        var withCrew = rows.Where(p => p.JobId is not null && StatusOf(p.Stage) == "progress").Select(p => p.JobId!.Value).ToList();
+        var deadlines = withCrew.Count == 0 ? [] : await workOrders.ListDeadlinesAsync(withCrew);
+        var asks = await notes.ListPhotoAsksAsync(rows.Where(p => p.Stage == Statuses.ReportStage.Review).Select(p => p.Id).ToList());
         var pins = rows.Select(p =>
         {
             var esc = escalations.GetValueOrDefault(p.Reference);
@@ -100,7 +106,8 @@ public sealed class LiveMapService(
             return new MapPin(p.Id, p.Reference, p.MunicipalityId, p.Title, p.Area ?? p.Address ?? "", p.Department, p.Lat, p.Lng,
                 status, p.Priority, p.Category, CategoryLook.Icon(p.Category), late, FixedToday: p.ClosedAt >= today, p.CreatedAt, status == "fixed" ? p.ClosedAt : null,
                 esc is null ? null : new MapEscalation(esc.Id, esc.Code, esc.RaisedByName, esc.Reason, (int)Math.Max(0, (now - esc.RaisedAt).TotalMinutes),
-                    due.GetValueOrDefault(esc.Code, now)), p.JobId);
+                    due.GetValueOrDefault(esc.Code, now)), p.JobId,
+                p.JobId is int job && deadlines.TryGetValue(job, out var dueAt) ? dueAt : null, PhotoAskNote.From(asks.GetValueOrDefault(p.Id), now));
         }).ToList();
         return new MapPins(pins, total, open, kind, kinds);
     }

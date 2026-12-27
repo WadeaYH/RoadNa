@@ -37,6 +37,8 @@ public sealed record PublicFixPhotos(string Kind, string? Area, int BeforeId, in
 /// <summary>
 /// Read queries for the public screens (landing page and public map). Visitors who are not signed in have no city,
 /// so every query names the city itself instead of relying on the city filter.
+/// A signed-in resident may look at the public page of another open city. The city filter would hide it, so these reads look past the
+/// filter (IgnoreQueryFilters), each one for the one city it names. They give back only what anyone may see, and nothing else does this.
 /// </summary>
 public interface IPublicRepository
 {
@@ -48,6 +50,8 @@ public interface IPublicRepository
     Task<Paged<PublicReportRow>> PageReportsAsync(int municipalityId, DateTime closedSince, MapFilter filter, int page, int size);
     /// <summary>The kinds of problem that have a report on the map, by name.</summary>
     Task<List<string>> ListMapKindsAsync(int municipalityId, DateTime closedSince);
+    /// <summary>The open city a report on the public map belongs to, or null: a shared link opens the right city.</summary>
+    Task<int?> FindReportCityAsync(int reportId, DateTime closedSince);
     Task<ViewerMarks> GetViewerMarksAsync(int municipalityId, int userId);
     Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since);
     /// <summary>Comments from reporters who rated a repair 4 or 5 stars, newest first.</summary>
@@ -81,11 +85,18 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
     public Task<List<string>> ListMapKindsAsync(int municipalityId, DateTime closedSince) =>
         OnMap(municipalityId, closedSince, null).Select(r => r.Category.Name).Distinct().OrderBy(name => name).ToListAsync();
 
-    // The open reports of the city and the ones fixed since a day.
+    public Task<int?> FindReportCityAsync(int reportId, DateTime closedSince) =>
+        OnMap(closedSince).Where(r => r.Id == reportId && db.Municipalities.Any(m => m.Id == r.MunicipalityId && m.Status == Statuses.MunicipalityLive))
+            .Select(r => (int?)r.MunicipalityId).FirstOrDefaultAsync();
+
+    // The open reports and the ones fixed since a day.
+    private IQueryable<Report> OnMap(DateTime closedSince) =>
+        db.Reports.IgnoreQueryFilters().Where(r => Shown.Contains(r.Stage)
+            && (r.Stage != Statuses.ReportStage.Closed || db.ReportClosed.Any(c => c.ReportId == r.Id && c.ClosedAt >= closedSince)));
+
     private IQueryable<Report> OnMap(int municipalityId, DateTime closedSince, MapFilter? filter)
     {
-        var reports = db.Reports.Where(r => r.MunicipalityId == municipalityId && Shown.Contains(r.Stage)
-            && (r.Stage != Statuses.ReportStage.Closed || db.ReportClosed.Any(c => c.ReportId == r.Id && c.ClosedAt >= closedSince)));
+        var reports = OnMap(closedSince).Where(r => r.MunicipalityId == municipalityId);
         if (filter?.Stages is { } stages) reports = reports.Where(r => stages.Contains(r.Stage));
         if (filter?.Category is { } kind) reports = reports.Where(r => r.Category.Name == kind);
         if (filter?.Words is { } words)
@@ -121,18 +132,18 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
 
     public async Task<PublicFigures> GetFiguresAsync(int municipalityId, DateTime since)
     {
-        var fixes = await (from r in db.Reports
+        var fixes = await (from r in db.Reports.IgnoreQueryFilters()
                            where r.MunicipalityId == municipalityId && r.Stage == Statuses.ReportStage.Closed
                            join c in db.ReportClosed on r.Id equals c.ReportId
                            where c.ClosedAt >= since
                            select new { r.CreatedAt, c.ClosedAt }).ToListAsync();
-        var stars = await (from x in db.Ratings
+        var stars = await (from x in db.Ratings.IgnoreQueryFilters()
                            join r in db.Reports on x.ReportId equals r.Id
                            where r.MunicipalityId == municipalityId && x.CreatedAt >= since
                            select (int)x.Stars).ToListAsync();
         // A neighbour who upvoted a report or voted on a question of this city, counted once.
-        var reportVoters = from v in db.ReportVotes join r in db.Reports on v.ReportId equals r.Id where r.MunicipalityId == municipalityId select v.UserId;
-        var proposalVoters = from v in db.ProposalVotes join p in db.Proposals on v.ProposalId equals p.Id where p.MunicipalityId == municipalityId select v.UserId;
+        var reportVoters = from v in db.ReportVotes.IgnoreQueryFilters() join r in db.Reports on v.ReportId equals r.Id where r.MunicipalityId == municipalityId select v.UserId;
+        var proposalVoters = from v in db.ProposalVotes.IgnoreQueryFilters() join p in db.Proposals on v.ProposalId equals p.Id where p.MunicipalityId == municipalityId select v.UserId;
         var voters = await reportVoters.Union(proposalVoters).CountAsync();
 
         // A repair cannot take less than no time: a report closed before it was created is left out of the average.
@@ -146,24 +157,25 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
 
     public async Task<List<PublicQuote>> ListQuotesAsync(int municipalityId, int take)
     {
-        var rows = await (from x in db.Ratings
+        var rows = await (from x in db.Ratings.IgnoreQueryFilters()
                           join r in db.Reports on x.ReportId equals r.Id
                           where r.MunicipalityId == municipalityId && x.Stars >= 4 && x.Comment != null && x.Comment != ""
                           join u in db.AppUsers on r.ReporterId equals u.Id into people
-                          from u in people.DefaultIfEmpty()      // a resident of another city: the words stay, without a name
+                          from u in people.DefaultIfEmpty()
                           join s in db.UserSettings on r.ReporterId equals s.UserId into settings
                           from s in settings.DefaultIfEmpty()
                           join a in db.Areas on r.AreaId equals a.Id into areas
                           from a in areas.DefaultIfEmpty()
                           orderby x.CreatedAt descending
-                          select new { x.Comment, x.Stars, FullName = (string?)u.FullName, Show = s == null || s.ShowFirstName, Area = a.Name })
+                          // A resident of another city: the words stay, without a name. These reads look past the filter, so it is said here.
+                          select new { x.Comment, x.Stars, FullName = u.MunicipalityId == municipalityId ? (string?)u.FullName : null, Show = s == null || s.ShowFirstName, Area = a.Name })
                          .Take(take).ToListAsync();
         return rows.Select(x => new PublicQuote(x.Comment!.Trim(), x.Stars, x.Show && x.FullName is { } name ? FirstName(name) : null, x.Area)).ToList();
     }
 
     public async Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now, int? viewerId)
     {
-        var proposal = await db.Proposals
+        var proposal = await db.Proposals.IgnoreQueryFilters()
             .Where(p => p.MunicipalityId == municipalityId && p.ClosesAt > now && !db.ProposalDecisions.Any(d => d.ProposalId == p.Id))
             .OrderBy(p => p.ClosesAt).FirstOrDefaultAsync();
         if (proposal is null) return null;
@@ -174,7 +186,7 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
 
     // The one rule for a photo everybody may see: ticked, its report is closed, and its city is open.
     private IQueryable<WorkPhoto> PublicPhotos =>
-        from p in db.WorkPhotos
+        from p in db.WorkPhotos.IgnoreQueryFilters()
         join w in db.WorkOrders on p.WorkOrderId equals w.Id
         join r in db.Reports on w.ReportId equals r.Id
         join m in db.Municipalities on r.MunicipalityId equals m.Id
@@ -201,7 +213,7 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
     }
 
     public Task<Dictionary<int, string>> ListDepartmentsAsync(int municipalityId) =>
-        db.DepartmentCategories.Where(x => x.MunicipalityId == municipalityId)
+        db.DepartmentCategories.IgnoreQueryFilters().Where(x => x.MunicipalityId == municipalityId)
             .Select(x => new { x.CategoryId, x.Department.Name }).ToDictionaryAsync(x => x.CategoryId, x => x.Name);
 
     private static string? FirstName(string full) => full.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();

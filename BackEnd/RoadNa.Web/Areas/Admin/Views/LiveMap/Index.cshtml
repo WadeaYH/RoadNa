@@ -1,4 +1,5 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Services.Reports
 @model LiveMapPage
 @{
     Layout = "~/Views/Shared/_MapLayout.cshtml";
@@ -14,13 +15,17 @@
 @section Styles {
     <link rel="stylesheet" href="/lib/maplibre/maplibre-gl.css">
     <link rel="stylesheet" href="/css/map-pins.css">
+    <link rel="stylesheet" href="/css/map-groups.css">
     <link rel="stylesheet" href="/css/admin/live-map.css">
 }
 @section Scripts {
     <script src="/lib/maplibre/maplibre-gl.js" defer></script>
     <script type="application/json" id="live-db">@Ui.Json(Model.Data)</script>
+    <script type="application/json" id="live-words">@Ui.Json(new { photo = PhotoAsk.Reasons.Select(r => new { key = r.Key, name = r.Name }), more = RoadNa.Web.Infrastructure.DeadlineReasons.All.Select(r => new { key = r.Value, name = r.Label }) })</script>
     <script src="/js/data/live-routes.js" defer></script>
     <script src="/js/map-pins.js" defer></script>
+    <script src="/js/map-groups.js" defer></script>
+    <script src="/js/map-group-view.js" defer></script>
     <script type="module" src="/js/admin/live-map.js"></script>
 }
 

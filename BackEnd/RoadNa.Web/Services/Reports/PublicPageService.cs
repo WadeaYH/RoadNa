@@ -7,8 +7,24 @@ using RoadNa.Web.Services.Uploads;
 
 namespace RoadNa.Web.Services.Reports;
 
-/// <summary>The city a public page is about: the visitor's own city when signed in, otherwise the first live city.</summary>
-public sealed record PublicCity(int Id, string Name, string ShortName, string Code, string Center);
+/// <summary>
+/// The city a public page is about, and the open cities a visitor can change to. <see cref="Slug"/> is its name in the address (?city=zarqa).
+/// <see cref="Own"/>: the signed-in person lives or works there.
+/// </summary>
+public sealed record PublicCity(int Id, string Name, string ShortName, string Code, string Center, string Slug, bool Own, IReadOnlyList<CityOption> Open)
+{
+    /// <summary>With one open city there is nothing to choose.</summary>
+    public bool CanChange => Open.Count > 1;
+}
+
+/// <summary>An open city in the city menu.</summary>
+public sealed record CityOption(string Name, string Slug, bool Own);
+
+/// <summary>Which city the visitor asked for: in the address, and the last one they chose on this device. A signed-in person has no last one.</summary>
+public sealed record CityWish(string? Asked = null, string? Remembered = null, int? Report = null);
+
+/// <summary>The answer to "Use my location": the open cities it may be, and nothing about the place itself.</summary>
+public sealed record FoundCity(IReadOnlyList<CityOption> Cities, bool Sure, string? NotOpen);
 
 /// <summary>The public map: the city's open reports and recent fixes, and the categories they use.</summary>
 /// <summary><see cref="Reports"/> are the map's pins (every report that matches); <see cref="Rows"/> is one page of them for the list.</summary>
@@ -35,24 +51,26 @@ public sealed record LandingPage(
 public interface IPublicPageService
 {
     /// <summary>The city's open reports and its newest repairs. With a viewer, also which of them that resident sent or already said "Me too" to.</summary>
-    Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null);
-    Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null);
+    Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null, CityWish? wish = null);
+    Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null, CityWish? wish = null);
+    /// <summary>The open city of a place. The place is used for this answer only.</summary>
+    Task<FoundCity> FindCityAsync(decimal lat, decimal lng, int accuracyMeters);
     /// <summary>A photo of a repair that everybody may see, or null. Asked for every time the photo is opened.</summary>
     Task<(Stream Content, string ContentType)?> OpenFixPhotoAsync(int photoId);
 }
 
-public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, ICityMapService maps, IPhotoStorage storage, TimeProvider clock) : IPublicPageService
+public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, ICityMapService maps, ICityFinder finder, IPhotoStorage storage, TimeProvider clock) : IPublicPageService
 {
     private const int NearLimit = 4;
 
-    public async Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null)
+    public async Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null, CityWish? wish = null)
     {
         query ??= new MapQuery();
         var now = clock.GetUtcNow().UtcDateTime;
-        var city = await CityAsync(municipalityId);
+        var since = now.AddDays(-MapRules.FixedDays);
+        var city = await CityAsync(municipalityId, wish, since);
         if (city is null) return new PublicMapPage(null, [], new Paged<PublicReportRow>([], 0, 1, Paging.Rows), [], ViewerMarks.None, now);
 
-        var since = now.AddDays(-MapRules.FixedDays);
         var filter = new MapFilter(
             query.Status is "submitted" or "progress" or "resolved" ? Stages.Where(s => PublicText.Status(s).Key == query.Status).ToList() : null,
             string.IsNullOrWhiteSpace(query.Category) ? null : query.Category,
@@ -70,16 +88,16 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
 
     private static readonly string[] Stages = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];
 
-    public async Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null)
+    public async Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null, CityWish? wish = null)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var local = AmmanTime.ToLocal(now);
-        var city = await CityAsync(municipalityId);
+        var city = await CityAsync(municipalityId, wish, now);
         var kinds = await KindsAsync(city?.Id);
         // The road on the page runs from the north of Jordan to the south.
         var centers = await maps.CentersAsync();
         var road = (await cities.ListAsync()).OrderByDescending(c => centers[c.Id].Lat).ThenBy(c => c.Id)
-            .Select(c => new CityStop(ShortName(c), c.Status == Statuses.MunicipalityLive)).ToList();
+            .Select(c => new CityStop(CityName.Short(c.Name), c.Status == Statuses.MunicipalityLive)).ToList();
         if (city is null) return new LandingPage(null, new PublicFigures(0, null, null, 0), local.Year, [], [], null, null, kinds, road, now);
 
         // "This year" starts on 1 January in Jordan, not in UTC.
@@ -119,16 +137,27 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
         }).ToList();
     }
 
-    private async Task<PublicCity?> CityAsync(int? municipalityId)
+    public async Task<FoundCity> FindCityAsync(decimal lat, decimal lng, int accuracyMeters)
     {
-        var all = await cities.ListAsync();
-        var city = all.FirstOrDefault(c => c.Id == municipalityId)
-            ?? all.Where(c => c.Status == Statuses.MunicipalityLive).OrderBy(c => c.Id).FirstOrDefault()
-            ?? all.OrderBy(c => c.Id).FirstOrDefault();
-        return city is null ? null : new PublicCity(city.Id, city.Name, ShortName(city), city.Code, await maps.CenterAsync(city.Id));
+        var place = await finder.FindAsync(lat, lng, accuracyMeters);
+        var slugs = CitySlug.For(await cities.ListAsync());
+        return new FoundCity([.. place.Cities.Select(c => new CityOption(CityName.Short(c.Name), slugs[c.Id], Own: false))], place.Sure, place.NotOpen);
     }
 
-    // "Greater Irbid Municipality" is "Irbid" in a sentence, and "Aqaba (ASEZA)" is "Aqaba".
-    public static string ShortName(Municipality city) =>
-        city.Name.Split('(')[0].Replace("Greater ", "").Replace(" Municipality", "").Trim();
+    // The city in the address, then the city of the report in the address, the person's own, the last one chosen on this device, and the first open one.
+    // Only an open city can be chosen, so a wrong or closed name in the address simply counts as no name.
+    private async Task<PublicCity?> CityAsync(int? ownId, CityWish? wish, DateTime closedSince)
+    {
+        var all = (await cities.ListAsync()).OrderBy(c => c.Id).ToList();
+        var slugs = CitySlug.For(all);
+        var open = all.Where(c => c.Status == Statuses.MunicipalityLive).ToList();
+        Municipality? Named(string? slug) => string.IsNullOrWhiteSpace(slug) ? null : open.FirstOrDefault(c => slugs[c.Id].Equals(slug.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        var city = Named(wish?.Asked);
+        if (city is null && wish?.Report is int report && await pages.FindReportCityAsync(report, closedSince) is int its) city = open.FirstOrDefault(c => c.Id == its);
+        city ??= all.FirstOrDefault(c => c.Id == ownId) ?? Named(wish?.Remembered) ?? open.FirstOrDefault() ?? all.FirstOrDefault();
+        if (city is null) return null;
+        var menu = open.OrderByDescending(c => c.Id == ownId).ThenBy(c => CityName.Short(c.Name)).Select(c => new CityOption(CityName.Short(c.Name), slugs[c.Id], c.Id == ownId)).ToList();
+        return new PublicCity(city.Id, city.Name, CityName.Short(city.Name), city.Code, await maps.CenterAsync(city.Id), slugs[city.Id], city.Id == ownId, menu);
+    }
 }
