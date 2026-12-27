@@ -25,6 +25,9 @@
 .icon-btn { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--muted); transition: background-color .16s ease, color .16s ease; }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .icon-btn__dot { position: absolute; top: 8px; inset-inline-end: 9px; width: 9px; height: 9px; border: 2px solid var(--popover); border-radius: 50%; background: var(--red); }
+/* The mark of the bell when something new comes on the open page: it appears once, softly (js/live.js) */
+@media (prefers-reduced-motion: no-preference) { [data-bell] .is-in { animation: bell-in .4s var(--ease-out) both; } }
+@keyframes bell-in { from { opacity: 0; transform: scale(.4); } }
 .avatar { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--teal-tint); color: var(--teal-ink); font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: .3px; }
 .avatar--lg { width: 72px; height: 72px; font-size: var(--f24); line-height: var(--l32); font-family: var(--font-head); }
 .avatar--sm { width: 28px; height: 28px; font-size: 13px; }

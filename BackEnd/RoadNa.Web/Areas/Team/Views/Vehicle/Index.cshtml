@@ -51,6 +51,15 @@
       </section>
   }
   <div class="my-vehicle__side">
+    @if (Model.Pictures.Count > 0)
+    {
+        <section class="card" aria-labelledby="photos-h">
+          <h2 class="ride-photos__title" id="photos-h">Photos</h2>
+          <ul class="ride-photos">
+            @foreach (var p in Model.Pictures) {<li><a href="/vehicle/photo/@p.Id" target="_blank" rel="noopener"><img src="/vehicle/photo/@p.Id" alt="@(p.IsPlate ? "The plate of your vehicle" : "Your vehicle")" loading="lazy"></a></li>}
+          </ul>
+        </section>
+    }
     @if (works)
     {
         <section class="card ride-facts" aria-label="About the vehicle">

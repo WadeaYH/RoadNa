@@ -112,18 +112,21 @@
   let voted = fields.disabled;                                  // the server already knows this resident's vote
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (button.disabled) return;
     if (voted) { voted = false; fields.disabled = false; button.textContent = "Cast my vote"; fields.querySelector("input:checked")?.focus(); return; }
     const choice = form.querySelector('input[name="vote"]:checked');
     if (!choice) return;
-    button.disabled = true;
-    const answer = await window.RoadNa.post("/resident/community/vote", { proposalId: form.dataset.proposal, optionId: choice.value });
-    button.disabled = false;
-    if (!answer.ok) return;                                     // RoadNa.post already said what went wrong
+    const label = choice.closest("label").textContent.trim();
+    const answer = await window.RoadNa.ask({
+      title: "Save your vote?", text: `You vote for "${label}". ${form.dataset.rule}`, yes: "Save my vote",
+      work: () => window.RoadNa.post("/resident/community/vote", { proposalId: form.dataset.proposal, optionId: choice.value }, { quiet: true }),
+    });
+    if (!answer) return;
     voted = true;
     fields.disabled = true;
-    button.textContent = "Change my vote";
-    meta.textContent = `You voted: ${choice.closest("label").textContent.trim()}. You can change it until ${form.dataset.end}.`;
+    button.hidden = true;                                       // the server says when it can be changed again
+    meta.textContent = `You voted: ${label}. ${answer.note}`;
+    meta.tabIndex = -1;
+    meta.focus({ preventScroll: true });
   });
   meta.setAttribute("role", "status");
 })();

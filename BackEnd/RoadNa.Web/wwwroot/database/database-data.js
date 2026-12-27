@@ -68,6 +68,9 @@
       c("id", "INT", "pk"), c("department_id", "INT", "fk"), c("plate", "NVARCHAR(20)", "uq"),
       c("kind", "NVARCHAR(10)", "", "patch,bucket,compactor,jetter,van"),
       c("out_of_work_at", NOW, "null"), c("out_of_work_reason", "NVARCHAR(200)", "null")),
+    t("vehicle_photo", "org", "Photos of a vehicle: 1 to 4 of the vehicle and one of its plate. The file opens only for its city's manager and supervisors, its own crew and the super admin.",
+      c("id", "INT", "pk"), c("vehicle_id", "INT", "fk"), c("kind", "NVARCHAR(10)", "", "vehicle,plate"), c("file_key", "NVARCHAR(40)"),
+      c("added_at", NOW), c("added_by", "INT", "fk")),
     t("team", "org", "A maintenance crew with one leader, one supervisor and at most one vehicle. Its city comes through its department. A crew is closed, never deleted, so old jobs keep its name.",
       c("id", "INT", "pk"), c("department_id", "INT", "fk"), c("leader_id", "INT", "fk"), c("supervisor_id", "INT", "fk"),
       c("vehicle_id", "INT", "fk null uq"), c("name", "NVARCHAR(80)"), c("closed_at", NOW, "null"), c("closed_by", "INT", "fk null")),
@@ -172,6 +175,9 @@
     t("proposal_decision", "community", "What the city decided after reading the results, and the message to voters. One per proposal.",
       c("proposal_id", "INT", "pk fk"), c("decided_by_id", "INT", "fk"), c("choice", "NVARCHAR(12)", "", "go_ahead,not_now,change_plan"),
       c("message", "NVARCHAR(600)"), c("decided_at", NOW, "now")),
+    t("proposal_end", "community", "The manager ended a vote before its date, or cancelled it, and why. One per proposal. A cancelled vote keeps its votes, but has no result and no decision.",
+      c("proposal_id", "INT", "pk fk"), c("kind", "NVARCHAR(10)", "", "early,cancelled"), c("reason", "NVARCHAR(600)"), c("ended_by_id", "INT", "fk"),
+      c("ended_at", NOW, "now"), c("first_closes_at", NOW)),
 
     // --- Volunteer work ------------------------------------------------------------------------------------------------
     t("volunteer_policy", "volunteer", "One published version of a city's volunteer policy. A new version asks every volunteer to sign again.",
@@ -272,6 +278,8 @@
     r("staff_member", "user_id", "app_user", "zeroOne", "one", "is staff"),
     r("staff_member", "department_id", "department", "zeroMany", "zeroOne", "works in"),
     r("vehicle", "department_id", "department", "zeroMany", "one", "owned by"),
+    r("vehicle_photo", "vehicle_id", "vehicle", "zeroMany", "one", "shows"),
+    r("vehicle_photo", "added_by", "app_user", "zeroMany", "one", "added by"),
     r("team", "department_id", "department", "many", "one", "belongs to"),
     r("team", "leader_id", "app_user", "zeroMany", "one", "led by"),
     r("team", "supervisor_id", "app_user", "zeroMany", "one", "supervised by"),
@@ -352,6 +360,8 @@
     r("proposal_vote", "option_id", "proposal_option", "zeroMany", "one", "picks"),
     r("proposal_decision", "proposal_id", "proposal", "zeroOne", "one", "decides"),
     r("proposal_decision", "decided_by_id", "app_user", "zeroMany", "one", "decided by"),
+    r("proposal_end", "proposal_id", "proposal", "zeroOne", "one", "ends"),
+    r("proposal_end", "ended_by_id", "app_user", "zeroMany", "one", "ended by"),
 
     r("volunteer_policy", "municipality_id", "municipality", "zeroMany", "one", "set by"),
     r("volunteer_policy", "published_by_id", "app_user", "zeroMany", "one", "published by"),
@@ -402,10 +412,10 @@
   // One list per column of the diagrams, top to bottom.
   const LAYOUT = [
     ["municipality", "depot", "department", "department_category", "category", "area", "sla_target", "budget"],
-    ["app_user", "sign_up_code", "user_setting", "user_passkey", "staff_member", "team", "team_member", "crew_history", "team_shift", "vehicle", "vehicle_position", "notification"],
+    ["app_user", "sign_up_code", "user_setting", "user_passkey", "staff_member", "team", "team_member", "crew_history", "team_shift", "vehicle", "vehicle_photo", "vehicle_position", "notification"],
     ["report", "report_photo", "report_flag", "report_event", "comment", "report_vote", "report_follow", "rating", "reopen_request"],
     ["work_order", "work_order_event", "work_photo", "work_note", "job_message", "job_message_read", "work_check", "deadline_extension", "escalation", "escalation_decision"],
-    ["work_cost", "budget_transfer", "proposal", "proposal_option", "proposal_vote", "proposal_decision"],
+    ["work_cost", "budget_transfer", "proposal", "proposal_option", "proposal_vote", "proposal_decision", "proposal_end"],
     ["volunteer_policy", "volunteer_signature", "volunteer_ad", "volunteer_application", "volunteer_offer", "volunteer_thing", "volunteer_thing_photo", "volunteer_thing_check", "volunteer_thing_problem", "volunteer_fit", "volunteer_profile", "volunteer_profile_municipality", "free_time", "free_time_date", "ai_document", "ai_document_role", "ai_document_municipality", "ai_briefing"],
     ["ai_chat", "ai_chat_message", "ai_chat_source", "user_activity", "for_you_card"],
   ];
@@ -415,6 +425,8 @@
   const EXTRA_SQL = [
     "-- Only one open work order per report (rework, reopening and a returned job create a new one)",
     "CREATE UNIQUE INDEX [UX_work_order_one_open] ON [work_order]([report_id]) WHERE [status] IN ('assigned', 'on_way', 'arrived', 'in_progress', 'checking', 'sent_back');",
+    "-- One photo of the plate per vehicle",
+    "CREATE UNIQUE INDEX [UX_vehicle_photo_one_plate] ON [vehicle_photo]([vehicle_id]) WHERE [kind] = 'plate';",
     "-- Names that must not repeat inside one city",
     "CREATE UNIQUE INDEX [UX_department_name] ON [department]([municipality_id], [name]);",
     "CREATE UNIQUE INDEX [UX_area_name] ON [area]([municipality_id], [name]);",
@@ -473,7 +485,7 @@
     "CREATE VIEW [vw_escalation_open] AS SELECT e.* FROM [escalation] e WHERE NOT EXISTS (SELECT 1 FROM [escalation_decision] d WHERE d.[escalation_id] = e.[id]);",
     "GO",
     "CREATE VIEW [vw_proposal_status] AS SELECT p.[id] AS proposal_id,",
-    "  CASE WHEN EXISTS (SELECT 1 FROM [proposal_decision] d WHERE d.[proposal_id] = p.[id]) THEN 'decided' WHEN p.[closes_at] <= SYSUTCDATETIME() THEN 'closed' ELSE 'open' END AS status",
+    "  CASE WHEN EXISTS (SELECT 1 FROM [proposal_decision] d WHERE d.[proposal_id] = p.[id]) THEN 'decided' WHEN EXISTS (SELECT 1 FROM [proposal_end] e WHERE e.[proposal_id] = p.[id] AND e.[kind] = 'cancelled') THEN 'cancelled' WHEN p.[closes_at] <= SYSUTCDATETIME() THEN 'closed' ELSE 'open' END AS status",
     "  FROM [proposal] p;",
     "GO",
     "CREATE VIEW [vw_department_money] AS SELECT b.[department_id], b.[year], b.[amount]",

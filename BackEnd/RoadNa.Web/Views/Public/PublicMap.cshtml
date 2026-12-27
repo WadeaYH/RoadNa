@@ -20,6 +20,7 @@
     ViewData["City"] = change ? Model.City!.Slug : null;
     ViewData["Csrf"] = change;                                  // "Use my location" in the city menu
     ViewData["Active"] = "/public/public-map";
+    ViewData["Live"] = false;
     ViewData["ThemeColor"] = "#eef4f4";
     ViewData["Title"] = "Public reports map | RoadNa JO";
     ViewData["Description"] = $"What is happening in {city}: problems residents reported, and where each one stands.";

@@ -25,8 +25,8 @@ public sealed record PublicFigures(int FixedThisYear, double? AverageFixDays, in
 /// <summary>A resident's comment on a finished repair. The name is the first name only, or null when they keep it hidden.</summary>
 public sealed record PublicQuote(string Comment, byte Stars, string? FirstName, string? Area);
 
-/// <summary>An open question of the city, with its choices in order, and the choice this resident already made.</summary>
-public sealed record PublicProposal(int Id, string Question, string? Details, DateTime ClosesAt, IReadOnlyList<PublicChoice> Choices, int? MyChoiceId);
+/// <summary>An open question of the city, with its choices in order, and the choice this resident already made and when.</summary>
+public sealed record PublicProposal(int Id, string Question, string? Details, DateTime ClosesAt, IReadOnlyList<PublicChoice> Choices, int? MyChoiceId, DateTime? MyVoteAt = null);
 
 public sealed record PublicChoice(int Id, string Label);
 
@@ -176,12 +176,13 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
     public async Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now, int? viewerId)
     {
         var proposal = await db.Proposals.IgnoreQueryFilters()
-            .Where(p => p.MunicipalityId == municipalityId && p.ClosesAt > now && !db.ProposalDecisions.Any(d => d.ProposalId == p.Id))
+            .Where(p => p.MunicipalityId == municipalityId && p.ClosesAt > now && !db.ProposalDecisions.Any(d => d.ProposalId == p.Id)
+                        && !db.ProposalEnds.Any(e => e.ProposalId == p.Id && e.Kind == Statuses.ProposalEndKind.Cancelled))
             .OrderBy(p => p.ClosesAt).FirstOrDefaultAsync();
         if (proposal is null) return null;
         var choices = await db.ProposalOptions.Where(o => o.ProposalId == proposal.Id).OrderBy(o => o.SortOrder).ThenBy(o => o.Id).Select(o => new PublicChoice(o.Id, o.Label)).ToListAsync();
-        var mine = await db.ProposalVotes.Where(v => v.ProposalId == proposal.Id && v.UserId == viewerId).Select(v => (int?)v.OptionId).FirstOrDefaultAsync();
-        return new PublicProposal(proposal.Id, proposal.Question, proposal.Details, proposal.ClosesAt, choices, mine);
+        var mine = await db.ProposalVotes.Where(v => v.ProposalId == proposal.Id && v.UserId == viewerId).Select(v => new { v.OptionId, At = v.ChangedAt ?? v.VotedAt }).FirstOrDefaultAsync();
+        return new PublicProposal(proposal.Id, proposal.Question, proposal.Details, proposal.ClosesAt, choices, mine?.OptionId, mine?.At);
     }
 
     // The one rule for a photo everybody may see: ticked, its report is closed, and its city is open.

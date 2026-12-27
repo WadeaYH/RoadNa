@@ -1,6 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Services.Fleet;
@@ -16,11 +17,17 @@ public sealed record CrewChoice(int Id, string Name, int Version, bool HasBroken
 
 public sealed record VehicleSheet(
     VehicleData Vehicle, bool Everything, bool CanOpenCrew, int Version, DateTime? WithCrewSince, Paged<CrewHistoryLine> History,
-    IReadOnlyList<DepartmentChoice> Departments, IReadOnlyList<CrewChoice> Crews);
+    IReadOnlyList<DepartmentChoice> Departments, IReadOnlyList<CrewChoice> Crews, IReadOnlyList<VehiclePicture> Pictures);
+
+/// <summary>A crew without a working vehicle. <see cref="Kind"/>: the kind of vehicle its department uses.</summary>
+public sealed record CrewInNeed(string Name, string Department, string Kind, bool HasBrokenVehicle);
+
+/// <summary>What the form for a new vehicle knows: where it can go, and which crews wait for one ("Who needs it").</summary>
+public sealed record NewVehicle(IReadOnlyList<DepartmentChoice> Departments, IReadOnlyList<CrewInNeed> Waiting);
 
 /// <summary>The vehicle of the signed-in person's crew. No crew: only <see cref="Crew"/> is null. <see cref="Since"/> is
 /// null when the history does not know when the crew got it.</summary>
-public sealed record MyVehicle(CrewView? Crew, DateTime? Since);
+public sealed record MyVehicle(CrewView? Crew, DateTime? Since, IReadOnlyList<VehiclePicture> Pictures);
 
 /// <summary>What the vehicle pages show. The city manager and the super admin see the whole city's, a supervisor only their
 /// department's, a reviewer none; a crew sees its own vehicle on "My vehicle".</summary>
@@ -31,8 +38,8 @@ public interface IVehicleBoardService
     Task<VehiclesBoard?> GetListAsync(int actorId, string? words, bool? works, int page);
     /// <summary>Null when there is no such vehicle for this person.</summary>
     Task<VehicleSheet?> GetVehicleAsync(int actorId, int vehicleId, int historyPage);
-    /// <summary>The departments to choose from, for someone who may add a vehicle.</summary>
-    Task<IReadOnlyList<DepartmentChoice>?> GetNewAsync(int actorId);
+    /// <summary>Null for someone who may not add a vehicle.</summary>
+    Task<NewVehicle?> GetNewAsync(int actorId);
     Task<MyVehicle> GetMineAsync(int userId, string? role);
 }
 
@@ -72,16 +79,25 @@ public sealed class VehicleBoardService(
             vehicle.TeamId is int team ? await data.VehicleGivenAtAsync(team, vehicleId) : null,
             await data.PageVehicleHistoryAsync(vehicleId, historyPage, HistoryRows),
             me.Everything ? await DepartmentsAsync(me.CityId) : [],
-            canGive ? await WaitingCrewsAsync(me.CityId, vehicle.DepartmentId) : []);
+            canGive ? await WaitingCrewsAsync(me.CityId, vehicle.DepartmentId) : [],
+            await vehicles.ListPicturesAsync(vehicleId));
     }
 
-    public async Task<IReadOnlyList<DepartmentChoice>?> GetNewAsync(int actorId) =>
-        await changes.WhoAsync(actorId) is { Everything: true } me ? await DepartmentsAsync(me.CityId) : null;
+    public async Task<NewVehicle?> GetNewAsync(int actorId)
+    {
+        if (await changes.WhoAsync(actorId) is not { Everything: true } me) return null;
+        var departments = await DepartmentsAsync(me.CityId);
+        var names = departments.ToDictionary(d => d.Id, d => d.Name);
+        var waiting = (await data.ListAsync(me.CityId)).Where(c => !c.HasWorkingVehicle && names.ContainsKey(c.DepartmentId))
+            .Select(c => new CrewInNeed(c.Name, names[c.DepartmentId], LiveMapService.DefaultVehicle(LiveMapService.KindOf(names[c.DepartmentId])), c.VehicleId is not null));
+        return new NewVehicle(departments, waiting.OrderBy(c => c.Name).ToList());
+    }
 
     public async Task<MyVehicle> GetMineAsync(int userId, string? role)
     {
         var crew = CrewService.IsCrew(role) ? (await crews.GetCrewsAsync(userId, role, null)).FirstOrDefault() : null;
-        return new MyVehicle(crew, crew?.VehicleId is int vehicle ? await data.VehicleGivenAtAsync(crew.TeamId, vehicle) : null);
+        return new MyVehicle(crew, crew?.VehicleId is int vehicle ? await data.VehicleGivenAtAsync(crew.TeamId, vehicle) : null,
+            crew?.VehicleId is int mine ? await vehicles.ListPicturesAsync(mine) : []);
     }
 
     private async Task<bool> SeesAsync(CrewActor me, int departmentId) =>

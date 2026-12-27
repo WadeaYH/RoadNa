@@ -24,7 +24,6 @@
     ViewData["Active"] = $"/team/{tab}";
     ViewData["CrewTodo"] = shell.Todo;
     ViewData["CrewUnread"] = shell.UnreadNotes;
-    var bellText = shell.UnreadNotes == 0 ? "Notifications" : $"{shell.UnreadNotes} unread notification{(shell.UnreadNotes == 1 ? "" : "s")}";
     ViewData["BarFigures"] = RoadNa.Web.Services.Figures.TopBarFigures.ForCrew(shell.Todo, shell.SentBack, shell.Checking);
 }
 @section Styles {
@@ -36,6 +35,7 @@
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
+  @await Html.PartialAsync("_Live")
   <script src="/js/search.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
   <script src="/js/ai-chat.js" defer></script>
@@ -65,7 +65,7 @@
           @await Html.PartialAsync("_ThemeButton", "round")
           @if (shell.CanAct)
           {
-              <a class="round crew-bar__bell" href="/team/notifications" aria-label="@bellText" title="@bellText" aria-current="@Cur("notifications")"><svg class="menu-icon" aria-hidden="true"><use href="#m-bell"/></svg>@if (shell.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
+              @await Html.PartialAsync("_Bell", new RoadNa.Web.ViewModels.BellLink("/team/notifications", "round crew-bar__bell", shell.UnreadNotes, Here: tab == "notifications"))
           }
       }
       <button class="crew-bar__ai" type="button" data-ai-open data-ai-for="@(shell.TeamName ?? "you")" aria-label="Ask RoadNa AI" title="Ask RoadNa AI"></button>

@@ -31,38 +31,47 @@
           }
         </div>
       }
-      @if (Model.Current.Count == 0 && Model.Decided.Total == 0)
+      @if (Model.Current.Count == 0 && Model.Finished.Total == 0)
       {
         <div class="rs-card rs-empty">@Ui.RoadIcon("place")<h2 class="rs-card__title">No votes yet</h2><p>When your city asks a question, you can answer it here.</p></div>
       }
-      @foreach (var p in Model.Show == "open" ? Model.Waiting : Model.Waiting.Concat(Model.Decided.Items))
+      @foreach (var p in Model.Show == "open" ? Model.Waiting : Model.Waiting.Concat(Model.Finished.Items))
       {
         var open = p.State == ProposalState.Open;
+        var cancelled = p.State == ProposalState.Cancelled;
+        var fixedNow = p.NextChangeAt is { } next && Model.Now < next;   // voted less than 24 hours ago
         <article class="rs-card vote" data-state="@(open ? "open" : "closed")" aria-labelledby="vote-@p.Id">
-          <p class="rs-muted">@(open ? $"Closes on {AmmanTime.Day(p.ClosesAt)}" : $"Closed on {AmmanTime.Day(p.ClosesAt)}, {CommunityText.Votes(p)}")</p>
+          @if (cancelled) {<p class="vote__off">@Ui.Icon("i-block", 18)<strong>Cancelled</strong> on @AmmanTime.Day(p.End!.At)</p>}
+          else {<p class="rs-muted">@(open ? $"Closes on {AmmanTime.Day(p.ClosesAt)}" : $"Closed on {AmmanTime.Day(p.ClosesAt)}, {CommunityText.Votes(p)}")</p>}
           <h2 id="vote-@p.Id">@p.Question</h2>
           @if (p.Details != null) {<p class="vote__text">@p.Details</p>}
           @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
           @if (open)
           {
-            <form class="vote__form" data-proposal="@p.Id" data-mine="@p.MyVote">
+            <form class="vote__form" data-proposal="@p.Id" data-mine="@p.MyVote" data-rule="@VoteRules.Before(p.ClosesAt, Model.Now)">
               <fieldset>
                 <legend class="sr-only">Your answer</legend>
                 @foreach (var c in p.Choices)
                 {
-                  <label><input type="radio" name="vote-@p.Id" value="@c.Id" checked="@(p.MyVote == c.Id)" disabled="@(!Model.CanVote)"><span>@c.Label</span></label>
+                  <label><input type="radio" name="vote-@p.Id" value="@c.Id" checked="@(p.MyVote == c.Id)" disabled="@(!Model.CanVote || fixedNow)"><span>@c.Label</span></label>
                 }
               </fieldset>
               @if (Model.CanVote)
               {
                 <button class="rs-btn rs-btn--teal rs-btn--big" type="submit" hidden>Vote</button>
-                <p class="rs-muted" role="status">@(p.MyVote is null ? "You will see the results after it closes." : "Your vote is in. You can still change it.")</p>
+                <p class="rs-muted" role="status">@(p.MyVote is null ? "You will see the results after it closes." : $"Your vote is in. {VoteRules.After(p.NextChangeAt!.Value, p.ClosesAt, Model.Now)}")</p>
               }
             </form>
+          }
+          else if (cancelled)
+          {
+            <ul class="vote__answers" aria-label="The answers">@foreach (var c in p.Choices) {<li>@c.Label</li>}</ul>
+            <div class="vote__decision"><p><strong>Why the city cancelled it</strong></p><p>@p.End!.Reason</p><p class="rs-muted">There is no result and no decision.</p></div>
           }
           else
           {
             @await Html.PartialAsync("_ProposalResults", p)
+            @if (p.End is { } end) {<div class="vote__decision"><p><strong>The city ended this vote early</strong></p><p>@end.Reason</p></div>}
             <div class="vote__decision">
               @if (p.Decision is { } d) {<p><strong>@CommunityText.ChoiceLabel(d.Choice)</strong>, decided on @AmmanTime.Day(d.DecidedAt)</p><p>@d.Message</p>}
               else {<p><strong>The city is looking at the results.</strong></p><p>We will tell you what it decides.</p>}
@@ -70,7 +79,7 @@
           }
         </article>
       }
-      @if (Model.Show != "open" && Model.Decided.Pages() > 1) { @await Html.PartialAsync("_Pager", new PagerModel(Model.Decided, "decided votes")) }
+      @if (Model.Show != "open" && Model.Finished.Pages() > 1) { @await Html.PartialAsync("_Pager", new PagerModel(Model.Finished, "past votes")) }
     </div>
 
     <aside aria-label="Volunteer work">

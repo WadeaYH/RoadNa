@@ -118,13 +118,18 @@ class ThingChecker:
         return getattr(self._llm, "model", self._llm.name)
 
     async def _ask(self, task: str, system: str, prompt: str, schema: dict, images: list[bytes]) -> dict:
-        try:
-            answer = json.loads(await self._llm.complete(task, system, prompt, 300, schema=schema, images=images))
-        except (LlmError, ValueError) as ex:
-            raise CheckFailed(f"{task}: {ex}") from ex
-        if not fits(answer, schema):
-            raise CheckFailed(f"{task}: an answer of another shape")
-        return answer
+        return await ask_facts(self._llm, task, system, prompt, schema, images, 300)
+
+
+async def ask_facts(llm, task: str, system: str, prompt: str, schema: dict, images: list[bytes], max_tokens: int) -> dict:
+    """One question about photos. The answer has exactly the shape of the schema, or CheckFailed."""
+    try:
+        answer = json.loads(await llm.complete(task, system, prompt, max_tokens, schema=schema, images=images))
+    except (LlmError, ValueError) as ex:
+        raise CheckFailed(f"{task}: {ex}") from ex
+    if not fits(answer, schema):
+        raise CheckFailed(f"{task}: an answer of another shape")
+    return answer
 
 
 def fits(answer: object, schema: dict) -> bool:

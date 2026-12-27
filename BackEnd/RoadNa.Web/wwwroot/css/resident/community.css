@@ -19,6 +19,13 @@
 .vote__form input:checked + span::before { border: 7px solid var(--accent); background: var(--surface); }
 .vote__form input:focus-visible + span { box-shadow: var(--focus-ring); }
 .vote__form [hidden] { display: none; }
+.vote__form [role="status"]:focus { outline: none; }
+/* A cancelled vote: the word, a sign, and its answers without numbers */
+.vote__off { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--rs-red-ink); }
+.vote__off strong { font-weight: 600; }
+.vote__answers { margin: var(--s14) 0 0; padding: 0; list-style: none; }
+.vote__answers li { padding: var(--s12) 0; overflow-wrap: anywhere; }
+.vote__answers li + li { border-top: 1px solid var(--rs-track); }
 
 .results { display: grid; gap: var(--s14); margin: var(--s18) 0 0; padding: 0; list-style: none; }
 .result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--s14); font-size: var(--f16); line-height: var(--l22); }

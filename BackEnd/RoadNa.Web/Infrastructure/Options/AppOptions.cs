@@ -33,6 +33,8 @@ public sealed class AiServiceOptions
     public string Model { get; set; } = "";
     public string ApiKey { get; set; } = "";
     public int TimeoutSeconds { get; set; } = 60;
+    /// <summary>The model suggests the kind and the plate of a vehicle from its photos. Off until its test with real photos was seen.</summary>
+    public bool ReadsVehiclePhotos { get; set; }
     public bool Configured => !string.IsNullOrWhiteSpace(BaseUrl);
 
     /// <summary>

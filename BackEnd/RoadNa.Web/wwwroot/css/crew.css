@@ -15,6 +15,7 @@
 .crew__col { min-width: 0; }
 .crew__main { display: flex; flex-direction: column; gap: var(--s14); width: 100%; max-width: 760px; margin-inline: auto; padding: 6px var(--s16) calc(112px + env(safe-area-inset-bottom)); }
 .crew__main:has(.step-dock) { padding-bottom: calc(218px + env(safe-area-inset-bottom)); }
+@media (max-width: 1023.98px) { .crew__main { --talk-foot: calc(108px + env(safe-area-inset-bottom)); } .crew__main:has(.step-dock) { --talk-foot: calc(212px + env(safe-area-inset-bottom)); } }   /* "New message" of an open job (css/job-talk.css) */
 .crew-bar { position: sticky; top: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: 8px; width: 100%; max-width: 760px; margin-inline: auto; padding: max(var(--s12), env(safe-area-inset-top)) var(--s16) var(--s10); background: var(--page); }
 .crew-bar__me { display: flex; flex: 1; align-items: center; gap: var(--s10); min-width: 0; min-height: var(--tap); border-radius: 14px; color: var(--text); }
 .crew-bar__me:hover { text-decoration: none; }
@@ -369,13 +370,18 @@ a.truck:active { transform: scale(.99); }
 
 /* ---------- My vehicle ---------- */
 .my-vehicle, .my-vehicle__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s14); align-content: start; }
-.ride-card { display: grid; justify-items: center; gap: var(--s10); padding: 0 var(--s18) var(--s18); border: 1px solid var(--line); border-radius: 28px; background: radial-gradient(90% 90% at 50% 38%, var(--teal-tint), var(--surface)); text-align: center; }
+.ride-card { display: grid; align-content: center; justify-items: center; gap: var(--s10); padding: 0 var(--s18) var(--s18); border: 1px solid var(--line); border-radius: 28px; background: radial-gradient(90% 90% at 50% 38%, var(--teal-tint), var(--surface)); text-align: center; }
 .ride-card img { width: 100%; max-width: 326px; height: auto; }
 .ride-card__icon { display: grid; place-items: center; min-height: 150px; color: var(--teal-ink); }
 .ride-card h2 { font-size: var(--f23); line-height: 1.2; font-weight: 600; letter-spacing: -.02em; }
 .ride-card__plate { max-width: 100%; padding: 7px var(--s18); border: 1px solid var(--line); border-radius: 12px; background: #f1f5f4; color: #0b0e0f; font-size: var(--f22); line-height: 1.4; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ride-card--none { padding: var(--s34) var(--s22) var(--s30); border: 1px dashed var(--line-strong); background: none; }
 .ride-card--none img { max-width: 210px; filter: grayscale(1); opacity: .5; }
+.ride-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--s10); margin: var(--s12) 0 0; padding: 0; list-style: none; }
+.ride-photos__title { font-size: var(--f17); line-height: 24px; font-weight: 600; }
+.ride-photos a { display: block; border-radius: 14px; }
+.ride-photos a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ride-photos img { display: block; width: 100%; height: 96px; border-radius: 14px; object-fit: cover; background: var(--surface-3); }
 .ride-card--none .ride-card__icon { min-height: 96px; color: var(--muted); }
 .ride-card--none p { max-width: 34ch; color: var(--muted); overflow-wrap: anywhere; }
 .page-crew .ride-facts.card { padding-block: 2px; }

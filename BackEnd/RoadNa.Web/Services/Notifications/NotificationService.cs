@@ -23,6 +23,9 @@ public static class NotificationKinds
     public const string Escalated = "escalated";
     public const string EscalationDecided = "escalation_decided";
     public const string ProposalDecided = "proposal_decided";
+    /// <summary>The city ended a vote before its date, or cancelled it. Everybody who voted gets the reason, never a count.</summary>
+    public const string VoteEndedEarly = "vote_ended_early";
+    public const string VoteCancelled = "vote_cancelled";
     public const string Comment = "report_comment";
     public const string PolicyChanged = "volunteer_policy";
     public const string VolunteerAnswer = "volunteer_answer";

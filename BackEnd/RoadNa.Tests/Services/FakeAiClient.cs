@@ -25,6 +25,14 @@ public sealed class FakeAiClient : IAiClient
         return Thing;
     }
 
+    public AiVehicleReply? Vehicle { get; set; }
+    public AiVehicleRequest? LastVehicle { get; private set; }
+    public Task<AiVehicleReply?> ReadVehicleAsync(AiVehicleRequest request, CancellationToken cancel = default)
+    {
+        LastVehicle = request;
+        return Task.FromResult(Vehicle);
+    }
+
     /// <summary>Answers about skills and things for an ad: a word for each text, or null for a service that is off.</summary>
     public Func<AiFitItem, string>? Fit { get; set; }
     public List<AiFitRequest> FitAsked { get; } = [];

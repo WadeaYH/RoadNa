@@ -1,6 +1,7 @@
 @*
     Resident screens: slim top bar, the page, and the bottom tabs on phones.
     ViewData["Shell"] = false draws only the page (the "report submitted" screen has its own full-page frame).
+    ViewData["Live"] = false leaves out the live line (the public map has none).
 *@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -14,6 +15,10 @@
 @section Scripts {
   @await Html.PartialAsync("_CityCenterMeta")
   <script src="/js/ui.js" defer></script>
+  @if (shell && ViewData["Live"] as bool? != false)
+  {
+    @await Html.PartialAsync("_Live")
+  }
   @await RenderSectionAsync("Scripts", required: false)
   <script src="/js/access.js"></script>
 }

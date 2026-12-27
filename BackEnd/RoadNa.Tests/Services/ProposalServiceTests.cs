@@ -39,22 +39,57 @@ public class ProposalServiceTests : ServiceTest
     }
 
     [Fact]
-    public async Task A_resident_votes_once_and_can_change_the_vote_until_the_end()
+    public async Task A_resident_votes_once_and_can_change_the_vote_after_24_hours_until_the_end()
     {
         var (w, id) = await PublishedAsync();
         var service = Get<IProposalService>();
         var options = await Fresh().ProposalOptions.Where(o => o.ProposalId == id).OrderBy(o => o.SortOrder).ToListAsync();
 
-        Assert.True((await service.VoteAsync(id, w.Resident.Id, options[0].Id)).Succeeded);
-        Assert.Equal(options[0].Id, await service.GetMyVoteAsync(id, w.Resident.Id));
-        Assert.True((await service.VoteAsync(id, w.Resident.Id, options[1].Id)).Succeeded); // changed, still one vote
+        // The clock of the tests: 10 March 2098, 11:00 am in Jordan. The vote closes on 17 March, 11:00 am.
+        var first = await service.VoteAsync(id, w.Resident.Id, options[0].Id);
+        Assert.Equal("You can change it again tomorrow at 11:00 am.", first.Value);
+        Assert.Equal(options[0].Id, (await service.GetMyVoteAsync(id, w.Resident.Id))!.OptionId);
+
+        Clock.Advance(TimeSpan.FromHours(23));
+        var early = await service.VoteAsync(id, w.Resident.Id, options[1].Id);
+        Assert.False(early.Succeeded);
+        Assert.Equal("You can change it again today at 11:00 am.", early.Error);
+        Assert.True((await service.VoteAsync(id, w.Resident.Id, options[0].Id)).Succeeded);  // the same answer: nothing changes, and the 24 hours do not start again
+        Assert.Equal(options[0].Id, (await service.GetMyVoteAsync(id, w.Resident.Id))!.OptionId);
+
+        Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal("You can change it again tomorrow at 11:00 am.", (await service.VoteAsync(id, w.Resident.Id, options[1].Id)).Value); // changed, still one vote
+        Assert.False((await service.VoteAsync(id, w.Resident.Id, options[2].Id)).Succeeded);  // the 24 hours count from the last change
 
         Assert.Equal(1, await Fresh().ProposalVotes.CountAsync(v => v.ProposalId == id));
-        Assert.Equal(options[1].Id, await service.GetMyVoteAsync(id, w.Resident.Id));
+        Assert.Equal(options[1].Id, (await service.GetMyVoteAsync(id, w.Resident.Id))!.OptionId);
         Assert.NotNull((await Fresh().ProposalVotes.SingleAsync(v => v.ProposalId == id)).ChangedAt);
 
         Assert.False((await service.VoteAsync(id, w.Resident.Id, 999_999)).Succeeded);      // not an option of this proposal
         Assert.False((await service.VoteAsync(id, w.Reviewer.Id, options[0].Id)).Succeeded); // staff do not vote
+    }
+
+    [Fact]
+    public async Task A_vote_in_the_last_24_hours_is_final()
+    {
+        var (w, id) = await PublishedAsync();
+        var service = Get<IProposalService>();
+        var options = await Fresh().ProposalOptions.Where(o => o.ProposalId == id).OrderBy(o => o.SortOrder).ToListAsync();
+        Clock.Advance(TimeSpan.FromDays(6) + TimeSpan.FromHours(5));
+
+        Assert.Equal("Voting closes tomorrow at 11:00 am, so this vote is final.", (await service.VoteAsync(id, w.Resident.Id, options[0].Id)).Value);
+        Clock.Advance(TimeSpan.FromHours(18));
+        Assert.Equal("Voting closes today at 11:00 am, so this vote is final.", (await service.VoteAsync(id, w.Resident.Id, options[1].Id)).Error);
+    }
+
+    [Fact]
+    public void The_sentences_about_changing_a_vote_never_promise_a_time_that_is_too_early()
+    {
+        var now = new DateTime(2098, 3, 10, 12, 10, 20, DateTimeKind.Utc);   // 3:10:20 pm in Jordan
+        Assert.Equal(new DateTime(2098, 3, 11, 12, 11, 0, DateTimeKind.Utc), VoteRules.NextChange(now));
+        Assert.Equal("You can change it once every 24 hours, until 5 April.", VoteRules.Before(new DateTime(2098, 4, 5, 20, 59, 0, DateTimeKind.Utc), now));
+        Assert.Equal("Voting closes tomorrow at 9:00 am, so you cannot change it after this. This vote is final.", VoteRules.Before(new DateTime(2098, 3, 11, 6, 0, 0, DateTimeKind.Utc), now));
+        Assert.Equal("You can change it now, once every 24 hours, until 5 April.", VoteRules.After(now, new DateTime(2098, 4, 5, 20, 59, 0, DateTimeKind.Utc), now));
     }
 
     [Fact]

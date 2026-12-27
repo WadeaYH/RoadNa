@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
 using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
@@ -12,7 +13,17 @@ public sealed record LiveVehicle(
 /// <summary>A vehicle as the vehicle pages show it, with the open crew that has it (none: free).</summary>
 public sealed record VehicleData(
     int Id, string Plate, string Kind, int DepartmentId, string Department, DateTime? OutOfWorkAt, string? OutOfWorkReason,
-    int? TeamId, string? Team, int? LeaderId, int? SupervisorId);
+    int? TeamId, string? Team, int? LeaderId, int? SupervisorId, int? PhotoId, bool HasPlatePhoto)
+{
+    /// <summary>A vehicle from before the photos. It works as before.</summary>
+    public bool PhotoMissing => PhotoId is null || !HasPlatePhoto;
+}
+
+/// <summary>A photo as a page shows it: /vehicle/photo/{Id}.</summary>
+public sealed record VehiclePicture(int Id, bool IsPlate);
+
+/// <summary>What decides who may open a photo, and its file.</summary>
+public sealed record VehiclePhotoData(int VehicleId, int CityId, string FileKey);
 
 public interface IVehicleRepository : IRepository<Vehicle>
 {
@@ -26,6 +37,13 @@ public interface IVehicleRepository : IRepository<Vehicle>
     /// <summary>The vehicles of one city: the ones out of work first, then by plate.</summary>
     Task<List<VehicleData>> ListForCityAsync(int cityId);
     Task<VehicleData?> FindInCityAsync(int cityId, int vehicleId);
+    /// <summary>The photos of the vehicle in the order they were added, the plate last.</summary>
+    Task<List<VehiclePicture>> ListPicturesAsync(int vehicleId);
+    /// <summary>The rows themselves, to change them.</summary>
+    Task<List<VehiclePhoto>> ListPhotosAsync(int vehicleId);
+    Task<VehiclePhotoData?> FindPhotoAsync(int photoId);
+    void AddPhoto(VehiclePhoto photo);
+    void RemovePhoto(VehiclePhoto photo);
     /// <summary>The department a supervisor works in. One who has none yet: the departments of the crews they check.</summary>
     Task<List<int>> DepartmentsOfSupervisorAsync(int supervisorId);
 }
@@ -65,7 +83,21 @@ public sealed class VehicleRepository(ApplicationDbContext db) : Repository<Vehi
         from t in crews.DefaultIfEmpty()
         orderby v.OutOfWorkAt == null, v.Plate
         select new VehicleData(v.Id, v.Plate, v.Kind, v.DepartmentId, v.Department.Name, v.OutOfWorkAt, v.OutOfWorkReason,
-            t == null ? null : t.Id, t == null ? null : t.Name, t == null ? null : t.LeaderId, t == null ? null : t.SupervisorId);
+            t == null ? null : t.Id, t == null ? null : t.Name, t == null ? null : t.LeaderId, t == null ? null : t.SupervisorId,
+            v.Photos.Where(p => p.Kind == Statuses.VehiclePhotoKind.Vehicle).Min(p => (int?)p.Id), v.Photos.Any(p => p.Kind == Statuses.VehiclePhotoKind.Plate));
+
+    public Task<List<VehiclePicture>> ListPicturesAsync(int vehicleId) =>
+        Db.VehiclePhotos.Where(p => p.VehicleId == vehicleId).OrderBy(p => p.Kind == Statuses.VehiclePhotoKind.Plate).ThenBy(p => p.Id)
+            .Select(p => new VehiclePicture(p.Id, p.Kind == Statuses.VehiclePhotoKind.Plate)).ToListAsync();
+
+    public Task<List<VehiclePhoto>> ListPhotosAsync(int vehicleId) => Db.VehiclePhotos.Where(p => p.VehicleId == vehicleId).ToListAsync();
+
+    public Task<VehiclePhotoData?> FindPhotoAsync(int photoId) =>
+        Db.VehiclePhotos.Where(p => p.Id == photoId).Select(p => new VehiclePhotoData(p.VehicleId, p.Vehicle.Department.MunicipalityId, p.FileKey)).FirstOrDefaultAsync();
+
+    public void AddPhoto(VehiclePhoto photo) => Db.VehiclePhotos.Add(photo);
+
+    public void RemovePhoto(VehiclePhoto photo) => Db.VehiclePhotos.Remove(photo);
 
     public async Task<List<int>> DepartmentsOfSupervisorAsync(int supervisorId) =>
         await Db.StaffMembers.Where(s => s.UserId == supervisorId).Select(s => s.DepartmentId).FirstOrDefaultAsync() is int own

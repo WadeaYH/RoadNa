@@ -1,11 +1,12 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @using RoadNa.Web.Infrastructure
 @using RoadNa.Web.Services.Work
-@model IReadOnlyList<DepartmentChoice>
+@model RoadNa.Web.Services.Fleet.NewVehicle
+@inject RoadNa.Web.Services.Fleet.IVehicleLookService look
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Add a vehicle | RoadNa JO Admin";
-    ViewData["Description"] = "Add a vehicle to the city: its kind, plate and department.";
+    ViewData["Description"] = "Add a vehicle to the city: its kind, plate, department and photos.";
     ViewData["BodyClass"] = "page-crews";
     ViewData["Active"] = "/admin/vehicles";
     var first = Statuses.VehicleKind.All[0];
@@ -23,18 +24,29 @@
   <header class="page-head">
     <div class="page-head__text">
       <h1>Add a vehicle</h1>
-      <p>Choose the kind, write the plate, and pick its department. Then you can give it to a crew.</p>
+      <p>Fill in the form and add its photos. Then you can give it to a crew.</p>
     </div>
     <div class="page-head__actions"><a class="btn btn--outline" href="/admin/vehicles">All vehicles</a></div>
   </header>
 
   <div class="cols"><div class="cols__grid">
-    <section class="tile vehicle-show vehicle-show--new span-7" aria-hidden="true" data-preview>
+    <div class="cols__stack span-7">
+    <section class="tile vehicle-show vehicle-show--new" aria-hidden="true" data-preview>
       <p class="vehicle-show__name" data-preview-name>@CrewWords.Kind(first)</p>
       <img src="/images/vehicles/@(CrewText.Vehicle(first).Picture).webp" alt="" width="420" height="240" data-preview-picture>
       <span data-preview-icon hidden>@Ui.Icon("i-truck", 120)</span>
       <p class="plate" dir="ltr" data-preview-plate hidden></p>
     </section>
+
+    <section class="tile" aria-labelledby="need-title">
+      <div class="tile__head"><h2 id="need-title">Who needs it</h2></div>
+      <p class="tile__line">Crews without a working vehicle, in a department that uses this kind.</p>
+      <ul class="need" data-need>
+        @foreach (var c in Model.Waiting) {<li data-kind="@c.Kind" hidden><strong>@c.Name</strong><span>@c.Department, @(c.HasBrokenVehicle ? "its vehicle is out of work" : "no vehicle")</span></li>}
+      </ul>
+      <p class="need__none" data-need-none hidden>No crew is waiting for this kind.</p>
+    </section>
+    </div>
 
     <section class="tile span-5">
       <form class="crew-form vehicle-new" data-server data-new novalidate>
@@ -51,9 +63,12 @@
           <label class="field__label" for="new-department">Department</label>
           <select class="select" id="new-department" name="departmentId" required>
             <option value="">Choose a department</option>
-            @foreach (var d in Model) {<option value="@d.Id">@d.Name</option>}
+            @foreach (var d in Model.Departments) {<option value="@d.Id">@d.Name</option>}
           </select>
         </div>
+        @await Html.PartialAsync("_PhotoField", ("photos", "Photos of the vehicle", $"1 to {RoadNa.Web.Services.Fleet.VehicleAdminService.MaxPhotos} photos, JPG or PNG, up to 10 MB each.", RoadNa.Web.Services.Fleet.VehicleAdminService.MaxPhotos))
+        @await Html.PartialAsync("_PhotoField", ("plate", "Photo of the plate", "One photo, close enough to read the number.", 1))
+        @if (look.On) {<div class="look" data-look aria-live="polite" hidden><p class="look__head">@(Ui.Icon("i-sparkle", 18)) <strong data-look-head>AI advice</strong></p><ul data-look-lines></ul></div>}
         <p class="form-error" role="alert" hidden></p>
         <button class="btn btn--primary" type="submit">Add vehicle</button>
       </form>

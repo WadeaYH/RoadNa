@@ -27,6 +27,9 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
     public Task<AiThingReply?> CheckThingAsync(AiThingRequest request, CancellationToken cancel = default) =>
         PostAsync<AiThingRequest, AiThingReply>("check-thing", request, CheckLimit, cancel);
 
+    public Task<AiVehicleReply?> ReadVehicleAsync(AiVehicleRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiVehicleRequest, AiVehicleReply>("read-vehicle", request, CheckLimit, cancel);
+
     public Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default) =>
         PostAsync<AiFitRequest, AiFitReply>("fit-ad", request, CheckLimit, cancel);
 

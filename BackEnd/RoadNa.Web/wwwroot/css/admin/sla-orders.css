@@ -108,7 +108,7 @@
 .month { display: flex; flex-direction: column; min-width: 0; text-align: center; font-size: 13px; line-height: 18px; }
 /* The bars stand on one line, and a full bar leaves room for its number above it. */
 .month__track { display: flex; align-items: flex-end; height: 226px; padding-top: var(--s28); border-bottom: 1px solid var(--line-strong); }
-.month__bar { position: relative; width: 100%; min-height: 3px; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--chart-main) 46%, var(--card)); }
+.month__bar { position: relative; width: 100%; min-height: 3px; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--chart-main) 46%, var(--surface)); }
 .month--now .month__bar { background: var(--chart-main); }
 .month__bar b { position: absolute; inset: auto 0 calc(100% + 5px); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .month__name { margin-top: 8px; }

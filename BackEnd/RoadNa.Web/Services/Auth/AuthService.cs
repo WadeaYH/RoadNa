@@ -6,6 +6,7 @@ using RoadNa.Web.Infrastructure.Options;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Email;
+using RoadNa.Web.Services.Live;
 using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Services.Auth;
@@ -47,6 +48,8 @@ public sealed class AuthService(
     IEmailService email,
     ISignUpCodeService codes,
     INameChecks names,
+    ILiveSignals live,
+    ICurrentUser current,
     TimeProvider clock,
     IOptions<AppOptions> app) : IAuthService
 {
@@ -130,7 +133,11 @@ public sealed class AuthService(
         return new SignInOutcome(SignInStatus.Success, user.Role);
     }
 
-    public Task SignOutAsync() => signIn.SignOutAsync();
+    public async Task SignOutAsync()
+    {
+        await signIn.SignOutAsync();
+        if (current.UserId is int me) live.SignedOut(me);
+    }
 
     public Task KeepSignedInAsync(AppUser user) => signIn.RefreshSignInAsync(user);
 

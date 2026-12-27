@@ -9,7 +9,8 @@ public sealed class CommunitySource(IProposalBoardService board) : IBriefingSour
 
     public async Task<BriefingFigures> ReadAsync(int municipalityId, DateTime now)
     {
-        var cards = await board.GetBoardAsync(null);
+        // A cancelled vote has no result and waits for nothing, so it is not part of any figure or sentence.
+        var cards = (await board.GetBoardAsync(null)).Where(c => c.State != ProposalState.Cancelled).ToList();
         if (cards.Count == 0) return BriefingFigures.None(BriefingSections.Community);
 
         var waiting = cards.Where(c => c.State == ProposalState.Closed).OrderBy(c => c.ClosesAt).ToList();

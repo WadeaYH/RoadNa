@@ -1,0 +1,9 @@
+@* Photos for the form of a new vehicle: choose them, see them, take one off again (js/admin/vehicles.js). *@
+@model (string Id, string Label, string Hint, int Max)
+<div class="field shots-field" role="group" aria-labelledby="@Model.Id-label" data-shots="@Model.Id" data-max="@Model.Max">
+  <span class="field__label" id="@Model.Id-label">@Model.Label</span>
+  <ul class="shots" data-shots-list></ul>
+  <label class="btn btn--outline shots-add">@Ui.Icon("i-photo-camera", 18)<span data-shots-word>@(Model.Max == 1 ? "Add the photo" : "Add photos")</span><input class="sr-only" type="file" accept="image/png,image/jpeg" multiple="@(Model.Max > 1)" aria-labelledby="@Model.Id-label" aria-describedby="@Model.Id-hint"></label>
+  <p class="field__hint" id="@Model.Id-hint">@Model.Hint</p>
+  <p class="shots-error" role="alert" hidden></p>
+</div>

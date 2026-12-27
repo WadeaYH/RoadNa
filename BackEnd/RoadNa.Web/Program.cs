@@ -7,6 +7,7 @@ using RoadNa.Web.Data;
 using RoadNa.Web.Data.Seed;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Infrastructure.Options;
+using RoadNa.Web.Services.Live;
 
 // RoadNa JO, ASP.NET Core MVC. Every screen is still a Razor view that the controllers just choose;
 // now the project also has its settings (.env) and its database (EF Core on SQL Server).
@@ -111,6 +112,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseMiddleware<WorkingCityMiddleware>();   // the super admin's chosen city
+
+// The open line to signed-in pages: "something is new" (Services/Live). It ends when the sign-in ends.
+app.MapHub<LiveHub>("/live", options => options.CloseOnAuthenticationExpiration = true);
 
 // The three role areas first: /admin/dashboard, /resident/home, /team/today. Each prefix opens its own front page.
 app.MapAreaControllerRoute(name: "admin", areaName: "Admin",

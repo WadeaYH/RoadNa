@@ -1424,6 +1424,48 @@ namespace RoadNa.Web.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.ProposalEnd", b =>
+                {
+                    b.Property<int>("ProposalId")
+                        .HasColumnType("int")
+                        .HasColumnName("proposal_id");
+
+                    b.Property<DateTime>("EndedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ended_at")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("EndedById")
+                        .HasColumnType("int")
+                        .HasColumnName("ended_by_id");
+
+                    b.Property<DateTime>("FirstClosesAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("first_closes_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("ProposalId");
+
+                    b.HasIndex("EndedById");
+
+                    b.ToTable("proposal_end", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_proposal_end_kind", "[kind] IN ('early','cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.ProposalOption", b =>
                 {
                     b.Property<int>("Id")
@@ -2212,6 +2254,57 @@ namespace RoadNa.Web.Migrations
                     b.ToTable("vehicle", null, t =>
                         {
                             t.HasCheckConstraint("CK_vehicle_kind", "[kind] IN ('patch','bucket','compactor','jetter','van')");
+                        });
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VehiclePhoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("added_at");
+
+                    b.Property<int>("AddedById")
+                        .HasColumnType("int")
+                        .HasColumnName("added_by");
+
+                    b.Property<string>("FileKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("file_key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("VehicleId")
+                        .HasColumnType("int")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddedById");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("IX_vehicle_photo_vehicle_id");
+
+                    b.HasIndex(new[] { "VehicleId" }, "one_plate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_vehicle_photo_one_plate")
+                        .HasFilter("[kind] = 'plate'");
+
+                    b.ToTable("vehicle_photo", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_vehicle_photo_kind", "[kind] IN ('vehicle','plate')");
                         });
                 });
 
@@ -3966,6 +4059,27 @@ namespace RoadNa.Web.Migrations
                     b.Navigation("Proposal");
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.ProposalEnd", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "EndedBy")
+                        .WithMany()
+                        .HasForeignKey("EndedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_proposal_end_ended_by_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Proposal", "Proposal")
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_proposal_end_proposal_id");
+
+                    b.Navigation("EndedBy");
+
+                    b.Navigation("Proposal");
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.ProposalOption", b =>
                 {
                     b.HasOne("RoadNa.Web.Data.Entities.Proposal", "Proposal")
@@ -4333,6 +4447,25 @@ namespace RoadNa.Web.Migrations
                         .HasConstraintName("FK_vehicle_department_id");
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.VehiclePhoto", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AddedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_vehicle_photo_added_by");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Vehicle", "Vehicle")
+                        .WithMany("Photos")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_vehicle_photo_vehicle_id");
+
+                    b.Navigation("Vehicle");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VehiclePosition", b =>
@@ -4771,6 +4904,11 @@ namespace RoadNa.Web.Migrations
             modelBuilder.Entity("RoadNa.Web.Data.Entities.FreeTime", b =>
                 {
                     b.Navigation("Dates");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.Vehicle", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.VolunteerOffer", b =>

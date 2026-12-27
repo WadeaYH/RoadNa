@@ -20,7 +20,7 @@ public class VehicleServiceTests : ServiceTest
 
     private async Task<int> AddAsync(World w, string plate, string kind = Statuses.VehicleKind.Patch, int? departmentId = null)
     {
-        var added = await Vehicles.CreateAsync(w.Manager.Id, plate, kind, departmentId ?? w.Department.Id);
+        var added = await Vehicles.CreateAsync(w.Manager.Id, plate, kind, departmentId ?? w.Department.Id, TestPhoto.Files());
         Assert.True(added.Succeeded, added.Error);
         return added.Value;
     }
@@ -48,7 +48,7 @@ public class VehicleServiceTests : ServiceTest
 
         foreach (var person in new[] { w.Supervisor, w.Reviewer, w.Leader, w.Member })
         {
-            Assert.False((await Vehicles.CreateAsync(person.Id, "24-90002", Statuses.VehicleKind.Van, w.Department.Id)).Succeeded);
+            Assert.False((await Vehicles.CreateAsync(person.Id, "24-90002", Statuses.VehicleKind.Van, w.Department.Id, TestPhoto.Files())).Succeeded);
             Assert.False((await Vehicles.EditAsync(person.Id, id, version, "24-90003", Statuses.VehicleKind.Van, w.Department.Id)).Succeeded);
             Assert.False((await Vehicles.SetOutOfWorkAsync(person.Id, id, version, "It is broken")).Succeeded);
             Assert.False((await Vehicles.SetFixedAsync(person.Id, id, version)).Succeeded);

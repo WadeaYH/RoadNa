@@ -29,6 +29,9 @@ public static class VehicleWords
         Statuses.CrewChange.PlateChanged => $"Plate changed from {line.OldValue} to {line.NewValue}",
         Statuses.CrewChange.KindChanged => $"Kind changed from {line.OldValue} to {line.NewValue}",
         Statuses.CrewChange.DepartmentChanged => $"Moved from {line.OldValue} to {line.NewValue}",
+        Statuses.CrewChange.PhotoAdded => line.NewValue == "1" ? "Photo added" : $"{line.NewValue} photos added",
+        Statuses.CrewChange.PhotoRemoved => "Photo removed",
+        Statuses.CrewChange.PlatePhoto => $"Photo of the plate {line.NewValue}",
         _ => line.What,
     };
 }

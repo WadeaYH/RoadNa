@@ -1,7 +1,7 @@
 "use strict";
 
 // Community votes (manager). The server draws the page. This script opens the question form, and sends the small POSTs:
-// /admin/community/publish, /admin/community/decide and /admin/community/picture. Ending a vote for good asks first.
+// /admin/community/publish, /admin/community/decide, /admin/community/picture and /admin/community/end. Ending a vote for good asks first.
 const { post, ask, reload, picture, withPicture, pictureSheet } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
 const say = (line, text) => { line.textContent = text; line.hidden = false; };
@@ -45,6 +45,50 @@ document.querySelectorAll("[data-picture-of]").forEach((button) => button.addEve
   const { pictureOf, photo, name } = button.dataset;
   openPicture({ url: "/admin/community/picture", data: { proposalId: pictureOf }, name, photo, done: reload });
 }));
+
+// ---------- End an open vote early, or cancel it: a reason, then the question once more ----------
+const endBox = $("end-dialog");
+if (endBox) {
+  const words = {
+    early: {
+      title: "End this vote early", what: "Voting stops now. The answers count, and you post a decision as usual. This cannot be undone.",
+      sure: "End the vote now?", points: ["Nobody can vote or change a vote after this.", "Everybody who voted gets one message with your reason.", "This cannot be undone, and you cannot cancel the vote later."],
+      yes: "Yes, end it", done: "The vote has ended. Its result waits for your decision.", go: "End early",
+    },
+    cancelled: {
+      title: "Cancel this vote", what: "Voting stops for good, without a result and without a decision. The question stays on the page as cancelled. This cannot be undone.",
+      sure: "Cancel the vote for good?", points: ["Nobody sees a result, not even you.", "Everybody who voted gets one message with your reason.", "This cannot be undone."],
+      yes: "Yes, cancel it", done: "The vote is cancelled. Residents can read why.", go: "Cancel the vote",
+    },
+  };
+  const form = $("end-form"), reason = $("end-reason"), error = form.querySelector(".form-error");
+  let now = null;   // which vote, and what happens to it
+  document.querySelectorAll("[data-end]").forEach((button) => button.addEventListener("click", () => {
+    const { end, proposal, name } = button.dataset;
+    if (now?.proposal !== proposal || now.end !== end) reason.value = "";
+    now = { end, proposal, name };
+    error.hidden = true;
+    $("end-title").textContent = words[end].title;
+    $("end-name").textContent = name;
+    $("end-what").textContent = words[end].what;
+    form.querySelector("[type=submit]").textContent = words[end].go;
+    endBox.showModal();
+    reason.focus();
+  }));
+  form.querySelector("[data-close]").addEventListener("click", () => endBox.close());
+  reason.addEventListener("input", () => { error.hidden = true; });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.hidden = true;
+    if (reason.value.trim().length < 5) { say(error, "Write the reason, at least 5 characters. Residents will read it."); reason.focus(); return; }
+    const w = words[now.end];
+    const done = await ask({
+      title: w.sure, text: now.name, points: w.points, yes: w.yes, danger: true,
+      work: () => post("/admin/community/end", { proposalId: now.proposal, kind: now.end, reason: reason.value.trim() }, { quiet: true }),
+    });
+    if (done) reload(w.done);
+  });
+}
 
 // ---------- Decide on a closed vote ----------
 document.querySelectorAll(".decide").forEach((form) => form.addEventListener("submit", async (event) => {

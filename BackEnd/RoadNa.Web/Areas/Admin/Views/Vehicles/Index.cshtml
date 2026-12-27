@@ -76,9 +76,10 @@
                   <span class="chip @(works ? "chip--resolved" : "chip--critical")">@(works ? "Working" : "Out of work")</span>
                   <span class="fleet-card__plate ltr nowrap" dir="ltr">@v.Plate</span>
                 </div>
-                <div class="fleet-card__picture">@if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">} else {@Ui.Icon("i-truck", 72)}</div>
+                <div class="fleet-card__picture@(v.PhotoId is null ? "" : " has-photo")">@if (v.PhotoId is int photo) {<img src="/vehicle/photo/@photo" alt="" loading="lazy">} else if (picture is not null) {<img src="/images/vehicles/@(picture).webp" alt="" width="420" height="240" loading="lazy">} else {@Ui.Icon("i-truck", 72)}</div>
                 <h2 class="crew-card__name">@CrewWords.Kind(v.Kind)</h2>
                 <p class="tile__line">@v.Department</p>
+                @if (v.PhotoMissing) {<p class="fleet-card__missing">@(Ui.Icon("i-photo-camera", 16)) Photo missing</p>}
                 @if (v.OutOfWorkAt is DateTime since) {<p class="fleet-card__why">Since @CrewWords.Day(since). @v.OutOfWorkReason</p>}
                 <div class="fleet-card__end">
                   <span>@(v.Team ?? "No crew")</span>

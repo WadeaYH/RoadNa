@@ -1,0 +1,6 @@
+@* New messages and the bell without loading the page again. Only for a signed-in person, on a page with a bell or messages; it stands before the page's own scripts.
+   /js/live.js loads the connection itself (/lib/signalr) after the page is ready. *@
+@if (User.Identity?.IsAuthenticated == true)
+{
+  <script src="/js/live.js" defer></script>
+}

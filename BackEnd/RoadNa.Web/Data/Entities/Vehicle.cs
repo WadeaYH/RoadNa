@@ -16,4 +16,5 @@ public class Vehicle
     public string? OutOfWorkReason { get; set; }
 
     public Department Department { get; set; } = null!;
+    public List<VehiclePhoto> Photos { get; set; } = [];
 }

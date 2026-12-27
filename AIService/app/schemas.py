@@ -190,6 +190,19 @@ class CheckNameReply(Camel):
 
 
 # ---------- /check-thing (a thing a resident lends or gives; no name, no phone, no address is ever sent) ----------
+class ReadVehicleRequest(Camel):
+    vehicle: str | None = None   # base64, a photo of the vehicle
+    plate: str | None = None     # base64, the photo of its plate
+
+
+class ReadVehicleReply(Camel):
+    vehicle: Literal["yes", "no", "unsure", "none"]   # none: no photo of the vehicle was sent
+    kind: Literal["patch", "bucket", "compactor", "jetter", "van"] | None
+    plate: str | None            # null when it cannot be read
+    plate_asked: bool
+    model: str
+
+
 class CheckThingRequest(Camel):
     name: str = Field(min_length=1, max_length=80)
     type: Literal["vehicle", "tools", "materials", "equipment", "space", "other"]

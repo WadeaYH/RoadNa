@@ -31,9 +31,13 @@
 
 /* The lines from the pins to the spot they share */
 .mfan { position: absolute; left: 0; top: 0; pointer-events: none; }
-.mfan svg { display: block; overflow: visible; }
+.mfan svg { display: block; max-width: none; overflow: visible; }   /* .mfan is 0 px wide, so the 100% of base.css would make the lines 0 px too */
 .mfan line { stroke: light-dark(#33484a, #f1f5f4); stroke-width: 2; opacity: .75; }
 .mfan circle { fill: light-dark(#33484a, #f1f5f4); stroke: light-dark(#ffffff, #0b0e0f); stroke-width: 2; }
+/* The City view is as light or dark as the sun there, not as the chosen look: light lines with a dark edge show on both */
+.city .mfan { color-scheme: dark; }
+.city .mfan svg { filter: drop-shadow(0 0 1px #0b0e0f) drop-shadow(0 0 1px #0b0e0f); }
+.city .mfan line { opacity: 1; }
 
 /* A mark that comes from a group opening or closing, and a new report in a group. Both play once. */
 @media (prefers-reduced-motion: no-preference) {

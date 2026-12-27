@@ -1,10 +1,13 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @using RoadNa.Web.Infrastructure
 @model RoadNa.Web.Services.Fleet.VehicleSheet
+@inject RoadNa.Web.Services.Fleet.IVehicleLookService look
 @{
     var v = Model.Vehicle;
     var kind = CrewText.Vehicle(v.Kind);
     var works = v.OutOfWorkAt is null;
+    var photos = Model.Pictures.Where(p => !p.IsPlate).ToList();
+    var plate = Model.Pictures.FirstOrDefault(p => p.IsPlate);
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = $"{kind.Name} {v.Plate} | RoadNa JO Admin";
     ViewData["Description"] = "One vehicle: whether it works, its crew, its details and its history.";
@@ -37,9 +40,50 @@
   <div class="cols"><div class="cols__grid">
     <div class="cols__stack span-7">
       <section class="tile vehicle-show@(works ? "" : " is-out")" aria-label="@kind.Name @v.Plate">
-        @if (kind.Picture is not null) {<img src="/images/vehicles/@(kind.Picture).webp" alt="" width="420" height="240">} else {@Ui.Icon("i-truck", 120)}
+        @if (Model.Pictures.Count > 0)
+        {
+            <a class="vehicle-photo" href="/vehicle/photo/@Model.Pictures[0].Id" target="_blank" rel="noopener" data-big><img src="/vehicle/photo/@Model.Pictures[0].Id" alt="@(Model.Pictures[0].IsPlate ? $"The plate of {v.Plate}" : $"{kind.Name} {v.Plate}")"></a>
+        }
+        else if (kind.Picture is not null) {<img src="/images/vehicles/@(kind.Picture).webp" alt="" width="420" height="240">} else {@Ui.Icon("i-truck", 120)}
+        @if (Model.Pictures.Count > 1)
+        {
+            <ul class="shots shots--pick" aria-label="Photos">
+              @foreach (var (p, i) in photos.Select((p, i) => (p, i)))
+              {
+                  <li><button type="button" data-see="@p.Id" aria-pressed="@(i == 0 ? "true" : "false")" aria-label="Photo @(i + 1) of the vehicle"><img src="/vehicle/photo/@p.Id" alt="" loading="lazy"></button></li>
+              }
+              @if (plate is not null) {<li><button type="button" data-see="@plate.Id" data-plate-photo aria-pressed="@(photos.Count == 0 ? "true" : "false")" aria-label="Photo of the plate"><img src="/vehicle/photo/@plate.Id" alt="" loading="lazy"></button></li>}
+            </ul>
+        }
         <p class="plate" dir="ltr">@v.Plate</p>
       </section>
+
+      @if (Model.Everything || v.PhotoMissing)
+      {
+          <section class="tile" aria-labelledby="photos-title" id="photos">
+            <div class="tile__head"><h2 id="photos-title">Photos</h2>@if (v.PhotoMissing) {<span class="chip chip--submitted">Photo missing</span>}</div>
+            <p class="tile__line">@(v.PhotoMissing
+                ? (photos.Count == 0 && plate is null ? "There is no photo of the vehicle and none of its plate." : photos.Count == 0 ? "There is no photo of the vehicle." : "There is no photo of the plate.") + " The vehicle works as before."
+                : $"{(photos.Count == 1 ? "1 photo" : $"{photos.Count} photos")} of the vehicle and one of the plate.")</p>
+            @if (Model.Everything)
+            {
+                <div class="shots-tools">
+                  @if (photos.Count < RoadNa.Web.Services.Fleet.VehicleAdminService.MaxPhotos)
+                  {
+                      <label class="btn btn--outline shots-add">@Ui.Icon("i-photo-camera", 18)<span>Add photos</span><input class="sr-only" type="file" accept="image/png,image/jpeg" multiple aria-label="Add photos of the vehicle" data-add-photos data-room="@(RoadNa.Web.Services.Fleet.VehicleAdminService.MaxPhotos - photos.Count)"></label>
+                  }
+                  <label class="btn btn--outline shots-add">@Ui.Icon("i-image", 18)<span>@(plate is null ? "Add plate photo" : "Change plate photo")</span><input class="sr-only" type="file" accept="image/png,image/jpeg" aria-label="@(plate is null ? "Add a photo of the plate" : "Change the photo of the plate")" data-plate-file></label>
+                  @if (photos.Count > 1) {<button class="btn btn--ghost" type="button" data-remove-photo>Remove this photo</button>}
+                </div>
+                <p class="shots-error" role="alert" id="photos-error" hidden></p>
+                @if (look.On && Model.Pictures.Count > 0)
+                {
+                    <button class="btn btn--ghost shots-ask" type="button" data-ask-look data-kind="@v.Kind" data-kind-name="@kind.Name">@(Ui.Icon("i-sparkle", 18)) Ask the AI about them</button>
+                    <div class="look" data-look aria-live="polite" hidden><p class="look__head">@(Ui.Icon("i-sparkle", 18)) <strong data-look-head>AI advice</strong></p><ul data-look-lines></ul></div>
+                }
+            }
+          </section>
+      }
 
       <section class="tile" aria-labelledby="history-title">
         <div class="tile__head"><h2 id="history-title">History</h2></div>
@@ -83,7 +127,7 @@
       }
 
       <section class="tile" aria-labelledby="crew-title">
-        <div class="tile__head"><h2 id="crew-title">Crew</h2>@if (v.TeamId is int team && Model.CanOpenCrew) {<a class="link-more" href="/admin/crews/details/@team">Open crew</a>}</div>
+        <div class="tile__head"><h2 id="crew-title">@(Model.Crews.Count > 0 ? "Who needs it" : "Crew")</h2>@if (v.TeamId is int team && Model.CanOpenCrew) {<a class="link-more" href="/admin/crews/details/@team">Open crew</a>}</div>
         @if (v.Team is not null)
         {
             <p class="vehicle-crew">@v.Team</p>

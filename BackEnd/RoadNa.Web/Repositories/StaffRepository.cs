@@ -19,6 +19,8 @@ public interface IStaffRepository
     Task<Paged<Team>> PageCrewsAsync(int page, int size);
     /// <summary>Writes the day this person was last here, unless it is there already. Never for a resident.</summary>
     Task MarkSeenAsync(int userId, DateOnly day);
+    /// <summary>The security stamp of these accounts, residents too, without the ones that are turned off. For the live connections.</summary>
+    Task<Dictionary<int, string>> ListStampsAsync(IReadOnlyCollection<int> userIds);
 }
 
 public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
@@ -50,4 +52,7 @@ public sealed class StaffRepository(ApplicationDbContext db) : IStaffRepository
     public Task MarkSeenAsync(int userId, DateOnly day) =>
         db.AppUsers.Where(u => u.Id == userId && u.Role != Statuses.AppUserRole.Resident && (u.LastSeenOn == null || u.LastSeenOn < day))
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.LastSeenOn, day));
+
+    public Task<Dictionary<int, string>> ListStampsAsync(IReadOnlyCollection<int> userIds) =>
+        db.AppUsers.Where(u => userIds.Contains(u.Id) && u.IsActive).Select(u => new { u.Id, u.SecurityStamp }).ToDictionaryAsync(u => u.Id, u => u.SecurityStamp ?? "");
 }

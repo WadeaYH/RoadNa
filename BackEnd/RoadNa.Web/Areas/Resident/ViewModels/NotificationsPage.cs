@@ -12,7 +12,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     /// <summary>A message about a report shows that report's icon; the others show their subject.</summary>
     public string Icon => Category is not null ? CategoryLook.Icon(Category) : Kind switch
     {
-        NotificationKinds.ProposalDecided => "i-report-vote",
+        NotificationKinds.ProposalDecided or NotificationKinds.VoteEndedEarly or NotificationKinds.VoteCancelled => "i-report-vote",
         NotificationKinds.VolunteerInvite or NotificationKinds.ThingChecked => "i-report-hand",
         NotificationKinds.VolunteerAnswer => "i-report-talk",
         NotificationKinds.PolicyChanged => "i-report-paper",
@@ -37,7 +37,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     /// <summary>Where the message leads: the report, the votes, volunteer work, or nowhere.</summary>
     public string? Link => ReportId is { } id ? $"/resident/report-details/{id}{(Kind == NotificationKinds.PhotoAsked ? "?photo=asked#report-photos" : "")}" : Kind switch
     {
-        NotificationKinds.ProposalDecided => "/resident/community",
+        NotificationKinds.ProposalDecided or NotificationKinds.VoteEndedEarly or NotificationKinds.VoteCancelled => "/resident/community",
         NotificationKinds.NameAsked => "/resident/profile#details",
         NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite => "/resident/volunteer",
         NotificationKinds.VolunteerAnswer or NotificationKinds.ThingChecked => "/resident/volunteer?tab=mine",
@@ -63,6 +63,8 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.PhotoAsked => "The city asks for a photo",
         NotificationKinds.DeadlineMoved => "The repair takes longer",
         NotificationKinds.ProposalDecided => "The city decided on a vote",
+        NotificationKinds.VoteEndedEarly => "A vote ended early",
+        NotificationKinds.VoteCancelled => "A vote was cancelled",
         NotificationKinds.PolicyChanged => "The volunteer rules changed",
         NotificationKinds.VolunteerAnswer => "The city answered you",
         NotificationKinds.ThingChecked => "RoadNa checked your offer",

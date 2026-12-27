@@ -1,6 +1,7 @@
 @model RoadNa.Web.Services.Reports.LandingPage
 @using System.Globalization
 @using RoadNa.Web.Services.Auth
+@using RoadNa.Web.Services.Community
 @inject ICurrentUser Me
 @{
     // The home page: the film of one day in the city, then what RoadNa does, with this city's own numbers, reports and vote.
@@ -321,7 +322,7 @@
     <div class="wrap band__grid">
       <div>
         <h2>Your street, your vote.</h2>
-        <p class="lead">The city asks before it builds. One vote each, and you can change it until the vote closes.</p>
+        <p class="lead">The city asks before it builds. One vote each, and you can change it once every 24 hours until the vote closes.</p>
         @if (Model.Quotes.Count > 0)
         {
           <ul class="quotes">
@@ -341,9 +342,12 @@
       @if (Model.Proposal is { } p)
       {
         var closes = AmmanTime.ToLocal(p.ClosesAt).ToString("d MMMM", CultureInfo.InvariantCulture);
-        <form class="vote" id="proposal" data-proposal="@p.Id" data-end="@closes">
-          @{ var mine = resident && !visiting ? p.Choices.FirstOrDefault(c => c.Id == p.MyChoiceId) : null; }
-          <p id="proposal-meta">@(mine is null ? $"Closes on {closes}" : $"You voted: {mine.Label}. You can change it until {closes}.")</p>
+        <form class="vote" id="proposal" data-proposal="@p.Id" data-rule="@VoteRules.Before(p.ClosesAt, Model.Now)">
+          @{
+            var mine = resident && !visiting ? p.Choices.FirstOrDefault(c => c.Id == p.MyChoiceId) : null;
+            var next = VoteRules.NextChange(p.MyVoteAt ?? default);
+          }
+          <p id="proposal-meta">@(mine is null ? $"Closes on {closes}" : $"You voted: {mine.Label}. {VoteRules.After(next, p.ClosesAt, Model.Now)}")</p>
           <h3>@p.Question</h3>
           @if (p.Details is not null) {<p>@Short(p.Details, 180)</p>}
           @if (resident && !visiting)
@@ -352,7 +356,7 @@
               <legend class="sr-only">Your vote</legend>
               @foreach (var c in p.Choices) {<label><input type="radio" name="vote" value="@c.Id" checked="@(c == mine)" required><span>@c.Label</span></label>}
             </fieldset>
-            <button class="vote__go" type="submit">@(mine is null ? "Cast my vote" : "Change my vote")</button>
+            <button class="vote__go" type="submit" hidden="@(mine is not null && Model.Now < next)">@(mine is null ? "Cast my vote" : "Change my vote")</button>
             <p class="vote__note">Results show after the vote closes.</p>
           }
           else

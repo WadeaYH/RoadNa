@@ -15,7 +15,6 @@
     var crew = role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
     var badges = crew ? new RoadNa.Web.Services.Figures.StaffBadges(0, 0, 0, 0, "", "", 0) : await BadgeService.GetAsync();
     var todo = ViewData["CrewTodo"] as int? ?? 0;
-    var bellText = badges.UnreadNotes == 0 ? "Notifications" : $"{badges.UnreadNotes} unread notification{(badges.UnreadNotes == 1 ? "" : "s")}";
     var isAdmin = role == Statuses.AppUserRole.Admin;
 
     var groups = new List<(string Id, string Name, string Icon, List<(string Href, string Text, string Icon, int Count, string What)> Pages)>
@@ -82,7 +81,7 @@
       <a class="staff-bar__brand" href="/" aria-label="RoadNa JO home page">@await Html.PartialAsync("_Logo")</a>
       @* Filled by ai-chat.js: on a phone or tablet the chat opens from here, so it never floats over the page *@
       <button class="staff-bar__ai" type="button" data-ai-open aria-label="Ask RoadNa AI" title="Ask RoadNa AI"></button>
-      <a class="menu-round menu-bell" href="/admin/notifications" aria-label="@bellText"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (badges.UnreadNotes > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
+      @await Html.PartialAsync("_Bell", new RoadNa.Web.ViewModels.BellLink("/admin/notifications", "menu-round menu-bell", badges.UnreadNotes))
     </div>
 }
 <aside class="staff-menu" id="app-sidebar" aria-label="Staff menu" data-strip="@(strip ? "true" : "false")" data-full="@(fullScreen ? "true" : "false")">

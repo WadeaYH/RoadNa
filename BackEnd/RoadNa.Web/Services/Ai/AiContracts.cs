@@ -43,6 +43,12 @@ public sealed record AiThingRequest(string Name, string Type, int Quantity, bool
 /// <summary>Not trusted as it is: ThingChecks.Read says whether it can be used.</summary>
 public sealed record AiThingReply(string? Result, List<string>? Problems, string? Unit, string? OtherUnit, string? Shows, string? Model);
 
+// ---------- /read-vehicle (photos of the city's own vehicle) ----------
+/// <summary>A photo of the vehicle, one of its plate, or both. JSON carries them as base64.</summary>
+public sealed record AiVehicleRequest(byte[]? Vehicle, byte[]? Plate);
+/// <summary>Not trusted as it is: VehicleLookService reads it.</summary>
+public sealed record AiVehicleReply(string? Vehicle, string? Kind, string? Plate, string? Model);
+
 // ---------- /fit-ad (do these skills and things help with an ad? Neutral labels: no name, no place, no days) ----------
 /// <param name="Type">"person" for what somebody can do, or "thing".</param>
 public sealed record AiFitItem(string Key, string Type, string Words);

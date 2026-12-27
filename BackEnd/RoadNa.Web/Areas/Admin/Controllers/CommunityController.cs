@@ -16,8 +16,9 @@ public class CommunityController(IProposalBoardService board, IProposalService p
 
     public async Task<IActionResult> Index(int page = 1)
     {
-        var (current, decided) = await board.GetPagedAsync(null, page, Paging.Rows);
-        return View(new Areas.Admin.ViewModels.CommunityPage(current, decided, clock.GetUtcNow().UtcDateTime, false, await board.ListByHandAsync([.. current, .. decided.Items])));
+        var (current, finished) = await board.GetPagedAsync(null, page, Paging.Rows, staff: true);
+        return View(new Areas.Admin.ViewModels.CommunityPage(current, finished, await board.CountCancelledAsync(), clock.GetUtcNow().UtcDateTime, false,
+            user.Role == Statuses.AppUserRole.Manager, await board.ListByHandAsync([.. current, .. finished.Items])));
     }
 
     /// <summary>Voting closes at the end of the chosen day, Jordan time. One picture may go with the question.</summary>
@@ -39,6 +40,10 @@ public class CommunityController(IProposalBoardService board, IProposalService p
 
     [HttpPost]
     public async Task<IActionResult> Decide(int proposalId, string choice, string message) => Reply(await proposals.DecideAsync(proposalId, Me, choice ?? "", message ?? ""));
+
+    /// <summary>Ends an open vote early or cancels it (kind: early or cancelled), with a reason for residents. The service lets in only the manager of this city.</summary>
+    [HttpPost]
+    public async Task<IActionResult> End(int proposalId, string? kind, string? reason) => Reply(await proposals.EndAsync(proposalId, Me, kind ?? "", reason ?? ""));
 
     private IActionResult Reply(Result result)
     {

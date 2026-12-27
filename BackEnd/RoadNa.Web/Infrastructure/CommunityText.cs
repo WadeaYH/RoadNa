@@ -15,10 +15,15 @@ public static class CommunityText
 
     public static int Percent(int? votes, int? total) => total is > 0 && votes is int v ? (int)Math.Round(v * 100.0 / total.Value) : 0;
 
-    /// <summary>"Closes 31 October, 16 days left" or "Closed 12 October, 2,310 votes".</summary>
-    public static string When(ProposalCard card, DateTime nowUtc) => card.State == ProposalState.Open
+    /// <summary>"Closes 31 October, 16 days left" or "Closed 12 October, 2,310 votes" or, for a cancelled vote, "3 October, no result".</summary>
+    public static string When(ProposalCard card, DateTime nowUtc) => card is { State: ProposalState.Cancelled, End: { } end }
+        ? $"{Day(end.At)}, no result"
+        : card.State == ProposalState.Open
         ? $"Closes {ClosesDay(card)}, {TimeLeft(card, nowUtc)}"
         : $"Closed {ClosesDay(card)}, {Votes(card)}";
+
+    /// <summary>The answers in one line. An answer may hold a comma ("Yes, do it"), so a stroke stands between them.</summary>
+    public static string Answers(ProposalCard card) => string.Join(" / ", card.Choices.Select(c => c.Label));
 
     public static string Votes(ProposalCard card) => card.TotalVotes is 1 ? "1 vote" : $"{card.TotalVotes ?? 0:N0} votes";
 

@@ -10,4 +10,5 @@ public partial class ApplicationDbContext
     public DbSet<ProposalOption> ProposalOptions => Set<ProposalOption>();
     public DbSet<ProposalVote> ProposalVotes => Set<ProposalVote>();
     public DbSet<ProposalDecision> ProposalDecisions => Set<ProposalDecision>();
+    public DbSet<ProposalEnd> ProposalEnds => Set<ProposalEnd>();
 }

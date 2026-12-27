@@ -13,6 +13,8 @@ public interface IAiClient
     Task<AiForYouReply?> WriteForYouAsync(AiForYouRequest request, CancellationToken cancel = default);
     /// <summary>Does a thing a resident lends or gives fit its pictures and the rules? Always the model on our own machine. Background only.</summary>
     Task<AiThingReply?> CheckThingAsync(AiThingRequest request, CancellationToken cancel = default);
+    /// <summary>What kind of vehicle is it, and what stands on its plate? Always the model on our own machine. A manager waits for it, but can go on without it.</summary>
+    Task<AiVehicleReply?> ReadVehicleAsync(AiVehicleRequest request, CancellationToken cancel = default);
     /// <summary>Do these skills and things help with an ad? Always the model on our own machine. Background only.</summary>
     Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default);
     /// <summary>Could this text be a person's name? Always the model on our own machine, and at most 4 seconds.</summary>

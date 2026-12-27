@@ -2,6 +2,7 @@ using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Common;
+using RoadNa.Web.Services.Live;
 using RoadNa.Web.Services.Notifications;
 
 namespace RoadNa.Web.Services.Work;
@@ -41,6 +42,7 @@ public sealed class JobMessageService(
     IRepository<AppUser> users,
     INotificationRepository bell,
     INotificationService notifications,
+    ILiveSignals live,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IJobMessageService
 {
@@ -89,6 +91,7 @@ public sealed class JobMessageService(
             else notifications.Send(id, place.Report, NotificationKinds.JobMessage, text);
         }
         await unitOfWork.SaveChangesAsync();
+        live.Job(orderId, await ReadersAsync(place));
         return Result.Ok();
     }
 
@@ -102,6 +105,7 @@ public sealed class JobMessageService(
         if (message.PhotoUrl is not { } url) return Result<string?>.Fail("This photo was already removed.");
         (message.PhotoUrl, message.PhotoRemovedAt) = (null, clock.GetUtcNow().UtcDateTime);
         await unitOfWork.SaveChangesAsync();
+        live.Job(orderId, await ReadersAsync(place));
         return Result<string?>.Ok(url);
     }
 
@@ -111,6 +115,7 @@ public sealed class JobMessageService(
         if (!await messages.AnyAsync(m => m.Id == lastMessageId && m.WorkOrderId == orderId)) return Result.Fail("Message not found.");
 
         var row = await reads.FirstOrDefaultAsync(r => r.WorkOrderId == orderId && r.UserId == userId);
+        var before = row?.LastMessageId ?? 0;
         if (row is null) reads.Add(new JobMessageRead { WorkOrderId = orderId, UserId = userId, LastMessageId = lastMessageId });
         else if (row.LastMessageId < lastMessageId) row.LastMessageId = lastMessageId;
 
@@ -119,7 +124,10 @@ public sealed class JobMessageService(
             foreach (var note in await bell.ListAsync(n => n.UserId == userId && n.ReportId == place.Report.Id && n.Kind == NotificationKinds.JobMessage && !n.IsRead))
                 note.IsRead = true;
         try { await unitOfWork.SaveChangesAsync(); }
-        catch (DuplicateKeyException) { /* the same person has the job open twice, and the other page saved first */ }
+        catch (DuplicateKeyException) { return Result.Ok(); /* the same person has the job open twice, and the other page saved first */ }
+        // "Read by" changes only when somebody else's message was read.
+        if (await messages.AnyAsync(m => m.WorkOrderId == orderId && m.Id > before && m.Id <= lastMessageId && m.AuthorId != userId))
+            live.Job(orderId, await ReadersAsync(place));
         return Result.Ok();
     }
 
@@ -146,9 +154,17 @@ public sealed class JobMessageService(
     // The crew, their supervisor, and the reviewer who gave the job out (every reviewer of the city when that one has left).
     private async Task<IReadOnlyList<int>> PeopleAsync(Place place)
     {
-        var crew = (await members.ListAsync(m => m.TeamId == place.Team.Id)).Select(m => m.UserId);
-        var reviewers = await users.ListAsync(u => u.MunicipalityId == place.Report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive);
-        var gave = reviewers.Where(u => u.Id == place.Order.AssignedById).ToList();
-        return crew.Append(place.Team.LeaderId).Append(place.Team.SupervisorId).Concat((gave.Count > 0 ? gave : reviewers).Select(u => u.Id)).Distinct().ToList();
+        var reviewers = await ReviewersAsync(place);
+        var gave = reviewers.Where(id => id == place.Order.AssignedById).ToList();
+        return (await CrewAndSupervisorAsync(place)).Concat(gave.Count > 0 ? gave : reviewers).Distinct().ToList();
     }
+
+    // Everybody who may read these messages now, the same people as in FindAsync: an open page of theirs hears that something is new.
+    private async Task<IReadOnlyList<int>> ReadersAsync(Place place) => (await CrewAndSupervisorAsync(place)).Concat(await ReviewersAsync(place)).Distinct().ToList();
+
+    private async Task<List<int>> CrewAndSupervisorAsync(Place place) =>
+        (await members.ListAsync(m => m.TeamId == place.Team.Id)).Select(m => m.UserId).Append(place.Team.LeaderId).Append(place.Team.SupervisorId).ToList();
+
+    private async Task<List<int>> ReviewersAsync(Place place) =>
+        (await users.ListAsync(u => u.MunicipalityId == place.Report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive)).Select(u => u.Id).ToList();
 }

@@ -7,6 +7,7 @@ document.addEventListener("click", async (event) => {
   if (!result.ok) return;
   document.querySelectorAll(".note.is-unread").forEach((note) => { note.classList.remove("is-unread"); note.querySelector(".note__new")?.remove(); });
   document.querySelectorAll(".icon-btn__dot").forEach((dot) => { dot.hidden = true; });
+  window.RoadNaLive?.ask();   // the number in the tab
   window.setTimeout(() => {   // after the tick inside the button
     if (new URL(location.href).searchParams.get("show") === "unread") { location.assign("/resident/notifications"); return; }
     document.querySelector("#count-unread").textContent = "";

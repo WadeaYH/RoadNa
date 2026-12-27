@@ -10,7 +10,7 @@
     ViewData["Active"] = "/admin/community";
     var open = Model.Proposals.Where(p => p.State == ProposalState.Open).ToList();
     var waiting = Model.Proposals.Where(p => p.State == ProposalState.Closed).ToList();
-    var decided = Model.Decided.Items;
+    var finished = Model.Finished.Items;
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
@@ -30,7 +30,8 @@
       <ul class="figs" aria-label="Votes now">
         <li class="fig">Votes open <strong>@open.Count</strong></li>
         <li class="fig">Your decision <strong>@waiting.Count</strong></li>
-        <li class="fig">Decided <strong>@Model.Decided.Total</strong></li>
+        <li class="fig">Decided <strong>@(Model.Finished.Total - Model.Cancelled)</strong></li>
+        @if (Model.Cancelled > 0) { <li class="fig">Cancelled <strong>@Model.Cancelled</strong></li> }
       </ul>
     </div>
     @if (!Model.ViewOnly) { <div class="page-head__actions"><button class="btn btn--primary" type="button" id="ask-open">@Ui.Icon("i-plus", 18)Ask the city a question</button></div> }
@@ -52,6 +53,7 @@
           <h2 class="vote__title" id="v-@p.Id">@p.Question</h2>
           <p class="vote__meta">@(p.TotalVotes switch { null or 0 => "Nobody voted.", 1 => "1 resident voted.", var n => $"{n:N0} residents voted." }) Closed on @CommunityText.ClosesDay(p).</p>
           @if (Model.ByHand.TryGetValue(p.Id, out var byHand)) { <p class="vote__meta">@byHand</p> }
+          @if (p.End is { } end) { <p class="vote__meta">@end.By ended it early on @CommunityText.Day(end.At). Residents read: @end.Reason</p> }
           @if (p.Details != null) { <p class="vote__text">@p.Details</p> }
           @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
           @await Html.PartialAsync("_ProposalResults", p)
@@ -91,10 +93,17 @@
               <div>
               <h3>@p.Question</h3>
               @if (p.Details != null) { <p>@p.Details</p> }
-              <p class="open-votes__choices">@string.Join(", ", p.Choices.Select(c => c.Label))</p>
+              <p class="open-votes__choices">@CommunityText.Answers(p)</p>
               <span class="progress steps" aria-hidden="true"><span data-w="@CommunityText.TimePassed(p, Model.Now)"></span></span>
               <p>@char.ToUpperInvariant(CommunityText.TimeLeft(p, Model.Now)[0])@CommunityText.TimeLeft(p, Model.Now)[1..], closes @CommunityText.ClosesDay(p)</p>
-              @if (!Model.ViewOnly) {<button class="btn btn--outline btn--sm open-votes__pic" type="button" data-picture-of="@p.Id" data-photo="@p.PhotoUrl" data-name="@p.Question">@(p.PhotoUrl is null ? "Add a picture" : "Change the picture")<span class="sr-only">: @p.Question</span></button>}
+              <div class="open-votes__do">
+              @if (!Model.ViewOnly) {<button class="btn btn--outline btn--sm" type="button" data-picture-of="@p.Id" data-photo="@p.PhotoUrl" data-name="@p.Question">@(p.PhotoUrl is null ? "Add a picture" : "Change the picture")<span class="sr-only">: @p.Question</span></button>}
+              @if (Model.CanEnd)
+              {
+                <button class="btn btn--outline btn--sm" type="button" data-end="early" data-proposal="@p.Id" data-name="@p.Question">End early<span class="sr-only">: @p.Question</span></button>
+                <button class="btn btn--danger btn--sm" type="button" data-end="cancelled" data-proposal="@p.Id" data-name="@p.Question">Cancel the vote<span class="sr-only">: @p.Question</span></button>
+              }
+              </div>
               </div>
             </div></li>
           }
@@ -102,13 +111,27 @@
       }
     </section>
 
-    @if (Model.Decided.Total > 0)
+    @if (Model.Finished.Total > 0)
     {
       <section class="tile" aria-labelledby="past-title" data-list="decided">
-        <div class="tile__head"><h2 id="past-title">Decided</h2></div>
+        <div class="tile__head"><h2 id="past-title">@(Model.Cancelled > 0 ? "Decided and cancelled" : "Decided")</h2></div>
         <ul class="past" role="list">
-          @foreach (var p in decided)
+          @foreach (var p in finished)
           {
+            if (p is { State: ProposalState.Cancelled, End: { } off })
+            {
+              <li><details>
+                <summary><span class="past__q"><strong>@p.Question</strong><small>@CommunityText.When(p, Model.Now)</small></span><span class="chip chip--closed chip--plain">@Ui.Icon("i-block", 14)Cancelled</span>@Ui.Icon("i-expand-more", 12)</summary>
+                <div class="past__body">
+                  @if (p.Details != null) { <p class="vote__text">@p.Details</p> }
+                  @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
+                  <p class="past__say"><strong>The answers were</strong>@CommunityText.Answers(p)</p>
+                  <p class="past__say"><strong>The reason residents read</strong>@off.Reason</p>
+                  <p class="vote__meta">Cancelled by @off.By on @AmmanTime.Day(off.At) at @AmmanTime.Clock(off.At). It was open until @CommunityText.ClosesDay(p). There is no result and no decision.</p>
+                </div>
+              </details></li>
+              continue;
+            }
             var d = p.Decision!;
             var go = d.Choice == Statuses.ProposalDecisionChoice.GoAhead;
             <li><details>
@@ -118,6 +141,7 @@
                 @await Html.PartialAsync("_VotePicture", p.PhotoUrl)
                 @await Html.PartialAsync("_ProposalResults", p)
                 @if (Model.ByHand.TryGetValue(p.Id, out var byHand)) { <p class="vote__meta">@byHand</p> }
+                @if (p.End is { } early) { <p class="past__say"><strong>@early.By ended the vote early on @CommunityText.Day(early.At)</strong>@early.Reason</p> }
                 <p class="past__say"><strong>You told residents on @CommunityText.Day(d.DecidedAt)</strong>@d.Message</p>
                 @if (go && !Model.ViewOnly)
                 {
@@ -128,13 +152,29 @@
             </details></li>
           }
         </ul>
-        @await Html.PartialAsync("_Pager", new PagerModel(Model.Decided, "the decided votes"))
+        @await Html.PartialAsync("_Pager", new PagerModel(Model.Finished, "the past votes"))
       </section>
     }
   </div></div>
 </main>
 
 @section AfterShell {
+  @if (Model.CanEnd && open.Count > 0)
+  {
+    @* The words of the two windows (end early, cancel) come from js/admin/community.js. *@
+    <dialog class="preview-dialog sheet" id="end-dialog" aria-labelledby="end-title">
+      <form id="end-form" data-server novalidate>
+        <h2 id="end-title">End this vote early</h2>
+        <p id="end-name"></p>
+        <p id="end-what"></p>
+        <div class="field"><label class="field__label" for="end-reason">The reason</label>
+          <textarea class="textarea" id="end-reason" rows="4" maxlength="600" aria-describedby="end-hint" required></textarea>
+          <p class="field__hint" id="end-hint">Residents will read this. 5 to 600 characters.</p></div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Go back</button><button class="btn btn--danger" type="submit">End early</button></div>
+      </form>
+    </dialog>
+  }
   @if (!Model.ViewOnly)
   {
     @await Html.PartialAsync("_PictureSheet")

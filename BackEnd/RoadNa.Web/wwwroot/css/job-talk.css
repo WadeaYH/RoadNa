@@ -19,6 +19,11 @@
 .talk__photo img { width: 240px; max-width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); object-fit: cover; }
 .talk__new { display: flex; align-items: center; gap: var(--s10); font-size: 13px; font-weight: 600; color: var(--accent-ink); }
 .talk__new::before, .talk__new::after { content: ""; flex: 1; height: 1px; background: var(--teal-line); }
+/* While older messages are read: a new one waits below. It lies on the end of the list and takes no room, so nothing moves.
+   When the end of the list is under the screen or behind the crew's bottom bars (--talk-foot, css/crew.css), it stays in sight above them. */
+.talk__down { position: sticky; bottom: var(--talk-foot, 16px); z-index: 1; display: inline-flex; align-self: center; align-items: center; gap: 8px; height: var(--h44); margin: calc(0px - var(--h44) - var(--s14) - 10px) 0 10px; padding: 0 var(--s16); border: 0; border-radius: var(--radius-md); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-lg); font: 600 14px/20px var(--font-body); cursor: pointer; }
+.talk__down:active { transform: scale(.98); }
+.talk__down:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .talk__none { display: grid; gap: 2px; margin-bottom: auto; text-align: center; font-size: var(--f15); color: var(--muted); }
 .talk__none strong { font-weight: 600; color: var(--text); }
 .talk__closed { padding: var(--s12) var(--s14); border-radius: var(--radius-md); background: var(--surface-2); font-size: 14px; color: var(--muted); }
@@ -46,5 +51,5 @@
 #messages { scroll-margin-top: calc(var(--bar-h) + 16px); }
 
 /* A message that just arrived rises once. */
-@media (prefers-reduced-motion: no-preference) { .talk__line.is-in { animation: talk-in .28s var(--ease-out) both; } }
+@media (prefers-reduced-motion: no-preference) { .talk__line.is-in, .talk__down { animation: talk-in .28s var(--ease-out) both; } }
 @keyframes talk-in { from { opacity: 0; transform: translateY(8px); } }

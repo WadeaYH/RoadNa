@@ -1,6 +1,6 @@
 "use strict";
 
-// The city menu of the home page and the public map (Views/Public/_CityMenu.cshtml). The rows are plain links with ?city=zarqa.
+// The city menu of the home page and the public map (Views/Shared/_CityMenu.cshtml). The rows are plain links with ?city=zarqa.
 // 1. A visitor's choice is remembered on this device (a small cookie the server reads). A signed-in resident starts with their own city each time.
 // 2. "Use my location" asks the phone after a press only. The place goes to the server once and is not kept (js/find-place.js).
 (() => {

@@ -47,7 +47,7 @@
 .open-votes__list li { padding: var(--s16); border-radius: 16px; background: var(--surface-2); font-size: 13px; line-height: 18px; color: var(--muted); }
 .open-votes__list h3 { font: 500 var(--f16)/var(--l22) var(--font-body); color: var(--text); }
 .open-votes__list p + p { margin-top: 4px; }
-.open-votes__pic { margin-top: var(--s10); }
+.open-votes__do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s12); }
 .open-votes__choices { color: var(--text); }
 /* The time that has passed, cut into short pieces like lane marks */
 .tile .steps { display: block; height: 8px; margin: var(--s14) 0 8px; border-radius: 0; background: var(--surface-3); mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 24 - 3px), transparent 0 calc(100% / 24)); }

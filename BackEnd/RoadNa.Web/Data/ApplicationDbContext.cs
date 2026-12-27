@@ -59,6 +59,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         // Teams, vehicles and work orders have no city column of their own: their city comes through the department or the report.
         modelBuilder.Entity<Team>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<VehiclePhoto>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Vehicle.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<WorkOrder>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Report.MunicipalityId == CurrentMunicipalityId || x.Report.ReporterId == CurrentResidentId);
         // The messages about a job are for the staff of its city: a resident who reported it there never gets them (Services/Work/JobMessageService says who of the staff does).
         modelBuilder.Entity<JobMessage>().HasQueryFilter(x => CurrentMunicipalityId == null || x.WorkOrder.Report.MunicipalityId == CurrentMunicipalityId);

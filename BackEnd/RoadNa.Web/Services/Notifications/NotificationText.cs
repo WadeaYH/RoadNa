@@ -20,6 +20,8 @@ public static class NotificationText
         NotificationKinds.EscalationDecided => "An escalation was decided",
         NotificationKinds.Reopened => "A report was reopened",
         NotificationKinds.ProposalDecided => "A community proposal was decided",
+        NotificationKinds.VoteEndedEarly => "A vote ended early",
+        NotificationKinds.VoteCancelled => "A vote was cancelled",
         NotificationKinds.DeadlineMoved => "A deadline moved",
         NotificationKinds.CrewChanged => "A crew changed",
         _ => "Update",

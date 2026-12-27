@@ -6,14 +6,12 @@
     var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
     var crew = role is Statuses.AppUserRole.TeamMember or Statuses.AppUserRole.TeamLeader;
     var unread = crew ? ViewData["CrewUnread"] as int? ?? 0 : (await BadgeService.GetAsync()).UnreadNotes;
-    var bellText = unread == 0 ? "Notifications" : $"{unread} unread notification{(unread == 1 ? "" : "s")}";
     var notes = crew ? "/team/notifications" : "/admin/notifications";
-    var here = ViewData["Active"] as string == notes ? "page" : null;
     var fullName = User.FindFirst(RoadNa.Web.Services.Auth.AppClaims.FullName)?.Value ?? "Signed in";
     var roleName = CrewText.Role(role);
 }
 <div class="staff-tools">
   @await Html.PartialAsync("_ThemeButton", "")
-  <a class="menu-round menu-bell" href="@notes" aria-label="@bellText" title="@bellText" aria-current="@here"><svg class="menu-icon"><use href="#m-bell"/></svg>@if (unread > 0) {<span class="menu-bell__dot" aria-hidden="true"></span>}</a>
+  @await Html.PartialAsync("_Bell", new RoadNa.Web.ViewModels.BellLink(notes, "menu-round menu-bell", unread, Here: ViewData["Active"] as string == notes))
   <div class="staff-person" data-profile="@(crew ? "/team/profile" : "/admin/profile")"><p class="role-chip"><strong>@fullName</strong>@roleName</p><span class="avatar" face="RoadNa.Web.Infrastructure.CurrentUserExtensions.IdOf(User)" aria-hidden="true">@CrewText.Initials(fullName)</span></div>
 </div>

@@ -29,6 +29,9 @@ public abstract class ServiceTest : RepositoryTest
     /// <summary>Photos of a service test stay in memory.</summary>
     protected FakePhotoStorage Photos { get; } = new();
 
+    /// <summary>What open pages would hear.</summary>
+    protected FakeLiveSignals Live { get; } = new();
+
     private ServiceProvider? provider;
 
     /// <summary>One scope = one request. Services resolved from it share one database context.</summary>
@@ -61,6 +64,7 @@ public abstract class ServiceTest : RepositoryTest
         services.AddSingleton<RoadNa.Web.Services.Ai.IAiClient>(Ai); // never call a real AI service from a test
         services.AddSingleton<RoadNa.Web.Services.Auth.ICurrentUser>(person ?? new FakeCurrentUser()); // nobody signed in unless a test says so (AddMoreServices)
         services.AddSingleton<RoadNa.Web.Services.Uploads.IPhotoStorage>(Photos);
+        services.AddSingleton<RoadNa.Web.Services.Live.ILiveSignals>(Live);
         AddMoreServices(services);
         return services.BuildServiceProvider();
     }

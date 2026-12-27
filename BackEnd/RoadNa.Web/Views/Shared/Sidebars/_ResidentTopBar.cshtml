@@ -18,7 +18,7 @@
   </nav>
   <span class="res-top__spacer"></span>
   @await Html.PartialAsync("_ThemeButton", "rs-square")
-  <a class="rs-square" href="/resident/notifications" aria-label="@(unread == 0 ? "Notifications" : $"Notifications, {unread} unread")">@Ui.Icon("i-bell", 21)@if (unread > 0){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
+  @await Html.PartialAsync("_Bell", new RoadNa.Web.ViewModels.BellLink("/resident/notifications", "rs-square", unread, Resident: true))
   @if (Me.Role == RoadNa.Web.Infrastructure.Statuses.AppUserRole.Resident)
   {
   <a class="rs-btn rs-btn--now res-top__report" href="/resident/create-report" aria-current="@Cur("/resident/create-report")">@Ui.Icon("i-photo-camera", 19)Report an issue</a>

@@ -16,6 +16,7 @@
 }
 @section Scripts {
   <script src="/js/ui.js" defer></script>
+  @await Html.PartialAsync("_Live")
   <script src="/js/search.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
   @if (tenants)

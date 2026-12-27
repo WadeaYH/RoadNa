@@ -19,5 +19,8 @@ public static class TestPhoto
     }
     public static byte[] Png(params byte[][] chunks) => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Chunk("IHDR", 1), .. chunks.SelectMany(c => c), .. Chunk("IDAT", 5, 6), .. Chunk("IEND")];
 
+    /// <summary>The names of photo files a new vehicle needs. The files themselves are not there.</summary>
+    public static RoadNa.Web.Services.Fleet.VehicleFiles Files() => new([$"{Guid.NewGuid():N}.jpg"], $"{Guid.NewGuid():N}.jpg");
+
     public static bool Has(byte[] photo, string words) => photo.AsSpan().IndexOf(Encoding.ASCII.GetBytes(words)) >= 0;
 }

@@ -37,23 +37,28 @@ public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironme
 
     public async Task<Result<string>> SaveAsync(Stream content, string originalName, CancellationToken cancel = default)
     {
-        var settings = options.Value;
+        var photo = await ReadAsync(content, originalName, options.Value, cancel);
+        return photo.Succeeded ? Result<string>.Ok(await WriteAsync(photo.Value.Bytes, photo.Value.Extension, cancel)) : Result<string>.Fail(photo.Error);
+    }
+
+    /// <summary>What every photo goes through before it is written, wherever it is kept: its type, its size, its real first bytes, and hidden facts taken out.</summary>
+    public static async Task<Result<(byte[] Bytes, string Extension)>> ReadAsync(Stream content, string originalName, UploadOptions settings, CancellationToken cancel)
+    {
+        static Result<(byte[], string)> Fail(string why) => Result<(byte[], string)>.Fail(why);
         var extension = Path.GetExtension(originalName ?? "").ToLowerInvariant();
-        if (!settings.AllowedExtensions.Contains(extension)) return Result<string>.Fail("Photos must be JPG or PNG.");
+        if (!settings.AllowedExtensions.Contains(extension)) return Fail("Photos must be JPG or PNG.");
 
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancel);
-        if (buffer.Length == 0) return Result<string>.Fail("That photo is empty.");
-        if (buffer.Length > settings.MaxBytes) return Result<string>.Fail($"Each photo can be up to {settings.MaxMb} MB.");
+        if (buffer.Length == 0) return Fail("That photo is empty.");
+        if (buffer.Length > settings.MaxBytes) return Fail($"Each photo can be up to {settings.MaxMb} MB.");
 
         // The first bytes say what the file really is; the name the browser sent can lie.
         var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
         var kind = bytes.StartsWith(JpegStart) ? ".jpg" : bytes.StartsWith(PngStart) ? ".png" : null;
-        if (kind is null) return Result<string>.Fail("That file is not a JPG or PNG photo.");
+        if (kind is null) return Fail("That file is not a JPG or PNG photo.");
 
-        var clean = PhotoCleaner.Clean(bytes, kind == ".png");
-        if (clean is null) return Result<string>.Fail("We could not read that photo. Take it again, or choose another one.");
-        return Result<string>.Ok(await WriteAsync(clean, kind, cancel));
+        return PhotoCleaner.Clean(bytes, kind == ".png") is { } clean ? Result<(byte[], string)>.Ok((clean, kind)) : Fail("We could not read that photo. Take it again, or choose another one.");
     }
 
     public async Task<string?> CopyAsync(string url, CancellationToken cancel = default)

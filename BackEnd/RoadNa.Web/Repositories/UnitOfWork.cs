@@ -1,6 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using RoadNa.Web.Data;
+using RoadNa.Web.Data.Entities;
+using RoadNa.Web.Services.Live;
 
 namespace RoadNa.Web.Repositories;
 
@@ -31,16 +34,24 @@ public sealed class DuplicateKeyException(string databaseMessage, Exception inne
     public bool IsOn(string indexName) => Message.Contains($"'{indexName}'", StringComparison.OrdinalIgnoreCase);
 }
 
-public sealed class UnitOfWork(ApplicationDbContext db) : IUnitOfWork
+public sealed class UnitOfWork(ApplicationDbContext db, ILiveSignals? live = null) : IUnitOfWork
 {
+    // The live bell: whose messages changed. They are told once everything is saved for good, so nobody hears of work that was undone.
+    private readonly HashSet<int> bells = [];
+    private int inside;
+
     // SQL Server error numbers for "duplicate key": 2601 = unique index, 2627 = unique constraint.
     private static readonly int[] DuplicateKeyErrors = [2601, 2627];
 
     public async Task<int> SaveChangesAsync()
     {
+        var changed = live is null ? [] : db.ChangeTracker.Entries<Notification>().Where(ChangesTheBell).Select(e => e.Entity.UserId).ToList();
         try
         {
-            return await db.SaveChangesAsync();
+            var saved = await db.SaveChangesAsync();
+            bells.UnionWith(changed);
+            if (inside == 0) TellBells();
+            return saved;
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException sql && DuplicateKeyErrors.Contains(sql.Number))
         {
@@ -52,9 +63,41 @@ public sealed class UnitOfWork(ApplicationDbContext db) : IUnitOfWork
     public async Task InTransactionAsync(Func<Task> work)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
-        await work();
-        await transaction.CommitAsync(); // leaving without this line (an exception) rolls everything back
+        await InsideAsync(async () =>
+        {
+            await work();
+            await transaction.CommitAsync(); // leaving without this line (an exception) rolls everything back
+            return true;
+        });
     }
+
+    // The bells wait until the outermost piece of work is done. Work that failed tells nobody.
+    private async Task<T> InsideAsync<T>(Func<Task<T>> work)
+    {
+        inside++;
+        var done = false;
+        try
+        {
+            var result = await work();
+            done = true;
+            return result;
+        }
+        finally
+        {
+            inside--;
+            if (!done) bells.Clear();
+            else if (inside == 0) TellBells();
+        }
+    }
+
+    private void TellBells()
+    {
+        if (bells.Count > 0) live?.Bell([.. bells]);
+        bells.Clear();
+    }
+
+    private static bool ChangesTheBell(EntityEntry<Notification> note) =>
+        note.State is EntityState.Added or EntityState.Deleted || (note.State == EntityState.Modified && note.Property(n => n.IsRead).IsModified);
 
     public async Task<T> LockedAsync<T>(string name, Func<Task<T>> work)
     {
@@ -68,8 +111,11 @@ public sealed class UnitOfWork(ApplicationDbContext db) : IUnitOfWork
         {
             throw new BusyException();
         }
-        var result = await work();
-        if (transaction is not null) await transaction.CommitAsync();
-        return result;
+        return await InsideAsync(async () =>
+        {
+            var result = await work();
+            if (transaction is not null) await transaction.CommitAsync();
+            return result;
+        });
     }
 }

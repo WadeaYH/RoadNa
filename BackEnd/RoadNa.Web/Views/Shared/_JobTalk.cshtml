@@ -4,6 +4,7 @@
 @{ var talk = Model.Talk; }
 <div class="talk" id="talk" data-base="@Model.Base" data-order="@talk.OrderId" data-open="@(talk.CanWrite ? "1" : null)">
   <ol class="talk__list" id="talk-list" role="log" aria-label="Messages" tabindex="0">@await Html.PartialAsync("_JobTalkLines", Model)</ol>
+  <button class="talk__down" type="button" id="talk-down" hidden>New message @Ui.Icon("i-expand-more", 12)</button>
   @if (talk.CanWrite)
   {
       <form class="talk__form" id="talk-form" data-server>

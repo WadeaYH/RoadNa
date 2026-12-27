@@ -48,10 +48,11 @@ public sealed class AuthModule : IFeatureModule
                     o.AccessDeniedPath = "/account/access-denied";
                     o.ExpireTimeSpan = TimeSpan.FromDays(14);
                     o.SlidingExpiration = true;
-                    // The passkey scripts call JSON addresses: answer "not signed in" with 401, not with the login page.
+                    // The passkey scripts and the live line call addresses that are not pages: answer "not signed in" with 401, not with the login page.
                     o.Events.OnRedirectToLogin = context =>
                     {
-                        if (context.Request.Path.StartsWithSegments("/account/passkey")) context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        if (context.Request.Path.StartsWithSegments("/account/passkey") || context.Request.Path.StartsWithSegments("/live"))
+                            Bare(context.HttpContext, StatusCodes.Status401Unauthorized);
                         else context.Response.Redirect(context.RedirectUri);
                         return Task.CompletedTask;
                     };
@@ -61,13 +62,7 @@ public sealed class AuthModule : IFeatureModule
                     {
                         var isPage = HttpMethods.IsGet(context.Request.Method) && !context.Request.Path.StartsWithSegments("/admin/ai-documents/download");
                         if (isPage) context.Response.Redirect(context.RedirectUri);
-                        else
-                        {
-                            // The "not found" page is shown for empty error replies; keep this one a bare 403 so scripts see it.
-                            var pages = context.HttpContext.Features.Get<IStatusCodePagesFeature>();
-                            if (pages is not null) pages.Enabled = false;
-                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        }
+                        else Bare(context.HttpContext, StatusCodes.Status403Forbidden);
                         return Task.CompletedTask;
                     };
                 });
@@ -87,5 +82,12 @@ public sealed class AuthModule : IFeatureModule
         services.AddScoped<IPasskeyService, PasskeyService>();
         services.AddSingleton<SeenToday>();
         services.AddScoped<ILastSeen, LastSeen>();
+    }
+
+    // The "not found" page is shown for empty error replies; this one stays bare so scripts see the number.
+    private static void Bare(HttpContext http, int status)
+    {
+        if (http.Features.Get<IStatusCodePagesFeature>() is { } pages) pages.Enabled = false;
+        http.Response.StatusCode = status;
     }
 }

@@ -34,6 +34,7 @@ public static class OptionsRegistration
             o.Model = Env.GetString("AI_SERVICE_MODEL", o.Model);
             o.ApiKey = Env.GetString("AI_SERVICE_API_KEY", o.ApiKey);
             o.TimeoutSeconds = Env.GetInt("AI_SERVICE_TIMEOUT_SECONDS", o.TimeoutSeconds);
+            o.ReadsVehiclePhotos = Env.GetBool("AI_READS_VEHICLE_PHOTOS", o.ReadsVehiclePhotos);
         });
 
         services.Configure<SmtpOptions>(o =>

@@ -72,6 +72,15 @@ public static partial class Statuses
         public const string PlateChanged = "vehicle_plate";
         public const string KindChanged = "vehicle_kind";
         public const string DepartmentChanged = "vehicle_department";
+        public const string PhotoAdded = "vehicle_photo_added";
+        public const string PhotoRemoved = "vehicle_photo_removed";
+        public const string PlatePhoto = "vehicle_plate_photo";
+    }
+
+    public static class VehiclePhotoKind
+    {
+        public const string Vehicle = "vehicle";
+        public const string Plate = "plate";
     }
 
     public static class VehicleKind
@@ -231,6 +240,14 @@ public static partial class Statuses
         public const string NotNow = "not_now";
         public const string ChangePlan = "change_plan";
         public static readonly string[] All = [GoAhead, NotNow, ChangePlan];
+    }
+
+    /// <summary>How a vote stopped before its date (proposal_end.kind).</summary>
+    public static class ProposalEndKind
+    {
+        public const string Early = "early";
+        public const string Cancelled = "cancelled";
+        public static readonly string[] All = [Early, Cancelled];
     }
 
     public static class VolunteerAdKind

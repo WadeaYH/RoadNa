@@ -19,7 +19,7 @@
       <h1 class="rs-h1">@Model.Greeting, @Model.Me.FirstName</h1>
       @if (Model.Me.HomeArea is { } area) {<p>@area</p>}
     </div>
-    <a class="rs-square" href="/resident/notifications" aria-label="@(Model.Unread == 0 ? "Notifications" : $"Notifications, {Model.Unread} unread")">@Ui.Icon("i-bell", 21)@if (Model.Unread > 0){<span class="icon-btn__dot" aria-hidden="true"></span>}</a>
+    @await Html.PartialAsync("_Bell", new RoadNa.Web.ViewModels.BellLink("/resident/notifications", "rs-square", Model.Unread, Resident: true))
   </header>
 
   <div class="home-top">

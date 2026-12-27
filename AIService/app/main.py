@@ -12,7 +12,7 @@ from .llm import LlmProvider, OllamaProvider, make_provider
 from .rag import DocumentBody, DocumentStore, ManagedDocument, ManagedDocuments, Reranker, RetrievalSettings, Retriever
 from .rag.factory import build_embedder, build_reranker
 from .roles import STAFF_ROLES, is_staff
-from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, CheckNameReply, CheckNameRequest, CheckThingReply, CheckThingRequest, FitAdReply, FitAdRequest, ForYouReply, ForYouRequest, SummarizeRequest, TextReply
+from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, CheckNameReply, CheckNameRequest, CheckThingReply, CheckThingRequest, FitAdReply, FitAdRequest, ForYouReply, ForYouRequest, ReadVehicleReply, ReadVehicleRequest, SummarizeRequest, TextReply
 from .security import require_api_key
 from .services.briefing import BriefingWriter
 from .services.chat import ChatService
@@ -22,6 +22,7 @@ from .services.name_checker import NameChecker, NameCheckFailed
 from .services.report_analyzer import ReportAnalyzer
 from .services.summarizer import Summarizer
 from .services.thing_checker import CheckFailed, ThingChecker
+from .services.vehicle_reader import VehicleReader
 
 log = logging.getLogger("roadna-ai")
 
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     things = ThingChecker(local_llm)
     fits = FitJudge(local_llm)
     names = NameChecker(local_llm)
+    vehicles = VehicleReader(local_llm)
     retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
     chat = ChatService(llm, retriever, settings)
     protected = [Depends(require_api_key)]
@@ -94,6 +96,14 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
         except CheckFailed as ex:
             log.warning("check thing: %s", ex)
             raise HTTPException(status_code=503, detail="The check could not be made now.") from ex
+
+    @app.post("/read-vehicle", response_model=ReadVehicleReply, response_model_by_alias=True, dependencies=protected)
+    async def read_vehicle(request: ReadVehicleRequest, http: Request):
+        try:
+            return await until_hung_up(vehicles.read(request), http)
+        except CheckFailed as ex:
+            log.warning("read vehicle: %s", ex)
+            raise HTTPException(status_code=503, detail="No answer now.") from ex
 
     @app.post("/check-name", response_model=CheckNameReply, response_model_by_alias=True, dependencies=protected)
     async def check_name(request: CheckNameRequest, http: Request):

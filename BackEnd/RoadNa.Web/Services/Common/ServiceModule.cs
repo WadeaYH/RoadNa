@@ -25,6 +25,7 @@ public sealed class ServiceModule : IFeatureModule
 
         services.AddSingleton<IPhotoStorage, PhotoStorage>();
         services.AddSingleton<IPersonPhotoFiles, PersonPhotoFiles>();
+        services.AddSingleton<IVehiclePhotoFiles, VehiclePhotoFiles>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<INotificationOpenService, NotificationOpenService>();
         services.AddScoped<IStaffEmailService, StaffEmailService>();
@@ -96,5 +97,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IFleetService, FleetService>();
         services.AddScoped<IVehicleAdminService, VehicleAdminService>();
         services.AddScoped<IVehicleBoardService, VehicleBoardService>();
+        services.AddScoped<IVehiclePhotoService, VehiclePhotoService>();
+        services.AddScoped<IVehicleLookService, VehicleLookService>();
     }
 }

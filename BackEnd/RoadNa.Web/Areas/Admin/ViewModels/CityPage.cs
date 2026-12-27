@@ -92,9 +92,10 @@ public sealed record CityPage(
         // The reviewer has no Community Centre, Volunteer Centre or Treasury, so their data is not sent.
         proposals = Proposals.Where(_ => CanAct).Select(p => new
         {
-            id = p.Id, q = p.Question, state = p.State.ToString().ToLowerInvariant(), votes = p.TotalVotes ?? 0,
+            id = p.Id, q = p.Question, state = p.State.ToString().ToLowerInvariant(), votes = p.TotalVotes,   // no number while it is open, and never for a cancelled one
+            ended = p.End is null ? null : new { on = AmmanTime.ToLocal(p.End.At).ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture), reason = p.End.Reason },
             closes = AmmanTime.ToLocal(p.ClosesAt).ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture),
-            results = p.Choices.Select(c => new { label = c.Label, pct = p.TotalVotes is > 0 && c.Votes is int v ? (int)Math.Round(100.0 * v / p.TotalVotes.Value) : 0 }),
+            results = p.Choices.Select(c => new { label = c.Label, pct = c.Votes is null ? (int?)null : CommunityText.Percent(c.Votes, p.TotalVotes) }),
             decision = p.Decision is null ? null : new { choice = DecisionText(p.Decision.Choice), message = p.Decision.Message },
         }),
         volunteers = new
