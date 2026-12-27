@@ -8,8 +8,6 @@
     ViewData["Headline"] = "Start from your own front door.";
     var open = Model.Places.Open;
     var chosen = open.FirstOrDefault(c => c.Id == Model.City);
-    // A few areas are quick to press; many are easier to find in one list, grouped by city.
-    var few = open.All(c => c.Areas.Count <= 9);
 }
 @section Scripts {
     @if (open.Count > 0)
@@ -28,40 +26,67 @@
 }
 else
 {
-<div class="acct-tabs" role="group" aria-label="Steps">
-  <button type="button" data-tab="1" aria-current="step">1. About you</button>
-  <button type="button" data-tab="2">2. Where you live</button>
-</div>
-<p class="sr-only" id="step-status" role="status"></p>
-<form class="acct-form register-form" method="post" action="/account/register" data-account-form data-server>
+<div class="acct-steps"><p id="step-name" role="status">Step @Model.Step of 4</p><div aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+<form class="acct-form register-form" method="post" action="/account/register" data-account-form data-server data-step-open="@Model.Step">
   @Html.AntiForgeryToken()
-  <p class="account-summary" data-error-summary role="alert" hidden="@(Model.Errors.Count == 0)">@string.Join(" ", Model.Errors)</p>
-  <fieldset class="acct-step" data-step="1">
-    <legend class="sr-only">Step 1 of 2: about you</legend>
-    <div class="field"><label for="full-name">Full name</label><input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" required aria-describedby="full-name-error"><p class="account-error" id="full-name-error" hidden></p></div>
-    <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" value="@Model.Email" placeholder="name@example.com" autocomplete="email" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
+  <p class="account-summary" data-error-summary role="alert" hidden="@(Model.Errors.Count == 0)">@string.Join(" ", Model.Errors)@(Model.Errors.Count > 0 && Model.Step != 2 ? " Your password was not kept, so write it again." : "")</p>
+  <fieldset class="acct-step" data-step="1" data-name="name and email">
+    <legend class="sr-only">Name and email</legend>
+    <div class="field"><label for="full-name">Full name</label><input class="input" id="full-name" name="fullName" type="text" value="@Model.FullName" autocomplete="name" enterkeyhint="next" required aria-describedby="full-name-error"><p class="account-error" id="full-name-error" hidden></p></div>
+    <div class="field"><label for="email">Email address</label><input class="input" id="email" name="email" type="email" value="@Model.Email" placeholder="name@example.com" autocomplete="email" enterkeyhint="next" spellcheck="false" autocapitalize="none" required aria-describedby="email-error"><p class="account-error" id="email-error" hidden></p></div>
+    <div class="acct-go"><button class="acct-submit" type="button" data-step-next>Next</button></div>
+  </fieldset>
+  <fieldset class="acct-step" data-step="2" data-name="password">
+    <legend class="sr-only">Password</legend>
     <div class="field">
       <label for="password">Password</label>
-      <div class="input-wrap"><input class="input input--pw" id="password" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="password-hint password-error"><button class="pw-toggle" type="button" data-toggle-password="#password" aria-pressed="false" aria-label="Show password">Show</button></div>
+      <div class="input-wrap"><input class="input input--pw" id="password" name="password" type="password" autocomplete="new-password" enterkeyhint="next" minlength="8" required aria-describedby="password-hint password-error"><button class="pw-toggle" type="button" data-toggle-password="#password" aria-pressed="false" aria-label="Show password">Show</button></div>
       <div class="acct-strength" id="strength" data-score="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <p class="field__hint" id="password-hint">8 characters or more, with big and small letters, a number and a symbol.</p>
       <p class="account-error" id="password-error" hidden></p>
     </div>
-    <div class="field"><label for="confirm-password">Write it again</label><div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" data-match="#password" required aria-describedby="confirm-password-error"><button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password">Show</button></div><p class="account-error" id="confirm-password-error" hidden></p></div>
-    <button class="acct-submit" type="button" data-step-next>Next</button>
+    <div class="field"><label for="confirm-password">Write it again</label><div class="input-wrap"><input class="input input--pw" id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" enterkeyhint="next" data-match="#password" required aria-describedby="confirm-password-error"><button class="pw-toggle" type="button" data-toggle-password="#confirm-password" aria-pressed="false" aria-label="Show password">Show</button></div><p class="account-error" id="confirm-password-error" hidden></p></div>
+    <div class="acct-go"><button class="acct-ghost" type="button" data-step-back>Back</button><button class="acct-submit" type="button" data-step-next>Next</button></div>
   </fieldset>
-  <fieldset class="acct-step" data-step="2">
-    <legend class="sr-only">Step 2 of 2: where you live</legend>
-    <fieldset class="field acct-areas" aria-describedby="city-error">
-      <legend>Your city</legend>
-      <div>
-        @for (var i = 0; i < open.Count; i++)
+  <fieldset class="acct-step" data-step="3" data-name="where you live">
+    <legend class="sr-only">Where you live</legend>
+    @if (open.Count == 1)
+    {
+      <input type="hidden" name="city" value="@open[0].Id" data-name="@open[0].Name">
+    }
+    else if (open.Count <= 4)
+    {
+      <fieldset class="field acct-areas" aria-describedby="city-error">
+        <legend>Your city</legend>
+        <div>
+          @for (var i = 0; i < open.Count; i++)
+          {
+            <label><input type="radio" name="city" id="@(i == 0 ? "city" : $"city-{open[i].Id}")" value="@open[i].Id" data-name="@open[i].Name" required="@(i == 0)" checked="@(open[i].Id == Model.City)"><span>@open[i].Name</span></label>
+          }
+        </div>
+        <p class="account-error" id="city-error" hidden></p>
+      </fieldset>
+    }
+    else
+    {
+      <div class="field"><label for="city">Your city</label>
+        <select class="input" id="city" name="city" required aria-describedby="city-error"><option value="">Choose your city</option>@foreach (var city in open) {<option value="@city.Id" data-name="@city.Name" selected="@(city.Id == Model.City)">@city.Name</option>}</select>
+        <p class="account-error" id="city-error" hidden></p></div>
+    }
+    <div class="field">
+      <label for="area">@(open.Count == 1 ? $"Your area in {open[0].Name}" : "Your area")</label>
+      <select class="input" id="area" name="area" required aria-describedby="area-hint area-error">
+        <option value="">Choose your area</option>
+        @foreach (var city in open)
         {
-          <label><input type="radio" name="city" id="@(i == 0 ? "city" : $"city-{open[i].Id}")" value="@open[i].Id" data-name="@open[i].Name" required="@(i == 0)" checked="@(open[i].Id == Model.City)"><span>@open[i].Name</span></label>
+          <optgroup label="@city.Name" data-city="@city.Id">
+            @foreach (var home in city.Areas) {<option value="@home.Id" selected="@(home.Id == Model.Area)">@home.Name</option>}
+          </optgroup>
         }
-      </div>
-      <p class="account-error" id="city-error" hidden></p>
-    </fieldset>
+      </select>
+      <p class="account-error" id="area-error" hidden></p>
+      <p class="field__hint" id="area-hint">It is saved in your profile. The city sees it only if you offer to volunteer.</p>
+    </div>
     @if (Model.Places.NotYet.Count > 0)
     {
       <details class="acct-missing">
@@ -69,44 +94,13 @@ else
         <p>We cannot take reports there yet: @string.Join(", ", Model.Places.NotYet).</p>
       </details>
     }
-    @if (few)
-    {
-      <div class="acct-homes">
-        @for (var c = 0; c < open.Count; c++)
-        {
-          <fieldset class="field acct-areas" data-city="@open[c].Id">
-            <legend>Your area in @open[c].Name</legend>
-            <div>
-              @for (var i = 0; i < open[c].Areas.Count; i++)
-              {
-                var home = open[c].Areas[i];
-                <label><input type="radio" name="area" id="@(c == 0 && i == 0 ? "area" : $"area-{home.Id}")" value="@home.Id" required="@(c == 0 && i == 0)" checked="@(home.Id == Model.Area)"><span>@home.Name</span></label>
-              }
-            </div>
-          </fieldset>
-        }
-      </div>
-    }
-    else
-    {
-      <div class="field">
-        <label for="area">Your area</label>
-        <select class="input" id="area" name="area" required aria-describedby="area-hint area-error">
-          <option value="">Choose your area</option>
-          @foreach (var city in open)
-          {
-            <optgroup label="@city.Name" data-city="@city.Id">
-              @foreach (var home in city.Areas) {<option value="@home.Id" selected="@(home.Id == Model.Area)">@home.Name</option>}
-            </optgroup>
-          }
-        </select>
-      </div>
-    }
-    <p class="field__hint" id="area-hint">It is saved in your profile. The city sees it only if you offer to volunteer.</p>
-    <p class="account-error" id="area-error" hidden></p>
-    <div class="field"><label for="phone">Mobile number</label><div class="acct-phone input"><span aria-hidden="true">+962</span><input id="phone" name="phone" type="tel" value="@Model.Phone" inputmode="tel" autocomplete="tel-national" placeholder="79 123 4567" required aria-describedby="phone-hint phone-error"></div><p class="field__hint" id="phone-hint">It is saved in your profile. Other residents never see it.</p><p class="account-error" id="phone-error" hidden></p></div>
+    <div class="acct-go"><button class="acct-ghost" type="button" data-step-back>Back</button><button class="acct-submit" type="button" data-step-next>Next</button></div>
+  </fieldset>
+  <fieldset class="acct-step" data-step="4" data-name="mobile number">
+    <legend class="sr-only">Mobile number</legend>
+    <div class="field"><label for="phone">Mobile number</label><div class="acct-phone input"><span aria-hidden="true">+962</span><input id="phone" name="phone" type="tel" value="@Model.Phone" inputmode="tel" autocomplete="tel-national" enterkeyhint="done" placeholder="79 123 4567" required aria-describedby="phone-hint phone-error"></div><p class="account-error" id="phone-error" hidden></p><p class="field__hint" id="phone-hint">It is saved in your profile. Other residents never see it.</p></div>
     <div class="field"><label class="acct-certify" for="certify"><input id="certify" type="checkbox" name="certify" value="true" required aria-describedby="certify-error"><span>I live in, or run a business in, <span data-certify-city>@(chosen?.Name ?? "the city I chose")</span>.</span></label><p class="account-error" id="certify-error" hidden></p></div>
-    <button class="acct-submit" type="submit">Create account</button>
+    <div class="acct-go"><button class="acct-ghost" type="button" data-step-back>Back</button><button class="acct-submit" type="submit">Create account</button></div>
   </fieldset>
 </form>
 }

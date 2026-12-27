@@ -1,10 +1,13 @@
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Finance;
 
 namespace RoadNa.Web.Services.Work;
 
-/// <summary>One job as the staff see it. <see cref="Talk"/> is null for those who do not read the messages (the manager).</summary>
-public sealed record JobSheet(TaskDetail Detail, CrewView? Crew, JobTalk? Talk, bool CanGiveHour, bool CanTakeBack);
+/// <summary>One job as the staff see it. <see cref="Talk"/> is null for those who do not read the messages (the manager), and
+/// <see cref="Costs"/> for those who may not see what a repair costs (the reviewer, a supervisor of another crew).</summary>
+public sealed record JobSheet(TaskDetail Detail, CrewView? Crew, JobTalk? Talk, bool CanGiveHour, bool CanTakeBack,
+    JobCosts? Costs = null, bool CanShowPhotos = false);
 
 /// <summary>The read side of the staff's job page. The actions are in <see cref="IEscalationService"/>, <see cref="IWorkOrderService"/> and <see cref="IJobMessageService"/>.</summary>
 public interface IJobPageService
@@ -13,7 +16,7 @@ public interface IJobPageService
     Task<JobSheet?> GetAsync(int orderId, int userId, string? role);
 }
 
-public sealed class JobPageService(ITaskBoardService board, ICrewService crews, IJobMessageService talk, ITeamRepository teams) : IJobPageService
+public sealed class JobPageService(ITaskBoardService board, ICrewService crews, IJobMessageService talk, ITeamRepository teams, IFinanceService finance) : IJobPageService
 {
     public async Task<JobSheet?> GetAsync(int orderId, int userId, string? role)
     {
@@ -23,6 +26,9 @@ public sealed class JobPageService(ITaskBoardService board, ICrewService crews, 
         var open = Statuses.OpenWorkOrderStatuses.Contains(order.Status);
         return new JobSheet(detail, await crews.GetCrewAsync(order.TeamId), await talk.GetAsync(orderId, userId),
             CanGiveHour: open && (theirs || role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin),
-            CanTakeBack: theirs && order.Status == Statuses.WorkOrderStatus.Assigned);
+            CanTakeBack: theirs && order.Status == Statuses.WorkOrderStatus.Assigned,
+            Costs: await finance.GetJobCostsAsync(orderId, userId),
+            CanShowPhotos: (theirs || role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin)
+                && order.Status == Statuses.WorkOrderStatus.Approved && detail.Report.Stage == Statuses.ReportStage.Closed);
     }
 }

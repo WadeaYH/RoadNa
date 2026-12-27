@@ -1,0 +1,35 @@
+@using System.Globalization
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Finance
+@model (JobCosts Costs, DateTime Now)
+@{
+    string Jod(decimal amount) => amount.ToString("#,##0.00", CultureInfo.InvariantCulture) + " JOD";
+    string Kind(string kind) => char.ToUpperInvariant(kind[0]) + kind[1..];
+    string When(DateTime at) => AmmanTime.Label(at, Model.Now);
+}
+@* The list of the costs card. The script puts a fresh one here after every change. *@
+<div data-costs>
+  @if (Model.Costs.Total is { } total) {<p class="costs__total"><strong>@Jod(total)</strong> in total</p>}
+  else if (Model.Costs.Lines.Count == 0) {<p class="costs__none">No costs yet</p>}
+  else {<p class="costs__none">No cost counts now</p>}
+  @if (Model.Costs.Lines.Count > 0)
+  {
+      <ul class="costs__list" role="list">
+        @foreach (var line in Model.Costs.Lines)
+        {
+            <li class="cost@(line.Counts ? "" : " cost--old")">
+              <p class="cost__main">@if (line.Counts) {<span>@Kind(line.Kind)</span><strong>@Jod(line.Amount)</strong>} else {<s>@Kind(line.Kind)</s><s>@Jod(line.Amount)</s>}</p>
+              @if (line.Note is not null) {<p dir="auto">@line.Note</p>}
+              <div class="cost__foot">
+                <small>@(line.CorrectsAmount is null ? $"{line.WrittenBy}, {When(line.At)}" : $"The right cost, by {line.WrittenBy}. It keeps the date of the old one: {When(line.At)}.")</small>
+                @if (line.Counts) {<button class="btn btn--ghost btn--sm" type="button" data-correct="@line.Id" data-kind="@line.Kind" data-amount="@line.Amount.ToString("0.00", CultureInfo.InvariantCulture)" data-note="@line.Note" aria-label="Correct @Kind(line.Kind), @Jod(line.Amount)">Correct</button>}
+              </div>
+              @if (line.VoidedAt is { } voided)
+              {
+                  <p><strong>@(line.Replaced ? "Corrected" : "Cancelled")</strong> by @line.VoidedBy, @When(voided): <span dir="auto">@line.VoidReason</span></p>
+              }
+            </li>
+        }
+      </ul>
+  }
+</div>

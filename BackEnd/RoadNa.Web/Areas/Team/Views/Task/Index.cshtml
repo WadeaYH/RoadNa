@@ -24,6 +24,7 @@
     var hasNewAfter = d.After.Any(p => p.IsNew);
     var canAddBefore = Model.CanAct && onSite;
     var canAddAfter = Model.CanAct && status is Statuses.WorkOrderStatus.InProgress or Statuses.WorkOrderStatus.SentBack;
+    var canRemove = Model.CanAct && onSite;
     var leader = d.LeaderFirstName;
     var boss = CrewText.ShortName(d.SupervisorName);
     var step = Model.CanAct ? CrewStep.For(status, Model.IsLeader, d.Before.Count > 0, hasNewAfter, reworked, leader, boss) : null;
@@ -131,6 +132,11 @@
                   }
                   @{ var older = camera ? side.Photos : side.Photos.SkipLast(1).ToList(); }
                   @if (older.Count > 0) {<div class="shots__old">@foreach (var p in older) {<a href="@p.Url" target="_blank" rel="noopener" aria-label="Open an older @side.Title.ToLowerInvariant() photo by @p.By"><img src="@p.Url" alt="" width="56" height="56" loading="lazy"></a>}@if (camera) {<small>Before it was sent back</small>}</div>}
+                  @if (side.Photos.Any(p => canRemove && Model.MayRemove(p)))
+                  {
+                      <button class="shots__remove" type="button" data-remove="@side.Kind">@(side.Photos.Count == 1 ? "Remove this photo" : "Remove a photo")</button>
+                  }
+                  else if (canRemove && side.Photos.LastOrDefault(p => p.Stays is not null) is { } stays) {<p class="shots__stays">@stays.Stays</p>}
                   @if (side.CanAdd && !side.Needed) {<label class="shots__more">@Ui.Icon("i-photo-camera", 20)Add another<span class="sr-only"> @side.Title.ToLowerInvariant() photo</span><input class="sr-only" type="file" accept="image/png,image/jpeg" capture="environment" multiple data-photo="@side.Kind" data-order="@o.Id"></label>}
                 </div>
             }
@@ -222,6 +228,24 @@
 }
 
 @section AfterShell {
+  @foreach (var side in photoSides.Where(s => canRemove && s.Photos.Any(Model.MayRemove)))
+  {
+      <dialog class="dialog" id="remove-@side.Kind" aria-labelledby="remove-@(side.Kind)-h">
+        <div class="dialog__form">
+          <h2 class="dialog__title" id="remove-@(side.Kind)-h">Remove a photo, @side.Title.ToLowerInvariant()</h2>
+          <ul class="gone-list" role="list">
+            @foreach (var p in side.Photos.Reverse())
+            {
+                <li><img src="@p.Url" alt="@side.Title photo by @p.By" width="96" height="96" loading="lazy">
+                  <div><p>@CrewText.ShortName(p.By), @AmmanTime.Label(p.At, now)</p>
+                  @if (Model.MayRemove(p)) {<button class="btn btn--secondary" type="button" data-remove-photo="@p.Id" aria-label="Remove the @side.Title.ToLowerInvariant() photo by @p.By, @AmmanTime.Label(p.At, now)">Remove</button>}
+                  else {<p class="gone-list__why">@(p.Stays ?? $"{CrewText.ShortName(p.By)} or {leader} can remove it.")</p>}</div></li>
+            }
+          </ul>
+          <button class="btn btn--secondary" type="button" data-close-remove>Close</button>
+        </div>
+      </dialog>
+  }
   @if (Model.CanAct && Model.IsLeader && open)
   {
       <dialog class="dialog" id="cant-dialog" aria-labelledby="cant-h">

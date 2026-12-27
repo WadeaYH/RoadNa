@@ -11,7 +11,11 @@ public sealed record TasksPage(TaskList List, DateTime Now, bool IsLeader, bool 
 public sealed record StaffTasksPage(StaffTaskList List, DateTime Now);
 
 /// <summary>One job. <see cref="IsLeader"/> decides who may submit the work or give the job back. <see cref="Talk"/>: the messages, only for the crew itself.</summary>
-public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct, JobTalk? Talk = null);
+public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct, JobTalk? Talk = null, int Me = 0)
+{
+    /// <summary>The leader may remove every photo that may go, a member their own. The service checks it again.</summary>
+    public bool MayRemove(TaskPhoto photo) => CanAct && photo.Stays is null && (IsLeader || photo.TakenById == Me);
+}
 
 /// <summary>
 /// Today: the one job to do now as the biggest thing on the page (<see cref="TaskList.Focus"/>), then the next jobs in order.

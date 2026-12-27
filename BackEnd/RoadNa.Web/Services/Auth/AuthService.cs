@@ -65,11 +65,11 @@ public sealed class AuthService(
     {
         // Only ids come from the form, and both are checked here: an open city, and an area of that city.
         var places = await GetSignUpPlacesAsync();
-        if (places.Open.Count == 0) return Refused("RoadNa is not open in any city yet, so you cannot create an account now.");
+        if (places.Open.Count == 0) return Refused("City", "RoadNa is not open in any city yet, so you cannot create an account now.");
         var city = places.Open.FirstOrDefault(c => c.Id == request.CityId);
-        if (city is null) return Refused("Choose your city. We cannot take reports from the others yet.");
+        if (city is null) return Refused("City", "Choose your city. We cannot take reports from the others yet.");
         var home = city.Areas.FirstOrDefault(a => a.Id == request.AreaId);
-        if (home is null) return Refused($"Choose your area in {city.Name}.");
+        if (home is null) return Refused("Area", $"Choose your area in {city.Name}.");
 
         var user = new AppUser
         {
@@ -91,7 +91,8 @@ public sealed class AuthService(
         return result;
     }
 
-    private static IdentityResult Refused(string why) => IdentityResult.Failed(new IdentityError { Description = why });
+    // The code says which step of the sign up page to open again.
+    private static IdentityResult Refused(string code, string why) => IdentityResult.Failed(new IdentityError { Code = code, Description = why });
 
     public async Task<SignInOutcome> SignInAsync(string email, string password, bool remember)
     {

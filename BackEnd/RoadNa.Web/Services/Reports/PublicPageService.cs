@@ -3,6 +3,7 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Figures;
+using RoadNa.Web.Services.Uploads;
 
 namespace RoadNa.Web.Services.Reports;
 
@@ -36,9 +37,11 @@ public interface IPublicPageService
     /// <summary>The city's open reports and its newest repairs. With a viewer, also which of them that resident sent or already said "Me too" to.</summary>
     Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null);
     Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null);
+    /// <summary>A photo of a repair that everybody may see, or null. Asked for every time the photo is opened.</summary>
+    Task<(Stream Content, string ContentType)?> OpenFixPhotoAsync(int photoId);
 }
 
-public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, ICityMapService maps, TimeProvider clock) : IPublicPageService
+public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepository cities, IRepository<Category> categories, ICityMapService maps, IPhotoStorage storage, TimeProvider clock) : IPublicPageService
 {
     private const int NearLimit = 4;
 
@@ -89,11 +92,14 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
             Near: Near(reports),
             Quotes: await pages.ListQuotesAsync(city.Id, 3),
             Proposal: await pages.GetOpenProposalAsync(city.Id, now, viewerId),
-            Photos: await pages.GetLatestFixPhotosAsync(city.Id),
+            Photos: (await pages.ListFixPhotosAsync(city.Id, 5)).FirstOrDefault(p => storage.Has(p.BeforeFile) && storage.Has(p.AfterFile)),
             Kinds: kinds,
             Cities: road,
             now);
     }
+
+    public async Task<(Stream Content, string ContentType)?> OpenFixPhotoAsync(int photoId) =>
+        await pages.FindPublicPhotoAsync(photoId) is { } url ? storage.Open(url[PhotoStorage.UrlPrefix.Length..]) : null;
 
     // The same reports as the public map, split by the three words the public sees.
     private static List<StatusGroup> Near(List<PublicReportRow> reports) =>

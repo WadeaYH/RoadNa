@@ -15,7 +15,12 @@ public sealed record AreaCount(int? AreaId, string? AreaName, decimal? Lat, deci
 public sealed record RepairCostItem(int WorkOrderId, string Reference, string Title, int DepartmentId, string? Area, decimal Cost, DateTime? ClosedAt, int Days);
 /// <summary>One cost as it was written down, with the job it belongs to. <paramref name="WrittenBy"/> is null for a person who left the city.</summary>
 public sealed record CostLine(int Id, int WorkOrderId, string Job, string Reference, string Report, string? Area, int DepartmentId, string Department, string Kind, decimal Amount,
-    string? Note, string? WrittenBy, DateTime WrittenAt, DateTime ReportedAt, DateTime? ClosedAt);
+    string? Note, string? WrittenBy, DateTime WrittenAt, DateTime ReportedAt, DateTime? ClosedAt,
+    DateTime? VoidedAt = null, string? VoidedBy = null, string? VoidReason = null, bool Replaced = false)
+{
+    /// <summary>False for a line that was corrected or cancelled: it is shown, and it is in no sum.</summary>
+    public bool Counts => VoidedAt is null;
+}
 public sealed record CategoryCount(int CategoryId, string Name, int Reports);
 /// <summary>A job the supervisor approved.</summary>
 public sealed record ApprovedJob(DateTime At, bool OnTime);
@@ -49,7 +54,7 @@ public interface IFigureRepository
     Task<decimal[]> ListMonthlyCostsAsync(int year);
     /// <summary>The repairs with a recorded cost in a year, the dearest first.</summary>
     Task<List<RepairCostItem>> ListRepairCostsAsync(int year, int take);
-    /// <summary>Every cost of one city in a year, for the Excel file.</summary>
+    /// <summary>Every cost of one city in a year, for the Excel file, with the corrected and cancelled ones too (<see cref="CostLine.Counts"/>).</summary>
     Task<List<CostLine>> ListCostsAsync(int cityId, int year);
     /// <summary>Reports closed in a year, per department of the crew that fixed them.</summary>
     Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year);
@@ -158,7 +163,7 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public async Task<decimal[]> ListMonthlyCostsAsync(int year)
     {
-        var rows = await (from c in db.WorkCosts
+        var rows = await (from c in db.WorkCosts.Where(CostRules.Counts)
                           join w in db.WorkOrders on c.WorkOrderId equals w.Id // work orders carry the city filter
                           where c.RecordedAt.Year == year
                           select new { c.RecordedAt.Month, c.Amount }).ToListAsync();
@@ -169,7 +174,7 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public async Task<List<RepairCostItem>> ListRepairCostsAsync(int year, int take)
     {
-        var costs = await (from c in db.WorkCosts
+        var costs = await (from c in db.WorkCosts.Where(CostRules.Counts)
                            join w in db.WorkOrders on c.WorkOrderId equals w.Id
                            join t in db.Teams on w.TeamId equals t.Id
                            where c.RecordedAt.Year == year
@@ -205,9 +210,12 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
          from a in areas.DefaultIfEmpty()
          join u in db.Users on c.RecordedById equals u.Id into people
          from u in people.DefaultIfEmpty()
+         join x in db.Users on c.VoidedById equals (int?)x.Id into correctors
+         from x in correctors.DefaultIfEmpty()
          join e in db.ReportClosed on r.Id equals e.ReportId into closed
          from e in closed.DefaultIfEmpty()
-         select new CostLine(c.Id, w.Id, w.Code, r.Reference, r.Title, a.Name, d.Id, d.Name, c.Kind, c.Amount, c.Note, u.FullName, c.RecordedAt, r.CreatedAt, (DateTime?)e.ClosedAt)).ToListAsync();
+         select new CostLine(c.Id, w.Id, w.Code, r.Reference, r.Title, a.Name, d.Id, d.Name, c.Kind, c.Amount, c.Note, u.FullName, c.RecordedAt, r.CreatedAt, (DateTime?)e.ClosedAt,
+             c.VoidedAt, x.FullName, c.VoidReason, c.ReplacedById != null)).ToListAsync();
 
     public async Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year)
     {

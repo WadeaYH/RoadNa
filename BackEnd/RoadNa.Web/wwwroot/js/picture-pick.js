@@ -34,3 +34,38 @@ window.RoadNa.withPicture = (values, file) => {
   data.append("photo", file);
   return data;
 };
+// The sheet that changes the picture of an open vote or ad (Views/Shared/_PictureSheet.cshtml).
+// It answers open({ url, data, name, photo, done }): photo is the picture now, or empty; done(text) runs after the server saved it.
+window.RoadNa.pictureSheet = () => {
+  const box = document.getElementById("picture-dialog");
+  if (!box) return null;
+  const { post, ask, picture, withPicture } = window.RoadNa;
+  const form = box.querySelector("form"), now = document.getElementById("picture-now"), error = form.querySelector(".form-error"), file = picture(form);
+  const say = (words) => { error.textContent = words; error.hidden = !words; };
+  let open = null;
+  box.querySelector("[data-close]").addEventListener("click", () => box.close());
+  now.querySelector("button").addEventListener("click", async () => {
+    const { url, data, name, done } = open;
+    const gone = await ask({ title: "Remove this picture?", text: name, points: ["Residents no longer see it. Everything else stays."], yes: "Remove it", danger: true, work: () => post(url, data) });
+    if (gone) { box.close(); done("The picture is removed."); }
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!file()) { say("Choose a picture first."); return; }
+    const result = await post(open.url, withPicture(open.data, file()), { quiet: true });
+    if (!result.ok) { say(result.error || "That did not work. Please try again."); return; }
+    box.close();
+    open.done("The picture is saved.");
+  });
+  return (what) => {
+    open = what;
+    form.reset();
+    say("");
+    now.hidden = !what.photo;
+    if (what.photo) now.querySelector("img").src = what.photo;
+    document.getElementById("picture-title").textContent = what.photo ? "Change the picture" : "Add a picture";
+    document.getElementById("picture-file-label").textContent = what.photo ? "Or put another one in its place" : "Picture";
+    document.getElementById("picture-about").textContent = what.name;
+    box.showModal();
+  };
+};

@@ -18,6 +18,16 @@
 .rd-photo__thumbs button { flex: none; width: 78px; height: 60px; padding: 0; border: 3px solid rgb(255 255 255 / 55%); border-radius: 16px; background: none; overflow: hidden; cursor: pointer; }
 .rd-photo__thumbs button[aria-pressed="true"] { border-color: #fff; }
 .rd-photo__thumbs img { width: 100%; height: 100%; object-fit: cover; }
+/* Your photos, while you may still change them */
+.rd-pics { display: grid; gap: var(--s12); margin-block: var(--s16) var(--s18); }
+.rd-pics h3 { font-size: var(--f16); line-height: var(--l22); font-weight: 600; }
+.rd-pics ul { display: flex; gap: var(--s12); margin: 0; padding: 0 0 4px; overflow-x: auto; scroll-snap-type: x proximity; list-style: none; }
+.rd-pics li { display: grid; flex: none; justify-items: center; scroll-snap-align: start; }
+.rd-pics img { width: 108px; height: 86px; border-radius: 16px; object-fit: cover; }
+.rd-pics li button { min-width: 108px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--red-ink); font: 500 14px/20px var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rd-pics__add { justify-self: start; position: relative; }
+.rd-pics__add:has(:focus-visible) { box-shadow: var(--focus-ring); }
+.rd-kept { padding-inline: 4px; }
 
 .rd-main { grid-area: main; display: grid; align-content: start; gap: var(--s16); min-width: 0; }
 .rd-side { grid-area: side; display: grid; align-content: start; gap: var(--s16); min-width: 0; }

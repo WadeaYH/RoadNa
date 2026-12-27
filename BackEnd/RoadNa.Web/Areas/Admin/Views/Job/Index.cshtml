@@ -84,6 +84,15 @@
         }
       </ul>
       @if (!string.IsNullOrWhiteSpace(r.Description)) {<p class="job-photos__words" dir="auto">&ldquo;@r.Description&rdquo;</p>}
+      @if (Model.Sheet.CanShowPhotos && d.Before.Count > 0 && d.After.Count > 0)
+      {
+          var shown = d.Before.Any(p => p.OnHomePage);
+          <div class="job-home">
+            <p>@(shown ? "Two photos of this repair are on the home page. Everybody can see them." : "These photos are not on the home page.")</p>
+            @if (shown) {<button class="btn btn--outline btn--sm" type="button" data-home-off>Take them off</button>}
+            else {<button class="btn btn--outline btn--sm" type="button" data-home-on>Show two on the home page</button>}
+          </div>
+      }
       <div class="map-still job-map"><div class="rn-map" id="job-map" role="img" aria-label="Map of the job, @place" data-lat="@r.Lat.ToString(CultureInfo.InvariantCulture)" data-lng="@r.Lng.ToString(CultureInfo.InvariantCulture)" data-icon="@CategoryLook.Icon(d.Category)" data-place="@place"></div></div>
     </section>
 
@@ -120,6 +129,23 @@
           </section>
       }
 
+      @if (Model.Sheet.Costs is { } costs)
+      {
+          <section class="tile costs" id="costs" aria-labelledby="costs-title" tabindex="-1">
+            <div class="tile__head"><h2 id="costs-title">Costs</h2></div>
+            @await Html.PartialAsync("_Costs", (costs, Model.Now))
+            <button class="btn btn--outline btn--block" type="button" id="cost-open" aria-expanded="false" aria-controls="cost-form">Add a cost</button>
+            <form class="cost-form" id="cost-form" data-server novalidate hidden>
+              <div class="field"><label class="field__label" for="cost-kind">What for</label><select class="select" id="cost-kind" name="kind" required><option value="" disabled selected>Choose one</option>@foreach (var kind in Statuses.WorkCostKind.All) {<option value="@kind">@(char.ToUpperInvariant(kind[0]) + kind[1..])</option>}</select></div>
+              <div class="field"><label class="field__label" for="cost-amount">Amount in JOD</label><input class="input" id="cost-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="16" required aria-describedby="cost-error"></div>
+              <div class="field"><label class="field__label" for="cost-note">Note (optional)</label><input class="input" id="cost-note" name="note" type="text" autocomplete="off" maxlength="200"></div>
+              <p class="form-error" role="alert" id="cost-error" hidden></p>
+              <p class="cost-form__said" role="status" id="cost-said"></p>
+              <div class="cost-form__row"><button class="btn btn--ghost" type="button" id="cost-close">Close</button><button class="btn btn--primary" type="submit">Save the cost</button></div>
+            </form>
+          </section>
+      }
+
       @if (crew is not null)
       {
           <section class="tile job-crew" aria-labelledby="crew-title">
@@ -149,6 +175,47 @@
 </main>
 
 @section AfterShell {
+  @if (Model.Sheet.Costs is not null)
+  {
+      <dialog class="preview-dialog sheet" id="correct-dialog" aria-labelledby="correct-title">
+        <form id="correct-form" data-server novalidate>
+          <h2 id="correct-title">Correct this cost</h2>
+          <p id="correct-about"></p>
+          <fieldset class="cost-ways"><legend class="sr-only">What is wrong?</legend>
+            <label><input type="radio" name="cancel" value="false" checked><span>Something in it is wrong</span></label>
+            <label><input type="radio" name="cancel" value="true"><span>It does not belong to this job</span></label>
+          </fieldset>
+          <div class="cost-right" id="correct-right">
+            <div class="sheet__two">
+              <div class="field"><label class="field__label" for="correct-kind">What for</label><select class="select" id="correct-kind" name="kind"><option value="" disabled selected>Choose one</option>@foreach (var kind in Statuses.WorkCostKind.All) {<option value="@kind">@(char.ToUpperInvariant(kind[0]) + kind[1..])</option>}</select></div>
+              <div class="field"><label class="field__label" for="correct-amount">Right amount in JOD</label><input class="input" id="correct-amount" name="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="16"></div>
+            </div>
+            <div class="field"><label class="field__label" for="correct-note">Note (optional)</label><input class="input" id="correct-note" name="note" type="text" autocomplete="off" maxlength="200"></div>
+          </div>
+          <div class="field"><label class="field__label" for="correct-why">Why?</label><input class="input" id="correct-why" name="reason" type="text" autocomplete="off" maxlength="200" aria-describedby="correct-hint correct-error">
+            <p class="field__hint" id="correct-hint">The old line stays in the list, crossed out, with your name and this reason.</p></div>
+          <p class="form-error" role="alert" id="correct-error" hidden></p>
+          <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Go back</button><button class="btn btn--primary" type="submit" id="correct-save">Save the right cost</button></div>
+        </form>
+      </dialog>
+  }
+  @if (Model.Sheet.CanShowPhotos && d.Before.Count > 0 && d.After.Count > 0)
+  {
+      <dialog class="preview-dialog sheet" id="home-dialog" aria-labelledby="home-title">
+        <form id="home-form" data-server>
+          <h2 id="home-title">Show two photos on the home page</h2>
+          <p>Everybody can see them, also without an account. No faces, car plates or house numbers.</p>
+          @foreach (var (name, word, list) in new[] { ("before", "Before", d.Before), ("after", "After", d.After) })
+          {
+              <fieldset class="home-pick"><legend class="field__label">@word</legend><div>
+                @for (var i = 0; i < list.Count; i++) {<label><input type="radio" name="@name" value="@list[i].Id" checked="@(i == list.Count - 1)"><img src="@list[i].Url" alt="@word photo @(i + 1)" width="120" height="84" loading="lazy"></label>}
+              </div></fieldset>
+          }
+          <p class="form-error" role="alert" id="home-error" hidden></p>
+          <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Go back</button><button class="btn btn--primary" type="submit">Show these two</button></div>
+        </form>
+      </dialog>
+  }
   @if (Model.Sheet.CanTakeBack)
   {
       <dialog class="preview-dialog sheet" id="crew-dialog" aria-labelledby="crew-dialog-title">

@@ -13,7 +13,10 @@ public enum AssignOutcome { Assigned, Waiting }
 /// <param name="PausedOrder">For an emergency: the job of the crew that was stopped to take this one.</param>
 public sealed record AssignResult(AssignOutcome Outcome, WorkOrder? Order, WorkOrder? PausedOrder = null);
 
-/// <summary>The municipality's side of steps 3 and 4: review, assign a team, reject, merge duplicates.</summary>
+/// <summary>
+/// The municipality's side of steps 3 and 4: review, assign a team, reject, merge duplicates. seenPhotos is what the reviewer's page showed
+/// (<see cref="ReportPhotos.Seen"/>): when the resident changed the photos since then, the decision is not saved. Null when no page is involved.
+/// </summary>
 public interface IReviewService
 {
     Task<List<Report>> GetToReviewAsync();
@@ -22,9 +25,9 @@ public interface IReviewService
     /// Gives the report to a team of the right department. No teamId = the free team with the fewest jobs. None free = waiting list.
     /// The reviewer may correct the priority and the category (the department follows the category).
     /// </summary>
-    Task<Result<AssignResult>> AssignAsync(int reportId, int reviewerId, int? teamId = null, string? priority = null, int? categoryId = null);
-    Task<Result> RejectAsync(int reportId, int reviewerId, string reason);
-    Task<Result> MergeAsync(int reportId, int intoReportId, int reviewerId);
+    Task<Result<AssignResult>> AssignAsync(int reportId, int reviewerId, int? teamId = null, string? priority = null, int? categoryId = null, string? seenPhotos = null);
+    Task<Result> RejectAsync(int reportId, int reviewerId, string reason, string? seenPhotos = null);
+    Task<Result> MergeAsync(int reportId, int intoReportId, int reviewerId, string? seenPhotos = null);
 }
 
 public sealed class ReviewService(
@@ -32,6 +35,7 @@ public sealed class ReviewService(
     IWorkOrderRepository workOrders,
     ITeamRepository teams,
     IDepartmentRepository departments,
+    IRepository<ReportPhoto> photos,
     ISlaService sla,
     IHistory history,
     INotificationService notifications,
@@ -42,13 +46,14 @@ public sealed class ReviewService(
 
     public Task<List<Report>> GetWaitingAsync() => reports.ListByStageAsync(Statuses.ReportStage.Waiting);
 
-    public async Task<Result<AssignResult>> AssignAsync(int reportId, int reviewerId, int? teamId = null, string? priority = null, int? categoryId = null)
+    public async Task<Result<AssignResult>> AssignAsync(int reportId, int reviewerId, int? teamId = null, string? priority = null, int? categoryId = null, string? seenPhotos = null)
     {
         if ((await reports.FindAsync(reportId))?.MunicipalityId is not int cityId) return Result<AssignResult>.Fail("Report not found.");
         // Waits while someone changes the city's crews, so a job never goes to a crew that is being closed.
         try
         {
-            return await unitOfWork.LockedAsync(CrewRules.LockName(cityId), () => AssignLockedAsync(reportId, reviewerId, teamId, priority, categoryId));
+            return await unitOfWork.LockedAsync(CrewRules.LockName(cityId), () => unitOfWork.LockedAsync(ReportPhotos.Lock(reportId), async () =>
+                await ChangedAsync(reportId, seenPhotos) ? Result<AssignResult>.Fail(ReportPhotos.Changed) : await AssignLockedAsync(reportId, reviewerId, teamId, priority, categoryId)));
         }
         catch (BusyException)
         {
@@ -134,7 +139,22 @@ public sealed class ReviewService(
         return Result<AssignResult>.Ok(new AssignResult(AssignOutcome.Assigned, order, paused));
     }
 
-    public async Task<Result> RejectAsync(int reportId, int reviewerId, string reason)
+    private async Task<bool> ChangedAsync(int reportId, string? seenPhotos) =>
+        seenPhotos is not null && ReportPhotos.Seen((await photos.ListAsync(p => p.ReportId == reportId)).Select(p => p.Id)) != seenPhotos;
+
+    private async Task<Result> DecideAsync(int reportId, string? seenPhotos, Func<Task<Result>> work)
+    {
+        try { return await unitOfWork.LockedAsync(ReportPhotos.Lock(reportId), async () => await ChangedAsync(reportId, seenPhotos) ? Result.Fail(ReportPhotos.Changed) : await work()); }
+        catch (BusyException) { return Result.Fail("The resident is changing the photos. Try again in a moment."); }
+    }
+
+    public Task<Result> RejectAsync(int reportId, int reviewerId, string reason, string? seenPhotos = null) =>
+        DecideAsync(reportId, seenPhotos, () => RejectLockedAsync(reportId, reviewerId, reason));
+
+    public Task<Result> MergeAsync(int reportId, int intoReportId, int reviewerId, string? seenPhotos = null) =>
+        DecideAsync(reportId, seenPhotos, () => MergeLockedAsync(reportId, intoReportId, reviewerId));
+
+    private async Task<Result> RejectLockedAsync(int reportId, int reviewerId, string reason)
     {
         var report = await reports.FindAsync(reportId);
         if (report is null) return Result.Fail("Report not found.");
@@ -149,7 +169,7 @@ public sealed class ReviewService(
         return Result.Ok();
     }
 
-    public async Task<Result> MergeAsync(int reportId, int intoReportId, int reviewerId)
+    private async Task<Result> MergeLockedAsync(int reportId, int intoReportId, int reviewerId)
     {
         if (reportId == intoReportId) return Result.Fail("A report cannot be merged into itself.");
         var report = await reports.FindAsync(reportId);

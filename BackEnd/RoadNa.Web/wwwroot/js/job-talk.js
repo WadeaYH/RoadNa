@@ -48,6 +48,17 @@
   if (!open) return;
   setInterval(() => { if (!document.hidden) refresh(); }, LOOK);
 
+  // --- Taking your own photo out again. The message stays, and says so. ---
+  list.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-remove-photo]");
+    if (!button) return;
+    const done = await window.RoadNa.ask({
+      title: "Remove this photo?", text: "The message stays and says that the photo was removed. Nobody can open the photo any more.", yes: "Remove it", danger: true,
+      work: () => window.RoadNa.post(`${base}/remove-message-photo/${order}`, { message: button.dataset.removePhoto }),
+    });
+    if (done) { await refresh(); list.focus({ preventScroll: true }); }
+  });
+
   // --- Writing ---
   const text = document.getElementById("talk-text"), input = document.getElementById("talk-photo");
   const picked = document.getElementById("talk-picked"), error = document.getElementById("talk-error");

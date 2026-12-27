@@ -79,7 +79,7 @@ public sealed class VolunteerOfferService(
         {
             var saved = await unitOfWork.LockedAsync(ThingCheckService.Lock(userId), () => WriteThingAsync(userId, offerId, input, times, pictures, gone));
             if (!saved.Succeeded) return saved;
-            storage.Delete(gone);
+            foreach (var url in gone) storage.Archive(url);
             checkQueue.Wake();
             return saved;
         }
@@ -161,7 +161,7 @@ public sealed class VolunteerOfferService(
     {
         var user = await users.FindAsync(userId);
         if (user is not { Role: Statuses.AppUserRole.Resident, MunicipalityId: int cityId }) return Result<int>.Fail("Only residents of a city can offer help.");
-        return user.VolunteerAvailable ? Result<int>.Ok(cityId) : Result<int>.Fail("Read and sign the volunteer policy first.");
+        return user.VolunteerAvailable ? Result<int>.Ok(cityId) : Result<int>.Fail("Read and sign the volunteer rules first.");
     }
 
     // Why this person cannot change or take back this offer, or null when they can.

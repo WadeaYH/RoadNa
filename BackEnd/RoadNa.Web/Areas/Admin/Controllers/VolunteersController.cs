@@ -39,6 +39,12 @@ public class VolunteersController(
         return Reply(await storage.AttachAsync(photo, async url => await ads.PostAsync(Me, request with { PhotoUrl = url }), cancel));
     }
 
+    /// <summary>Another picture on an open ad. Without a file the ad has none.</summary>
+    [HttpPost]
+    [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUpload)]
+    public async Task<IActionResult> Picture(int adId, IFormFile? photo, CancellationToken cancel) =>
+        Reply(await storage.ReplaceAsync(photo, url => ads.SetPictureAsync(adId, Me, url), cancel));
+
     [HttpPost] public async Task<IActionResult> Close(int adId) => Reply(await ads.CloseAsync(adId, Me));
     [HttpPost] public async Task<IActionResult> Accept(int applicationId) => Reply(await ads.AcceptAsync(applicationId, Me));
     [HttpPost] public async Task<IActionResult> Decline(int applicationId) => Reply(await ads.DeclineAsync(applicationId, Me));

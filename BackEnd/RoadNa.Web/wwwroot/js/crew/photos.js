@@ -102,4 +102,18 @@
   // Leaving now would lose the photo, so the browser asks first
   window.addEventListener("beforeunload", (event) => { if (job) event.preventDefault(); });
   window.Crew.photoWaiting = () => job !== null;
+
+  // Taking a photo away: a list with the photos of one side, then one question. The server decides which photo may go.
+  document.addEventListener("click", async (event) => {
+    const open = event.target.closest?.("[data-remove]"), one = event.target.closest?.(".gone-list [data-remove-photo]");
+    if (open) document.getElementById(`remove-${open.dataset.remove}`).showModal();
+    if (event.target.closest?.("[data-close-remove]")) event.target.closest("dialog").close();
+    if (!one) return;
+    const order = document.getElementById("task").dataset.order;
+    const done = await window.RoadNa.ask({
+      title: "Remove this photo?", text: "Your crew and your supervisor no longer see it.", yes: "Remove it", danger: true,
+      work: () => window.RoadNa.post(`/team/task/remove-photo/${order}`, { photo: one.dataset.removePhoto }),
+    });
+    if (done) finish(done.message);
+  });
 })();

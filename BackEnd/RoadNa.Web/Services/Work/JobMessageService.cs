@@ -7,7 +7,7 @@ using RoadNa.Web.Services.Notifications;
 namespace RoadNa.Web.Services.Work;
 
 /// <summary>One message as the reader sees it. <see cref="ReadBy"/> has the short names of the others who have seen it.</summary>
-public sealed record JobTalkLine(int Id, string By, string Role, string Body, string? PhotoUrl, DateTime At, bool Mine, bool New, IReadOnlyList<string> ReadBy);
+public sealed record JobTalkLine(int Id, string By, string Role, string Body, string? PhotoUrl, DateTime At, bool Mine, bool New, IReadOnlyList<string> ReadBy, DateTime? PhotoRemovedAt = null);
 
 /// <summary>The messages of one job, oldest first. <see cref="CanWrite"/> is false once the job is closed: they stay readable.</summary>
 public sealed record JobTalk(int OrderId, bool CanWrite, bool IsCrew, IReadOnlyList<JobTalkLine> Lines)
@@ -25,6 +25,8 @@ public interface IJobMessageService
     /// <summary>The messages, or null when they are not for this person.</summary>
     Task<JobTalk?> GetAsync(int orderId, int userId);
     Task<Result> SendAsync(int orderId, int userId, string? body, string? photoUrl = null);
+    /// <summary>The person who sent a photo takes it out again while the job is open. The message stays. The value is the photo's old address.</summary>
+    Task<Result<string?>> RemovePhotoAsync(int orderId, int messageId, int userId);
     /// <summary>The person has seen the messages up to this one. Also marks their notification about them read.</summary>
     Task<Result> MarkReadAsync(int orderId, int userId, int lastMessageId);
 }
@@ -61,7 +63,8 @@ public sealed class JobMessageService(
         return new JobTalk(orderId, IsOpen(place.Order), CrewService.IsCrew(place.Me.Role), list.Select(m => new JobTalkLine(
             m.Id, Name(m.AuthorId), CrewText.Role(people.GetValueOrDefault(m.AuthorId)?.Role), m.Body, m.PhotoUrl, m.CreatedAt,
             Mine: m.AuthorId == userId, New: m.AuthorId != userId && m.Id > mine,
-            ReadBy: seen.Where(r => r.UserId != m.AuthorId && r.LastMessageId >= m.Id).Select(r => CrewText.ShortName(Name(r.UserId))).Order().ToList())).ToList());
+            ReadBy: seen.Where(r => r.UserId != m.AuthorId && r.LastMessageId >= m.Id).Select(r => CrewText.ShortName(Name(r.UserId))).Order().ToList(),
+            PhotoRemovedAt: m.PhotoRemovedAt)).ToList());
     }
 
     public async Task<Result> SendAsync(int orderId, int userId, string? body, string? photoUrl = null)
@@ -87,6 +90,19 @@ public sealed class JobMessageService(
         }
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
+    }
+
+    public async Task<Result<string?>> RemovePhotoAsync(int orderId, int messageId, int userId)
+    {
+        if (await FindAsync(orderId, userId) is not { } place) return Result<string?>.Fail(NotYours);
+        var message = await messages.FirstOrDefaultAsync(m => m.Id == messageId && m.WorkOrderId == orderId);
+        if (message is null) return Result<string?>.Fail("Message not found.");
+        if (message.AuthorId != userId) return Result<string?>.Fail("Only the person who sent a photo can remove it.");
+        if (!IsOpen(place.Order)) return Result<string?>.Fail("This job is closed, so its messages stay as they are.");
+        if (message.PhotoUrl is not { } url) return Result<string?>.Fail("This photo was already removed.");
+        (message.PhotoUrl, message.PhotoRemovedAt) = (null, clock.GetUtcNow().UtcDateTime);
+        await unitOfWork.SaveChangesAsync();
+        return Result<string?>.Ok(url);
     }
 
     public async Task<Result> MarkReadAsync(int orderId, int userId, int lastMessageId)

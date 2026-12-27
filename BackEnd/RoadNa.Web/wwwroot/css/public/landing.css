@@ -150,6 +150,7 @@ details[open] > summary .plus::after { transform: none; }
 .why__stops span { color: var(--muted); font-size: var(--f16); line-height: 1.4; }
 .why__stops b { display: block; color: var(--text); font-size: var(--f19); font-weight: 600; }
 .is-waiting .why__mess { stroke-dashoffset: 100; }
+.why__down, .cities__down { display: none; }      /* the same two roads for a phone, going down */
 .is-waiting .why__stops li { opacity: 0; transform: translateX(-24px); }
 
 /* ---- What is broken ---- */
@@ -230,6 +231,8 @@ details[open] > summary .plus::after { transform: none; }
 
 /* ---- Votes ---- */
 .band { margin-top: 112px; padding-block: 88px; background: light-dark(#12201f, #12201f); color: #fff; }
+.help .lead + .help__rules { max-width: 46em; margin: 8px 0 0; color: var(--muted); font-size: var(--f15); line-height: 1.5; }
+.help__rules strong { color: var(--text); font-weight: 600; }
 .band .lead { color: #c3d0cf; }
 .band__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 72px; align-items: center; }
 .quotes { display: grid; gap: var(--s12); margin: var(--s34) 0 0; padding: 0; list-style: none; }
@@ -288,6 +291,7 @@ details[open] > summary .plus::after { transform: none; }
 .cities__road { stroke: light-dark(#1c2628, #2a3638); stroke-width: 46; }
 .cities__dash { stroke: var(--amber); stroke-width: 3; stroke-dasharray: 22 17; }
 .cities__stop circle { fill: #1c2628; stroke: #8fa3a3; stroke-width: 4; }
+.cities__truck:not([transform]) { visibility: hidden; }      /* it comes when its road is seen */
 .cities__stop.is-live circle { fill: #ffc95c; stroke: #fff; }
 .cities__stop text { fill: var(--muted); font-size: var(--f16); text-anchor: middle; }
 .cities__stop .cities__name { fill: var(--text); font-size: var(--f19); font-weight: 600; }
@@ -391,11 +395,26 @@ details[open] > summary .plus::after { transform: none; }
   .figures dd { font-size: var(--f42); }
   .figures dt { font-size: var(--f16); }
   .why, .broken, #how-it-works, .near, .help, .cities, .faq { padding-top: 80px; }
-  .why__scene { padding: 270px var(--s20) 0; }
-  .why__draw { width: 720px; height: 240px; }
+  /* The tangle ends in a road that goes down, with the four people beside it. The rows are as high as the drawing expects. */
+  .why__scene { width: 360px; max-width: 100%; height: 836px; padding: 237px 0 0; }
+  .why__draw { display: none; }
+  .why__down { position: absolute; top: 0; left: 0; display: block; max-width: none; overflow: visible; }
+  .why__down path { fill: none; stroke-linecap: round; }
+  .why__down .why__road { stroke-width: 54; stroke-dasharray: 100; transition: stroke-dashoffset 1.1s .7s ease-in-out; }
+  .why__down .why__dash { stroke-width: 3.5; stroke-dasharray: 22 17; transition: opacity .4s 1.7s; }
+  .is-waiting .why__down .why__road { stroke-dashoffset: 101; }
+  .is-waiting .why__down .why__dash { opacity: 0; }
   .why__pill { min-height: var(--h40); padding: 0 13px; font-size: var(--f15); }
-  .why__pill:nth-of-type(1) { top: 20px; left: 20px; } .why__pill:nth-of-type(2) { top: 188px; left: 36px; } .why__pill:nth-of-type(3) { top: 52px; left: 48%; }
-  .why__stops { grid-template-columns: minmax(0, 1fr); gap: var(--s20); }
+  .why__pill:nth-of-type(1) { top: 14px; left: 20px; } .why__pill:nth-of-type(2) { top: 84px; left: auto; right: 16px; } .why__pill:nth-of-type(3) { top: 160px; left: 112px; }
+  .why__stops { position: relative; inset: auto; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .why__stops li { grid-template-columns: 48px 62px minmax(0, 1fr); gap: 14px; height: 150px; padding: 0 var(--s16) 0 36px; }
+  .why__stops i { display: grid; order: -1; width: 48px; height: 48px; }
+  .why__who { height: 132px; }
+  .why__stops li:nth-child(1) { transition-delay: 1s; } .why__stops li:nth-child(2) { transition-delay: 1.2s; } .why__stops li:nth-child(3) { transition-delay: 1.4s; } .why__stops li:nth-child(4) { transition-delay: 1.6s; }
+  .cities__scroll { display: none; }
+  .cities__down { display: block; max-width: 100%; height: auto; margin: var(--s28) auto 0; }
+  .cities__down .cities__stop text { text-anchor: start; }
+  .cities__down .is-left text { text-anchor: end; }
   .broken__kinds { display: flex; gap: 8px; margin-inline: calc(-1 * var(--s20)); padding: 4px var(--s20); overflow-x: auto; scrollbar-width: none; }
   .broken__kinds label { flex: none; min-height: var(--h60); padding: 6px var(--s18) 6px 8px; font-size: 16.5px; gap: var(--s12); border-radius: 20px; }
   .broken__stage { min-height: 0; border-radius: 28px; background: var(--popover); }

@@ -35,9 +35,9 @@ public sealed class VolunteerPolicyService(
     public async Task<Result<VolunteerPolicy>> PublishAsync(int managerId, string body, string? changes)
     {
         var manager = await users.FindAsync(managerId);
-        if (CityManagers.CityOf(manager, current.MunicipalityId) is not int cityId) return Result<VolunteerPolicy>.Fail("Only a city manager can publish the policy.");
+        if (CityManagers.CityOf(manager, current.MunicipalityId) is not int cityId) return Result<VolunteerPolicy>.Fail("Only a city manager can publish the volunteer rules.");
         body = body.Trim();
-        if (body.Length < 20) return Result<VolunteerPolicy>.Fail("Write the policy text (at least 20 characters).");
+        if (body.Length < 20) return Result<VolunteerPolicy>.Fail("Write the rules (at least 20 characters).");
         if (changes is { Length: > 400 }) return Result<VolunteerPolicy>.Fail("The summary of changes is too long (up to 400 characters).");
 
         var last = (await policies.ListAsync(p => p.MunicipalityId == cityId)).MaxBy(p => p.Version);
@@ -52,7 +52,7 @@ public sealed class VolunteerPolicyService(
         foreach (var volunteer in await users.ListAsync(u => u.MunicipalityId == cityId && u.VolunteerAvailable))
         {
             volunteer.VolunteerAvailable = false;
-            notifications.Send(volunteer.Id, null, NotificationKinds.PolicyChanged, "The volunteer policy changed. Please read and sign it again.");
+            notifications.Send(volunteer.Id, null, NotificationKinds.PolicyChanged, "The volunteer rules changed. Please read and sign them again.");
         }
         await unitOfWork.SaveChangesAsync();
         return Result<VolunteerPolicy>.Ok(policy);
@@ -66,7 +66,7 @@ public sealed class VolunteerPolicyService(
         var user = await users.FindAsync(userId);
         if (user?.MunicipalityId is not int cityId) return Result.Fail("Only residents of a city can volunteer.");
         var policy = await GetCurrentAsync(cityId);
-        if (policy is null) return Result.Fail("Your city has not published a volunteer policy yet.");
+        if (policy is null) return Result.Fail("Your city has not published volunteer rules yet.");
         if (await signatures.AnyAsync(s => s.UserId == userId && s.PolicyId == policy.Id)) return Result.Fail("You already signed this version.");
 
         typedName = typedName?.Trim();
@@ -92,7 +92,7 @@ public sealed class VolunteerPolicyService(
     {
         var user = await users.FindAsync(userId);
         if (user is null) return Result.Fail("Account not found.");
-        if (!await HasSignedCurrentAsync(userId)) return Result.Fail("Read and sign the volunteer policy first.");
+        if (!await HasSignedCurrentAsync(userId)) return Result.Fail("Read and sign the volunteer rules first.");
         user.VolunteerAvailable = available;
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();

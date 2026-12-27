@@ -124,6 +124,7 @@
 .vol-sign form { display: flex; flex-direction: column; gap: var(--s14); }
 .vol-sign .rs-bar { margin: 0; text-align: center; }
 .vol-sign h2 { font-size: var(--f32); }
+.vol-sign__what { color: var(--muted); font-size: var(--f15); line-height: var(--l21); }
 .vol-sign__changes { padding: var(--s14) 17px; border-radius: 17px; background: var(--rs-amber-soft); color: var(--rs-amber-ink); line-height: var(--l23); }
 .vol-policy { display: grid; align-content: start; gap: var(--s14); max-height: 270px; padding: 4px; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; }
 .vol-policy section { display: flex; gap: var(--s14); }

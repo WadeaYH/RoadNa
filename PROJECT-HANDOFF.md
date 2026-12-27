@@ -1336,3 +1336,21 @@ How to add an entry: copy the template, fill it in, and put it **after the last 
 - **Not checked:** a real phone, Firefox, Safari, a screen reader.
 - **Pictures:** `../RoadNa-before` and `../RoadNa-after`, `phase-28-work-board`.
 - **Next:** his look, then Shifts (09-03), only the week plan, then the video.
+
+### Session 2026-12-27 - his test notes, part 1
+
+He approved the Work board (2026-12-26), tested the site himself and wrote notes in seven parts. This is part 1 only. His rules came from the question cards of this day. Before and after pictures: `phase-29-test-notes-1` in `../RoadNa-before` and `../RoadNa-after`.
+
+- **One migration, `20261227072023_CostsPhotosPart1`:** seven columns, one changed rule, one changed view. Tried on a copy forward, back and forward: counts, sums and checksums the same. Going back keeps the marks in a helper table `going_back_20261227`: a corrected cost stands at 0 in the older version meanwhile, a message that was only a photo reads "Photo removed", and going forward puts everything back.
+- **Costs (new card on the job page, `_Costs.cshtml`):** only the crew's supervisor, the city manager and the super admin; the server leaves the card out for everybody else. A cost is corrected or cancelled with a reason, once per line; the old line stays, crossed out and marked. One rule for what counts: `Repositories/CostRules.cs` (Budget, months, repairs, Excel, the view). Budget opens the job page at the card. After approving: "Add what it cost". Above 0, two decimals, and a very high amount asks once (`Infrastructure/MoneyText.cs`).
+- **"See it fixed" on the home page:** the supervisor ticks "Show these two photos on the home page" while approving, or later on the job page (`POST /admin/job/home-photos/{id}`). `/public/fix-photo/{id}` checks every time: ticked, closed, city open. Nothing ticked: the card stands without photos.
+- **Taking photos away:** a resident until a reviewer decides (`ReportPhotos.cs`, at least one photo stays, five at most; the reviewer is told "The photos changed, look again"); a crew on its open job (`CrewPhotoRules.cs`: the last photo from before the work stays, the leader all, a member their own); message photos by the sender while the job is open; the picture of a vote or an ad by the manager while it is open, or another one in its place. Files go to the `removed` folder, never deleted.
+- **The AI suggestion** reads only title, description and flags, never the photos, so nothing runs again when photos change.
+- **Phones:** "From lost messages to one clear road" and "Irbid to Aqaba" are vertical roads; log in fits 360 x 640 with "Use Face ID or fingerprint"; sign up is four steps (`js/account/register.js`, `RegisterViewModel.Refuse` opens the step the server refused), with room left for the email code and "Find my city" of part 3; the report photos are one row with buttons, and "Add another photo" never moves.
+- **City view:** the light bar and "7 days, 30 days" stand in one row (`.city-bars`), so they cannot cover each other. Found while testing at 1041 to 1200 px and on phones. The open building now ends above the bar, and the long line with the time goes away under 1240 px, where it broke into three lines.
+- **Mistake found and fixed:** the City Hall card in the City view always said 0 to review, 0 waiting, 0 late (`city.js` read the names with a capital letter).
+- **"Take part":** the phone tab, with two halves on top of both pages (`_TakePart.cshtml`); a computer keeps both links. Home always has a volunteer card: the first open ad and how many are open, or "No open ads, offer your help".
+- **"Volunteer rules"** instead of "Volunteer policy" everywhere people read it, with the one line under it. Code and table names stay.
+- **Tests:** build without warnings; 844 .NET tests passed (4 live AI skipped), then 6 new sign-up tests passed; 237 AI tests passed. Browser checks on the copy `RoadNa_Job1`: `.verification/tools/part29-*.mjs` at 360, 390 and 1536 x 734.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader, a real password manager. That a crew member can remove only their own photo is covered by tests, not by the browser.
+- **Next:** his look at part 1, then part 2 (maps).

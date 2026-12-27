@@ -22,8 +22,8 @@ public class CheckWorkController(
         View(new CheckWorkPage(await board.GetAsync(CanAct ? Me : null, new CheckQuery(tab, q, page)), clock.GetUtcNow().UtcDateTime, CanAct));
 
     [HttpPost]
-    public async Task<IActionResult> Approve(int id, string? note) =>
-        CanAct ? Reply(await checks.ApproveAsync(id, Me, note), "Approved. The report is closed and the resident sees Fixed.") : ViewOnly();
+    public async Task<IActionResult> Approve(int id, string? note, int? homeBefore, int? homeAfter) =>
+        CanAct ? Reply(await checks.ApproveAsync(id, Me, note, homeBefore is int b && homeAfter is int a ? new HomePhotos(b, a) : null), "Approved. The report is closed and the resident sees Fixed.") : ViewOnly();
 
     // The suggestion the supervisor can edit before sending the job back.
     [HttpPost]

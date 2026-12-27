@@ -106,7 +106,7 @@ $("k-left-note").textContent = D.MONTHS_LEFT ? `At the speed of the last 3 month
   const render = () => {
     const q = $("ledger-q").value.trim().toLowerCase();
     const found = rows.filter((r) => !q || `${r.report} ${r.title} ${D.dept(r.dept)?.short ?? ""} ${r.area}`.toLowerCase().includes(q));
-    $("ledger-rows").innerHTML = (all ? found : found.slice(0, SHOW)).map((r) => `<tr><th scope="row"><span>${esc(r.title)}</span><small class="nowrap">${esc(r.report)}</small></th><td data-label="Department">${esc(D.dept(r.dept)?.short ?? "Other")}</td><td data-label="Area">${esc(r.area)}</td><td class="num" data-label="Days">${r.days}</td><td class="num" data-label="Cost"><strong>${n0(r.cost)} JOD</strong></td></tr>`).join("");
+    $("ledger-rows").innerHTML = (all ? found : found.slice(0, SHOW)).map((r) => `<tr><th scope="row"><a href="/admin/job/${r.order}#costs">${esc(r.title)}</a><small class="nowrap">${esc(r.report)}</small></th><td data-label="Department">${esc(D.dept(r.dept)?.short ?? "Other")}</td><td data-label="Area">${esc(r.area)}</td><td class="num" data-label="Days">${r.days}</td><td class="num" data-label="Cost"><strong>${n0(r.cost)} JOD</strong></td></tr>`).join("");
     more.hidden = found.length <= SHOW;
     more.textContent = all ? "Show fewer" : `Show all ${found.length}`;
     empty.hidden = found.length > 0;

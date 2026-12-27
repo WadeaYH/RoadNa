@@ -85,7 +85,10 @@
 .ledger thead th { font-size: 13px; font-weight: 500; color: var(--muted); }
 .ledger tbody tr { border-top: 1px solid var(--line); }
 .ledger tbody th { font-weight: 500; }
-.ledger tbody th span { display: block; overflow-wrap: anywhere; }
+.ledger tbody th a { display: block; overflow-wrap: anywhere; }
+.ledger tbody tr { position: relative; }
+.ledger tbody th a::after { content: ""; position: absolute; inset: 0; }   /* the whole row is the link to its lines */
+.ledger tbody tr:hover { background: var(--surface-2); }
 .ledger small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--muted); }
 .ledger strong { font-weight: 600; white-space: nowrap; }
 .ledger__more { align-self: center; margin-top: var(--s10); }

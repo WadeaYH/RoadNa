@@ -28,8 +28,8 @@ public class HomeController(
         var lead = HomePage.PickLead(mine);
         var photo = lead is null ? null : await reports.FirstPhotoAsync(lead.Id);
         var vote = (await community.GetBoardAsync(me)).FirstOrDefault(p => p.State == ProposalState.Open);
-        var ad = (await volunteers.GetResidentBoardAsync(me))?.FirstOpenAd;
+        var help = await volunteers.GetResidentBoardAsync(me);
         var news = (await notifications.ListAsync(me)).Take(4).Select(NoteRow.From).ToList();
-        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60, user.MunicipalityId), vote, ad, news, await notifications.CountUnreadAsync(me), now));
+        return View(new HomePage(who, lead, photo, mine.Where(r => r != lead).OrderBy(r => r.Status.Key == "ended").Take(3).ToList(), await overview.ListArchiveAsync(60, user.MunicipalityId), vote, help?.FirstOpenAd, help?.OpenAds ?? 0, news, await notifications.CountUnreadAsync(me), now));
     }
 }

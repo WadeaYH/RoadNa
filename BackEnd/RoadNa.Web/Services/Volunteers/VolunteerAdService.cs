@@ -19,6 +19,8 @@ public interface IVolunteerAdService
     Task<Result<VolunteerAd>> PostAsync(int managerId, NewAd request);
     Task<List<VolunteerAd>> ListOpenAsync();
     Task<Result> CloseAsync(int adId, int managerId);
+    /// <summary>Puts another picture on an open ad, or (null) none. The value is the old picture.</summary>
+    Task<Result<string?>> SetPictureAsync(int adId, int managerId, string? photoUrl);
     Task<int> SpotsLeftAsync(int adId);
     Task<Result<VolunteerApplication>> ApplyAsync(int userId, int adId, string? note);
     Task<Result> AcceptAsync(int applicationId, int managerId);
@@ -82,6 +84,19 @@ public sealed class VolunteerAdService(
         return Result.Ok();
     }
 
+    public async Task<Result<string?>> SetPictureAsync(int adId, int managerId, string? photoUrl)
+    {
+        var (ad, error) = await LoadAdForManagerAsync(adId, managerId);
+        if (ad is null) return Result<string?>.Fail(error);
+        if (!IsOpen(ad)) return Result<string?>.Fail("This ad is closed, so its picture stays.");
+        var old = ad.PhotoUrl;
+        ad.PhotoUrl = photoUrl;
+        await unitOfWork.SaveChangesAsync();
+        return Result<string?>.Ok(old);
+    }
+
+    private bool IsOpen(VolunteerAd ad) => ad.ClosedAt is null && (ad.EndsAt ?? ad.StartsAt) >= clock.GetUtcNow().UtcDateTime;
+
     public async Task<int> SpotsLeftAsync(int adId)
     {
         var places = await ads.GetPlacesAsync(adId);
@@ -95,8 +110,8 @@ public sealed class VolunteerAdService(
         if (user is null || ad is null) return Result<VolunteerApplication>.Fail("Ad not found.");
         if (user.Role != Statuses.AppUserRole.Resident) return Result<VolunteerApplication>.Fail("Only residents can volunteer.");
         // Available = the person signed the newest volunteer policy of their own city.
-        if (!user.VolunteerAvailable) return Result<VolunteerApplication>.Fail("Read and sign the volunteer policy first.");
-        if (ad.ClosedAt is not null || (ad.EndsAt ?? ad.StartsAt) < clock.GetUtcNow().UtcDateTime) return Result<VolunteerApplication>.Fail("This ad is closed.");
+        if (!user.VolunteerAvailable) return Result<VolunteerApplication>.Fail("Read and sign the volunteer rules first.");
+        if (!IsOpen(ad)) return Result<VolunteerApplication>.Fail("This ad is closed.");
         if (note is { Length: > 300 }) return Result<VolunteerApplication>.Fail("The note is too long (up to 300 characters).");
         // One row per person and ad: whoever withdrew may apply again on the same row, a declined person may not.
         var application = await applications.FirstOrDefaultAsync(a => a.AdId == adId && a.UserId == userId);

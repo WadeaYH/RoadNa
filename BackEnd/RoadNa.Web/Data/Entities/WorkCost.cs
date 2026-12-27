@@ -15,6 +15,14 @@ public class WorkCost
     public int RecordedById { get; set; }
     public DateTime RecordedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>When this line stopped counting: corrected (then <see cref="ReplacedById"/> is the line that counts) or cancelled. It is never deleted.</summary>
+    public DateTime? VoidedAt { get; set; }
+    public int? VoidedById { get; set; }
+    public string? VoidReason { get; set; }
+    public int? ReplacedById { get; set; }
+
     public WorkOrder WorkOrder { get; set; } = null!;
     public AppUser RecordedBy { get; set; } = null!;
+    public AppUser? VoidedBy { get; set; }
+    public WorkCost? ReplacedBy { get; set; }
 }

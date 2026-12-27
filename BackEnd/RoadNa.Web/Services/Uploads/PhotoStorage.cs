@@ -13,8 +13,12 @@ public interface IPhotoStorage
     Task<string?> CopyAsync(string url, CancellationToken cancel = default);
     /// <summary>Opens a saved photo by the name in its address. Null when the name is not one we made or the file is gone.</summary>
     (Stream Content, string ContentType)? Open(string name);
+    /// <summary>True when the file of this address is there.</summary>
+    bool Has(string url);
     /// <summary>Removes saved photos (used when a report could not be saved after its photos were).</summary>
     void Delete(IEnumerable<string> urls);
+    /// <summary>Moves a photo somebody took away into the "removed" folder. Its address answers "not found" at once; the file can still be found by hand.</summary>
+    void Archive(string? url);
 }
 
 public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironment host) : IPhotoStorage
@@ -76,6 +80,8 @@ public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironme
         return (File.OpenRead(path), name.EndsWith(".png") ? "image/png" : "image/jpeg");
     }
 
+    public bool Has(string url) => url.StartsWith(UrlPrefix) && ValidName.IsMatch(url[UrlPrefix.Length..]) && File.Exists(Path.Combine(Root, url[UrlPrefix.Length..]));
+
     public void Delete(IEnumerable<string> urls)
     {
         foreach (var url in urls)
@@ -83,5 +89,13 @@ public sealed class PhotoStorage(IOptions<UploadOptions> options, IHostEnvironme
             var name = url.StartsWith(UrlPrefix) ? url[UrlPrefix.Length..] : "";
             if (ValidName.IsMatch(name)) File.Delete(Path.Combine(Root, name));
         }
+    }
+
+    public void Archive(string? url)
+    {
+        var name = url?.StartsWith(UrlPrefix) == true ? url[UrlPrefix.Length..] : "";
+        if (!ValidName.IsMatch(name) || !File.Exists(Path.Combine(Root, name))) return;
+        var removed = Directory.CreateDirectory(Path.Combine(Root, "removed")).FullName;
+        File.Move(Path.Combine(Root, name), Path.Combine(removed, name), overwrite: true);
     }
 }

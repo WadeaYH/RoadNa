@@ -1,64 +1,70 @@
 "use strict";
 
-// Two short steps in one form: about you, then where you live. Step 1 is checked before step 2 opens; only the last button sends the form.
-// Without this file the page still works: both steps show, and the areas are grouped under their city.
+// Four short steps in one form. "Next" checks only its own step; only the last button sends the form.
+// Each step is a place in the browser's history, so the phone's own back button goes one step back and keeps what was written.
+// Without this file the page still works: all steps show under each other, and the areas are grouped under their city.
 const form = document.querySelector(".register-form");
-const tabs = [...document.querySelectorAll("[data-tab]")];
-const status = document.getElementById("step-status");
-const step = (n) => form.querySelector(`.acct-step[data-step="${n}"]`);
+const steps = [...form.querySelectorAll(".acct-step")], line = document.getElementById("step-name"), bars = [...document.querySelectorAll(".acct-steps i")];
+const { validate, isFilled } = window.RoadNaAccount;
+let at = 0, pushed = 0;
 
-function show(n) {
-  form.querySelectorAll(".acct-step").forEach((part) => { part.hidden = part !== step(n); });
-  tabs.forEach((tab) => { if (tab.dataset.tab === String(n)) tab.setAttribute("aria-current", "step"); else tab.removeAttribute("aria-current"); });
-  status.textContent = step(n).querySelector("legend").textContent;
-  step(n).querySelector("input:checked, input:not([type=radio]), select, input")?.focus();
+function show(n, focus = true) {
+  at = n;
+  steps.forEach((part, i) => { part.hidden = i !== n; });
+  bars.forEach((bar, i) => bar.classList.toggle("is-on", i <= n));
+  line.textContent = `Step ${n + 1} of ${steps.length}, ${steps[n].dataset.name}`;
+  if (!focus) return;
+  const field = steps[n].querySelector("input:checked, input:not([type=radio], [type=hidden]), select, input:not([type=hidden])");
+  field?.focus();
 }
-const next = () => { if (window.RoadNaAccount.validate(step(1))) show(2); };
-// Both steps are in the page; only the first shows until "Next" (no focus yet: nobody has pressed anything).
-const show1 = () => form.querySelectorAll(".acct-step").forEach((part) => { part.hidden = part !== step(1); });
-
-form.querySelector("[data-step-next]").addEventListener("click", next);
-tabs[0].addEventListener("click", () => show(1));
-tabs[1].addEventListener("click", () => { if (step(2).hidden) next(); });
-// Enter in step 1 goes on to step 2 instead of sending the form
-step(1).addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && event.target.matches("input")) { event.preventDefault(); next(); }
+// Never past a step that still misses something (after a reload the password is gone).
+const reach = (n) => { const missing = steps.findIndex((part) => !isFilled(part)); return missing === -1 ? n : Math.min(n, missing); };
+const next = () => {
+  if (!validate(steps[at])) return;
+  history.pushState({ step: at + 1 }, "");
+  pushed++;
+  show(at + 1);
+};
+const back = () => { if (pushed > 0) history.back(); else show(at - 1); };
+window.addEventListener("popstate", (event) => {
+  if (event.state?.step === undefined) return;
+  pushed = Math.max(0, pushed + (event.state.step < at ? -1 : 1));
+  show(reach(event.state.step));
 });
-// If the last check finds a problem in step 1, go back to it
-document.addEventListener("submit", () => { if (step(1).querySelector('[aria-invalid="true"]')) show(1); }, true);
+form.querySelectorAll("[data-step-next]").forEach((button) => button.addEventListener("click", next));
+form.querySelectorAll("[data-step-back]").forEach((button) => button.addEventListener("click", back));
+form.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || !event.target.matches("input:not([role])") || at === steps.length - 1) return;
+  event.preventDefault();
+  next();
+});
+// Before it goes: the first step that misses something opens, with the words beside the field.
+document.addEventListener("submit", (event) => {
+  const missing = steps.findIndex((part) => !isFilled(part));
+  if (missing === -1) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (missing !== at) show(missing);
+  validate(steps[missing]);
+}, true);
 
 // The areas follow the chosen city. The other cities' areas are put away, so they are neither checked nor sent.
-const cities = [...form.querySelectorAll('input[name="city"]')];
-const radioGroups = [...form.querySelectorAll("fieldset[data-city]")];
-const list = form.querySelector("select#area");
-const lists = list ? [...list.querySelectorAll("optgroup")] : [];
+const city = () => form.querySelector('input[name="city"]:checked, input[type=hidden][name="city"], select[name="city"]');
+const list = form.querySelector("select#area"), lists = [...list.querySelectorAll("optgroup")];
 const certify = form.querySelector("[data-certify-city]");
 
 function showCity() {
-  const city = cities.find((c) => c.checked);
-  radioGroups.forEach((group) => {
-    const mine = group.dataset.city === city?.value;
-    group.hidden = !mine;
-    group.querySelectorAll("input").forEach((radio, i) => {
-      radio.disabled = !mine;
-      if (!mine) radio.checked = false;
-      // The first area of the chosen city carries the check and the error message.
-      radio.required = mine && i === 0;
-      if (mine && i === 0) radio.id = "area";
-      else if (radio.id === "area") radio.id = `area-${radio.value}`;
-    });
-  });
-  if (list) {
-    // Taken out rather than hidden: not every browser hides an option group.
-    const picked = list.value;
-    lists.forEach((group) => { if (group.dataset.city === city?.value) list.append(group); else group.remove(); });
-    list.value = [...list.options].some((o) => o.value === picked) ? picked : "";
-  }
-  if (certify) certify.textContent = city?.dataset.name ?? "the city I chose";
+  const mine = city(), picked = list.value;
+  // Taken out rather than hidden: not every browser hides an option group.
+  lists.forEach((group) => { if (group.dataset.city === mine?.value) list.append(group); else group.remove(); });
+  list.value = [...list.options].some((o) => o.value === picked) ? picked : "";
+  certify.textContent = (mine?.selectedOptions?.[0] ?? mine)?.dataset.name ?? "the city I chose";
 }
-cities.forEach((radio) => radio.addEventListener("change", () => { showCity(); form.elements.certify.checked = false; }));
+form.querySelectorAll('[name="city"]').forEach((field) => field.addEventListener("change", () => { showCity(); form.elements.certify.checked = false; }));
 showCity();
-show1();
+const first = Number(form.dataset.stepOpen) - 1;
+history.replaceState({ step: first }, "");
+show(first, !form.querySelector("[data-error-summary]").hidden);
 form.dataset.ready = "true";
 
 // Password strength: four parts for length, both cases, a number, and a symbol

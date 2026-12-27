@@ -88,12 +88,15 @@
 
     <section class="needs" id="city-needs" aria-labelledby="needs-title"></section>
 
+    @* The light, and beside it "7 days, 30 days" (js/admin/city.js puts it here): one row, so they can never cover each other. *@
+    <div class="city-bars" id="city-bars">
     <div class="city-light" role="group" aria-label="Light over the city">
       <span class="city-light__sun" id="light-sun"></span>
       <button type="button" data-light="now" aria-pressed="true">Now<span class="city-light__time">, <time id="light-now">--:--</time></span></button>
       <button type="button" data-light="day" aria-pressed="false">Day</button>
       <button type="button" data-light="sunset" aria-pressed="false">Sunset</button>
       <button type="button" data-light="night" aria-pressed="false">Night</button>
+    </div>
     </div>
 
     <aside class="city-drawer" id="city-drawer" aria-labelledby="drawer-title" hidden>

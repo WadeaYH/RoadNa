@@ -81,9 +81,11 @@ function people(ad) {
 const facts = (ad) => `<ul class="vk-facts" role="list"><li>${icon("i-schedule")}${esc(ad.when)}</li><li>${icon("i-place")}${esc(ad.place)}${canChange() ? "" : `, ${esc(ad.city)}`}</li>${ad.report ? `<li>${icon("i-assignment-done")}For ${esc(ad.report)}</li>` : ""}</ul>`;
 const closer = (ad) => (canChange() ? `<button class="btn btn--sm vk-close" type="button" data-close-ad="${ad.id}">Close this ad</button>` : "");
 
+const pictureButton = (ad) => (canChange() ? `<button class="btn btn--sm vk-close" type="button" data-picture-of="${ad.id}">${ad.photo ? "Change the picture" : "Add a picture"}<span class="sr-only">: ${esc(ad.title)}</span></button>` : "");
+
 // An ad that has matches goes straight to them (tab Offers).
 const whoFits = (ad) => (data.matches.some((m) => m.adId === ad.id && m.total) ? `<button class="btn btn--sm vk-close" type="button" data-who-fits="${ad.id}">See who fits<span class="sr-only">: ${esc(ad.title)}</span></button>` : "");
-const adButtons = (ad) => `<span class="vk-buttons">${whoFits(ad)}${closer(ad)}</span>`;
+const adButtons = (ad) => `<span class="vk-buttons">${whoFits(ad)}${pictureButton(ad)}${closer(ad)}</span>`;
 
 const pic = (ad) => (ad.photo ? `<img class="vk-pic" src="${esc(ad.photo)}" alt="" loading="lazy">` : "");
 
@@ -132,6 +134,9 @@ $("ads").addEventListener("click", async (e) => {
     showTab($("tab-offers"));
     $("matches").scrollIntoView({ block: "start" });
     $("matches-title").focus({ preventScroll: true });
+  } else if (button.dataset.pictureOf) {
+    const ad = data.ads.find((a) => String(a.id) === button.dataset.pictureOf);
+    openPicture({ url: "/admin/volunteers/picture", data: { adId: ad.id }, name: ad.title, photo: ad.photo, done: async (text) => { await refresh(); toast(text); } });
   } else if (button.dataset.closeAd) {
     const ad = data.ads.find((a) => String(a.id) === button.dataset.closeAd);
     const done = await ask({
@@ -165,6 +170,7 @@ function sheet(name, send) {
   });
   return () => { error.hidden = true; box.showModal(); };
 }
+const openPicture = window.RoadNa.pictureSheet();
 const adPhoto = $("post-form") && picture($("post-form"));
 const openPost = sheet("post", async () => {
   const result = await act("post", withPicture({
@@ -381,7 +387,7 @@ function renderVolunteers() {
     const end = !v.available ? '<span class="chip chip--closed">Not available now</span>'
       : canChange() ? `<button class="btn btn--outline btn--sm" type="button" data-invite="${v.id}"${open.length ? "" : " disabled"}>Invite<span class="sr-only"> ${esc(v.name)}</span></button>` : '<span class="chip chip--resolved">Ready</span>';
     return `<li class="vk-row"><div class="named">${person(v, esc(v.area) || (v.away ? "Another city" : "Your city"))}</div><div class="vk-note">${words ? `<p>${words}</p>` : ""}${freeTimes(v.times) || "<p>Has not said yet when they are free.</p>"}</div>${end}</li>`;
-  }).join("") || `<li>${data.volunteersAll ? nothing("Nobody matches", "Choose another day, date or kind of help.") : nothing("No volunteers yet", "People show here once they sign the policy or choose your city.")}</li>`;
+  }).join("") || `<li>${data.volunteersAll ? nothing("Nobody matches", "Choose another day, date or kind of help.") : nothing("No volunteers yet", "People show here once they sign the volunteer rules or choose your city.")}</li>`;
 }
 // A day of the week or one date: the last one chosen counts. This runs before js/list.js asks the server.
 $("v-day").addEventListener("change", () => { if ($("v-day").value) $("v-date").value = ""; });
@@ -391,12 +397,12 @@ $("vols").addEventListener("click", (e) => {
   if (button && $("v-ad").value) act("invite", { userId: button.dataset.invite, adId: $("v-ad").value }, "Invitation sent. They show under Ads if they apply.");
 });
 
-// ---------- Policy ----------
+// ---------- Volunteer rules (the code calls them policy) ----------
 // The text is one block: paragraphs are separated by a blank line; a paragraph's first line is its rule name when it has more lines.
 function renderPolicy() {
   const p = data.policy;
   $("pol-ver").textContent = p ? `(version ${p.version})` : "";
-  $("pol-updated").textContent = p ? `Published ${p.published}. ${p.changes || ""}` : "This city has no volunteer policy yet. People can only volunteer after they sign one.";
+  $("pol-updated").textContent = p ? `Published ${p.published}. ${p.changes || ""}` : "This city has no volunteer rules yet. People can only volunteer after they sign them.";
   $("pol-list").innerHTML = p ? p.body.split(/\r?\n\s*\r?\n/).map((part) => {
     const lines = part.trim().split(/\r?\n/);
     return lines.length > 1 ? `<li><strong>${esc(lines[0])}</strong><span>${esc(lines.slice(1).join(" "))}</span></li>` : `<li><span>${esc(lines[0])}</span></li>`;
@@ -404,7 +410,7 @@ function renderPolicy() {
 }
 const openPolicy = sheet("pol", async () => {
   const body = $("pol-body").value.trim(), changes = $("pol-what").value.trim();
-  if (!body) { $("pol-body").focus(); return "Write the policy text."; }
+  if (!body) { $("pol-body").focus(); return "Write the rules."; }
   if (!changes) { $("pol-what").focus(); return "Say what changed, so volunteers know what to read."; }
   const done = await ask({
     title: "Publish this version?", yes: "Publish and ask to sign",

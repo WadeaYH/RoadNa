@@ -38,7 +38,8 @@ public sealed record TaskList(
 /// </summary>
 public sealed record StaffTaskList(string? CrewName, Paged<TaskCard> Todo, Paged<TaskCard> Checking, IReadOnlyList<TaskCard> Done, int Late, int Crews);
 
-public sealed record TaskPhoto(string Url, string By, DateTime At, bool IsNew);
+/// <param name="Stays">Why this photo can never be removed, or null.</param>
+public sealed record TaskPhoto(string Url, string By, DateTime At, bool IsNew, int Id = 0, int TakenById = 0, string? Stays = null, bool OnHomePage = false);
 public sealed record TaskNote(string Text, string By, DateTime At);
 public sealed record TaskHistoryLine(DateTime At, string By, string Text);
 
@@ -174,7 +175,9 @@ public sealed class TaskBoardService(
         var lastBack = allChecks.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.SentBack);
         var area = report.AreaId is int areaId ? (await areas.FindAsync(areaId))?.Name ?? "" : "";
         // After a send-back the "after" photo must be a new one: only photos taken after the last check count.
-        TaskPhoto Photo(WorkPhoto p) => new(p.Url, Name(p.TakenById), p.TakenAt, lastCheck is null || p.TakenAt > lastCheck.CheckedAt);
+        var started = CrewPhotoRules.StartedAt(events);
+        TaskPhoto Photo(WorkPhoto p) => new(p.Url, Name(p.TakenById), p.TakenAt, lastCheck is null || p.TakenAt > lastCheck.CheckedAt,
+            p.Id, p.TakenById, CrewPhotoRules.WhyItStays(p, crewPhotos, started, lastCheck?.CheckedAt), p.PublicAt is not null);
 
         return new TaskDetail(
             order, report, team.Name, people.GetValueOrDefault(team.SupervisorId), area,

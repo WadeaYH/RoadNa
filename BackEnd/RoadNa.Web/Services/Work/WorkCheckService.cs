@@ -1,6 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
 
@@ -11,10 +12,16 @@ public interface IWorkCheckService
 {
     /// <summary>The jobs the supervisor's crews have submitted, oldest first.</summary>
     Task<List<WorkOrder>> ListToCheckAsync(int supervisorId);
-    Task<Result> ApproveAsync(int orderId, int supervisorId, string? note = null);
+    /// <param name="home">The two photos the supervisor ticked for the home page, or null: then none of this repair is public.</param>
+    Task<Result> ApproveAsync(int orderId, int supervisorId, string? note = null, HomePhotos? home = null);
+    /// <summary>After the approval: shows two photos on the home page, or (null) none any more. For the crew's supervisor and the city manager.</summary>
+    Task<Result> SetHomePhotosAsync(int orderId, int personId, HomePhotos? home);
     /// <summary>The reason is for the crew. The AI reassessment (step 13) is optional text saved with it.</summary>
     Task<Result> SendBackAsync(int orderId, int supervisorId, string reason, string? aiReassessment = null);
 }
+
+/// <summary>One before and one after photo of the same job.</summary>
+public sealed record HomePhotos(int BeforeId, int AfterId);
 
 public sealed class WorkCheckService(
     IWorkOrderRepository workOrders,
@@ -22,6 +29,7 @@ public sealed class WorkCheckService(
     IRepository<AppUser> users,
     IReportRepository reports,
     IRepository<WorkCheck> checks,
+    IRepository<WorkPhoto> photos,
     IEscalationService escalations,
     IHistory history,
     INotificationService notifications,
@@ -34,18 +42,54 @@ public sealed class WorkCheckService(
     public Task<List<WorkOrder>> ListToCheckAsync(int supervisorId) =>
         workOrders.ListByStatusForSupervisorAsync(supervisorId, Statuses.WorkOrderStatus.Checking);
 
-    public async Task<Result> ApproveAsync(int orderId, int supervisorId, string? note = null)
+    public async Task<Result> ApproveAsync(int orderId, int supervisorId, string? note = null, HomePhotos? home = null)
     {
         var loaded = await LoadAsync(orderId, supervisorId);
         if (!loaded.Succeeded) return loaded;
         var (order, _, report) = loaded.Value;
 
+        // Also without a tick: what was public before the report was reopened is not public again by itself.
+        if (await ShowOnHomeAsync(order, supervisorId, home) is { Succeeded: false } refused) return refused;
         AddCheck(order, supervisorId, Statuses.WorkCheckDecision.Approved, note, null);
         order.Status = Statuses.WorkOrderStatus.Approved;
         report.Stage = Statuses.ReportStage.Closed;
         history.RecordReport(report, supervisorId, Statuses.ReportEventEventType.Closed);
         await notifications.SendToReportPeopleAsync(report, NotificationKinds.Fixed, $"{report.Reference} is fixed. You can rate the repair.");
         await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<Result> SetHomePhotosAsync(int orderId, int personId, HomePhotos? home)
+    {
+        var order = await workOrders.FindAsync(orderId);
+        var team = order is null ? null : await teams.FindAsync(order.TeamId);
+        var report = order is null ? null : await reports.FindAsync(order.ReportId);
+        if (order is null || team is null || report is null) return Result.Fail("Job not found.");
+        if (team.SupervisorId != personId && !CityManagers.Manages(await users.FindAsync(personId), report.MunicipalityId))
+            return Result.Fail("Only the supervisor of the crew or the city manager can change this.");
+        if (home is not null && (order.Status != Statuses.WorkOrderStatus.Approved || report.Stage != Statuses.ReportStage.Closed))
+            return Result.Fail("Only photos of a finished repair can be on the home page.");
+
+        if (await ShowOnHomeAsync(order, personId, home) is { Succeeded: false } refused) return refused;
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    // Ticks these two photos and no other photo of the report; the caller saves.
+    private async Task<Result> ShowOnHomeAsync(WorkOrder order, int personId, HomePhotos? home)
+    {
+        var all = await photos.ListAsync(p => p.WorkOrder.ReportId == order.ReportId);
+        var before = all.FirstOrDefault(p => p.Id == home?.BeforeId && p.WorkOrderId == order.Id && p.Kind == Statuses.WorkPhotoKind.Before);
+        var after = all.FirstOrDefault(p => p.Id == home?.AfterId && p.WorkOrderId == order.Id && p.Kind == Statuses.WorkPhotoKind.After);
+        if (home is not null && (before is null || after is null)) return Result.Fail("The home page needs one before and one after photo of this job.");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var photo in all)
+        {
+            var show = photo == before || photo == after;
+            if (show && photo.PublicAt is null) (photo.PublicAt, photo.PublicById) = (now, personId);
+            else if (!show) (photo.PublicAt, photo.PublicById) = (null, null);
+        }
         return Result.Ok();
     }
 

@@ -89,7 +89,7 @@
                 data-id="@r.Id" data-ref="@r.Reference" data-status="@item.Tab" data-title="@r.Title" data-desc="@r.Description"
                 data-place="@PlaceText.Of(r.Address, item.AreaName)" data-time="@TimeAgo.Since(r.CreatedAt, now)" data-lat="@r.Lat.ToString(culture)" data-lng="@r.Lng.ToString(culture)"
                 data-reporter="@item.ReporterName" data-cat="@r.CategoryId" data-prio="@r.Priority" data-ai-prio="@r.AiPriority" data-ai-summary="@r.AiSummary"
-                data-photo="@item.PhotoUrl" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
+                data-seen="@item.SeenPhotos" data-photos="@System.Text.Json.JsonSerializer.Serialize((item.Photos ?? []).Select(p => new { url = p.Url, added = p.AddedAt is { } at ? AmmanTime.Label(at, now) : null }))" data-flags="@string.Join(", ", item.Flags.Select(FlagText))"
                 data-dup-id="@item.EarlierDuplicate?.Id" data-dup="@(item.EarlierDuplicate is null ? "" : $"{item.EarlierDuplicate.Reference} is the same kind of problem within 100 m, sent {TimeAgo.Since(item.EarlierDuplicate.CreatedAt, now)}.")"
                 data-returned="@item.ReturnedNote" data-returned-team="@item.ReturnedTeamId">
               <span class="sq">@Ui.Icon(CategoryLook.Icon(item.CategoryName), 30)</span>
@@ -120,6 +120,7 @@
           <img class="detail__photo" id="d-photo" alt="Photo from the resident" hidden>
           <div class="detail__map rn-map" id="d-map" role="img" aria-label="Where it is"></div>
         </div>
+        <div class="detail__more" id="d-photos" hidden><div class="detail__thumbs" role="group" aria-label="Photos of the resident"></div><p id="d-photo-note" role="status"></p></div>
         <div class="detail__text">
           <div class="detail__head"><h2 id="detail-title" tabindex="-1"></h2><span class="chip chip--submitted" id="d-state">New</span></div>
           <p class="detail__meta"><span id="d-place"></span>, <span id="d-time"></span><br><span id="d-id"></span>, sent by <span id="d-reporter"></span></p>

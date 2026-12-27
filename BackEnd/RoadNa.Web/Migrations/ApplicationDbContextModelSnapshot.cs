@@ -1123,6 +1123,10 @@ namespace RoadNa.Web.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<DateTime?>("PhotoRemovedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("photo_removed_at");
+
                     b.Property<string>("PhotoUrl")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)")
@@ -1142,7 +1146,7 @@ namespace RoadNa.Web.Migrations
 
                     b.ToTable("job_message", null, t =>
                         {
-                            t.HasCheckConstraint("CK_job_message_body", "[body] <> '' OR [photo_url] IS NOT NULL");
+                            t.HasCheckConstraint("CK_job_message_body", "[body] <> '' OR [photo_url] IS NOT NULL OR [photo_removed_at] IS NOT NULL");
                         });
                 });
 
@@ -2901,6 +2905,23 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("int")
                         .HasColumnName("recorded_by_id");
 
+                    b.Property<int?>("ReplacedById")
+                        .HasColumnType("int")
+                        .HasColumnName("replaced_by_id");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTime?>("VoidedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("voided_at");
+
+                    b.Property<int?>("VoidedById")
+                        .HasColumnType("int")
+                        .HasColumnName("voided_by_id");
+
                     b.Property<int>("WorkOrderId")
                         .HasColumnType("int")
                         .HasColumnName("work_order_id");
@@ -2909,6 +2930,13 @@ namespace RoadNa.Web.Migrations
 
                     b.HasIndex("RecordedById");
 
+                    b.HasIndex("ReplacedById")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_work_cost_replaced_by_id")
+                        .HasFilter("[replaced_by_id] IS NOT NULL");
+
+                    b.HasIndex("VoidedById");
+
                     b.HasIndex("WorkOrderId");
 
                     b.ToTable("work_cost", null, t =>
@@ -2916,6 +2944,8 @@ namespace RoadNa.Web.Migrations
                             t.HasCheckConstraint("CK_work_cost_amount", "[amount] >= 0");
 
                             t.HasCheckConstraint("CK_work_cost_kind", "[kind] IN ('labour','materials','equipment')");
+
+                            t.HasCheckConstraint("CK_work_cost_voided", "([voided_at] IS NULL AND [voided_by_id] IS NULL AND [void_reason] IS NULL AND [replaced_by_id] IS NULL) OR ([voided_at] IS NOT NULL AND [voided_by_id] IS NOT NULL AND [void_reason] IS NOT NULL)");
                         });
                 });
 
@@ -3099,6 +3129,14 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("nvarchar(8)")
                         .HasColumnName("kind");
 
+                    b.Property<DateTime?>("PublicAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("public_at");
+
+                    b.Property<int?>("PublicById")
+                        .HasColumnType("int")
+                        .HasColumnName("public_by_id");
+
                     b.Property<DateTime>("TakenAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -3121,6 +3159,8 @@ namespace RoadNa.Web.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PublicById");
+
                     b.HasIndex("TakenById");
 
                     b.HasIndex("WorkOrderId");
@@ -3128,6 +3168,8 @@ namespace RoadNa.Web.Migrations
                     b.ToTable("work_photo", null, t =>
                         {
                             t.HasCheckConstraint("CK_work_photo_kind", "[kind] IN ('before','after')");
+
+                            t.HasCheckConstraint("CK_work_photo_public", "([public_at] IS NULL AND [public_by_id] IS NULL) OR ([public_at] IS NOT NULL AND [public_by_id] IS NOT NULL)");
                         });
                 });
 
@@ -4484,6 +4526,18 @@ namespace RoadNa.Web.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_work_cost_recorded_by_id");
 
+                    b.HasOne("RoadNa.Web.Data.Entities.WorkCost", "ReplacedBy")
+                        .WithMany()
+                        .HasForeignKey("ReplacedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_work_cost_replaced_by_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "VoidedBy")
+                        .WithMany()
+                        .HasForeignKey("VoidedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_work_cost_voided_by_id");
+
                     b.HasOne("RoadNa.Web.Data.Entities.WorkOrder", "WorkOrder")
                         .WithMany()
                         .HasForeignKey("WorkOrderId")
@@ -4492,6 +4546,10 @@ namespace RoadNa.Web.Migrations
                         .HasConstraintName("FK_work_cost_work_order_id");
 
                     b.Navigation("RecordedBy");
+
+                    b.Navigation("ReplacedBy");
+
+                    b.Navigation("VoidedBy");
 
                     b.Navigation("WorkOrder");
                 });
@@ -4577,6 +4635,12 @@ namespace RoadNa.Web.Migrations
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.WorkPhoto", b =>
                 {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", "PublicBy")
+                        .WithMany()
+                        .HasForeignKey("PublicById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_work_photo_public_by_id");
+
                     b.HasOne("RoadNa.Web.Data.Entities.AppUser", "TakenBy")
                         .WithMany()
                         .HasForeignKey("TakenById")
@@ -4590,6 +4654,8 @@ namespace RoadNa.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_work_photo_work_order_id");
+
+                    b.Navigation("PublicBy");
 
                     b.Navigation("TakenBy");
 

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Reports;
 
@@ -22,11 +23,11 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
 
     // No crew given = the service picks the free team with the fewest jobs, or pulls a crew for a critical report.
     [HttpPost]
-    public async Task<IActionResult> Assign(int id, int? teamId, string? priority, int? categoryId)
+    public async Task<IActionResult> Assign(int id, int? teamId, string? priority, int? categoryId, string? photos)
     {
         if (!CanAct) return ViewOnly();
-        var result = await review.AssignAsync(id, Me, teamId, priority, categoryId);
-        if (!result.Succeeded) return Reply(result);
+        var result = await review.AssignAsync(id, Me, teamId, priority, categoryId, photos ?? "");
+        if (!result.Succeeded) return Decided(result);
 
         var (outcome, order, paused) = result.Value;
         var message = outcome == AssignOutcome.Waiting
@@ -38,12 +39,20 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
     }
 
     [HttpPost]
-    public async Task<IActionResult> Reject(int id, string reason) =>
-        CanAct ? Reply(await review.RejectAsync(id, Me, reason), "Report rejected. The resident sees the reason.") : ViewOnly();
+    public async Task<IActionResult> Reject(int id, string reason, string? photos) =>
+        CanAct ? Decided(await review.RejectAsync(id, Me, reason, photos ?? ""), "Report rejected. The resident sees the reason.") : ViewOnly();
 
     [HttpPost]
-    public async Task<IActionResult> Merge(int id, int intoId) =>
-        CanAct ? Reply(await review.MergeAsync(id, intoId, Me), "Merged. The resident now follows the earlier report.") : ViewOnly();
+    public async Task<IActionResult> Merge(int id, int intoId, string? photos) =>
+        CanAct ? Decided(await review.MergeAsync(id, intoId, Me, photos ?? ""), "Merged. The resident now follows the earlier report.") : ViewOnly();
+
+    // "look": the resident changed the photos while the page was open, so the page shows the new ones before the reviewer decides again.
+    private IActionResult Decided(Result result, string? message = null)
+    {
+        if (result.Succeeded || result.Error != ReportPhotos.Changed) return Reply(result, message);
+        Response.StatusCode = StatusCodes.Status409Conflict;
+        return Json(new { ok = false, error = result.Error, look = true });
+    }
 
     private IActionResult ViewOnly() => Refuse("Only the reviewer can change reports here. Your role can look.");
 }

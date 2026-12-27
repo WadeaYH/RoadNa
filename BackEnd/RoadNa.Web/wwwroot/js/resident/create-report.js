@@ -93,34 +93,64 @@ const urlOf = (file) => {
   if (!previewUrls.has(file)) previewUrls.set(file, URL.createObjectURL(file));
   return previewUrls.get(file);
 };
+// One row that scrolls sideways: a press shows a photo large, and the button to add one never moves.
+let large = null;
+const showLarge = (file) => {
+  large = file;
+  document.querySelector("#shot").src = urlOf(file);
+  [...previews.children].forEach((item, i) => item.firstElementChild.setAttribute("aria-pressed", String(files[i] === file)));
+};
+const arrows = { left: document.querySelector("#photos-left"), right: document.querySelector("#photos-right") };
+const ends = new IntersectionObserver((entries) => entries.forEach((e) => { (e.target === previews.firstElementChild ? arrows.left : arrows.right).disabled = e.intersectionRatio > 0.95; }), { root: previews, threshold: [0, 0.96] });
+const showArrows = () => { const more = previews.scrollWidth > previews.clientWidth + 1; arrows.left.hidden = arrows.right.hidden = !more; };
+new ResizeObserver(showArrows).observe(previews);
+Object.entries(arrows).forEach(([side, button]) => button.addEventListener("click", () => {
+  previews.scrollBy({ left: previews.clientWidth * 0.8 * (side === "left" ? -1 : 1), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}));
 const renderPreviews = () => {
-  const has = files.length > 0;
+  const has = files.length > 0, full = files.length >= MAX_PHOTOS;
   document.querySelector("#camera").hidden = has;
   document.querySelector("#shots").hidden = !has;
-  document.querySelector("#add-photo").hidden = files.length >= MAX_PHOTOS;
+  photos.disabled = full;
+  document.querySelector("#add-photo").classList.toggle("is-full", full);
+  document.querySelector("#add-photo span").textContent = full ? "Five photos is the most" : "Add another photo";
+  document.querySelector("#photo-count").textContent = has ? `${files.length} of ${MAX_PHOTOS} photos` : "";
   photoNext.disabled = !has;
   photoNext.textContent = has ? "Next" : "Take a photo first";
-  if (has) document.querySelector("#shot").src = urlOf(files.at(-1));
+  ends.disconnect();
   previews.replaceChildren(...files.map((file, index) => {
     const item = document.createElement("li");
     item.className = "preview";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "preview__open";
+    open.setAttribute("aria-label", `Show photo ${index + 1} large`);
     const img = new Image();
     img.src = urlOf(file);
-    img.alt = `Photo ${index + 1}`;
+    img.alt = "";
+    open.append(img);
+    open.addEventListener("click", () => showLarge(file));
     const remove = document.createElement("button");
     remove.type = "button";
+    remove.className = "preview__remove";
     remove.setAttribute("aria-label", `Remove photo ${index + 1}`);
     remove.innerHTML = '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#i-close"/></svg>';
     remove.addEventListener("click", () => {
       URL.revokeObjectURL(urlOf(file));
       previewUrls.delete(file);
       files.splice(files.indexOf(file), 1);
+      if (large === file) large = null;
       renderPreviews();
-      (previews.querySelector("button") || photos).focus();
+      (previews.children[Math.min(index, files.length - 1)]?.lastElementChild || photos).focus();
     });
-    item.append(img, remove);
+    item.append(open, remove);
     return item;
   }));
+  if (!has) return;
+  showLarge(files.includes(large) ? large : files.at(-1));
+  ends.observe(previews.firstElementChild);
+  if (files.length > 1) ends.observe(previews.lastElementChild);
+  showArrows();
 };
 const addFiles = (picked) => {
   let rejected = false;
@@ -128,7 +158,9 @@ const addFiles = (picked) => {
     if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 10 * 1024 * 1024 || files.length >= MAX_PHOTOS) { rejected = true; return; }
     files.push(file);
   });
+  large = null;   // the newest one shows large
   renderPreviews();
+  previews.scrollLeft = previews.scrollWidth;
   photoError.hidden = !rejected;
   if (rejected) photoError.textContent = `Use JPG or PNG photos up to 10 MB, at most ${MAX_PHOTOS}.`;
   else if (files.length) photoError.hidden = true;

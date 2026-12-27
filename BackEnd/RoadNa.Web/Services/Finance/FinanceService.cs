@@ -27,10 +27,31 @@ public sealed record FinanceOverview(
     int Year, int MonthsSoFar, IReadOnlyList<decimal> Monthly, IReadOnlyList<FinanceDepartment> Departments,
     IReadOnlyList<FinanceRepair> Repairs, IReadOnlyList<FinanceHelp> Help, int NewOffers, IReadOnlyList<DepartmentChoice> AllDepartments);
 
+/// <summary>One cost of a job as the costs card shows it. <see cref="VoidedAt"/> is set when it was corrected (<see cref="Replaced"/>) or cancelled.
+/// <see cref="CorrectsAmount"/> is set on a line that took the place of another one.</summary>
+public sealed record JobCost(int Id, string Kind, decimal Amount, string? Note, string WrittenBy, DateTime At,
+    DateTime? VoidedAt, string? VoidedBy, string? VoidReason, bool Replaced, decimal? CorrectsAmount, DateTime? CorrectedAt)
+{
+    public bool Counts => VoidedAt is null;
+}
+
+/// <summary>The costs of one job, oldest first; a corrected line stands right before the line that took its place. Total is null when nothing counts: "no costs" is not "0 JOD".</summary>
+public sealed record JobCosts(int OrderId, IReadOnlyList<JobCost> Lines)
+{
+    public decimal? Total => Lines.Any(l => l.Counts) ? Lines.Where(l => l.Counts).Sum(l => l.Amount) : null;
+}
+
+/// <summary>What the person typed for a cost.</summary>
+public sealed record CostInput(string Kind, decimal Amount, string? Note);
+
 /// <summary>What repairs cost, each department's budget, and the manager moving money between departments.</summary>
 public interface IFinanceService
 {
     Task<Result> RecordCostAsync(int workOrderId, int personId, string kind, decimal amount, string? note);
+    /// <summary>The costs of a job, or null when they are not for this person: only the crew's supervisor and the city manager see them.</summary>
+    Task<JobCosts?> GetJobCostsAsync(int workOrderId, int personId);
+    /// <summary>A wrong cost: the line stays and stops counting. With <paramref name="right"/> a new line takes its place, on the same date; without it the cost is cancelled.</summary>
+    Task<Result> CorrectCostAsync(int costId, int personId, string? reason, CostInput? right);
     Task<Result> SetBudgetAsync(int managerId, int departmentId, int year, decimal amount);
     Task<Result> TransferAsync(int managerId, int fromDepartmentId, int toDepartmentId, int year, decimal amount, string reason);
     Task<DepartmentMoney?> GetDepartmentMoneyAsync(int departmentId, int year);
@@ -60,26 +81,87 @@ public sealed class FinanceService(
     TimeProvider clock) : IFinanceService
 {
     private const decimal MaxAmount = 100_000_000m;
+    private const string NotYourCosts = "Only the supervisor of the crew or the city manager can record a cost.";
+    public const string CostChanged = "Somebody changed this cost a moment ago. Look at the list again.";
 
     public async Task<Result> RecordCostAsync(int workOrderId, int personId, string kind, decimal amount, string? note)
+    {
+        var input = new CostInput(kind, amount, note);
+        if (await MayWriteCostsAsync(workOrderId, personId) is not { } allowed) return Result.Fail("Job not found.");
+        if (!allowed) return Result.Fail(NotYourCosts);
+        if (Problem(input) is { } problem) return Result.Fail(problem);
+
+        costs.Add(NewLine(workOrderId, personId, input, clock.GetUtcNow().UtcDateTime));
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    public async Task<JobCosts?> GetJobCostsAsync(int workOrderId, int personId)
+    {
+        if (await MayWriteCostsAsync(workOrderId, personId) is not true) return null;
+        var rows = (await costs.ListAsync(c => c.WorkOrderId == workOrderId)).OrderBy(c => c.RecordedAt).ThenBy(c => c.Id).ToList();
+        var ids = rows.Select(c => c.RecordedById).Concat(rows.Select(c => c.VoidedById ?? 0)).Distinct().ToList();
+        var names = (await users.ListAsync(u => ids.Contains(u.Id))).ToDictionary(u => u.Id, u => u.FullName);
+        string Name(int id) => names.GetValueOrDefault(id, "Somebody who left the city");
+        var replaced = rows.Where(c => c.ReplacedById is not null).ToDictionary(c => c.ReplacedById!.Value);
+        var byId = rows.ToDictionary(c => c.Id);
+
+        // Each chain of corrections is read from its first line to the one that counts.
+        var lines = new List<JobCost>();
+        foreach (var first in rows.Where(c => !replaced.ContainsKey(c.Id)))
+            for (var c = first; c is not null; c = c.ReplacedById is int next ? byId.GetValueOrDefault(next) : null)
+                lines.Add(new JobCost(c.Id, c.Kind, c.Amount, c.Note, Name(c.RecordedById), c.RecordedAt,
+                    c.VoidedAt, c.VoidedById is int by ? Name(by) : null, c.VoidReason, c.ReplacedById is not null,
+                    replaced.GetValueOrDefault(c.Id)?.Amount, replaced.GetValueOrDefault(c.Id)?.VoidedAt));
+        return new JobCosts(workOrderId, lines);
+    }
+
+    public async Task<Result> CorrectCostAsync(int costId, int personId, string? reason, CostInput? right)
+    {
+        reason = (reason ?? "").Trim();
+        if (reason.Length is < 3 or > 200) return Result.Fail("Write why (3 to 200 letters).");
+        if (right is not null && Problem(right) is { } problem) return Result.Fail(problem);
+        // Two people at the same line: the second one waits here, and then sees that it changed.
+        try { return await unitOfWork.LockedAsync($"cost-{costId}", () => CorrectLockedAsync(costId, personId, reason, right)); }
+        catch (BusyException) { return Result.Fail("Somebody is changing this cost. Try again in a moment."); }
+    }
+
+    private async Task<Result> CorrectLockedAsync(int costId, int personId, string reason, CostInput? right)
+    {
+        var line = await costs.FindAsync(costId);
+        if (line is null || await MayWriteCostsAsync(line.WorkOrderId, personId) is not { } allowed) return Result.Fail("Cost not found.");
+        if (!allowed) return Result.Fail(NotYourCosts);
+        if (line.VoidedAt is not null) return Result.Fail(CostChanged);
+        if (right is not null && right.Kind == line.Kind && right.Amount == line.Amount && Clean(right.Note) == line.Note) return Result.Fail("Nothing is different. Change the kind, the amount or the note.");
+
+        // The new line keeps the date of the old one, so the months stay right; who corrected it and when stands on the old line.
+        (line.VoidedAt, line.VoidedById, line.VoidReason) = (clock.GetUtcNow().UtcDateTime, personId, reason);
+        if (right is not null) line.ReplacedBy = NewLine(line.WorkOrderId, personId, right, line.RecordedAt);
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }
+
+    // The crew's supervisor and the city manager. Null when there is no such job in this person's city.
+    private async Task<bool?> MayWriteCostsAsync(int workOrderId, int personId)
     {
         var order = await workOrders.FindAsync(workOrderId);
         var person = await users.FindAsync(personId);
         var team = order is null ? null : await teams.FindAsync(order.TeamId);
         var report = order is null ? null : await reports.FindAsync(order.ReportId);
-        if (order is null || person is null || team is null || report is null) return Result.Fail("Job not found.");
-
-        // The crew's supervisor writes the cost down; the city manager may too.
-        var allowed = team.SupervisorId == personId || CityManagers.Manages(person, report.MunicipalityId);
-        if (!allowed) return Result.Fail("Only the supervisor of the crew or the city manager can record a cost.");
-        if (!Statuses.WorkCostKind.All.Contains(kind)) return Result.Fail("A cost is labour, materials or equipment.");
-        if (amount <= 0 || amount > MaxAmount) return Result.Fail("The amount must be more than 0.");
-        if (note is { Length: > 200 }) return Result.Fail("The note is too long (up to 200 characters).");
-
-        costs.Add(new WorkCost { WorkOrderId = workOrderId, Kind = kind, Amount = decimal.Round(amount, 2), Note = note?.Trim(), RecordedById = personId, RecordedAt = clock.GetUtcNow().UtcDateTime });
-        await unitOfWork.SaveChangesAsync();
-        return Result.Ok();
+        if (order is null || person is null || team is null || report is null) return null;
+        return team.SupervisorId == personId || CityManagers.Manages(person, report.MunicipalityId);
     }
+
+    private static string? Problem(CostInput cost) =>
+        !Statuses.WorkCostKind.All.Contains(cost.Kind) ? "A cost is labour, materials or equipment."
+        : cost.Amount <= 0 || cost.Amount > MaxAmount ? "The amount must be more than 0."
+        : decimal.Round(cost.Amount, 2) != cost.Amount ? MoneyText.Help
+        : Clean(cost.Note) is { Length: > 200 } ? "The note is too long (up to 200 characters)." : null;
+
+    private static string? Clean(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+    private static WorkCost NewLine(int orderId, int personId, CostInput cost, DateTime at) =>
+        new() { WorkOrderId = orderId, Kind = cost.Kind, Amount = cost.Amount, Note = Clean(cost.Note), RecordedById = personId, RecordedAt = at };
 
     public async Task<Result> SetBudgetAsync(int managerId, int departmentId, int year, decimal amount)
     {

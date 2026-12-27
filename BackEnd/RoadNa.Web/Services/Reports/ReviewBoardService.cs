@@ -16,7 +16,15 @@ public static class ReviewTab
 /// <summary>One report in the review list, with the facts the detail panel shows. <see cref="ReturnedTeamId"/>: the crew that had it, so another one is offered first.</summary>
 public sealed record ReviewItem(
     Report Report, string Tab, string CategoryName, string ReporterName, string AreaName, string? PhotoUrl,
-    IReadOnlyList<string> Flags, int DepartmentId, string DepartmentName, Report? EarlierDuplicate, string? ReturnedNote, int? ReturnedTeamId = null);
+    IReadOnlyList<string> Flags, int DepartmentId, string DepartmentName, Report? EarlierDuplicate, string? ReturnedNote, int? ReturnedTeamId = null,
+    IReadOnlyList<ReviewPhoto>? Photos = null)
+{
+    /// <summary>What the page showed, sent back with the decision.</summary>
+    public string SeenPhotos => ReportPhotos.Seen((Photos ?? []).Select(p => p.Id));
+}
+
+/// <summary>A photo of the resident. <see cref="AddedAt"/> is set when it came after the report was sent.</summary>
+public sealed record ReviewPhoto(int Id, string Url, DateTime? AddedAt);
 
 /// <summary>A kind of problem and the department that fixes it (the reviewer changes the category, the department follows).</summary>
 public sealed record BoardCategory(int Id, string Name, int DepartmentId, string DepartmentName);
@@ -91,7 +99,7 @@ public sealed class ReviewBoardService(
         var departmentOf = (await departmentCategories.ListAsync()).ToDictionary(x => (x.MunicipalityId, x.CategoryId), x => x.DepartmentId);
         var reporters = await visitors.ListReporterNamesAsync(ids);
         var areaNames = (await areas.ListAsync()).ToDictionary(a => a.Id, a => a.Name);
-        var firstPhoto = (await photos.ListAsync(p => ids.Contains(p.ReportId))).GroupBy(p => p.ReportId).ToDictionary(g => g.Key, g => g.OrderBy(p => p.Id).First().Url);
+        var photosOf = (await photos.ListAsync(p => ids.Contains(p.ReportId))).OrderBy(p => p.Id).ToLookup(p => p.ReportId);
         var flagsOf = (await flags.ListAsync(f => ids.Contains(f.ReportId))).GroupBy(f => f.ReportId).ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(f => f.Flag).ToList());
         var returned = tab == ReviewTab.Returned ? await ReturnedNotesAsync(queue) : [];
 
@@ -106,12 +114,13 @@ public sealed class ReviewBoardService(
                 CategoryName: categoryNames.GetValueOrDefault(report.CategoryId, ""),
                 ReporterName: FirstNameAndInitial(reporters.GetValueOrDefault(report.ReporterId, "")),
                 AreaName: report.AreaId is int areaId ? areaNames.GetValueOrDefault(areaId, "") : "",
-                PhotoUrl: firstPhoto.GetValueOrDefault(report.Id),
+                PhotoUrl: photosOf[report.Id].FirstOrDefault()?.Url,
                 Flags: flagsOf.GetValueOrDefault(report.Id) ?? [],
                 DepartmentId: departmentId,
                 DepartmentName: departmentNames.GetValueOrDefault(departmentId, "No department yet"),
                 EarlierDuplicate: await EarlierDuplicateAsync(report),
-                ReturnedNote: back.Note, ReturnedTeamId: back.TeamId));
+                ReturnedNote: back.Note, ReturnedTeamId: back.TeamId,
+                Photos: photosOf[report.Id].Select(p => new ReviewPhoto(p.Id, p.Url, ReportPhotos.AddedLater(p, report) ? p.CreatedAt : null)).ToList()));
         }
 
         var crews = await TeamsAsync(departmentNames);

@@ -345,7 +345,7 @@ async function start() {
       const open = state.escalations.map((e) => `<li class="d-card d-card--alert"><p class="d-card__title">${esc(e.title)} <span class="mono"><bdi>${esc(e.code)}</bdi></span></p><p>“${esc(e.quote)}”</p><p class="d-muted">${esc(e.who)} · ${ago(e.minutes)}</p>${canAct ? `<div class="d-actions"><button class="btn btn--primary btn--sm" type="button" data-act="decide" data-id="${e.id}">Decide</button></div>` : ''}</li>`).join('');
       const done = state.decisions.map((d) => `<li class="d-card d-card--done"><p class="d-card__title">${esc(d.title)} <span class="chip chip--resolved">Decided ${esc(d.at)}</span></p><p>${esc(d.choice)}</p><p class="d-muted">“${esc(d.note)}”</p></li>`).join('');
       return `<div class="d-stats">${stat('Open incidents', k.open)}${stat('Avg fix time', k.response, 'last 30 days')}${stat('On time', k.sla, 'last 30 days')}${stat('Satisfaction', k.rating)}</div>
-        <div class="d-stats d-stats--3">${stat('To review', String(F.ToReview ?? 0))}${stat('Waiting for a crew', String(F.Waiting ?? 0))}${stat('Late jobs', String(F.OverdueJobs ?? 0))}</div>
+        <div class="d-stats d-stats--3">${stat('To review', String(F.toReview ?? 0))}${stat('Waiting for a crew', String(F.waiting ?? 0))}${stat('Late jobs', String(F.overdueJobs ?? 0))}</div>
         <section class="d-section"><h3 class="d-h">Escalated to you</h3>${open ? `<ul class="d-list">${open}</ul>` : '<p class="d-empty">Nothing is waiting for you. Supervisors send work orders here when they need a decision.</p>'}</section>
         ${done ? `<section class="d-section"><h3 class="d-h">Decided now</h3><ul class="d-list">${done}</ul></section>` : ''}`;
     },
@@ -386,7 +386,7 @@ async function start() {
       }).join('')}</ul>` : '<p class="d-empty">No proposals yet. Publish one to ask residents to vote.</p>',
     home: () => {
       const V = DB.volunteers;
-      return `<div class="d-stats">${stat('Signed the policy', String(V.ready))}${stat('Hours given', String(V.hours))}${stat('People who helped', String(V.people))}${stat('New offers', String(V.newOffers))}</div>
+      return `<div class="d-stats">${stat('Signed the rules', String(V.ready))}${stat('Hours given', String(V.hours))}${stat('People who helped', String(V.people))}${stat('New offers', String(V.newOffers))}</div>
         <section class="d-section"><h3 class="d-h">Your volunteer ads</h3>${V.ads.length ? `<ul class="d-list">${V.ads.map((a) => `<li class="d-row"><span class="d-row__main"><strong>${esc(a.title)}</strong><span>${esc(a.when)} · ${a.filled} of ${a.spots} places</span></span><span class="chip ${a.full || !a.open ? '' : 'chip--resolved'}">${!a.open ? 'Ended' : a.full ? 'Full' : 'Open'}</span></li>`).join('')}</ul>` : '<p class="d-empty">No ads yet.</p>'}</section>
         <p class="d-lede">Volunteering is free. Nobody pays or is paid, and it never moves a report up the queue.</p>`;
     },
@@ -401,7 +401,7 @@ async function start() {
     },
     archive: () => {
       const rows = DB.live.reports.filter((r) => r.municipalityId === DB.cityId && r.status === 'fixed').slice(0, 8).map((r) => `<li class="d-row"><span class="d-row__main"><strong>${esc(r.title)}</strong><span>${esc(r.ref)} · ${esc(r.place)}</span></span><span class="chip chip--resolved">Fixed</span></li>`).join('');
-      return `<div class="d-stats">${stat('Closed, 30 days', String(DB.figures.ClosedLast30Days ?? '-'))}${stat('Ratings, 30 days', String(DB.figures.ratings ?? '-'))}</div>
+      return `<div class="d-stats">${stat('Closed, 30 days', String(DB.figures.closedLast30Days ?? '-'))}${stat('Ratings, 30 days', String(DB.figures.ratings ?? '-'))}</div>
         <section class="d-section"><h3 class="d-h">Closed this week</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">Nothing was closed this week.</p>'}</section>`;
     },
     map: () => '<p class="d-lede">The public map shows residents every report in their area, without names. It opens in the classic view.</p>',
@@ -740,7 +740,7 @@ async function start() {
   const daysSwitch = Pins.fixedDays((days) => { state.days = days; syncGlows(); });
   daysSwitch.box.hidden = true;
   daysSwitch.box.classList.add('fixed-days--float');
-  document.querySelector('.city-dock').after(daysSwitch.box);
+  $('#city-bars').prepend(daysSwitch.box);
 
   let nextIndex = 0;
   $('#next-report').addEventListener('click', () => {

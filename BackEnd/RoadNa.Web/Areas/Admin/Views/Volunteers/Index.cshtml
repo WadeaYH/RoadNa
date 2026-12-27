@@ -4,7 +4,7 @@
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Volunteer work | RoadNa JO Admin";
-    ViewData["Description"] = "Volunteer work: post volunteer ads for residents of every city, answer residents' offers of free help, and keep the volunteer policy current.";
+    ViewData["Description"] = "Volunteer work: post volunteer ads for residents of every city, answer residents' offers of free help, and keep the volunteer rules current.";
     ViewData["BodyClass"] = "page-volunteers";
     ViewData["Active"] = "/admin/volunteers";
     var query = Context.Request.Query;
@@ -42,7 +42,7 @@
     <button type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Ads</button>
     <button type="button" role="tab" id="tab-offers" aria-controls="panel-offers" aria-selected="false" tabindex="-1">Offers <span class="vk-tab__n" id="n-offers" hidden></span></button>
     <button type="button" role="tab" id="tab-volunteers" aria-controls="panel-volunteers" aria-selected="false" tabindex="-1">Volunteers</button>
-    <button type="button" role="tab" id="tab-policy" aria-controls="panel-policy" aria-selected="false" tabindex="-1">Policy</button>
+    <button type="button" role="tab" id="tab-policy" aria-controls="panel-policy" aria-selected="false" tabindex="-1">Rules</button>
   </div>
 
   <section id="panel-ads" role="tabpanel" aria-labelledby="tab-ads" class="cols">
@@ -66,7 +66,7 @@
   </section>
 
   <section id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" class="cols" hidden>
-    <p class="vk-intro">People who signed your policy, and people from other cities who chose yours. After an invitation they apply, and you accept them.</p>
+    <p class="vk-intro">People who signed your rules, and people from other cities who chose yours. After an invitation they apply, and you accept them.</p>
     <div class="tile">
       <div class="vk-find">
         <form method="get" action="/admin/volunteers" data-list-form data-server>
@@ -84,8 +84,9 @@
 
   <section id="panel-policy" role="tabpanel" aria-labelledby="tab-policy" class="cols" hidden>
     <article class="tile vk-policy">
-      <div class="tile__head"><h2>Volunteer policy <span id="pol-ver"></span></h2>
+      <div class="tile__head"><h2>Volunteer rules <span id="pol-ver"></span></h2>
         @if (Model.CanChange) { <button class="btn btn--outline btn--sm" type="button" id="pol-new">Publish a new version</button> }</div>
+      <p class="tile__line">What you agree to before you help: safety, no payment, how you can stop.</p>
       <p class="tile__line" id="pol-updated"></p>
       <ol class="vk-pol-list" id="pol-list"></ol>
     </article>
@@ -96,6 +97,7 @@
 @section AfterShell {
   @if (Model.CanChange)
   {
+    @await Html.PartialAsync("_PictureSheet")
     <dialog class="preview-dialog sheet" id="post-dialog" aria-labelledby="post-title">
       <form id="post-form" novalidate>
         <h2 id="post-title">Post a volunteer ad</h2>
@@ -121,7 +123,7 @@
     <dialog class="preview-dialog sheet" id="pol-dialog" aria-labelledby="pol-title">
       <form id="pol-form" novalidate>
         <h2 id="pol-title">Publish a new version</h2>
-        <div class="field"><label class="field__label" for="pol-body">The policy text</label><textarea class="textarea" id="pol-body" rows="10" aria-describedby="pol-body-hint" required></textarea>
+        <div class="field"><label class="field__label" for="pol-body">The rules</label><textarea class="textarea" id="pol-body" rows="10" aria-describedby="pol-body-hint" required></textarea>
           <p class="field__hint" id="pol-body-hint">One paragraph per rule, with an empty line between them. Put the rule's name on its own first line.</p></div>
         <div class="field"><label class="field__label" for="pol-what">What changed?</label><textarea class="textarea" id="pol-what" rows="2" aria-describedby="pol-what-hint" required></textarea>
           <p class="field__hint" id="pol-what-hint">For example: adds rules for working at night</p></div>

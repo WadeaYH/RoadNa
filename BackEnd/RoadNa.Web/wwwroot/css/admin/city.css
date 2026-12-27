@@ -238,13 +238,16 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 .has-drawer .needs { display: none; }
 
 /* Light over the city */
-.city-light { position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); z-index: 20; display: flex; gap: 2px; padding: 5px; border-radius: 999px; }
+.city-bars { position: absolute; left: calc(var(--gutter) + 372px + var(--gap)); right: var(--gutter); bottom: calc(var(--gutter) + 52px + var(--gap)); z-index: 20; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 6px var(--gap); pointer-events: none; }
+.city-bars > * { pointer-events: auto; }
+.city .fixed-days--float { position: static; margin-right: auto; }      /* it starts above the "Fixed" button */
+.has-drawer .city-bars { left: var(--gutter); right: calc(400px + var(--gutter) * 2); }
+.city-light { display: flex; gap: 2px; padding: 5px; border-radius: 999px; }
 .city-light button { height: 36px; padding: 0 var(--s14); border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .city-light__sun { align-self: center; padding: 0 var(--s10) 0 var(--s14); color: var(--muted); font-size: 13.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .city-light button:hover { color: var(--text); }
 .city-light button[aria-pressed="true"] { background: var(--nav-active); color: var(--nav-active-text); }
 .city-light button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.has-drawer .city-light { right: calc(400px + var(--gutter) * 2); }
 
 /* Activity feed */
 .city-feed { position: absolute; right: var(--gutter); bottom: calc(var(--gutter) + 52px + 46px + var(--gap) * 2); z-index: 15; display: grid; gap: 8px; width: min(320px, calc(100% - var(--gutter) * 2)); margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -257,9 +260,6 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 /* Dock */
 .city-dock { position: absolute; left: calc(var(--gutter) + 372px + var(--gap)); bottom: var(--gutter); z-index: 30; display: flex; align-items: center; gap: var(--gap); height: 52px; max-width: calc(100% - var(--gutter) * 2); padding: 0 var(--bar-pad); border-radius: var(--r-panel); }
 .has-drawer .city-dock { left: var(--gutter); }
-/* "7 days" and "30 days" stand just above the bar. */
-.city .fixed-days--float { left: calc(var(--gutter) + 372px + var(--gap)); bottom: calc(var(--gutter) + 52px + var(--gap)); }
-.has-drawer .fixed-days--float { left: var(--gutter); }
 .dock-group { display: flex; gap: 4px; }
 .dock-group + .dock-group { padding-left: var(--gap); border-left: 1px solid var(--line); }
 .chip-toggle, .dock-btn, .places summary { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl); padding: 0 var(--s12); border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -302,30 +302,36 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 
 @media (max-width: 1240px) {
   .hud-stat { min-width: 92px; padding: 0 var(--s12); }
+  .city-top__where { display: none; }      /* no room for it on one line, and the time stands in the light bar too */
 }
+/* The bar reaches under the open building here, so the building ends above the bar. */
+@media (max-width: 1400px) { .city-drawer { bottom: calc(var(--gutter) + 52px + var(--gap)); } }
+/* The figures reach under it too, so it starts below them. */
+@media (min-width: 720.02px) and (max-width: 1240px) { .city-drawer { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); } }
 /* Not enough room beside the card: the dock takes the bottom row and the card stands above it. */
 @media (max-width: 1360px) {
   .city-dock, .has-drawer .city-dock { left: 50%; translate: -50% 0; }
   .needs { bottom: calc(var(--gutter) + 52px + var(--gap)); }
-  .city .fixed-days--float, .has-drawer .fixed-days--float { left: 50%; translate: -50% 0; }
   /* The figures reach the right side here, so the note about a full map goes under them. */
   .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); max-width: 300px; }
 }
 /* A low window: the briefing first, then the card. */
 @media (max-height: 860px) { .city:has(.city-brief:not([hidden])) .needs { display: none; } }
+/* Two rows of bars: the news stands above both. */
+@media (min-width: 1040.02px) and (max-width: 1130px) { .city:has(.fixed-days--float:not([hidden])) .city-feed { bottom: calc(var(--gutter) + 52px + 46px * 2 + 6px + var(--gap) * 2); } }
 @media (max-width: 1040px) {
-  .city-light { top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); bottom: auto; }
+  .city-bars { left: auto; top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); bottom: auto; }
+  .has-drawer .city-bars { left: auto; }
   .city-light button { padding: 0 11px; }
   .city-light__time, .city-light__sun, .has-drawer .city-light { display: none; }
   .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 52px); max-width: min(268px, calc(100% - var(--gutter) * 2)); }
-  .city-top__where { display: none; }
   .city-hud .seg { display: none; }
 }
 /* A tablet: the bar takes two rows, so no button is pushed off the screen. */
 @media (min-width: 720.02px) and (max-width: 900px) {
   .city-dock, .has-drawer .city-dock { left: var(--gutter); right: var(--gutter); translate: none; justify-content: center; flex-wrap: wrap; row-gap: 4px; height: auto; padding-block: 6px; }
   .needs { bottom: calc(var(--gutter) + 100px + var(--gap)); }
-  .city .fixed-days--float, .has-drawer .fixed-days--float { bottom: calc(var(--gutter) + 100px + var(--gap)); }
+  .city-drawer { bottom: calc(var(--gutter) + 100px + var(--gap)); }
 }
 /* Phone: a flat map, a bottom sheet for the drawer, and a compact top bar */
 @media (max-width: 720px) {
@@ -353,11 +359,12 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
   .needs__title { font-size: var(--f19); }
   .needs__why { margin-top: 6px; font-size: 14px; }
   .needs__go .btn { height: 44px; }
-  .city-light, .has-drawer .city-light { display: flex; top: calc(var(--hud-top) + var(--hud-h) + var(--gap)); right: var(--gutter); bottom: auto; }
+  .city-bars { left: var(--gutter); }
+  .has-drawer .city-bars { display: none; }      /* the open building needs the room */
   .city-light button { height: 38px; padding: 0 var(--s12); }
   .city-light__time, .city-light__sun { display: none; }
   .dock-group + .dock-group { padding-left: 8px; }
-  .city .fixed-days--float, .has-drawer .fixed-days--float { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 52px); bottom: auto; left: var(--gutter); translate: none; }
+  .city .fixed-days--float { order: 1; }
   .city .map-cut { top: calc(var(--hud-top) + var(--hud-h) + var(--gap) + 104px); left: var(--gutter); max-width: none; }
   #next-report { padding: 0 var(--s10); }
   .city-feed { display: none; }

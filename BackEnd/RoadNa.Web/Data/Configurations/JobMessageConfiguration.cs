@@ -9,13 +9,14 @@ public class JobMessageConfiguration : IEntityTypeConfiguration<JobMessage>
     public void Configure(EntityTypeBuilder<JobMessage> b)
     {
         // Table and column names follow DataBase/database-data.js (snake_case).
-        b.ToTable("job_message", t => t.HasCheckConstraint("CK_job_message_body", "[body] <> '' OR [photo_url] IS NOT NULL"));
+        b.ToTable("job_message", t => t.HasCheckConstraint("CK_job_message_body", "[body] <> '' OR [photo_url] IS NOT NULL OR [photo_removed_at] IS NOT NULL"));
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.WorkOrderId).HasColumnName("work_order_id");
         b.Property(x => x.AuthorId).HasColumnName("author_id");
         b.Property(x => x.Body).HasColumnName("body").HasMaxLength(500).IsRequired();
         b.Property(x => x.PhotoUrl).HasColumnName("photo_url").HasMaxLength(300);
+        b.Property(x => x.PhotoRemovedAt).HasColumnName("photo_removed_at");
         b.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasIndex(x => x.WorkOrderId).HasDatabaseName("IX_job_message_work_order_id");
         b.HasIndex(x => x.AuthorId).HasDatabaseName("IX_job_message_author_id");

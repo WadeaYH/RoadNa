@@ -49,10 +49,16 @@ try { const kept = sessionStorage.getItem(KEEP); if (kept) { sessionStorage.remo
 // POST one action. On success remember the server's message and reload; otherwise show the reason.
 const send = (action, id, data = {}) => window.RoadNa.sending(request(action, id, data));
 const request = async (action, id, data) => {
-  const body = new URLSearchParams({ __RequestVerificationToken: token, ...data });
+  const body = new URLSearchParams({ __RequestVerificationToken: token, photos: current.dataset.seen, ...data });
   try {
     const response = await fetch(`/admin/review-assign/${action}/${id}`, { method: "POST", body, credentials: "same-origin" });
     const reply = await response.json();
+    if (reply.look) {
+      // The resident changed the photos while this page was open: nothing was saved. The same report opens again with the new ones.
+      try { sessionStorage.setItem(KEEP, reply.error); } catch { /* the new photos show anyway */ }
+      window.location.assign(`/admin/review-assign?q=${encodeURIComponent(current.dataset.ref)}`);
+      return false;
+    }
     if (!reply.ok) { showToast(reply.error || "That did not work. Please try again."); return false; }
     try { sessionStorage.setItem(KEEP, reply.message || "Done."); } catch { /* ignore */ }
     window.location.reload();
@@ -130,6 +136,28 @@ const checkOverride = () => {
 };
 const showDepartment = () => { deptName.textContent = catSelect.selectedOptions[0]?.dataset.deptName || ""; };
 
+// ----- All photos of the resident. One added after the report was sent says so. -----
+const showPhotos = (photos) => {
+  const box = el("#d-photos"), row = box.querySelector(".detail__thumbs"), note = el("#d-photo-note"), later = photos.filter((p) => p.added).length;
+  detail.photo.hidden = !photos.length;
+  box.hidden = photos.length < 2 && !later;
+  row.hidden = photos.length < 2;
+  const show = (at) => {
+    if (!photos.length) return;
+    detail.photo.src = photos[at].url;
+    note.textContent = photos[at].added ? `Added later, ${photos[at].added}` : later ? "Sent with the report" : "";
+    [...row.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === at)));
+  };
+  row.replaceChildren(...photos.map((p, i) => {
+    const button = Object.assign(document.createElement("button"), { type: "button" });
+    button.setAttribute("aria-label", `Photo ${i + 1}${p.added ? ", added later" : ""}`);
+    button.append(Object.assign(new Image(72, 54), { src: p.url, alt: "" }));
+    button.addEventListener("click", () => show(i));
+    return button;
+  }));
+  show(0);
+};
+
 // ----- Selecting a report -----
 const markSelected = () => items().forEach((i) => { i.classList.toggle("is-selected", i === current); i.setAttribute("aria-pressed", String(i === current)); });
 const select = (item) => {
@@ -140,8 +168,7 @@ const select = (item) => {
   el("#decision-act").hidden = none;
   if (none) { renderTeams(); return; }
   const d = item.dataset;
-  detail.photo.hidden = !d.photo;
-  if (d.photo) detail.photo.src = d.photo;
+  showPhotos(JSON.parse(d.photos || "[]"));
   showPlace(Number(d.lat), Number(d.lng));
   window.RoadNa.reportHelp(el("#d-help"), d.id);
   detail.id.textContent = d.ref;

@@ -122,6 +122,12 @@
 .tick:has(:disabled) { cursor: default; }
 .tick input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--green-solid); }
 .tick input:focus-visible { outline: none; box-shadow: none; }
+.home-tick { padding: 2px 4px 0; }
+.home-tick .check { padding: 4px 0; font-size: 14px; line-height: 20px; color: var(--text); }
+.home-tick .check input { width: 20px; height: 20px; }
+.home-tick .check:has(:disabled) { color: var(--muted); cursor: default; }
+.home-tick .field__hint { padding-inline-start: 30px; }
+.approved-line { margin-bottom: var(--s14); }
 .back-form { display: grid; gap: 8px; padding: var(--s14); border-radius: 16px; background: var(--surface-2); font-size: 14px; line-height: 20px; }
 .back-form[hidden] { display: none; }
 .back-form__title { display: flex; align-items: center; gap: 8px; font-weight: 600; }

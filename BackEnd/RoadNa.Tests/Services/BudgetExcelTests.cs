@@ -58,6 +58,41 @@ public class BudgetExcelTests : ServiceTest
     }
 
     [Fact]
+    public async Task The_view_the_page_and_the_file_agree_after_a_correction_and_after_a_cancel()
+    {
+        var w = await SetUpWorldAsync();
+        await Get<IFinanceService>().SetBudgetAsync(w.Manager.Id, w.Department.Id, Year, 10_000m);
+        var (_, order) = await AssignedJobAsync(w);
+        await CostAsync(w, order, 220m); await CostAsync(w, order, 60m); await CostAsync(w, order, 15.50m);
+        var ids = Fresh().WorkCosts.Where(c => c.WorkOrderId == order).OrderBy(c => c.Id).Select(c => c.Id).ToList();
+
+        async Task AgreeAsync(decimal sum)
+        {
+            var finance = SignedIn(w.Manager).GetRequiredService<IFinanceService>();
+            var file = await FileAsync(w);
+            var page = await finance.GetOverviewAsync(Year, w.City.Id);
+            Assert.Equal(sum, Fresh().DepartmentMoney.Single(m => m.DepartmentId == w.Department.Id && m.Year == Year).Spent);   // the view in the database
+            Assert.Equal((sum, sum, sum), (page.Departments.Single().Spent, page.Monthly.Sum(), page.Repairs.Sum(r => r.Cost)));
+            Assert.Equal(sum, Money(Assert.Single(Read(file, Sheet.Departments).Skip(1))["C"]));
+            Assert.Equal(sum, Sum(Read(file, Sheet.Months).Skip(1), "B"));
+            Assert.Equal(sum, Sum(Read(file, Sheet.Repairs).Skip(1), "H"));
+            Assert.Equal(sum, Sum(Read(file, Sheet.Each).Skip(1).Where(r => r.TryGetValue("F", out var c) && c.Text != ""), "F"));
+            Assert.Equal(sum, (await finance.GetJobCostsAsync(order, w.Manager.Id))!.Total);
+        }
+        await AgreeAsync(295.50m);
+
+        Assert.True((await Get<IFinanceService>().CorrectCostAsync(ids[0], w.Manager.Id, "Typed 220, it was 202", new CostInput(Statuses.WorkCostKind.Materials, 202m, null))).Succeeded);
+        await AgreeAsync(277.50m);
+        Assert.True((await Get<IFinanceService>().CorrectCostAsync(ids[1], w.Supervisor.Id, "Wrong job", null)).Succeeded);
+        await AgreeAsync(217.50m);
+
+        var rows = Read(await FileAsync(w), Sheet.Each).Skip(1).ToList();
+        Assert.Equal(["Cancelled", "Corrected", "Counts", "Counts"], rows.Select(r => r["J"].Text).Order());
+        var old = rows.Single(r => r["J"].Text == "Corrected");
+        Assert.Equal((220m, w.Manager.FullName, "Typed 220, it was 202"), (Money(old["K"]), old["L"].Text, old["N"].Text));
+    }
+
+    [Fact]
     public async Task A_cost_that_belongs_to_no_repair_of_the_city_is_one_row_and_not_a_difference()
     {
         var w = await SetUpWorldAsync();

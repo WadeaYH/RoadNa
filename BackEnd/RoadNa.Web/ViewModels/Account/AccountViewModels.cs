@@ -26,6 +26,15 @@ public class RegisterViewModel
     public bool Certify { get; set; }
     public SignUpPlaces Places { get; set; } = new([], []);
     public List<string> Errors { get; set; } = [];
+    /// <summary>The step the page opens at (1 to 4): the first one the server refused something in.</summary>
+    public int Step { get; private set; } = 1;
+
+    public void Refuse(string? code, string why)
+    {
+        var step = code switch { "Certify" => 4, "City" or "Area" => 3, not null when code.StartsWith("Password") => 2, _ => 1 };
+        Step = Errors.Count == 0 ? step : Math.Min(Step, step);
+        Errors.Add(why);
+    }
 }
 
 public class ForgotPasswordViewModel

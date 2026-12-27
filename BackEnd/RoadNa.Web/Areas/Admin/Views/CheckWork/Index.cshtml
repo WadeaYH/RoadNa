@@ -52,6 +52,7 @@
       @if (!Model.CanAct) { <p class="look-only">@Ui.Icon("i-visibility", 16) You can look here. Only the supervisor of the crew decides.</p> }
     </div>
   </header>
+  <p class="notice notice--green approved-line" id="approved-line" role="status" hidden></p>
 
   <div class="check-box">
     <div class="checking">
@@ -92,7 +93,7 @@
                 // A shorter side keeps showing its last photo, so every photo can be compared.
                 var b = item.Before.Count == 0 ? null : item.Before[Math.Min(i, item.Before.Count - 1)];
                 var a = item.After.Count == 0 ? null : item.After[Math.Min(i, item.After.Count - 1)];
-                <i data-pair data-before="@b?.Url" data-before-by="@b?.By" data-before-at="@(b is null ? "" : Moment(b.At))" data-after="@a?.Url" data-after-by="@a?.By" data-after-at="@(a is null ? "" : Moment(a.At))"></i>
+                <i data-pair data-before-id="@b?.Id" data-after-id="@a?.Id" data-before="@b?.Url" data-before-by="@b?.By" data-before-at="@(b is null ? "" : Moment(b.At))" data-after="@a?.Url" data-after-by="@a?.By" data-after-at="@(a is null ? "" : Moment(a.At))"></i>
               }
               <ul data-part="notes">@foreach (var n in item.Notes) {<li>@n.Text<small>@n.By, @TimeAgo.Since(n.At, now)</small></li>}</ul>
               <ol data-part="steps">@foreach (var s in item.Steps) {<li class="step step--@s.Kind">@s.Text<small>@First(Moment(s.At))</small></li>}</ol>
@@ -153,6 +154,10 @@
           <h2 class="panel__title" id="act-title">Before you approve</h2>
           <div class="ticks" id="checklist" role="group" aria-labelledby="act-title">
             @for (var i = 0; i < checklist.Length; i++) { <label class="tick"><input type="checkbox" data-check="@i"><span>@checklist[i]</span></label> }
+          </div>
+          <div class="home-tick">
+            <label class="check"><input type="checkbox" id="home-photos" aria-describedby="home-hint"><span>Show these two photos on the home page. No faces, car plates or house numbers.</span></label>
+            <p class="field__hint" id="home-hint"></p>
           </div>
           <button class="btn btn--primary btn--lg btn--block" type="button" id="approve-btn" aria-disabled="true">Tick all three to approve</button>
           <button class="btn btn--danger btn--block" type="button" id="sendback-btn" aria-expanded="false" aria-controls="sendback-form">Send back with a reason</button>

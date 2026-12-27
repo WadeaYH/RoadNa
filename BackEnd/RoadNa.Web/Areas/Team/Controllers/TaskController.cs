@@ -10,7 +10,7 @@ using RoadNa.Web.ViewModels;
 namespace RoadNa.Web.Areas.Team.Controllers;
 
 // Address: /team/task/12 (the page); the actions are /team/task/on-my-way/12, /arrived, /start, /note, /photo, /submit, /cant-finish,
-// and for the messages about the job /messages (only the messages, to refresh them), /message and /read.
+// and for the messages about the job /messages (only the messages, to refresh them), /message, /remove-message-photo and /read. /remove-photo takes a crew photo out.
 // Only the crew of the job acts (the leader also submits and gives the job back); the others only look.
 [Area("Team")]
 [AllowRoles(Statuses.AppUserRole.TeamMember, Statuses.AppUserRole.TeamLeader, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
@@ -31,7 +31,7 @@ public class TaskController(
         var detail = await board.GetTaskAsync(id, Me, allCrews: !CanAct);
         if (detail is null) return RedirectToAction("Index", "Tasks");
         return View("Index", new TaskPage(detail, clock.GetUtcNow().UtcDateTime, user.Role == Statuses.AppUserRole.TeamLeader, CanAct,
-            CanAct ? await talk.GetAsync(id, Me) : null));
+            CanAct ? await talk.GetAsync(id, Me) : null, Me));
     }
 
     [HttpPost] public async Task<IActionResult> OnMyWay(int id) => CanAct ? Reply(await work.OnMyWayAsync(id, Me), "On the way. The supervisor can see this.") : ViewOnly();
@@ -49,6 +49,10 @@ public class TaskController(
     [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUpload)]
     public async Task<IActionResult> Message(int id, string? body, IFormFile? photo, CancellationToken cancel) =>
         CanAct ? Reply(await storage.AttachAsync(photo, url => talk.SendAsync(id, Me, body, url), cancel)) : ViewOnly();
+
+    // ?photo= the photo, or for a message its number
+    [HttpPost] public async Task<IActionResult> RemovePhoto(int id, int photo) => CanAct ? Reply(storage.PutAway(await work.RemovePhotoAsync(id, photo, Me)), "Photo removed.") : ViewOnly();
+    [HttpPost] public async Task<IActionResult> RemoveMessagePhoto(int id, int message) => CanAct ? Reply(storage.PutAway(await talk.RemovePhotoAsync(id, message, Me))) : ViewOnly();
 
     [HttpPost, ByItself] public async Task<IActionResult> Read(int id, int last) => CanAct ? Reply(await talk.MarkReadAsync(id, Me, last)) : ViewOnly();
 

@@ -30,6 +30,10 @@ public interface IReportService
     /// <summary>The city that takes a report from this place, or why nobody does.</summary>
     Task<Result<ReportPlace>> FindPlaceAsync(int reporterId, decimal lat, decimal lng, int accuracyMeters);
     Task<Result> EditAsync(int reportId, int reporterId, string title, string description);
+    /// <summary>One more photo on a report nobody has looked at yet (up to five).</summary>
+    Task<Result> AddPhotoAsync(int reportId, int reporterId, string url);
+    /// <summary>Takes a photo off a report nobody has looked at yet. One always stays. The value is its old address.</summary>
+    Task<Result<string?>> RemovePhotoAsync(int reportId, int photoId, int reporterId);
     Task<Result> WithdrawAsync(int reportId, int reporterId);
     Task<Result> RateAsync(int reportId, int reporterId, int stars, string? comment);
     Task<Result> ReopenAsync(int reportId, int reporterId, string reason);
@@ -69,7 +73,7 @@ public sealed class ReportService(
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IReportService
 {
-    private const int MaxPhotos = 5;
+    public const int MaxPhotos = 5;
     private const int MaxAccuracyMeters = 100;      // a GPS fix worse than this is a guess, not a place
     private static readonly TimeSpan MaxLocationAge = TimeSpan.FromMinutes(3);
     public const int ReopenDays = 30;
@@ -180,6 +184,42 @@ public sealed class ReportService(
         history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Edited);
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
+    }
+
+    public Task<Result> AddPhotoAsync(int reportId, int reporterId, string url) => WithPhotosAsync(reportId, async () =>
+    {
+        var (problem, taken) = await MayChangePhotosAsync(reportId, reporterId);
+        if (problem is not null) return Result.Fail(problem);
+        if (taken.Count >= MaxPhotos) return Result.Fail($"A report has up to {MaxPhotos} photos. Remove one first.");
+        photoRows.Add(new ReportPhoto { ReportId = reportId, Url = url, CreatedAt = clock.GetUtcNow().UtcDateTime });
+        await unitOfWork.SaveChangesAsync();
+        return Result.Ok();
+    }, Result.Fail);
+
+    public Task<Result<string?>> RemovePhotoAsync(int reportId, int photoId, int reporterId) => WithPhotosAsync(reportId, async () =>
+    {
+        var (problem, taken) = await MayChangePhotosAsync(reportId, reporterId);
+        if (problem is not null) return Result<string?>.Fail(problem);
+        if (taken.FirstOrDefault(p => p.Id == photoId) is not { } photo) return Result<string?>.Fail("This photo was already removed.");
+        if (taken.Count == 1) return Result<string?>.Fail("A report needs a photo. Add the new one first, then remove this one.");
+        photoRows.Remove(photo);
+        await unitOfWork.SaveChangesAsync();
+        return Result<string?>.Ok(photo.Url);
+    }, Result<string?>.Fail);
+
+    // The reviewer's decision takes the same lock (ReviewService), so it always fits the photos they saw.
+    private async Task<T> WithPhotosAsync<T>(int reportId, Func<Task<T>> work, Func<string, T> refuse)
+    {
+        try { return await unitOfWork.LockedAsync(ReportPhotos.Lock(reportId), work); }
+        catch (BusyException) { return refuse("A reviewer has your report open right now. Try again in a moment."); }
+    }
+
+    private async Task<(string? Problem, List<ReportPhoto> Photos)> MayChangePhotosAsync(int reportId, int reporterId)
+    {
+        var report = await reports.FindAsync(reportId);
+        if (report is null || report.ReporterId != reporterId) return ("Report not found.", []);
+        if (report.Stage != Statuses.ReportStage.Review) return (ReportPhotos.Decided, []);
+        return (null, await photoRows.ListAsync(p => p.ReportId == reportId));
     }
 
     public async Task<Result> WithdrawAsync(int reportId, int reporterId)

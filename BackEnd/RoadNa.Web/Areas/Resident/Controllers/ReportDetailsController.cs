@@ -3,6 +3,7 @@ using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Reports;
+using RoadNa.Web.Services.Uploads;
 
 namespace RoadNa.Web.Areas.Resident.Controllers;
 
@@ -10,7 +11,7 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [Area("Resident")]
 [AllowRoles(Statuses.AppUserRole.Resident)]
 public class ReportDetailsController(
-    IReportDetailsService details, IReportService reports, IReportActivityService activity, ICurrentUser user) : Controller
+    IReportDetailsService details, IReportService reports, IReportActivityService activity, IPhotoStorage storage, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -28,6 +29,22 @@ public class ReportDetailsController(
     [HttpPost] public async Task<IActionResult> Rate(int id, int stars, string? comment) => Reply(await reports.RateAsync(id, Me, stars, comment));
     [HttpPost] public async Task<IActionResult> Reopen(int id, string reason) => Reply(await reports.ReopenAsync(id, Me, reason));
     [HttpPost] public async Task<IActionResult> Edit(int id, string description) => Reply(await reports.EditAsync(id, Me, ReportTitle.From(description), (description ?? "").Trim()));
+    [HttpPost] public async Task<IActionResult> RemovePhoto(int id, int photo) => Reply(storage.PutAway(await reports.RemovePhotoAsync(id, photo, Me)));
+
+    [HttpPost]
+    [RequestSizeLimit(PhotoStorage.MaxUploadOfFive)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUploadOfFive)]
+    public async Task<IActionResult> AddPhotos(int id, List<IFormFile> photos, CancellationToken cancel)
+    {
+        if (photos.Count == 0) return Reply(Result.Fail("Choose a photo first."));
+        foreach (var photo in photos)
+        {
+            var added = await storage.AttachAsync(photo, url => reports.AddPhotoAsync(id, Me, url!), cancel);
+            if (!added.Succeeded) return Reply(added);
+        }
+        return Reply(Result.Ok());
+    }
+
     [HttpPost] public async Task<IActionResult> Withdraw(int id) => Reply(await reports.WithdrawAsync(id, Me));
 
     private IActionResult Reply(Result result)

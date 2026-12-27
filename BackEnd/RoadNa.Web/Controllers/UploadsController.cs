@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 using RoadNa.Web.Services.Uploads;
 
 namespace RoadNa.Web.Controllers;
@@ -13,7 +14,8 @@ public class UploadsController(IPhotoStorage photos) : Controller
     {
         var photo = photos.Open(name);
         if (photo is null) return NotFound();
-        Response.Headers.CacheControl = "private, max-age=86400";
-        return File(photo.Value.Content, photo.Value.ContentType);
+        // The browser keeps the photo but asks every time whether it is still there, so a removed photo is gone at once.
+        Response.Headers.CacheControl = "private, no-cache";
+        return File(photo.Value.Content, photo.Value.ContentType, null, new EntityTagHeaderValue($"\"{name}\""));
     }
 }

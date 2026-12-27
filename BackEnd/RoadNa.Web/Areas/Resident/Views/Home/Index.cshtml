@@ -92,23 +92,26 @@
     </ul>
   </section>
 
-  @if (Model.FirstVote is not null || Model.FirstAd is not null)
-  {
-    <div class="home-pair">
-      @if (Model.FirstVote is { } vote)
-      {
-        <section class="rs-card home-ask home-ask--vote" aria-labelledby="vote-title">
-          <div><h2 id="vote-title">@vote.Question</h2><p>Vote by @AmmanTime.Day(vote.ClosesAt)</p></div>
-          <a class="rs-btn rs-btn--now" href="/resident/community">@(vote.MyVote is null ? "Vote" : "See my vote")</a>
-        </section>
-      }
+  <div class="home-pair">
+    @if (Model.FirstVote is { } vote)
+    {
+      <section class="rs-card home-ask home-ask--vote" aria-labelledby="vote-title">
+        <div><h2 id="vote-title">@vote.Question</h2><p>Vote by @AmmanTime.Day(vote.ClosesAt)</p></div>
+        <a class="rs-btn rs-btn--now" href="/resident/community">@(vote.MyVote is null ? "Vote" : "See my vote")</a>
+      </section>
+    }
+    @* Always here, so people see that they can help. Only real numbers. *@
+    <section class="rs-card home-ask" id="home-volunteer" aria-labelledby="ad-title">
       @if (Model.FirstAd is { } ad)
       {
-        <section class="rs-card home-ask" aria-labelledby="ad-title">
-          <div><h2 id="ad-title">@ad.Title</h2><p>@ad.When. @ad.Filled of @ad.Spots @(ad.Kind == "work" ? "people joined" : "found")</p></div>
-          <a class="rs-btn rs-btn--teal" href="/resident/volunteer">Join</a>
-        </section>
+        <div><h2 id="ad-title">@ad.Title</h2><p>@ad.When. @ad.Filled of @ad.Spots @(ad.Kind == "work" ? "people joined" : "found")</p>@if (Model.OpenAds > 1) {<p>@Model.OpenAds volunteer ads are open</p>}</div>
+        <a class="rs-btn rs-btn--teal" href="/resident/volunteer">Join</a>
       }
-    </div>
-  }
+      else
+      {
+        <div><h2 id="ad-title">Volunteer work</h2><p>No open ads, offer your help</p></div>
+        <a class="rs-btn rs-btn--teal" href="/resident/volunteer?tab=offer">Offer help</a>
+      }
+    </section>
+  </div>
 </main>

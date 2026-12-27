@@ -93,6 +93,7 @@
               <p class="open-votes__choices">@string.Join(", ", p.Choices.Select(c => c.Label))</p>
               <span class="progress steps" aria-hidden="true"><span data-w="@CommunityText.TimePassed(p, Model.Now)"></span></span>
               <p>@char.ToUpperInvariant(CommunityText.TimeLeft(p, Model.Now)[0])@CommunityText.TimeLeft(p, Model.Now)[1..], closes @CommunityText.ClosesDay(p)</p>
+              @if (!Model.ViewOnly) {<button class="btn btn--outline btn--sm open-votes__pic" type="button" data-picture-of="@p.Id" data-photo="@p.PhotoUrl" data-name="@p.Question">@(p.PhotoUrl is null ? "Add a picture" : "Change the picture")<span class="sr-only">: @p.Question</span></button>}
               </div>
             </div></li>
           }
@@ -134,6 +135,7 @@
 @section AfterShell {
   @if (!Model.ViewOnly)
   {
+    @await Html.PartialAsync("_PictureSheet")
     <dialog class="preview-dialog sheet" id="ask-dialog" aria-labelledby="pub-title">
       <form id="publish-form" novalidate>
         <h2 id="pub-title">Ask the city a question</h2>

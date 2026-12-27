@@ -35,6 +35,12 @@
 
     const string Film = "/images/public/home-film-5";   // a new film needs a new folder name: browsers keep a film for a year (Program.cs)
 
+    // On a phone the same road goes down, north to south: two cities on each side of every bend.
+    const int rise = 66;
+    var roadHeight = 120 + rise * (Model.Cities.Count - 1);
+    double SideX(double y) => 180 + 44 * Math.Sin(Math.PI / 4 + (y - 60) / rise * Math.PI / 2);
+    var down = "M" + string.Join("L", Enumerable.Range(0, (roadHeight - 48) / 6 + 1).Select(i => 24 + i * 6).Select(y => $"{Num(SideX(y))} {y}"));
+
     // The road through Jordan: one wave, and a stop for each city on it.
     const int step = 114;
     var roadWidth = 120 + step * Model.Cities.Count;
@@ -170,6 +176,11 @@
         <path class="why__mess" pathLength="100" d="M-30 92C70 40 150 52 176 118S96 214 62 160S122 66 222 92S330 214 262 236S150 190 214 138S372 60 412 128S352 236 304 190S372 96 452 128C520 156 520 176 590 176"/>
         <path class="why__road" d="M590 176H3000"/><path class="why__dash" d="M606 176H3000"/>
       </svg>
+      <svg class="why__down" aria-hidden="true" focusable="false" width="360" height="836" viewBox="0 0 360 836">
+        <path class="why__mess" pathLength="100" d="M-20 40C60 -10 170 10 200 62S120 150 76 104S150 10 250 40S370 130 300 168S170 130 220 84S352 60 330 128S170 214 122 172S44 120 40 170C38 200 60 206 60 240"/>
+        <path class="why__road" pathLength="100" d="M60 240C60 265 46 287 46 312S74 362 74 387S46 437 46 462S74 512 74 537S46 587 46 612S74 662 74 687S60 740 60 804"/>
+        <path class="why__dash" d="M60 256C60 275 46 287 46 312S74 362 74 387S46 437 46 462S74 512 74 537S46 587 46 612S74 662 74 687S60 740 60 804"/>
+      </svg>
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>Phone call</span>
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp group</span>
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-thumb-up"/></svg>Facebook post</span>
@@ -230,12 +241,12 @@
         @if (photos is not null)
         {
           <div class="ba" data-ba>
-            <img src="@photos.AfterUrl" alt="After: @photos.Title" loading="lazy" draggable="false">
-            <img class="ba__before" src="@photos.BeforeUrl" alt="Before: the same place" loading="lazy" draggable="false">
+            <img src="/public/fix-photo/@photos.AfterId" alt="@photos.Kind after the repair" loading="lazy" draggable="false">
+            <img class="ba__before" src="/public/fix-photo/@photos.BeforeId" alt="The same place before" loading="lazy" draggable="false">
             <span class="ba__line" aria-hidden="true"></span>
             <input type="range" min="0" max="100" value="46" aria-label="Slide between before and after">
           </div>
-          <div><h3>See it fixed</h3><p>Drag the photo. Then rate the repair, or tell us if it did not hold.</p><p class="how__cap">@photos.Title@(photos.Area is null ? "" : $", {photos.Area}"). Fixed on @AmmanTime.ToLocal(photos.ClosedAt).ToString("d MMMM", CultureInfo.InvariantCulture).</p></div>
+          <div><h3>See it fixed</h3><p>Drag the photo. Then rate the repair, or tell us if it did not hold.</p><p class="how__cap">@photos.Kind@(photos.Area is null ? "" : $", {photos.Area}").</p></div>
         }
         else
         {
@@ -353,7 +364,8 @@
 
   <section class="wrap help" id="volunteer">
     <h2>Two free hours fix a lot.</h2>
-    <p class="lead">Cities post small jobs, and residents of any city can join. You read and sign the volunteer policy first.</p>
+    <p class="lead">Cities post small jobs, and residents of any city can join. You read and sign the volunteer rules first.</p>
+    <p class="help__rules"><strong>Volunteer rules.</strong> What you agree to before you help: safety, no payment, how you can stop.</p>
     <img class="help__scene" src="/images/public/scenes/volunteers.webp" srcset="/images/public/scenes/volunteers.webp 1200w, /images/public/scenes/volunteers-large.webp 2400w" sizes="(max-width: 1440px) 100vw, 1440px" width="1200" height="800" alt="Volunteers plant a tree, paint a bench and bring boxes to a small park" loading="lazy">
     <ul class="help__list">
       <li><i><svg class="icon" width="30" height="30" aria-hidden="true"><use href="#i-hand"/></svg></i><h3>Give your time</h3><p>Planting, painting, cleaning, or a skill like electrics.</p></li>
@@ -410,6 +422,22 @@
         <g class="cities__truck"><image href="/images/vehicles/patch-top.webp" x="-44" y="-20" width="88" height="40"/></g>
       </g></svg></svg>
     </div>
+    <svg class="cities__down" aria-hidden="true" focusable="false" width="360" height="@roadHeight" viewBox="0 0 360 @roadHeight">
+      <path class="cities__road" d="@down"/><path class="cities__dash" d="@down"/>
+      @for (var i = 0; i < Model.Cities.Count; i++)
+      {
+        var c = Model.Cities[i];
+        var y = 60 + i * rise;
+        var x = SideX(y);
+        var left = x > 180;       // the name stands on the open side of the bend
+        <g class="cities__stop@(c.Live ? " is-live" : "")@(left ? " is-left" : "")">
+          <circle cx="@Num(x)" cy="@y" r="13"/>
+          <text class="cities__name" x="@Num(left ? x - 46 : x + 46)" y="@(y - 1)">@c.Name</text>
+          <text class="cities__state" x="@Num(left ? x - 46 : x + 46)" y="@(y + 19)">@(c.Live ? "Live" : "Soon")</text>
+        </g>
+      }
+      <g class="cities__truck"><image href="/images/vehicles/patch-top.webp" x="-44" y="-20" width="88" height="40"/></g>
+    </svg>
   </section>
   }
 

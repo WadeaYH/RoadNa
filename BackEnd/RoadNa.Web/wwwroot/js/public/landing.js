@@ -24,25 +24,27 @@
   // ---- the neighbors put their hands up, and the truck arrives: once ----
   if (!calm) $$(".voters, .last__art").forEach((el) => { el.classList.add("is-waiting"); seen([el], () => el.classList.remove("is-waiting"), 0.5); });
 
-  // ---- the truck drives from the last live city toward the next one, and waits there ----
-  const truck = document.querySelector(".cities__truck"), road = document.querySelector(".cities__road");
-  if (truck && road) {
-    const stops = $$(".cities__stop"), next = stops.findLastIndex((s) => s.classList.contains("is-live")) + 1;
-    const x = (i) => Number(stops[i].querySelector("circle").getAttribute("cx")), length = road.getTotalLength();
-    const goal = next === 0 ? x(0) - 57 : next < stops.length ? (x(next - 1) + x(next)) / 2 : x(next - 1) + 57;
+  // ---- the truck drives from the last live city toward the next one, and waits there. A phone has its own road, that goes down. ----
+  const drive = (box, axis) => {
+    const truck = box.querySelector(".cities__truck"), road = box.querySelector(".cities__road");
+    const stops = $$(".cities__stop circle", box).map((c) => Number(c.getAttribute(`c${axis}`))), next = $$(".cities__stop", box).findLastIndex((s) => s.classList.contains("is-live")) + 1;
+    const length = road.getTotalLength(), half = (stops[1] - stops[0]) / 2 || 57;
+    const goal = next === 0 ? stops[0] - half : next < stops.length ? (stops[next - 1] + stops[next]) / 2 : stops[next - 1] + half;
     let low = 0, high = length;
-    for (let i = 0; i < 20; i++) { const mid = (low + high) / 2; if (road.getPointAtLength(mid).x < goal) low = mid; else high = mid; }
+    for (let i = 0; i < 20; i++) { const mid = (low + high) / 2; if (road.getPointAtLength(mid)[axis] < goal) low = mid; else high = mid; }
     const put = (at) => {
       const a = road.getPointAtLength(Math.max(0, at - 6)), b = road.getPointAtLength(Math.min(length, at + 6));
       truck.setAttribute("transform", `translate(${(a.x + b.x) / 2} ${(a.y + b.y) / 2}) rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI})`);
     };
     put(calm ? low : 0);
-    if (!calm) seen([road.closest(".cities__scroll")], () => {
-      const began = performance.now(), time = Math.min(2600, 1200 + low * 2);
-      const drive = (now) => { const t = Math.min(1, Math.max(0, now - began) / time); put(low * (1 - (1 - t) ** 3)); if (t < 1) requestAnimationFrame(drive); };
-      requestAnimationFrame(drive);
-    });
-  }
+    if (calm) return;
+    const began = performance.now(), time = Math.min(2600, 1200 + low * 2);
+    const move = (now) => { const t = Math.min(1, Math.max(0, now - began) / time); put(low * (1 - (1 - t) ** 3)); if (t < 1) requestAnimationFrame(move); };
+    requestAnimationFrame(move);
+  };
+  // Only the road that shows is ever seen, so only that one is measured.
+  seen($$(".cities__scroll"), (box) => drive(box, "x"));
+  seen($$(".cities__down"), (box) => drive(box, "y"), 0.25);
 
   // ---- what is broken? ----
   $$('.broken__kinds input').forEach((input) => input.addEventListener("change", () => {

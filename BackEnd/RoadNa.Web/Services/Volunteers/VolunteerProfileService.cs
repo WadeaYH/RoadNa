@@ -48,7 +48,7 @@ public sealed class VolunteerProfileService(
     {
         var user = await users.FindAsync(userId);
         if (user is not { Role: Statuses.AppUserRole.Resident, MunicipalityId: not null }) return Result.Fail("Only residents of a city can volunteer.");
-        if (!await policy.HasSignedCurrentAsync(userId)) return Result.Fail("Read and sign the volunteer policy first.");
+        if (!await policy.HasSignedCurrentAsync(userId)) return Result.Fail("Read and sign the volunteer rules first.");
 
         var skills = input.Skills?.Trim();
         var cityIds = input.CityIds.Distinct().ToList();

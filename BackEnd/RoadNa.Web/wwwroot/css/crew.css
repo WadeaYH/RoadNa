@@ -277,6 +277,15 @@
 .shots__more { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); padding: 0 var(--s10); border: 1px solid var(--line-strong); border-radius: 15px; font-size: var(--f15); font-weight: 600; cursor: pointer; }
 .shots__more:hover { background: var(--surface-2); }
 .shots__more:focus-within { box-shadow: var(--focus-ring); }
+/* Taking a photo away: a button under the photos with room around it, so nobody presses it by mistake */
+.shots__remove { min-height: var(--tap); margin-block: var(--s10); padding: 0 var(--s10); border: 0; border-radius: 15px; background: none; color: var(--red-ink); font: 600 var(--f15)/1.2 var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.shots__remove:hover { background: var(--red-wash); }
+.shots__stays { padding-inline: 4px; color: var(--muted); font-size: 14px; line-height: 1.35; }
+.gone-list { display: grid; gap: var(--s14); margin: 0; padding: 0; list-style: none; }
+.gone-list li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s16); align-items: center; }
+.gone-list img { width: 96px; height: 96px; border-radius: 16px; object-fit: cover; }
+.gone-list div { display: grid; gap: 8px; justify-items: start; font-size: 14px; line-height: 1.35; }
+.gone-list__why { color: var(--muted); }
 .o-photos > .hint { margin: 8px 4px 0; }
 @media (min-width: 600px) { .shot { height: 250px; } }
 

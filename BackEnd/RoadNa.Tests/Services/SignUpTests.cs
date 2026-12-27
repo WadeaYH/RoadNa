@@ -136,4 +136,20 @@ public class SignUpTests : ServiceTest
         Assert.False(result.Succeeded);
         Assert.Contains("not open in any city", result.Errors.Single().Description);
     }
+
+    /// <summary>When the server says no, the form opens the first of its four steps that has something to correct.</summary>
+    [Theory]
+    [InlineData(1, "InvalidEmail")]
+    [InlineData(2, "PasswordTooShort", "PasswordRequiresDigit")]
+    [InlineData(3, "Area")]
+    [InlineData(3, "City", "Certify")]
+    [InlineData(4, "Certify")]
+    [InlineData(1, "Certify", "PasswordTooShort", "DuplicateEmail")]
+    public void A_refusal_opens_the_step_with_that_field(int step, params string[] codes)
+    {
+        var model = new RoadNa.Web.ViewModels.Account.RegisterViewModel();
+        foreach (var code in codes) model.Refuse(code, "Why");
+        Assert.Equal(step, model.Step);
+        Assert.Equal(codes.Length, model.Errors.Count);
+    }
 }

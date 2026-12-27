@@ -30,8 +30,9 @@ public sealed record PublicProposal(int Id, string Question, string? Details, Da
 
 public sealed record PublicChoice(int Id, string Label);
 
-/// <summary>The crew's before and after photos of one finished repair, for the landing page slider.</summary>
-public sealed record PublicFixPhotos(int ReportId, string Title, string? Area, string BeforeUrl, string AfterUrl, DateTime ClosedAt);
+/// <summary>The two photos of one finished repair that somebody ticked for the home page. The page shows only the kind of problem and the area,
+/// and reaches the photos by number (/public/fix-photo/12): <see cref="BeforeFile"/> and <see cref="AfterFile"/> stay on the server.</summary>
+public sealed record PublicFixPhotos(string Kind, string? Area, int BeforeId, int AfterId, string BeforeFile, string AfterFile);
 
 /// <summary>
 /// Read queries for the public screens (landing page and public map). Visitors who are not signed in have no city,
@@ -53,8 +54,10 @@ public interface IPublicRepository
     Task<List<PublicQuote>> ListQuotesAsync(int municipalityId, int take);
     /// <summary>The open question that closes soonest, or null when the city asks nothing right now.</summary>
     Task<PublicProposal?> GetOpenProposalAsync(int municipalityId, DateTime now, int? viewerId);
-    /// <summary>The newest fix of the city whose crew took both a before and an after photo, or null when there is none.</summary>
-    Task<PublicFixPhotos?> GetLatestFixPhotosAsync(int municipalityId);
+    /// <summary>The city's repairs whose two photos are ticked for the home page, the newest repair first.</summary>
+    Task<List<PublicFixPhotos>> ListFixPhotosAsync(int municipalityId, int take);
+    /// <summary>The saved address of a photo everybody may see now, or null: not ticked, the report is open again, or the city is closed.</summary>
+    Task<string?> FindPublicPhotoAsync(int photoId);
     /// <summary>The name of the department that fixes each category in a city, by category id.</summary>
     Task<Dictionary<int, string>> ListDepartmentsAsync(int municipalityId);
 }
@@ -169,27 +172,32 @@ public sealed class PublicRepository(ApplicationDbContext db) : IPublicRepositor
         return new PublicProposal(proposal.Id, proposal.Question, proposal.Details, proposal.ClosesAt, choices, mine);
     }
 
-    public async Task<PublicFixPhotos?> GetLatestFixPhotosAsync(int municipalityId)
+    // The one rule for a photo everybody may see: ticked, its report is closed, and its city is open.
+    private IQueryable<WorkPhoto> PublicPhotos =>
+        from p in db.WorkPhotos
+        join w in db.WorkOrders on p.WorkOrderId equals w.Id
+        join r in db.Reports on w.ReportId equals r.Id
+        join m in db.Municipalities on r.MunicipalityId equals m.Id
+        where p.PublicAt != null && r.Stage == Statuses.ReportStage.Closed && m.Status == Statuses.MunicipalityLive
+        select p;
+
+    public Task<string?> FindPublicPhotoAsync(int photoId) => PublicPhotos.Where(p => p.Id == photoId).Select(p => (string?)p.Url).FirstOrDefaultAsync();
+
+    public async Task<List<PublicFixPhotos>> ListFixPhotosAsync(int municipalityId, int take)
     {
-        var fixes = await (from r in db.Reports
-                           where r.MunicipalityId == municipalityId && r.Stage == Statuses.ReportStage.Closed
-                           join c in db.ReportClosed on r.Id equals c.ReportId
-                           join a in db.Areas on r.AreaId equals a.Id into areas
-                           from a in areas.DefaultIfEmpty()
-                           orderby c.ClosedAt descending
-                           select new { r.Id, r.Title, Area = a.Name, c.ClosedAt }).Take(20).ToListAsync();
-        foreach (var fix in fixes)
-        {
-            var photos = await (from p in db.WorkPhotos
-                                join w in db.WorkOrders on p.WorkOrderId equals w.Id
-                                where w.ReportId == fix.Id
-                                orderby p.TakenAt descending
-                                select new { p.Kind, p.Url }).ToListAsync();
-            var before = photos.FirstOrDefault(p => p.Kind == Statuses.WorkPhotoKind.Before)?.Url;
-            var after = photos.FirstOrDefault(p => p.Kind == Statuses.WorkPhotoKind.After)?.Url;
-            if (before is not null && after is not null) return new PublicFixPhotos(fix.Id, fix.Title, fix.Area, before, after, fix.ClosedAt);
-        }
-        return null;
+        var rows = await (from before in PublicPhotos
+                          join after in PublicPhotos on before.WorkOrderId equals after.WorkOrderId
+                          where before.Kind == Statuses.WorkPhotoKind.Before && after.Kind == Statuses.WorkPhotoKind.After
+                          join w in db.WorkOrders on before.WorkOrderId equals w.Id
+                          join r in db.Reports on w.ReportId equals r.Id
+                          where r.MunicipalityId == municipalityId
+                          join k in db.Categories on r.CategoryId equals k.Id
+                          join c in db.ReportClosed on r.Id equals c.ReportId
+                          join a in db.Areas on r.AreaId equals a.Id into areas
+                          from a in areas.DefaultIfEmpty()
+                          orderby c.ClosedAt descending, r.Id descending
+                          select new { Kind = k.Name, Area = a.Name, BeforeId = before.Id, AfterId = after.Id, Before = before.Url, After = after.Url }).Take(take).ToListAsync();
+        return rows.Select(x => new PublicFixPhotos(x.Kind, x.Area, x.BeforeId, x.AfterId, x.Before, x.After)).ToList();
     }
 
     public Task<Dictionary<int, string>> ListDepartmentsAsync(int municipalityId) =>

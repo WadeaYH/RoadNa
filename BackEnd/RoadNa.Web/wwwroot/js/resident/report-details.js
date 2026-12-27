@@ -100,6 +100,38 @@ reopenForm?.addEventListener("submit", async (event) => {
   if (await send("reopen", { reason: el("#reopen-why").value.trim() })) window.location.reload();
 });
 
+// Photos (only while the report waits for review)
+const morePhotos = el("#more-photos"), moreError = el("#more-error");
+morePhotos?.addEventListener("change", async () => {
+  const files = [...morePhotos.files], room = Number(5 - document.querySelectorAll("#report-photos li").length);
+  morePhotos.value = "";
+  if (!files.length) return;
+  const wrong = files.some((f) => !/^image\/(png|jpeg)$/.test(f.type) || f.size > 10 * 1024 * 1024) ? "Use JPG or PNG photos up to 10 MB."
+    : files.length > room ? `You can add ${room} more.` : "";
+  moreError.textContent = wrong;
+  moreError.hidden = !wrong;
+  if (wrong) return;
+  const add = morePhotos.closest("label"), words = add.querySelector("span"), body = new FormData();
+  files.forEach((f) => body.append("photos", f, f.name));
+  morePhotos.disabled = true;
+  words.textContent = files.length > 1 ? "Sending the photos" : "Sending the photo";
+  const done = await window.RoadNa.post(`/resident/report-details/add-photos/${reportId}`, body, { quiet: true });
+  if (done.ok) { window.RoadNa.reload(files.length > 1 ? "Photos added." : "Photo added."); return; }
+  morePhotos.disabled = false;
+  words.textContent = "Add a photo";
+  moreError.textContent = done.error;
+  moreError.hidden = false;
+});
+el("#report-photos")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-remove-photo]");
+  if (!button) return;
+  const done = await window.RoadNa.ask({
+    title: "Remove this photo?", text: "The city and your neighbors no longer see it.", yes: "Remove it", danger: true,
+    work: () => window.RoadNa.post(`/resident/report-details/remove-photo/${reportId}`, { photo: button.dataset.removePhoto }),
+  });
+  if (done) window.RoadNa.reload("Photo removed.");
+});
+
 // Edit or withdraw (only while the report waits for review)
 const showForm = (name) => {
   el("#manage-actions").hidden = Boolean(name);

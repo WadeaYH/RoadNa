@@ -1,8 +1,8 @@
 "use strict";
 
-// Community votes (manager). The server draws the page. This script opens the question form, and sends the two small POSTs:
-// /admin/community/publish and /admin/community/decide. Ending a vote for good asks first.
-const { post, ask, reload, picture, withPicture } = window.RoadNa;
+// Community votes (manager). The server draws the page. This script opens the question form, and sends the small POSTs:
+// /admin/community/publish, /admin/community/decide and /admin/community/picture. Ending a vote for good asks first.
+const { post, ask, reload, picture, withPicture, pictureSheet } = window.RoadNa;
 const $ = (id) => document.getElementById(id);
 const say = (line, text) => { line.textContent = text; line.hidden = false; };
 
@@ -38,6 +38,13 @@ if (sheet) {
     reload("Your question is open. Residents can vote now.");
   });
 }
+
+// ---------- Another picture on an open vote, or none ----------
+const openPicture = pictureSheet();
+document.querySelectorAll("[data-picture-of]").forEach((button) => button.addEventListener("click", () => {
+  const { pictureOf, photo, name } = button.dataset;
+  openPicture({ url: "/admin/community/picture", data: { proposalId: pictureOf }, name, photo, done: reload });
+}));
 
 // ---------- Decide on a closed vote ----------
 document.querySelectorAll(".decide").forEach((form) => form.addEventListener("submit", async (event) => {

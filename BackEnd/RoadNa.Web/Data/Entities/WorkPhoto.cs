@@ -14,6 +14,11 @@ public class WorkPhoto
     public string Url { get; set; } = "";
     public DateTime TakenAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>When it was ticked for the home page. Empty: only signed-in people of the city can see it.</summary>
+    public DateTime? PublicAt { get; set; }
+    public int? PublicById { get; set; }
+
     public WorkOrder WorkOrder { get; set; } = null!;
     public AppUser TakenBy { get; set; } = null!;
+    public AppUser? PublicBy { get; set; }
 }

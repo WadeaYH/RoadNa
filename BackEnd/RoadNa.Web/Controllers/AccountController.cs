@@ -86,14 +86,15 @@ public class AccountController(
     {
         if (current.IsSignedIn) return Redirect(RoleHome.For(current.Role));
         await WithPlacesAsync(model);
-        if (model.Password != model.ConfirmPassword) model.Errors.Add("Your passwords do not match.");
-        if (!model.Certify) model.Errors.Add("Please confirm that you live or run a business in the municipality.");
+        if (model.Password != model.ConfirmPassword) model.Refuse("Password", "Your passwords do not match.");
+        if (!model.Certify) model.Refuse("Certify", "Please confirm that you live or run a business in the municipality.");
 
         if (model.Errors.Count == 0)
         {
             var result = await auth.RegisterResidentAsync(new RegisterRequest(model.FullName, model.Email, model.Password, model.Phone, model.City, model.Area));
             if (result.Succeeded) return RedirectToAction(nameof(Login), new { registered = true });
-            model.Errors.AddRange(result.Errors.Select(e => e.Description));
+            // The email is also the user name, so Identity says the same thing twice.
+            foreach (var error in result.Errors.Where(e => e.Code != nameof(IdentityErrorDescriber.DuplicateUserName))) model.Refuse(error.Code, error.Description);
         }
         return View(model);
     }

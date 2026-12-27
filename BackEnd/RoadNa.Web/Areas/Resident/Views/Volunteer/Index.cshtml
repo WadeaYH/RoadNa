@@ -22,6 +22,7 @@
 
 <main class="app-content vol" id="main">
   @await Html.PartialAsync("_Head", "Volunteer")
+  @await Html.PartialAsync("_TakePart", "volunteer")
 
   <div class="rs-strip vol-tabs" role="tablist" aria-label="Volunteer">
     <button type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Ads</button>
@@ -181,8 +182,9 @@
     <form method="dialog">
       <header class="rs-bar"><button class="rs-square" value="cancel" aria-label="Close">@Ui.Icon("i-arrow-back", 21)</button><p class="rs-muted" id="sign-ver"></p></header>
       <h2 class="rs-h1" id="sign-title">Read, agree and sign</h2>
+      <p class="vol-sign__what">What you agree to before you help: safety, no payment, how you can stop.</p>
       <p class="vol-sign__changes" id="sign-changes" hidden></p>
-      <div class="vol-policy" id="policy" tabindex="0" role="region" aria-label="Volunteer policy"></div>
+      <div class="vol-policy" id="policy" tabindex="0" role="region" aria-label="Volunteer rules"></div>
       <div class="rs-card vol-pad" id="pad-box">
         <div class="vol-pad__head"><strong id="pad-label">Sign here</strong><button type="button" id="pad-type">Type my name</button><button type="button" id="pad-clear">Clear</button></div>
         <canvas id="pad" role="img" aria-labelledby="pad-label"></canvas>

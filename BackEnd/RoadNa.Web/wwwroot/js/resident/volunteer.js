@@ -28,10 +28,10 @@ function renderStatus() {
   const p = data.policy, open = $("sign-open"), current = data.signedCurrent;
   const say = (title, text, button) => { $("status-title").textContent = title; $("status-text").textContent = text; open.hidden = !button; open.textContent = button; };
   $("vol-status").dataset.state = !data.signedVersion ? "new" : current ? "signed" : "resign";
-  if (!p) say("Volunteering is not open yet", `${data.city} has no volunteer policy yet.`, "");
+  if (!p) say("Volunteering is not open yet", `${data.city} has no volunteer rules yet.`, "");
   else if (!data.signedVersion) say("Sign once, then join any ad", "Volunteer work is always free. You never pay, and you are never paid.", "Read and sign");
-  else if (!current) say("The volunteer policy changed", `${p.changes || ""} Read it and sign again to keep helping.`.trim(), "Read and sign");
-  else say(`You signed the volunteer policy on ${data.signedOn}`, data.available ? "It is always free, and you never pay." : "You are on a break. Cities do not see you now.", "Read it again");
+  else if (!current) say("The volunteer rules changed", `${p.changes || ""} Read them and sign again to keep helping.`.trim(), "Read and sign");
+  else say(`You signed the volunteer rules on ${data.signedOn}`, data.available ? "It is always free, and you never pay." : "You are on a break. Cities do not see you now.", "Read them again");
   $("avail-row").hidden = !current;
   $("avail").checked = data.available;
 }
@@ -460,7 +460,7 @@ function renderPolicyText() {
     const [first, ...rest] = part.trim().split(/\r?\n/);
     return `<section><span class="rs-tile">${icon(look(part), 21)}</span><div>${rest.length ? `<h3>${esc(first)}</h3><p>${esc(rest.join(" "))}</p>` : `<p>${esc(first)}</p>`}</div></section>`;
   }).join("");
-  $("sign-ver").textContent = `Volunteer policy, version ${p.version}`;
+  $("sign-ver").textContent = `Volunteer rules, version ${p.version}`;
 }
 $("pad-date").textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 $("pad-name").textContent = data.name;
@@ -472,11 +472,11 @@ const ready = () => {
 policy.addEventListener("scroll", () => {
   if (read || policy.scrollTop + policy.clientHeight < policy.scrollHeight - 12) return;
   read = true;
-  $("read-hint").textContent = "You reached the end of the policy. You can sign now.";
+  $("read-hint").textContent = "You reached the end of the rules. You can sign now.";
   ready();
 });
 function openSign(again = false) {
-  if (!data.policy) { toast("Your city has no volunteer policy yet."); return; }
+  if (!data.policy) { toast("Your city has no volunteer rules yet."); return; }
   $("sign-changes").hidden = !data.signedVersion || data.signedCurrent || !data.policy.changes;
   $("sign-changes").textContent = data.policy.changes || "";
   $("sign-title").textContent = again ? "What you signed" : "Read, agree and sign";

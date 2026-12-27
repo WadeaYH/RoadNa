@@ -19,5 +19,8 @@ public sealed class FakePhotoStorage : IPhotoStorage
     public Task<string?> CopyAsync(string url, CancellationToken cancel = default) => Task.FromResult(Files.Contains(url) ? Add() : null);
     public (Stream Content, string ContentType)? Open(string name) =>
         Files.Contains("/uploads/" + name) ? (new MemoryStream([1, 2, 3]), "image/jpeg") : null;
+    public bool Has(string url) => Files.Contains(url);
+    public HashSet<string> Removed { get; } = [];
+    public void Archive(string? url) { if (url is not null && Files.Remove(url)) Removed.Add(url); }
     public void Delete(IEnumerable<string> urls) => Files.ExceptWith(urls);
 }

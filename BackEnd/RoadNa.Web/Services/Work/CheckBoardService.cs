@@ -4,7 +4,7 @@ using RoadNa.Web.Repositories;
 
 namespace RoadNa.Web.Services.Work;
 
-public sealed record CheckPhoto(string Url, string By, DateTime At);
+public sealed record CheckPhoto(string Url, string By, DateTime At, int Id = 0);
 public sealed record CheckNote(string Text, string By, DateTime At);
 public sealed record SendBackInfo(string By, DateTime At, string Reason, string? Reassessment);
 
@@ -126,7 +126,7 @@ public sealed class CheckBoardService(
                     .OrderBy(s => s.At).ToList();
 
             List<CheckPhoto> Photos(string kind) => allPhotos.Where(p => p.WorkOrderId == order.Id && p.Kind == kind).OrderBy(p => p.TakenAt)
-                .Select(p => new CheckPhoto(p.Url, Name(p.TakenById), p.TakenAt)).ToList();
+                .Select(p => new CheckPhoto(p.Url, Name(p.TakenById), p.TakenAt, p.Id)).ToList();
         }
         return new CheckBoard(tab, found.With<CheckItem>(items), counts);
     }

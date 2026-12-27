@@ -134,11 +134,31 @@
       </section>
     }
 
+    @if (Model.IsMine && !Model.CanChange && status.OnRoad && status != ReportStatus.Fixed && Model.PhotoUrls.Count > 0)
+    {
+      <p class="rs-muted rd-kept">@ReportPhotos.Decided</p>
+    }
     @if (Model.CanChange)
     {
       <section class="rs-card" id="manage" aria-labelledby="manage-title">
         <h2 class="rs-card__title" id="manage-title">Change your report</h2>
         <p class="rs-muted">You can do this until a reviewer picks it up.</p>
+        <div class="rd-pics" id="report-photos">
+          <h3>Your photos, @(Model.Photos?.Count ?? 0) of @ReportService.MaxPhotos</h3>
+          @if (Model.Photos is { Count: > 0 } mine)
+          {
+            <ul role="list">
+              @for (var i = 0; i < mine.Count; i++)
+              {
+                <li><img src="@mine[i].Url" alt="Photo @(i + 1)" width="96" height="78" loading="lazy">@if (mine.Count > 1) {<button type="button" data-remove-photo="@mine[i].Id" aria-label="Remove photo @(i + 1)">Remove</button>}</li>
+              }
+            </ul>
+          }
+          @if (Model.Photos?.Count == 1) {<p class="rs-muted">To change your only photo, add the new one first. Then you can remove this one.</p>}
+          @if ((Model.Photos?.Count ?? 0) < ReportService.MaxPhotos) {<label class="rs-btn rd-pics__add">@Ui.Icon("i-plus", 19)<span>Add a photo</span><input class="sr-only" type="file" id="more-photos" accept="image/png,image/jpeg" multiple></label>}
+          else {<p class="rs-muted">That is the most a report can have. Remove one to add another.</p>}
+          <p class="rs-error" id="more-error" role="alert" hidden></p>
+        </div>
         <div class="rd-two" id="manage-actions"><button class="rs-btn" type="button" id="edit-btn">Edit details</button><button class="rs-btn rs-btn--danger" type="button" id="withdraw-btn">Withdraw</button></div>
         <form class="rd-form" id="edit-form" hidden>
           <div class="rs-field"><label for="edit-text">What is wrong?</label><textarea class="rs-input" id="edit-text" rows="4" required minlength="10" maxlength="500">@r.Description</textarea></div>

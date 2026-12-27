@@ -60,7 +60,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.Comment => "New comment on a report",
         NotificationKinds.DeadlineMoved => "The repair takes longer",
         NotificationKinds.ProposalDecided => "The city decided on a vote",
-        NotificationKinds.PolicyChanged => "The volunteer policy changed",
+        NotificationKinds.PolicyChanged => "The volunteer rules changed",
         NotificationKinds.VolunteerAnswer => "The city answered you",
         NotificationKinds.ThingChecked => "RoadNa checked your offer",
         NotificationKinds.VolunteerInvite => "The city asks for your help",

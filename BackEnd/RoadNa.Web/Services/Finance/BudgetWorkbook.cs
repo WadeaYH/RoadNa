@@ -9,7 +9,7 @@ public sealed record BudgetFileAbout(string City, int Year, string MadeBy, DateT
 
 /// <summary>
 /// The budget of one city and one year as an Excel file. "Each cost" adds up to "Repairs", and "Repairs" adds up to the money
-/// its department spent on the page. A cost no repair of this city can be found for is one row of its own, so nothing is ever missing.
+/// its department spent on the page. A corrected or cancelled cost stands in "Each cost" too, with its amount in a column of its own, so it is in no sum. A cost no repair of this city can be found for is one row of its own, so nothing is ever missing.
 /// It has the names of the staff who wrote the costs, and no name of a resident.
 /// </summary>
 public static class BudgetWorkbook
@@ -24,12 +24,14 @@ public static class BudgetWorkbook
     ];
     private static readonly ExcelColumn[] CostColumns =
     [
-        new("Number", 16), new("Report", 46), new("Department", 26), new("Job", 16), new("Kind", 14), new("Cost (JOD)", 14), new("Note", 46), new("Written by", 28), new("Written on (Jordan time)", 26),
+        new("Number", 16), new("Report", 46), new("Department", 26), new("Job", 16), new("Kind", 14), new("Cost (JOD)", 14), new("Note", 46), new("Written by", 28), new("Counts from (Jordan time)", 26),
+        new("State", 14), new("Does not count (JOD)", 20), new("Corrected or cancelled by", 28), new("On (Jordan time)", 22), new("Why", 46),
     ];
 
     /// <param name="money">The departments as the page shows them. A department without a budget is not on the page, but its costs are in the file.</param>
-    public static byte[] Build(BudgetFileAbout about, IReadOnlyList<DepartmentMoneyItem> money, IReadOnlyList<CostLine> costs, int monthsSoFar)
+    public static byte[] Build(BudgetFileAbout about, IReadOnlyList<DepartmentMoneyItem> money, IReadOnlyList<CostLine> lines, int monthsSoFar)
     {
+        var costs = lines.Where(c => c.Counts).ToList();   // every sum below; the others are only shown in "Each cost"
         var spentOnPage = money.ToDictionary(m => m.DepartmentId, m => m.Spent);
         var names = money.Select(m => (m.DepartmentId, m.Name)).Concat(costs.Select(c => (c.DepartmentId, Name: c.Department))).DistinctBy(d => d.DepartmentId).OrderBy(d => d.Name).ToList();
         var written = costs.GroupBy(c => c.DepartmentId).ToDictionary(g => g.Key, g => g.Sum(c => c.Amount));
@@ -53,9 +55,14 @@ public static class BudgetWorkbook
                 r.First.ClosedAt is DateTime closed ? Local(closed) : null, r.First.ClosedAt is DateTime end ? Math.Max(0, (int)Math.Round((end - r.First.ReportedAt).TotalDays)) : null, r.Cost,
             ])
             .Concat(loose.Select(d => (IReadOnlyList<object?>)[null, NoRepair, null, d.Name, null, null, null, d.Amount]));
-        var each = costs.OrderBy(c => c.WrittenAt).ThenBy(c => c.Id)
-            .Select(c => (IReadOnlyList<object?>)[c.Reference, c.Report, c.Department, c.Job, Capital(c.Kind), c.Amount, c.Note, c.WrittenBy ?? LeftCity, Local(c.WrittenAt)])
-            .Concat(loose.Select(d => (IReadOnlyList<object?>)[null, NoRepair, d.Name, null, null, d.Amount, null, null, null]));
+        var each = lines.OrderBy(c => c.WrittenAt).ThenBy(c => c.Id)
+            .Select(c => (IReadOnlyList<object?>)
+            [
+                c.Reference, c.Report, c.Department, c.Job, Capital(c.Kind), c.Counts ? c.Amount : null, c.Note, c.WrittenBy ?? LeftCity, Local(c.WrittenAt),
+                c.Counts ? "Counts" : CostRules.Word(c.Replaced), c.Counts ? null : c.Amount, c.Counts ? null : c.VoidedBy ?? LeftCity,
+                c.VoidedAt is DateTime voided ? Local(voided) : null, c.VoidReason,
+            ])
+            .Concat(loose.Select(d => (IReadOnlyList<object?>)[null, NoRepair, d.Name, null, null, d.Amount, null, null, null, null, null, null, null, null]));
 
         return ExcelFile.Write(
             new ExcelSheet("Departments", DepartmentColumns, OrNone(departments)),

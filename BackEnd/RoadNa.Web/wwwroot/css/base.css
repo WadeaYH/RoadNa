@@ -499,6 +499,18 @@ button.is-sending > :not(.btn__road) { opacity: 0; }
 .preview-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s12); }
 .preview-dialog__actions [hidden] { display: none; }
 
+/* ---------- Asking first: RoadNa.ask in ui.js. It says what will happen, and the button shows its progress ---------- */
+.preview-dialog.ask { width: min(460px, calc(100% - 24px)); }
+.ask form { display: grid; gap: var(--s12); text-align: start; }
+.ask p { margin: 0; font-size: var(--f15); line-height: var(--l22); }
+.ask ul { display: grid; gap: 8px; }
+.ask li { display: flex; gap: var(--s10); font-size: var(--f15); line-height: var(--l22); }
+.ask li .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
+.ask .preview-dialog__actions { margin-top: var(--s12); }
+.form-error { padding: var(--s10) var(--s14); border: 1px solid var(--red-line); border-radius: var(--radius-md); background: var(--red-wash); color: var(--red-ink); font-size: 14px; line-height: 20px; }
+.preview-dialog .form-error { margin: 0; color: var(--red-ink); }
+.form-error[hidden] { display: none; }
+
 /* Logo: one road that turns into an R (Views/Shared/_LogoMark), then "oadNa" and a small JO (Views/Shared/_Logo).
    The road takes the text colour, the lane is always amber. Sized in em, so it fits whatever type it sits in. */
 .r-glyph { display: inline-block; flex: none; width: .845em; height: 1.04em; margin-inline: -.08em -.07em; vertical-align: -.157em; overflow: visible; max-width: none; }

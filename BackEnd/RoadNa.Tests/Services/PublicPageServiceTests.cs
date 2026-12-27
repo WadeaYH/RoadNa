@@ -191,19 +191,13 @@ public class PublicPageServiceTests : ServiceTest
     public void Back_on_the_face_page_goes_to_the_right_place_for_each_role(string role, string address) =>
         Assert.Equal(address, RoadNa.Web.Services.Auth.RoleHome.BackFromSecurity(role).Href);
 
+    // Which photos the home page does show: PhotoRemovalTests.
     [Fact]
-    public async Task The_landing_page_shows_the_crews_photos_of_the_newest_fix()
+    public async Task The_landing_page_shows_no_photos_that_nobody_ticked()
     {
         var w = await SetUpWorldAsync();
+        await FixedAndRatedAsync(w, "Neat work.");
         Assert.Null((await Get<IPublicPageService>().GetLandingAsync(w.City.Id)).Photos);
-
-        var fixedId = await FixedAndRatedAsync(w, "Neat work.");
-        var photos = (await Get<IPublicPageService>().GetLandingAsync(w.City.Id)).Photos;
-
-        Assert.NotNull(photos);
-        Assert.Equal(fixedId, photos.ReportId);
-        Assert.Equal("/uploads/before.jpg", photos.BeforeUrl);
-        Assert.Equal("/uploads/after.jpg", photos.AfterUrl);
     }
 
     [Fact]

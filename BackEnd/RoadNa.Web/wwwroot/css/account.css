@@ -80,14 +80,13 @@
 .acct-certify input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--accent); }
 
 /* Areas as buttons (real radio buttons underneath) */
-.acct-areas > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 7px; }
+.acct-areas > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 7px; }
 .acct-areas label { position: relative; display: grid; }
 .acct-areas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .acct-areas span { display: grid; place-items: center; min-height: var(--h48); padding: 6px var(--s10); border: 1px solid var(--edge); border-radius: 15px; background: var(--field); font-size: var(--f15); line-height: 1.25; text-align: center; }
 .acct-areas input:hover + span { border-color: var(--accent); }
 .acct-areas input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .acct-areas input:focus-visible + span { box-shadow: var(--focus-ring); }
-.acct-homes { display: grid; gap: var(--s18); }
 .acct-missing summary { display: flex; align-items: center; min-height: var(--h44); width: max-content; max-width: 100%; color: var(--accent-ink); font-weight: 600; cursor: pointer; list-style: none; }
 .acct-missing summary::-webkit-details-marker { display: none; }
 .acct-missing summary:hover { text-decoration: underline; }
@@ -109,14 +108,19 @@
 .acct-page .acct-submit:focus-visible { border-radius: 17px; }
 
 /* ---------- Register steps, password rules, devices, badges ---------- */
-.acct-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.acct-tabs button { min-height: var(--h46); padding: 4px 8px; border: 0; border-radius: 14px; background: var(--surface-3); color: var(--muted); font: inherit; font-size: var(--f15); font-weight: 600; cursor: pointer; }
-.acct-tabs [aria-current] { background: var(--text); color: var(--sheet); }
-.acct-step { display: grid; gap: var(--s12); min-width: 0; margin: 0; padding: 0; border: 0; }
+.acct-steps { display: grid; gap: 8px; color: var(--muted); font-size: var(--f15); line-height: 1.4; font-weight: 500; }
+.acct-steps div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.acct-steps i { height: 6px; border-radius: 3px; background: light-dark(#c3d0d0, #344042); }
+.acct-steps .is-on { background: var(--accent); }
+.acct-go { display: grid; grid-auto-flow: column; grid-template-columns: auto 1fr; gap: var(--s10); margin-top: auto; padding-top: var(--s10); }
+.acct-go > :only-child { grid-column: 1 / -1; }
+.acct-go .acct-ghost { width: auto; padding-inline: var(--s24); border-radius: 17px; }
+.acct-step { display: flex; flex-direction: column; gap: var(--s14); min-width: 0; margin: 0; padding: 0; border: 0; }
 .acct-step[hidden] { display: none; }
-/* Sign up: until register.js is ready, only step 1 shows. Without scripts both steps show and the step buttons go. */
-@media (scripting: enabled) { .register-form:not([data-ready]) [data-step="2"] { display: none; } }
-@media (scripting: none) { .acct-tabs, [data-step-next] { display: none; } }
+/* Sign up: until register.js is ready, only the first step shows. Without scripts all four show and the step buttons go. */
+@media (scripting: enabled) { .register-form:not([data-ready]) .acct-step:not([data-step="1"]) { display: none; } }
+@media (scripting: none) { .acct-steps, [data-step-next], [data-step-back] { display: none; } }
+@media (min-width: 861px) { .acct-page--register .acct__card { align-self: start; margin-top: max(0px, calc(50dvh - 300px)); } }      /* the top of the card stays in its place from step to step */
 .acct-strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .acct-strength i { height: 4px; border-radius: 2px; background: var(--surface-3); }
 .acct-strength[data-score="1"] i:nth-child(-n+1) { background: var(--red-ink); }
@@ -162,6 +166,13 @@
   .acct__lead { margin-top: var(--s10); font-size: var(--f16); }
   .acct__card, .acct-page--register .acct__card { flex: 1 0 auto; align-self: stretch; align-content: start; gap: var(--s16); padding: var(--s28) max(var(--s20), calc((100% - 520px) / 2)) var(--s64); border-radius: 34px 34px 0 0; box-shadow: none; }
   .acct__card h1 { font-size: var(--f27); }
+  /* Log in and sign up: one small line above, so the button shows without scrolling */
+  .acct:not(:has(.acct__road)) .acct__side { padding-block: 8px var(--s14); }
+  .acct:not(:has(.acct__road)) .acct__headline { max-width: none; margin-top: 0; font-size: var(--f20); line-height: 1.3; letter-spacing: -.02em; }
+  .acct:not(:has(.acct__road)) .acct__lead { display: none; }
+  .acct:not(:has(.acct__road)) .acct__card { gap: var(--s14); padding-top: var(--s20); border-radius: 28px 28px 0 0; }
+  .acct:not(:has(.acct__road)) .acct-form, .acct:not(:has(.acct__road)) .acct-face { gap: var(--s12); }
+  .acct-page--register .acct__card header p { display: none; }
   .acct__legal { position: absolute; inset: auto 0 0; }
   /* The privacy links sit at the end of the sheet */
   .acct__side { position: static; }
@@ -175,5 +186,4 @@
   .acct__road i { width: 32px; height: 32px; font-size: var(--f15); }
   .acct:has(.acct__legal) .acct__card { padding-bottom: 104px; }
 }
-@media (max-width: 380px) { .acct-rules { grid-template-columns: 1fr; } .acct-tabs button { padding-inline: 4px; font-size: 14px; } }
-@media (max-width: 350px) { .acct-tabs button { font-size: 13.5px; letter-spacing: -.02em; } }
+@media (max-width: 380px) { .acct-rules { grid-template-columns: 1fr; }}

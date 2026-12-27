@@ -1,0 +1,6 @@
+@* "Take part" on a phone: its two halves, Votes and Volunteer. A computer has both as links in the top bar. The model is the half that is open. *@
+@model string
+<nav class="rs-halves" aria-label="Take part">
+  <a href="/resident/community" aria-current="@(Model == "votes" ? "page" : null)">@Ui.Icon("i-bars", 24)<span><strong>Votes</strong>Answer your city</span></a>
+  <a href="/resident/volunteer" aria-current="@(Model == "volunteer" ? "page" : null)">@Ui.Icon("i-hand", 24)<span><strong>Volunteer</strong>Help for free</span></a>
+</nav>

@@ -16,6 +16,8 @@ public interface IWorkOrderService
     Task<Result> StartWorkAsync(int orderId, int userId);
     Task<Result> AddNoteAsync(int orderId, int userId, string body);
     Task<Result> AddPhotoAsync(int orderId, int userId, string kind, string url);
+    /// <summary>Takes a photo out until the job is sent for checking: the leader any photo, a member only their own. The value is its old address.</summary>
+    Task<Result<string?>> RemovePhotoAsync(int orderId, int photoId, int userId);
     /// <summary>The team leader says the work is finished. Needs a before photo and an after photo.</summary>
     Task<Result> SubmitAsync(int orderId, int leaderId);
     /// <summary>The team leader says the crew cannot finish this job. The report goes back to the waiting list.</summary>
@@ -32,6 +34,7 @@ public sealed class WorkOrderService(
     IRepository<WorkNote> notes,
     IRepository<WorkPhoto> photos,
     IRepository<WorkCheck> checks,
+    IRepository<WorkOrderEvent> workEvents,
     IHistory history,
     INotificationService notifications,
     IUnitOfWork unitOfWork,
@@ -93,7 +96,16 @@ public sealed class WorkOrderService(
         return Result.Ok();
     }
 
-    public async Task<Result> StartWorkAsync(int orderId, int userId)
+    // Starting, sending and removing a photo wait for each other, so none of them works with photos that are just going away.
+    private async Task<T> WithPhotosAsync<T>(int orderId, Func<Task<T>> work, Func<string, T> refuse)
+    {
+        try { return await unitOfWork.LockedAsync($"job-photos-{orderId}", work); }
+        catch (BusyException) { return refuse("Somebody of your crew is changing this job. Try again in a moment."); }
+    }
+
+    public Task<Result> StartWorkAsync(int orderId, int userId) => WithPhotosAsync(orderId, () => StartLockedAsync(orderId, userId), Result.Fail);
+
+    private async Task<Result> StartLockedAsync(int orderId, int userId)
     {
         var job = await LoadAsync(orderId, userId);
         if (!job.Succeeded) return job;
@@ -143,7 +155,32 @@ public sealed class WorkOrderService(
         return Result.Ok();
     }
 
-    public async Task<Result> SubmitAsync(int orderId, int leaderId)
+    public Task<Result<string?>> RemovePhotoAsync(int orderId, int photoId, int userId) =>
+        WithPhotosAsync(orderId, () => RemovePhotoLockedAsync(orderId, photoId, userId), Result<string?>.Fail);
+
+    private async Task<Result<string?>> RemovePhotoLockedAsync(int orderId, int photoId, int userId)
+    {
+        var job = await LoadAsync(orderId, userId);
+        if (!job.Succeeded) return Result<string?>.Fail(job.Error);
+        var (order, team, _) = job.Value;
+        if (order.Status == Statuses.WorkOrderStatus.Checking) return Result<string?>.Fail("The job was already sent for checking, so its photos stay.");
+        if (!IsOnSite(order)) return Result<string?>.Fail("The photos of this job stay.");
+
+        var taken = await photos.ListAsync(p => p.WorkOrderId == orderId);
+        if (taken.FirstOrDefault(p => p.Id == photoId) is not { } photo) return Result<string?>.Fail("This photo was already removed.");
+        if (team.LeaderId != userId && photo.TakenById != userId) return Result<string?>.Fail("You can remove your own photos. Ask your leader about the others.");
+        var lastCheck = (await checks.ListAsync(c => c.WorkOrderId == orderId)).Select(c => (DateTime?)c.CheckedAt).Max();
+        var started = CrewPhotoRules.StartedAt(await workEvents.ListAsync(e => e.WorkOrderId == orderId));
+        if (CrewPhotoRules.WhyItStays(photo, taken, started, lastCheck) is { } why) return Result<string?>.Fail(why);
+
+        photos.Remove(photo);
+        await unitOfWork.SaveChangesAsync();
+        return Result<string?>.Ok(photo.Url);
+    }
+
+    public Task<Result> SubmitAsync(int orderId, int leaderId) => WithPhotosAsync(orderId, () => SubmitLockedAsync(orderId, leaderId), Result.Fail);
+
+    private async Task<Result> SubmitLockedAsync(int orderId, int leaderId)
     {
         var job = await LoadAsync(orderId, leaderId);
         if (!job.Succeeded) return job;

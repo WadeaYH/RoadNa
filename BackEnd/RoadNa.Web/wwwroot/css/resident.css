@@ -49,7 +49,7 @@ a.rs-person:hover { background: color-mix(in srgb, var(--now) 88%, #fff); text-d
 /* ---------- Headings ---------- */
 .rs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s14); margin-bottom: var(--s22); }
 .rs-head h1, .rs-h1 { font: 600 var(--f42)/1.12 var(--font-head); letter-spacing: -.035em; overflow-wrap: anywhere; }
-.rs-head__me { display: none; }
+.rs-head__me, .rs-halves { display: none; }
 .rs-h2 { font: 600 var(--f24)/1.25 var(--font-head); letter-spacing: -.02em; }
 .rs-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s14); margin: var(--s30) 0 var(--s14); }
 .rs-link { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: var(--h44); color: var(--accent-ink); font-size: var(--f15); font-weight: 600; }
@@ -161,6 +161,12 @@ textarea.rs-input { border-radius: 20px; resize: vertical; }
   .rs-head { margin-bottom: var(--s16); }
   .rs-head h1 { font-size: var(--f32); }
   .rs-head__me { display: block; }
+  /* "Take part": Votes and Volunteer, side by side */
+  .rs-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s10); margin-bottom: var(--s18); }
+  .rs-halves a { display: flex; align-items: center; gap: var(--s10); box-sizing: border-box; min-height: 68px; padding: var(--s10) var(--s14); border: 1px solid var(--rs-option); border-radius: 22px; background: var(--surface); color: var(--muted); font-size: 13px; line-height: 17px; text-decoration: none; }
+  .rs-halves .icon { flex: none; }
+  .rs-halves strong { display: block; color: var(--text); font: 600 var(--f16)/21px var(--font-head); }
+  .rs-halves a[aria-current] { border: 2px solid var(--accent); padding: 9px 13px; background: var(--rs-soft); color: var(--rs-soft-ink); }
   .rs-person { width: 44px; height: 44px; border-radius: 15px; font-size: var(--f15); }
   .rs-h2 { font-size: var(--f20); }
   .rs-row { margin: var(--s22) 0 var(--s10); }

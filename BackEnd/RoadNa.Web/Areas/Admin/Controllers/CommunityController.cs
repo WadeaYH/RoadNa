@@ -31,6 +31,12 @@ public class CommunityController(IProposalBoardService board, IProposalService p
         return Reply(await storage.AttachAsync(photo, async url => await proposals.PublishAsync(Me, request with { PhotoUrl = url }), cancel));
     }
 
+    /// <summary>Another picture on an open vote. Without a file the vote has none.</summary>
+    [HttpPost]
+    [RequestFormLimits(MultipartBodyLengthLimit = PhotoStorage.MaxUpload)]
+    public async Task<IActionResult> Picture(int proposalId, IFormFile? photo, CancellationToken cancel) =>
+        Reply(await storage.ReplaceAsync(photo, url => proposals.SetPictureAsync(proposalId, Me, url), cancel));
+
     [HttpPost]
     public async Task<IActionResult> Decide(int proposalId, string choice, string message) => Reply(await proposals.DecideAsync(proposalId, Me, choice ?? "", message ?? ""));
 

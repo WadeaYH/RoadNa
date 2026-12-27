@@ -16,7 +16,7 @@ NOT_FOUND = "I could not find this in your city's documents."
 NOT_FOUND_AR = "لم أجد هذا في وثائق مدينتك."
 GREETING = (
     "Hello, I am RoadNa Assistant. I answer from your city's own rules and policies, for example response times, "
-    "report priorities, how a report moves from photo to fix, budget rules and the volunteer policy. What would you like to know?"
+    "report priorities, how a report moves from photo to fix, budget rules and the volunteer rules. What would you like to know?"
 )
 THANKS = "You are welcome. Ask me anything else about your city's rules and policies."
 

@@ -43,8 +43,9 @@
       const fields = fieldsIn(scope);
       fields.forEach((f) => touched.add(f));
       const ok = fields.map(check).every(Boolean);
-      summary.textContent = ok ? "" : "Please check the highlighted fields.";
-      summary.hidden = ok;
+      // One step of a longer form is short: the words beside the field say enough, and its button stays on the screen.
+      if (scope === form) { summary.textContent = ok ? "" : "Please check the highlighted fields."; summary.hidden = ok; }
+      else if (ok) summary.hidden = true;
       if (!ok) {
         fields.find((f) => f.getAttribute("aria-invalid") === "true")?.focus();
       }
@@ -67,6 +68,7 @@
       if (!validate()) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
     window.RoadNaAccount.validate = validate;
+    window.RoadNaAccount.isFilled = (scope) => fieldsIn(scope).every((f) => !message(form, f));   // the same check without a word
   });
 
   // Show / Hide on the password buttons (ui.js switches the field type)

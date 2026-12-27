@@ -1,0 +1,11 @@
+@* Another picture on an open vote or ad, or none (RoadNa.pictureSheet in js/picture-pick.js). *@
+<dialog class="preview-dialog sheet" id="picture-dialog" aria-labelledby="picture-title">
+  <form id="picture-form" data-server novalidate>
+    <h2 id="picture-title">Change the picture</h2>
+    <p id="picture-about"></p>
+    <figure class="picture-now" id="picture-now"><img alt="The picture now"><button class="btn btn--danger btn--sm" type="button">Remove this picture</button></figure>
+    @await Html.PartialAsync("_PicturePick", "picture-file")
+    <p class="form-error" role="alert" hidden></p>
+    <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Go back</button><button class="btn btn--primary" type="submit">Save the picture</button></div>
+  </form>
+</dialog>

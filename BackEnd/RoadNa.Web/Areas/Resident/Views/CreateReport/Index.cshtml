@@ -40,8 +40,9 @@
         <label class="cr-camera" id="camera" for="photos"><span class="cr-camera__tile">@Ui.Icon("i-photo-camera", 44)</span><strong>Open the camera</strong><span>Up to 5 photos</span></label>
         <div class="cr-shots" id="shots" hidden>
           <img class="cr-shots__main" id="shot" alt="The photo you took">
+          <div class="cr-row"><p id="photo-count" role="status"></p><button class="rs-square" type="button" id="photos-left" aria-label="Photos to the left" hidden>@Ui.Icon("i-chevron-left", 20)</button><button class="rs-square" type="button" id="photos-right" aria-label="Photos to the right" hidden>@Ui.Icon("i-chevron-right", 20)</button></div>
           <ul class="previews" id="previews" aria-label="Your photos"></ul>
-          <label class="rs-btn rs-btn--line cr-add" id="add-photo" for="photos">@Ui.Icon("i-plus", 19)Add another photo</label>
+          <label class="rs-btn rs-btn--line cr-add" id="add-photo" for="photos">@Ui.Icon("i-plus", 19)<span>Add another photo</span></label>
         </div>
         <p class="rs-error" id="photo-error" role="alert" hidden></p>
         <button class="rs-btn rs-btn--teal rs-btn--big cr-next" type="button" data-wiz="next" id="photo-next" disabled>Take a photo first</button>

@@ -17,6 +17,8 @@ public sealed record ProposalResults(int ProposalId, int TotalVotes, IReadOnlyLi
 public interface IProposalService
 {
     Task<Result<Proposal>> PublishAsync(int managerId, NewProposal request);
+    /// <summary>Puts another picture on an open vote, or (null) none. The question, the answers and the votes stay. The value is the old picture.</summary>
+    Task<Result<string?>> SetPictureAsync(int proposalId, int managerId, string? photoUrl);
     /// <summary>One vote per account; voting again before the end changes it.</summary>
     Task<Result> VoteAsync(int proposalId, int userId, int optionId);
     /// <summary>Counts are only shown after voting has closed.</summary>
@@ -62,6 +64,18 @@ public sealed class ProposalService(
             proposals.AddOption(new ProposalOption { Proposal = proposal, Label = labels[i], SortOrder = (byte)i });
         await unitOfWork.SaveChangesAsync();
         return Result<Proposal>.Ok(proposal);
+    }
+
+    public async Task<Result<string?>> SetPictureAsync(int proposalId, int managerId, string? photoUrl)
+    {
+        var proposal = await proposals.FindAsync(proposalId);
+        if (proposal is null) return Result<string?>.Fail("Proposal not found.");
+        if (!CityManagers.Manages(await users.FindAsync(managerId), proposal.MunicipalityId)) return Result<string?>.Fail("Only the manager of this city can change the picture.");
+        if (await StateOfAsync(proposal) != ProposalState.Open) return Result<string?>.Fail("Voting has closed, so the picture stays.");
+        var old = proposal.PhotoUrl;
+        proposal.PhotoUrl = photoUrl;
+        await unitOfWork.SaveChangesAsync();
+        return Result<string?>.Ok(old);
     }
 
     public async Task<Result> VoteAsync(int proposalId, int userId, int optionId)

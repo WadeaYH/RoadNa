@@ -27,7 +27,7 @@
   ] : [
     ["How does a report move through RoadNa?", "From the resident's photo to the closed job"],
     ["How are priorities decided?", "Critical, high, medium and low"],
-    ["What is the volunteer policy?", "Who can help and how offers are handled"],
+    ["What are the volunteer rules?", "Who can help and how offers are handled"],
   ];
   // Questions about what this person asks and opens most (/ai/chats/starters answers with names of subjects). Every one has its answer in the documents.
   const ABOUT = {
@@ -40,7 +40,7 @@
     ...(crew ? {} : { offers: ["How do we answer an offer to help?", "Accepting it, or declining it with a reason"], votes: ["Who can publish a proposal?", "What each role does"] }),
     ...(["manager", "admin"].includes(role) ? { money: ["When can money move between departments?", "The budget rules of your city"] } : {}),
   };
-  const FOLLOW = crew ? ["What happens when a job is sent back?", "When is a job overdue?", "What if we cannot finish a job?", "Who checks our work when it is finished?"] : ["When is a job overdue?", "Who approves finished work?", "How are priorities decided?", "What is the volunteer policy?", "How does a report move through RoadNa?"];
+  const FOLLOW = crew ? ["What happens when a job is sent back?", "When is a job overdue?", "What if we cannot finish a job?", "Who checks our work when it is finished?"] : ["When is a job overdue?", "Who approves finished work?", "How are priorities decided?", "What are the volunteer rules?", "How does a report move through RoadNa?"];
 
   // ---------- What this tab remembers ----------
   const KEY = "roadna-ai";
@@ -176,7 +176,7 @@
       <div class="rai-welcome">
         <span class="rai-r" aria-hidden="true">${LOGO}</span>
         <${full ? "h2" : "h3"}>How can I help today?</${full ? "h2" : "h3"}>
-        <p>I answer from your city's own rules: response times, priorities, how a report moves, ${crew ? "and who does what" : "budgets and the volunteer policy"}. I do not know today's reports or numbers.</p>
+        <p>I answer from your city's own rules: response times, priorities, how a report moves, ${crew ? "and who does what" : "budgets and the volunteer rules"}. I do not know today's reports or numbers.</p>
         <div class="rai-starters">${starters()}</div>
       </div>`;
     setChips([]);

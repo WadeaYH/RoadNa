@@ -64,6 +64,7 @@ public sealed record ResidentBoard(string Name, string CityName, int? CityId, Po
     public bool SignedCurrent => Policy is not null && SignedVersion == Policy.Version;
 
     /// <summary>The ad to show on other pages: one with free places, the resident's own city first.</summary>
+    public int OpenAds => Ads.Count(a => !a.Full);
     public AdCard? FirstOpenAd => Ads.Where(a => !a.Full).OrderByDescending(a => a.CityId == CityId).FirstOrDefault();
 }
 

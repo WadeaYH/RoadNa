@@ -23,6 +23,18 @@ const toast = (text) => {
 const KEEP = "roadna-check-toast";
 try { const kept = sessionStorage.getItem(KEEP); if (kept) { sessionStorage.removeItem(KEEP); toast(kept); } } catch { /* the toast is a nicety */ }
 
+// After an approval: an offer to write down what the repair cost. Nobody has to.
+const APPROVED = "roadna-check-approved";
+try {
+  const last = JSON.parse(sessionStorage.getItem(APPROVED) ?? "null");
+  sessionStorage.removeItem(APPROVED);
+  if (last) {
+    const link = Object.assign(document.createElement("a"), { href: `/admin/job/${Number(last.id)}#costs`, textContent: "Add what it cost", className: "link-more" });
+    $("approved-line").append(Object.assign(document.createElement("span"), { textContent: `${last.code} is approved. The resident sees Fixed.` }), link);
+    $("approved-line").hidden = false;
+  }
+} catch { /* the job page has the same card */ }
+
 // POST one action and return the server's JSON, or null (after showing why) when it did not work.
 const post = (action, data) => window.RoadNa.sending(request(action, data));
 const request = async (action, data) => {
@@ -79,6 +91,7 @@ const tag = (el, line, word, at) => {
   el.querySelector("span").textContent = at ? `, ${at}` : "";
   line.textContent = at ? `${word} ${at}` : "";
 };
+let shownPair = null;
 function showPair(pair) {
   const p = pair.dataset;
   const both = Boolean(p.before && p.after);
@@ -87,6 +100,11 @@ function showPair(pair) {
   set($("d-slide-before"), p.before, "Before the repair");
   set($("d-slide-after"), p.after, "After the repair");
   setLine(both ? REST : p.after ? 0 : 100);
+  // The tick is about the two photos on screen, so it goes off when they change.
+  shownPair = both ? p : null;
+  $("home-photos").checked = false;
+  $("home-photos").disabled = !both || !canAct;
+  $("home-hint").textContent = both ? "Everybody can see them. You can turn it off later on the job page." : "It needs a before and an after photo.";
   const [beforeTime, afterTime] = $("d-times").children;
   tag($("tag-before"), beforeTime, "Before:", p.beforeAt);
   tag($("tag-after"), afterTime, "After:", p.afterAt);
@@ -100,7 +118,7 @@ function showPhotos(id) {
   $("d-slide").hidden = pairs.length === 0;
   $("d-nophotos").hidden = pairs.length > 0;
   $("d-pairs").hidden = pairs.length < 2;
-  if (!pairs.length) return;
+  if (!pairs.length) { shownPair = null; $("home-photos").checked = false; $("home-photos").disabled = true; $("home-hint").textContent = "It needs a before and an after photo."; return; }
   const newest = pairs.at(-1);
   const thumbs = pairs.map((pair, i) => {
     const button = Object.assign(document.createElement("button"), { type: "button", className: "pair" });
@@ -217,8 +235,12 @@ boxes.forEach((box) => box.addEventListener("change", updateApprove));
 $("approve-btn").addEventListener("click", async () => {
   if (!canAct || !current) return;
   if ($("approve-btn").getAttribute("aria-disabled") === "true") { toast("Tick all three checks first."); return; }
-  const reply = await post("approve", {});
-  if (reply) finish(reply);
+  const home = $("home-photos").checked && shownPair ? { homeBefore: shownPair.beforeId, homeAfter: shownPair.afterId } : {};
+  const { id, code } = current.dataset;
+  const reply = await post("approve", home);
+  if (!reply) return;
+  try { sessionStorage.setItem(APPROVED, JSON.stringify({ id, code })); } catch { /* only the offer is lost */ }
+  window.location.reload();
 });
 
 // Step 13: send back -> a suggestion the supervisor can edit -> rework.

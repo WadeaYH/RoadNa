@@ -455,18 +455,6 @@ a.find__option:hover, .find__option[aria-selected="true"] { background: var(--su
 @keyframes draw-right { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
 @keyframes grow-right { from { transform: scaleX(0); } }
 
-/* ---------- Asking first: RoadNa.ask in ui.js. It says what will happen, and the button shows its progress ---------- */
-.preview-dialog.ask { width: min(460px, calc(100% - 24px)); }
-.ask form { display: grid; gap: var(--s12); text-align: start; }
-.ask p { margin: 0; font-size: var(--f15); line-height: var(--l22); }
-.ask ul { display: grid; gap: 8px; }
-.ask li { display: flex; gap: var(--s10); font-size: var(--f15); line-height: var(--l22); }
-.ask li .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
-.ask .preview-dialog__actions { margin-top: var(--s12); }
-.form-error { padding: var(--s10) var(--s14); border: 1px solid var(--red-line); border-radius: var(--radius-md); background: var(--red-wash); color: var(--red-ink); font-size: 14px; line-height: 20px; }
-.preview-dialog .form-error { margin: 0; color: var(--red-ink); }
-.form-error[hidden] { display: none; }
-
 /* ---------- A form in a dialog ---------- */
 .preview-dialog.sheet { width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .sheet form { display: grid; gap: var(--s16); text-align: start; }
@@ -475,6 +463,9 @@ a.find__option:hover, .find__option[aria-selected="true"] { background: var(--su
 /* One picture in a form (_PicturePick) */
 .picture { align-items: flex-start; }
 .picture [hidden] { display: none; }
+.picture-now { display: grid; gap: var(--s10); justify-items: start; margin: 0; }
+.picture-now[hidden] { display: none; }
+.picture-now img { max-width: 100%; max-height: 200px; border-radius: 14px; }
 .picture__add:has(:focus-visible) { box-shadow: var(--focus-ring); }
 .picture__chosen { display: grid; justify-items: start; gap: 8px; width: 100%; }
 .picture__chosen img { max-width: 100%; max-height: 220px; border-radius: 14px; }

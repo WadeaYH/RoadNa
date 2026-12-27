@@ -10,7 +10,7 @@
   const MONTHS_LEFT = 12 - raw.monthsSoFar;
   const MONTHLY = raw.monthly.map(Number);
   const DEPARTMENTS = raw.departments.map((d) => ({ key: `d${d.id}`, id: d.id, name: d.name, short: d.name.replace(/ (Department|Division)$/, ""), budget: d.budget, spent: d.spent, fixed: d.fixed }));
-  const REPAIRS = raw.repairs.map((r) => ({ report: r.reference, title: r.title, dept: `d${r.departmentId}`, area: r.area, cost: r.cost, paidBy: "budget", closed: r.closed, days: r.days }));
+  const REPAIRS = raw.repairs.map((r) => ({ order: r.workOrderId, report: r.reference, title: r.title, dept: `d${r.departmentId}`, area: r.area, cost: r.cost, paidBy: "budget", closed: r.closed, days: r.days }));
 
   const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
   const money = (n) => `${Math.round(n).toLocaleString("en")} JOD`;
