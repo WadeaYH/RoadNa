@@ -2076,11 +2076,29 @@ namespace RoadNa.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("EndsAt")
+                    b.Property<DateTime?>("ChangedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int?>("ChangedById")
+                        .HasColumnType("int")
+                        .HasColumnName("changed_by_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<DateTime?>("EndsAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ends_at");
 
-                    b.Property<DateTime>("StartsAt")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTime?>("StartsAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("starts_at");
 
@@ -2090,11 +2108,19 @@ namespace RoadNa.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TeamId");
+                    b.HasIndex("ChangedById");
+
+                    b.HasIndex("TeamId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("UX_team_shift_day");
 
                     b.ToTable("team_shift", null, t =>
                         {
+                            t.HasCheckConstraint("CK_team_shift_kind", "[kind] IN ('day','evening','on_call','off')");
+
                             t.HasCheckConstraint("CK_team_shift_order", "[ends_at] > [starts_at]");
+
+                            t.HasCheckConstraint("CK_team_shift_times", "([kind] IN ('day','evening') AND [starts_at] IS NOT NULL AND [ends_at] IS NOT NULL) OR ([kind] IN ('on_call','off') AND [starts_at] IS NULL AND [ends_at] IS NULL)");
                         });
                 });
 
@@ -4394,6 +4420,12 @@ namespace RoadNa.Web.Migrations
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.TeamShift", b =>
                 {
+                    b.HasOne("RoadNa.Web.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_team_shift_changed_by_id");
+
                     b.HasOne("RoadNa.Web.Data.Entities.Team", "Team")
                         .WithMany()
                         .HasForeignKey("TeamId")

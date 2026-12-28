@@ -1,0 +1,130 @@
+@using System.Globalization
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Work
+@model ShiftsPage
+@{
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Shifts | RoadNa JO Admin";
+    ViewData["Description"] = "The week plan of the city's crews: day, evening, on call or off.";
+    ViewData["BodyClass"] = "page-shifts";
+    ViewData["Active"] = "/admin/shifts";
+    var week = Model.Week;
+    var culture = CultureInfo.InvariantCulture;
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/shifts.css">
+}
+@section Scripts {
+    <script src="/js/admin/shifts.js" defer></script>
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <h1>Shifts</h1>
+      <p>@Model.Lead</p>
+    </div>
+    <nav class="week-nav" aria-label="Week">
+      @if (week.Start != week.ThisWeek) {<a class="btn btn--ghost" href="/admin/shifts">This week</a>}
+      <div class="week-nav__box">
+        @if (Model.Before is { } before) {<a class="icon-btn" href="@before" rel="prev" aria-label="Week before">@Ui.Icon("i-chevron-left", 20)</a>}
+        else {<span class="icon-btn" aria-hidden="true">@Ui.Icon("i-chevron-left", 20)</span>}
+        <h2>@Model.Title</h2>
+        @if (Model.After is { } after) {<a class="icon-btn" href="@after" rel="next" aria-label="Week after">@Ui.Icon("i-chevron-right", 20)</a>}
+        else {<span class="icon-btn" aria-hidden="true">@Ui.Icon("i-chevron-right", 20)</span>}
+      </div>
+    </nav>
+  </header>
+
+  @if (week.Crews.Count == 0)
+  {
+      <div class="tile empty">
+        @Ui.RoadIcon("home")
+        <strong>@(week.Everything ? "No crews yet" : "You check no crews yet")</strong>
+        <p>@(week.Everything ? "Make a crew first, then you can plan its week." : "The city manager chooses who checks each crew.")</p>
+        @if (week.Everything) {<a class="btn btn--primary" href="/admin/crews/new">New crew</a>}
+      </div>
+  }
+  else
+  {
+      @* js/admin/shifts.js draws this part again after a change. data-shown: the one day a phone shows. The roles keep it a table for a screen reader when css makes it a list. *@
+      <section class="tile shifts" id="plan" data-week="@week.Start.ToString("yyyy-MM-dd", culture)" data-shown="@Model.FirstShown" aria-label="Week plan, @Model.Title">
+        <div class="day-pick" role="group" aria-label="Day">
+          @foreach (var (day, i) in Model.Days.Select((d, i) => (d, i)))
+          {
+              <button type="button" data-show="@i" aria-pressed="@(i == Model.FirstShown ? "true" : "false")" aria-label="@ShiftsPage.LongDay(day)@(day == week.Today ? ", today" : "")" class="@(day == week.Today ? "is-today" : null)"><span>@day.ToString("ddd", culture)</span><strong>@day.Day</strong></button>
+          }
+        </div>
+        <p class="day-name" aria-live="polite">@foreach (var (day, i) in Model.Days.Select((d, i) => (d, i))) {<span data-i="@i">@ShiftsPage.LongDay(day)@(day == week.Today ? ", today" : "")</span>}</p>
+        <table class="week" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" class="week__corner">Crew</th>
+              @foreach (var (day, i) in Model.Days.Select((d, i) => (d, i)))
+              {
+                  <th role="columnheader" scope="col" data-i="@i" class="@(day == week.Today ? "is-today" : null)"><span>@(day == week.Today ? "Today" : day.ToString("ddd", culture))</span><strong>@day.Day</strong></th>
+              }
+              <th role="columnheader" scope="col" class="week__sum">Planned hours</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            @foreach (var crew in week.Crews)
+            {
+                <tr role="row">
+                  <th role="rowheader" scope="row">
+                    <span class="named">
+                      <span class="sq sq--crew" face="crew.LeaderId" aria-hidden="true">@CrewText.Initials(crew.Leader)</span>
+                      <span class="week__crew"><strong>@crew.Name</strong><small>@crew.Leader@(crew.Closed ? ", crew closed" : "")</small></span>
+                    </span>
+                  </th>
+                  @foreach (var (day, i) in crew.Days.Select((d, i) => (d, i)))
+                  {
+                      var (name, times) = ShiftsPage.Words(day);
+                      <td role="cell" data-i="@i">
+                        @if (day.CanChange)
+                        {
+                            <button type="button" class="shift shift--@ShiftsPage.Look(day)" data-crew="@crew.Id" data-name="@crew.Name" data-day="@day.Day.ToString("yyyy-MM-dd", culture)" data-when="@ShiftsPage.LongDay(day.Day)" data-kind="@day.Plan?.Kind" data-changed="@ShiftsPage.Changed(day)" aria-haspopup="dialog"><strong>@name</strong>@if (times is not null) {<span>@times</span>}<span class="sr-only">, @crew.Name, @ShiftsPage.LongDay(day.Day). Change</span></button>
+                        }
+                        else
+                        {
+                            <div class="shift shift--@ShiftsPage.Look(day)@(day.Day < week.Today ? " is-past" : "")"><strong>@name</strong>@if (times is not null) {<span>@times</span>}</div>
+                        }
+                      </td>
+                  }
+                  <td role="cell" class="week__sum"><strong>@ShiftsPage.Hours(crew)</strong><span class="week__sum-word"> planned this week</span>@if (crew.OnCall > 0) {<small>@crew.OnCall on call</small>}</td>
+                </tr>
+            }
+          </tbody>
+        </table>
+        <footer class="shifts__foot">
+          <p>Planned hours are the day and evening shifts of the week. On call is not counted.</p>
+          @if (week.Everything && week.IsOpen)
+          {
+              <button class="btn btn--outline" type="button" data-copy @(week.CanCopy == 0 ? "disabled" : null) aria-describedby="copy-note">@Ui.Icon("i-copy", 18) Copy last week</button>
+              <p id="copy-note" class="shifts__note">@(week.CanCopy switch { 0 => "Nothing to copy: no day without a plan has one in the week before.", 1 => "Fills 1 day that is not planned yet.", var n => $"Fills {n} days that are not planned yet." })</p>
+          }
+        </footer>
+      </section>
+
+      @if (week.Everything)
+      {
+          <dialog class="preview-dialog sheet shift-box" id="shift-box" aria-labelledby="shift-title">
+            <form data-server novalidate>
+              <h2 id="shift-title">Crew</h2>
+              <p data-when></p>
+              <div class="shift-pick">
+                @foreach (var choice in ShiftTimes.All)
+                {
+                    <button type="button" class="shift shift--@choice.Kind.Replace('_', '-')" data-kind="@choice.Kind"><strong>@choice.Name</strong>@if (Model.TimesOf(choice) is { } hours) {<span>@hours</span>}</button>
+                }
+              </div>
+              <p class="form-error" role="alert" hidden></p>
+              <p class="shift-box__changed" data-changed></p>
+              <div class="preview-dialog__actions"><button class="btn btn--outline" type="button" data-clear>Clear this day</button><button class="btn btn--ghost" type="button" data-cancel>Go back</button></div>
+            </form>
+          </dialog>
+      }
+  }
+</main>

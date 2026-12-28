@@ -58,6 +58,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         modelBuilder.Entity<CrewHistory>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId);
         // Teams, vehicles and work orders have no city column of their own: their city comes through the department or the report.
         modelBuilder.Entity<Team>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
+        modelBuilder.Entity<TeamShift>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Team.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<Vehicle>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<VehiclePhoto>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Vehicle.Department.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<WorkOrder>().HasQueryFilter(x => CurrentMunicipalityId == null || x.Report.MunicipalityId == CurrentMunicipalityId || x.Report.ReporterId == CurrentResidentId);

@@ -350,9 +350,9 @@ Tidied 2026-12-28 and checked against the code. How each part was built stands i
 
 ### Next, in this order (his, 2026-12-28; stop after each letter)
 - a. "How the day ended" (03-06) and the numbers on the crew page (02-01): done and approved 2026-12-28.
-- b. Two charts: on time by priority (Deadlines), what happened to reports (Archive).
-- c. Crew answers by kind of work, open jobs by department, the teal card on the Volunteer page.
-- d. Shifts, only the week plan (09-03). First the times and the migration, for his yes.
+- b. Two charts: on time by priority (Deadlines), what happened to reports (Archive): done and approved 2026-12-28.
+- c. Crew answers by kind of work, open jobs by department, the teal card on the Volunteer page: done and approved 2026-12-28.
+- d. Shifts, only the week plan (09-03): built 2026-12-28, waits for his look.
 - e. The numbers in the documentation and the slides.
 - f. The video, 30 to 40 seconds, last.
 - When his photos are in `../RoadNa-photo-test`: the photo test. Check work by the AI only if it passes (it needs a migration), and plate reading stays off until he has seen it.
@@ -1485,3 +1485,18 @@ He said yes to the list of crew answers. No migration, package, table or new add
 - **Not checked:** a real phone (the text size was tested in the browser only), Firefox, Safari, a screen reader. Only Roads has crews in the copy, so a second department with jobs was seen only in the test.
 - Pictures: `RoadNa-before/phase-38`, `RoadNa-after/phase-38` (`sheet-1` to `sheet-4`).
 - **Next:** letter d, Shifts, after his OK. First the times and the migration are shown to him.
+
+### Session 2026-12-28 - letter d: Shifts, the week plan
+He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftPlan`, only on `team_shift`), three addresses under `/admin/shifts`, no package and no new table.
+- **Page:** Crews and vehicles, Shifts. One row for a crew, seven days from Sunday to Saturday, Jordan time, arrows for other weeks (8 weeks ahead, 2 years back). A day is Day 7 am to 3 pm, Evening 3 to 11 pm, On call or Off. The times stand only in `Services/Work/ShiftTimes.cs`, and each row saves its own.
+- **"Not planned" and "Off":** not planned is no row (an empty box with a dashed line); Off is a row (a filled box). "Clear this day" goes back to not planned.
+- **Two managers:** the page sends what the person saw. If the day is different now, nothing is saved, and the box says who changed it and to what. The city's crew lock and a unique index stand behind it.
+- **Copy last week:** fills only days that are not planned yet, skips past days, and uses the times of now.
+- **Who:** manager and super admin change it; a supervisor reads their own crews; past days are only read. A closed crew stays only in old weeks where it had a plan. It never stops a crew from being sent.
+- **Phones:** one day at a time, with seven buttons for the days.
+- **Found and fixed in the browser:** the crew name was squeezed to a few letters a line on phones; the words touched the edge of the boxes at 1024 px; clearing two days one after the other lost the second press, because the shared script holds a pressed button for a moment.
+- **The old row:** `team_shift` was not empty as we thought. Both copies of his data had one row (Roads Crew 4, 23 December, 7 am to 3 pm Jordan time); nothing in today's code writes it, and where it came from is not known. He chose "Keep it as Day". The migration keeps every old row with exactly the times of the day shift as a Day plan; who made it and when stay empty, so `changed_by_id` and `changed_at` may be empty. Any other old row, or two for a crew and a day, still stops the migration, and nothing is changed.
+- **Tests:** 1,060 .NET tests passed, 4 live AI skipped (new: `ShiftTests`, 19, one of them runs the migration back and forth with old rows). The migration ran on both copies of his data, `RoadNa_Day` and `RoadNa_Job1`. Browser on `RoadNa_Day` with two crews: the old row, planned, cleared, copied, two people at once, roles, keyboard, 11 widths from 320 to 1536, contrast in three looks, every main page for every role. More and longer crew names were only drawn into the page to check the layout.
+- **Not checked:** his own `RoadNa` was not opened. A real phone, Firefox, Safari, a screen reader. AI service not touched, its tests not run.
+- Pictures: `RoadNa-after/phase-39` (three looks, on an empty test database) and `your-data` in it (on `RoadNa_Day`). There is no "before", the page is new.
+- **Next:** his look. He makes a backup of `RoadNa` before he starts this version: the migration runs by itself. Then letter e.

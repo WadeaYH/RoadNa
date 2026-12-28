@@ -1,0 +1,96 @@
+/* Shifts (manager, super admin; a supervisor reads). The week plan of the crews, drawing 09-03. Shared: base.css, app.css, staff.css (.tile, .named, .sq, .sheet).
+   A wide card is a table of seven days. A narrow one shows one day: data-shown on #plan says which (js/admin/shifts.js). */
+
+.week-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.week-nav__box { display: flex; align-items: center; justify-content: space-between; gap: 2px; border-radius: var(--radius-md); background: var(--surface-2); }
+.week-nav h2 { min-width: 196px; font: 500 14px/20px var(--font-body); font-variant-numeric: tabular-nums; text-align: center; }
+.week-nav a.icon-btn { color: var(--text); }
+.week-nav span.icon-btn { opacity: .4; }
+
+.shifts { container: shifts / inline-size; }
+.day-pick, .day-name { display: none; }
+
+/* ---------- One day of a crew. "Not planned" is an empty place with a dashed line; "Off" is a choice, so it is filled ---------- */
+.shift { display: grid; align-content: center; justify-items: center; width: 100%; min-height: 58px; padding: 6px 4px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--surface-3); color: var(--text); font: 400 13px/18px var(--font-body); text-align: center; text-wrap: balance; }
+.shift strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+.shift--day { background: var(--teal-tint); color: var(--teal-ink); }
+.shift--evening { background: var(--violet-tint); color: var(--violet-ink); }
+.shift--on-call { background: var(--amber-tint); color: var(--amber-ink); }
+.shift--none { border: 1px dashed var(--line-strong); background: transparent; color: var(--muted); }
+.shift--none strong { font-weight: 500; }
+.shift--closed { background: transparent; color: var(--muted); }
+.shift--closed strong { font-weight: 400; }
+/* Past: the same colour, quieter, and it cannot be pressed */
+.shift.is-past { color: var(--muted); }
+.shift--day.is-past { background: var(--teal-wash); }
+.shift--evening.is-past { background: var(--violet-wash); }
+.shift--on-call.is-past { background: var(--amber-wash); }
+.shift--off.is-past { background: var(--surface-2); }
+.shift--none.is-past { border-color: var(--line); }
+button.shift { cursor: pointer; transition: border-color .16s ease, transform .12s ease; }
+button.shift:hover { border-color: currentColor; }
+button.shift:active { transform: scale(.98); }
+button.shift:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (prefers-reduced-motion: reduce) { button.shift { transition: none; } button.shift:active { transform: none; } }
+
+/* ---------- The week ---------- */
+.week { width: 100%; border-spacing: 0; border-collapse: collapse; table-layout: fixed; }
+.week :is(th, td) { padding: 4px 3px; font-weight: 400; text-align: center; vertical-align: middle; }
+.week thead th { padding-bottom: var(--s10); }
+.week thead span { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.week thead strong { font: 600 var(--f20)/var(--l26) var(--font-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.week thead .is-today span { font-weight: 600; color: var(--accent-ink); }
+.week .week__corner { color: transparent; }                        /* read aloud, not needed for the eye */
+.week :is(.week__corner, tbody th) { padding-inline-start: 0; text-align: start; }
+.week .week__corner { width: 21%; }                              /* the first row gives the widths; a phone has no such row */
+.week .week__sum { width: 9.5%; padding-inline: 8px 0; text-align: end; }
+.week thead .week__sum { font-size: 13px; line-height: 18px; color: var(--muted); }
+.week tbody .week__sum strong { font: 600 var(--f17)/var(--l24) var(--font-head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.week tbody .week__sum small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.week__sum-word { display: none; }
+.week__crew { min-width: 0; }
+.week__crew strong { font-weight: 600; overflow-wrap: anywhere; }
+@container shifts (max-width: 960px) { .week .sq { display: none; } .week .shift { padding-inline: 2px; } }
+@container shifts (min-width: 640px) and (max-width: 760px) { .week :is(th, td) { padding-inline: 2px; } .week .week__corner { width: 18%; } .week .shift strong { font-size: 13px; line-height: 18px; } .week .shift span { font-size: 12px; line-height: 16px; } }
+
+.shifts__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s10) var(--s16); margin-top: var(--s16); padding-top: var(--s16); border-top: 1px solid var(--line); }
+.shifts__foot p { font-size: 14px; line-height: 20px; color: var(--muted); }
+.shifts__foot > p:first-child { flex: 1 1 260px; }
+
+/* ---------- One day at a time ---------- */
+@container shifts (max-width: 639.98px) {
+  .day-pick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .day-pick button { display: grid; justify-items: center; align-content: center; min-width: 0; min-height: 56px; padding: 4px 0; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }
+  .day-pick span { font-size: 13px; line-height: 18px; color: var(--muted); }
+  .day-pick strong { font: 600 var(--f17)/var(--l24) var(--font-head); font-variant-numeric: tabular-nums; }
+  .day-pick .is-today { border-color: var(--accent); }
+  .day-pick [aria-pressed="true"], .day-pick [aria-pressed="true"] span { background: var(--nav-active); color: var(--nav-active-text); }
+  .day-pick button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  .day-name { display: block; margin: var(--s16) 0 4px; font: 600 var(--f17)/var(--l24) var(--font-head); }
+  .week, .week tbody { display: block; }
+  .week thead { display: none; }
+  .week tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(128px, 42%); align-items: center; gap: 0 var(--s12); padding: var(--s12) 0; }
+  .week tr + tr { border-top: 1px solid var(--line); }
+  .week tbody :is(th, td) { width: auto; padding: 0; }
+  .week tbody th { grid-area: 1 / 1; align-self: end; }
+  .week tbody td[data-i] { grid-area: 1 / 2 / 3 / 3; }
+  .week tbody td.week__sum { grid-area: 2 / 1; align-self: start; width: auto; padding: 0; font-size: 13px; line-height: 18px; color: var(--muted); text-align: start; }
+  .week tbody .week__sum strong { font: inherit; }
+  .week tbody .week__sum small { display: inline; font-size: inherit; }
+  .week tbody .week__sum small::before { content: ", "; }
+  .week__sum-word { display: inline; }
+  .day-name span, .week td[data-i] { display: none; }
+  .shifts[data-shown="0"] [data-i="0"], .shifts[data-shown="1"] [data-i="1"], .shifts[data-shown="2"] [data-i="2"], .shifts[data-shown="3"] [data-i="3"],
+  .shifts[data-shown="4"] [data-i="4"], .shifts[data-shown="5"] [data-i="5"], .shifts[data-shown="6"] [data-i="6"] { display: block; }
+  .shifts__foot .btn { width: 100%; }
+}
+@media (max-width: 720px) { .week-nav, .week-nav__box { width: 100%; } .week-nav h2 { min-width: 0; } }
+
+/* ---------- The box of one day ---------- */
+.preview-dialog.shift-box { width: min(440px, calc(100% - 24px)); }
+.shift-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s10); }
+.shift-pick .shift { min-height: 68px; }
+.shift-pick [aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.shift-pick [aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 1px currentColor, var(--focus-ring); }
+.sheet .shift-box__changed { margin: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
+.shift-box [hidden] { display: none; }

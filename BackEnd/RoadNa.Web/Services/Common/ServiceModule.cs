@@ -72,6 +72,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<ICrewChanges, CrewChanges>();
         services.AddScoped<ICrewAdminService, CrewAdminService>();
         services.AddScoped<ICrewBoardService, CrewBoardService>();
+        services.AddScoped<IShiftService, ShiftService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<IReassessmentAdvisor, RuleReassessmentAdvisor>(); // plain rules today; an AI version replaces this line
         services.AddScoped<IProposalService, ProposalService>();

@@ -77,6 +77,15 @@ public static partial class Statuses
         public const string PlatePhoto = "vehicle_plate_photo";
     }
 
+    /// <summary>The four choices for a day of a crew (team_shift.kind). A day without a row is not planned.</summary>
+    public static class ShiftKind
+    {
+        public const string Day = "day";
+        public const string Evening = "evening";
+        public const string OnCall = "on_call";
+        public const string Off = "off";
+    }
+
     public static class VehiclePhotoKind
     {
         public const string Vehicle = "vehicle";
