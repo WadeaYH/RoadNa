@@ -121,9 +121,20 @@
   .month__bar { transform-origin: bottom; transition: transform .6s var(--ease-out); }
 }
 
-.path { grid-column: 1 / -1; }
-.path__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 8px; margin: var(--s14) 0 0; padding: 0; list-style: none; }
-.path__list li { display: flex; align-items: flex-start; gap: var(--s14); padding: var(--s14); border-radius: 16px; background: var(--surface-2); }
+/* ---------- The same jobs, by priority ---------- */
+.by-priority { display: flex; flex-direction: column; }
+.shares { display: grid; flex: 1; align-content: space-evenly; gap: var(--s12); margin: 0; padding: 0; list-style: none; }
+.shares li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px var(--s12); min-height: 46px; font-size: 14px; line-height: 20px; }
+.shares .urgency { font-size: var(--f15); font-weight: 500; }
+.shares__value, .shares__few { color: var(--muted); font-variant-numeric: tabular-nums; text-align: end; }
+.shares__value strong { margin-inline-end: 6px; font: 600 var(--f20)/var(--l26) var(--font-head); letter-spacing: -.02em; color: var(--text); }
+.shares .progress { grid-column: 1 / -1; height: 12px; border-radius: 6px; background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 8px); }
+.shares .progress > span { background: var(--chart-main); }
+.shares__all { margin-top: var(--s14); font-size: 13px; line-height: 18px; color: var(--muted); }
+
+.path { display: flex; flex-direction: column; }
+.path__list { display: grid; flex: 1; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 8px; margin: var(--s14) 0 0; padding: 0; list-style: none; }
+.path__list li { display: flex; align-items: center; gap: var(--s14); padding: var(--s14); border-radius: 16px; background: var(--surface-2); }
 .path__list .icon { flex: none; color: var(--accent-ink); }
 .path__list strong { font-size: var(--f15); line-height: var(--l21); font-weight: 600; }
 .path__list p { font-size: 14px; line-height: 20px; color: var(--muted); }

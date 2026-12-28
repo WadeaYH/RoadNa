@@ -138,8 +138,6 @@
       }
     </section>
 
-    @await Html.PartialAsync("_OnTime", Model.Months)
-
     <section class="panel path" aria-labelledby="esc-title">
       <h2 class="panel__title" id="esc-title">When a job runs late</h2>
       <ol class="path__list" role="list">
@@ -147,6 +145,9 @@
         <li>@Ui.Icon("i-gavel", 22)<div><strong>The manager decides</strong><p>An escalated job goes to the manager, who can move a crew, move the deadline or call in help.</p></div></li>
       </ol>
     </section>
+
+    @await Html.PartialAsync("_OnTime", Model.OnTime.Months)
+    @await Html.PartialAsync("_OnTimeByPriority", Model.OnTime.Priorities)
   </div>
 </main>
 

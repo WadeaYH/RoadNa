@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Work;
 
@@ -68,7 +69,8 @@ public sealed record BoardRow(
     DateTime? Limit, DateTime? ClosedAt, int? OrderId, string? Team, DateTime? SentAt, string? PhotoUrl, int Photos, int Notes);
 
 /// <summary>The archive's search and filters. Empty values filter nothing. <paramref name="SupervisorId"/>: only what this supervisor's crews did.</summary>
-public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null, int? CityId = null, int? SupervisorId = null);
+public sealed record ArchiveFilter(string? Words = null, string? Outcome = null, string? Department = null, DateTime? Since = null, int? CityId = null, int? SupervisorId = null,
+    DateOnly? SentIn = null);
 
 /// <summary>An open report that a shorter period of the heat map does not count.</summary>
 public sealed record OlderReport(int CategoryId, int? AreaId, DateTime CreatedAt);
@@ -103,6 +105,8 @@ public interface IOverviewRepository
     Task<WaitingCounts> CountWaitingAsync(DateTime now);
     /// <summary>One entry per day from <paramref name="since"/> to <paramref name="until"/>, empty days included.</summary>
     Task<List<DayCount>> CountPerDayAsync(DateTime since, DateTime until);
+    /// <summary>The reports sent from one moment until another, by the stage they have now.</summary>
+    Task<Dictionary<string, int>> CountSentByStageAsync(DateTime from, DateTime until);
     Task<int> CountOpenReportsAsync();
     Task<int> CountReceivedSinceAsync(DateTime since);
     Task<List<DepartmentLoad>> ListDepartmentLoadAsync();
@@ -320,6 +324,10 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
         public bool Escalated { get; init; }
     }
 
+    public Task<Dictionary<string, int>> CountSentByStageAsync(DateTime from, DateTime until) =>
+        db.Reports.Where(r => r.CreatedAt >= from && r.CreatedAt < until)
+            .GroupBy(r => r.Stage).Select(g => new { Stage = g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Stage, g => g.Count);
+
     public async Task<List<DayCount>> CountPerDayAsync(DateTime since, DateTime until)
     {
         var received = await db.Reports.Where(r => r.CreatedAt >= since).Select(r => r.CreatedAt).ToListAsync();
@@ -384,6 +392,11 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
             found = found.Where(x => crews.Where(c => c.ReportId == x.Report.Id).OrderByDescending(c => c.Id).Select(c => c.Department).FirstOrDefault() == department);
         if (filter.Since is { } since)
             found = found.Where(x => (x.ClosedAt ?? x.Report.CreatedAt) >= since);
+        if (filter.SentIn is { } month)
+        {
+            var (from, until) = SentMonth.Range(month);
+            found = found.Where(x => x.Report.CreatedAt >= from && x.Report.CreatedAt < until);
+        }
         if (filter.Words is { } words)
             found = found.WhereFound(words, x => x.Report.Reference.Contains(words),
                 part => x => NameSearch.Folded(x.Report.Title).Contains(part) || NameSearch.Folded(x.Area).Contains(part)

@@ -94,7 +94,7 @@
       @if (day.IsToday)
       {
         <section class="tile" aria-labelledby="next-title">
-          <div class="tile__head"><h2 id="next-title">First thing tomorrow</h2></div>
+          <div class="tile__head"><h2 id="next-title">@Model.NextTitle</h2></div>
           <p class="tile__line">Open jobs with the nearest deadline</p>
           @if (day.Tomorrow.Count == 0) { <p class="tile__empty"><strong>No open jobs</strong>Nothing waits for @(day.OwnCrews ? "your crews" : "the crews").</p> }
           else

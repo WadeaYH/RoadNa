@@ -74,8 +74,8 @@ public sealed record SlaPage(
     /// <summary>False: nobody in this city would read "Ask for a crew", so the page says so instead.</summary>
     public bool HasReviewer { get; init; } = true;
     public bool CanOpenAccounts { get; init; }
-    /// <summary>The last six months, oldest first.</summary>
-    public IReadOnlyList<MonthOnTime> Months { get; init; } = [];
+    /// <summary>The finished jobs of the last six months: by month and by priority.</summary>
+    public OnTimeFigures OnTime { get; init; } = new([], []);
     /// <summary>A supervisor acts on the jobs of their own crews only; a manager may move any deadline.</summary>
     public bool CanGiveTime(SlaLine l) => SupervisorId is null || l.Order.SupervisorId == SupervisorId;
     /// <summary>Only the supervisor of the crew escalates, and only while no escalation waits.</summary>

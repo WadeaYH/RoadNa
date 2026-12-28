@@ -35,6 +35,7 @@ public static class ArchiveWorkbook
         if (filter.Words is { } words) yield return ["Search", words];
         if (filter.Outcome is { } outcome) yield return ["How it ended", Capital(outcome)];
         if (filter.Department is { } department) yield return ["Department", department];
+        if (filter.SentIn is { } month) yield return ["Sent in", month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)];
         if (filter.Since is { } since) yield return ["Closed after", Local(since)];
     }
 

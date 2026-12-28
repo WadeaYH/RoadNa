@@ -154,6 +154,8 @@ public class DayEndTests : ServiceTest
         var page = new DayEndPage(day, "Test", Now);
         Assert.Equal(("Late", "by 2 h", true), page.Due(day.Tomorrow[0]));
         Assert.Equal(("4:00 pm", "today", false), page.Due(day.Tomorrow[1]));
+        Assert.Equal("Next deadlines", page.NextTitle);                                    // one is due at 4 pm today
+        Assert.Equal("First thing tomorrow", new DayEndPage(day with { Tomorrow = [day.Tomorrow[0], day.Tomorrow[2]] }, "Test", Now).NextTitle);   // a late job changes nothing
         Assert.Equal("22 jobs finished today", page.Title);
         Assert.Equal("/admin/archive?outcome=fixed&days=1", page.Archive);
         Assert.Null(page.After);

@@ -28,4 +28,7 @@ public sealed record ArchivePage(Paged<ArchiveLine> Lines, IReadOnlyList<string>
     public const int Today = 1;
     /// <summary>A supervisor looks only at the reports of their own crews (?crews=mine).</summary>
     public bool OnlyTheirCrews { get; init; }
+    public required SentChart Sent { get; init; }
+    /// <summary>"December" when the list has only reports sent in the month of the chart (?sent=1).</summary>
+    public string? SentIn { get; init; }
 }

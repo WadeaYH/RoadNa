@@ -23,8 +23,8 @@ public sealed record CostLine(int Id, int WorkOrderId, string Job, string Refere
     public bool Counts => VoidedAt is null;
 }
 public sealed record CategoryCount(int CategoryId, string Name, int Reports);
-/// <summary>A job the supervisor approved. <paramref name="FirstTime"/>: it was never sent back to the crew.</summary>
-public sealed record ApprovedJob(DateTime At, bool OnTime, int OrderId, int TeamId, bool FirstTime);
+/// <summary>A job the supervisor approved. <paramref name="FirstTime"/>: it was never sent back to the crew. <paramref name="Priority"/> is the one its report has now.</summary>
+public sealed record ApprovedJob(DateTime At, bool OnTime, int OrderId, int TeamId, bool FirstTime, string Priority);
 /// <summary>One finished job with its words, for "How the day ended".</summary>
 public sealed record FinishedJob(int OrderId, string Title, string Category, string Crew, DateTime At, DateTime DueAt)
 {
@@ -125,8 +125,8 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public async Task<List<ApprovedJob>> ListApprovedAsync(DateTime since)
     {
-        var approved = await Approved(since).Select(a => new { a.At, a.DueAt, a.Order.Id, a.Order.TeamId, a.SentBack }).ToListAsync();
-        return approved.Select(a => new ApprovedJob(a.At, a.At <= a.DueAt, a.Id, a.TeamId, a.SentBack == 0)).ToList();
+        var approved = await Approved(since).Select(a => new { a.At, a.DueAt, a.Order.Id, a.Order.TeamId, a.SentBack, a.Order.Report.Priority }).ToListAsync();
+        return approved.Select(a => new ApprovedJob(a.At, a.At <= a.DueAt, a.Id, a.TeamId, a.SentBack == 0, a.Priority)).ToList();
     }
 
     private sealed class ApprovedLine

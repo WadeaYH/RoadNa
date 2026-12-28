@@ -34,7 +34,7 @@ public class SlaOrdersController(
             SupervisorId: user.Role == Statuses.AppUserRole.Supervisor ? Me : null,
             CanEditTargets: user.Role is Statuses.AppUserRole.Manager or Statuses.AppUserRole.Admin)
         {
-            Months = await dashboard.ListOnTimeMonthsAsync(),
+            OnTime = await dashboard.GetOnTimeAsync(),
             WaitingCounts = await overview.CountWaitingAsync(),
             Waiting = noCrew ? await WaitingAsync(words, page, now) : null,
             HasReviewer = !noCrew || await crewAsks.HasReviewerAsync(),

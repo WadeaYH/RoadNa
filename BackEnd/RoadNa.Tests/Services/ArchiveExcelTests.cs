@@ -65,6 +65,9 @@ public class ArchiveExcelTests : ServiceTest
         var withdrawn = await overview.ExportArchiveAsync(new ArchiveFilter(Outcome: "withdrawn", CityId: w.City.Id));
         Assert.Equal("Withdrawn", Assert.Single(Read(withdrawn).Skip(1))["E"].Text);
         Assert.Contains(Read(withdrawn, 2), r => r["A"].Text == "How it ended" && r["B"].Text == "Withdrawn");
+        var sent = await overview.ExportArchiveAsync(new ArchiveFilter(Outcome: "withdrawn", CityId: w.City.Id, SentIn: new DateOnly(2098, 2, 1)));
+        Assert.Empty(Read(sent).Skip(1));
+        Assert.Contains(Read(sent, 2), r => r["A"].Text == "Sent in" && r["B"].Text == "February 2098");
     }
 
     [Fact]

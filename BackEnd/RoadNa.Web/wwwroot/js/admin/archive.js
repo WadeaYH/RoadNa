@@ -16,6 +16,24 @@ const watch = () => { seen.disconnect(); document.querySelectorAll(".arch-card__
 watch();
 document.addEventListener("list:swapped", watch);
 
+// ----- What happened to reports -----
+// The chart draws itself once. After that a filter, another month or another window size shows it finished.
+let pressed = null;
+const drawn = () => document.querySelector(".sent").removeAttribute("data-draws");
+document.querySelector(".sent").addEventListener("animationend", drawn, { once: true });
+document.addEventListener("click", (e) => { pressed = e.target.closest?.(".sent a[data-list-link]"); }, true);
+document.addEventListener("list:swapped", () => {
+  drawn();
+  const link = pressed;
+  pressed = null;
+  if (!link) return;
+  if (link.rel) {
+    // Another month: the arrow keeps the focus, or the other arrow when there is no further month. The line with the total is read out.
+    (document.querySelector(`.sent a[rel="${link.rel}"]`) ?? document.querySelector(".sent a[rel]"))?.focus({ preventScroll: true });
+    $("sent-said").textContent = document.querySelector(".sent__line").textContent;
+  } else if ($("cards").getBoundingClientRect().top > innerHeight * .7) $("arch-bar").scrollIntoView({ block: "start" });   // a group: its reports come into view
+});
+
 // ----- One report -----
 const dialog = $("detail");
 const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });

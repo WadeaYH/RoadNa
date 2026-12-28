@@ -1,0 +1,31 @@
+@using System.Globalization
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Figures
+@model IReadOnlyList<PriorityOnTime>
+@* The same finished jobs as the months beside it, by how urgent the report is (design 05-01). Under five jobs there is no percent, so there is no bar either. *@
+@{
+    var culture = CultureInfo.InvariantCulture;
+    string N(int n) => n.ToString("N0", culture);
+    string Of(int part, int total) => $"{N(part)} of {N(total)} {(total == 1 ? "job" : "jobs")}";
+    var all = Model.Sum(p => p.Jobs.Total);
+}
+<section class="panel by-priority" aria-labelledby="by-priority-title" data-draws>
+  <h2 class="panel__title" id="by-priority-title">On time by priority</h2>
+  <p class="promise__sub">The same finished jobs, by how urgent they are.</p>
+  <ul class="shares" role="list">
+    @foreach (var p in Model)
+    {
+      <li>
+        <span class="urgency urgency--@p.Priority">@CrewText.Priority(p.Priority)</span>
+        @if (p.Jobs.Total == 0) {<span class="shares__few">No jobs</span>}
+        else if (p.Jobs.Percent is int percent)
+        {
+          <span class="shares__value"><strong>@percent%</strong><span class="sr-only">,</span> @Of(p.Jobs.Part, p.Jobs.Total)</span>
+          <span class="progress" aria-hidden="true"><span data-w="@percent"></span></span>
+        }
+        else {<span class="shares__few">@Of(p.Jobs.Part, p.Jobs.Total)</span>}
+      </li>
+    }
+  </ul>
+  @if (all > 0) { <p class="shares__all">Together @Of(Model.Sum(p => p.Jobs.Part), all) on time.@(Model.Any(p => p.Jobs is { Total: > 0, Enough: false }) ? $" A percent needs {CrewFigures.FewestJobs} jobs." : "")</p> }
+</section>

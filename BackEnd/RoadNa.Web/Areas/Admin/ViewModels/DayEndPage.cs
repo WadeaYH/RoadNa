@@ -37,7 +37,11 @@ public sealed record DayEndPage(DayEnd Data, string CityName, DateTime Now)
     /// <summary>"31 min before its deadline".</summary>
     public static string Spare(FinishedJob job) => $"{DurationText.Of(job.DueAt - job.At)} before its deadline";
 
-    /// <summary>The deadline of a job for tomorrow, in two short parts: ("Late", "by 2 h 10 min"), ("9:30 am", "tomorrow"), ("4:00 pm", "30 December").</summary>
+    /// <summary>"First thing tomorrow", unless one of these jobs is still due later today. A late job does not change it.</summary>
+    public string NextTitle =>
+        Data.Tomorrow.Any(j => j.DueAt >= Now && AmmanTime.Today(j.DueAt) == AmmanTime.Today(Now)) ? "Next deadlines" : "First thing tomorrow";
+
+    /// <summary>The deadline of one of the next jobs, in two short parts: ("Late", "by 2 h 10 min"), ("9:30 am", "tomorrow"), ("4:00 pm", "30 December").</summary>
     public (string Time, string Day, bool Late) Due(OrderRow job)
     {
         if (job.DueAt < Now) return ("Late", $"by {DurationText.Of(Now - job.DueAt)}", true);

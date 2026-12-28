@@ -26,7 +26,7 @@ public class OnTimeMonthsTests : ServiceTest
         await ApproveAsync(w, 32.53m, 2);
 
         var services = SignedIn(w.Manager).GetRequiredService<IDashboardService>();
-        var months = await services.ListOnTimeMonthsAsync();
+        var (months, _) = await services.GetOnTimeAsync();
 
         Assert.Equal([12, 1, 2, 3, 4, 5], months.Select(m => AmmanTime.ToLocal(m.Start).Month));
         Assert.Equal([null, null, null, 50, null, 100], months.Select(m => m.Percent));

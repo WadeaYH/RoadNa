@@ -1,0 +1,52 @@
+@using System.Globalization
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Figures
+@inject TimeProvider Clock
+@model SentChart
+@* The reports sent in one month and where they stand now (design 05-01): a flow on a wide card, rows with bars on a narrow one. The words and numbers are the same text in both. *@
+@{
+    var culture = CultureInfo.InvariantCulture;
+    string N(double n) => n.ToString("0.##", culture);
+    var data = Model.Data;
+    var month = SentChart.Name(data.Month, Clock.GetUtcNow().UtcDateTime);
+}
+<header class="sent__head">
+  <div>
+    <h2 class="panel__title" id="sent-title">What happened to reports</h2>
+    <p class="sent__line">Reports sent in @month@(data.IsThisMonth ? " so far" : ""): <strong>@data.Total.ToString("N0", culture)</strong>@(Model.WholeCity ? ", in the whole city" : "")</p>
+  </div>
+  <nav class="sent__months" aria-label="Month of the chart">
+    @if (Model.Before is { } before) { <a class="icon-btn" href="@ListLinks.With(Context.Request, "month", before)" rel="prev" aria-label="Month before" data-list-link>@Ui.Icon("i-chevron-left", 20)</a> }
+    else { <span class="icon-btn" aria-hidden="true">@Ui.Icon("i-chevron-left", 20)</span> }
+    <span>@Model.MonthYear</span>
+    @if (Model.After is { } after) { <a class="icon-btn" href="@ListLinks.With(Context.Request, "month", after)" rel="next" aria-label="Month after" data-list-link>@Ui.Icon("i-chevron-right", 20)</a> }
+    else { <span class="icon-btn" aria-hidden="true">@Ui.Icon("i-chevron-right", 20)</span> }
+  </nav>
+</header>
+@if (data.Total == 0) { <p class="sent__none">No reports were sent in @month@(data.IsThisMonth ? " yet" : "").</p> }
+else
+{
+  <div class="sent__chart">
+    <div class="sent__flow" aria-hidden="true">
+      <i class="sent__all" data-top="@N(Model.Flow.Top)" data-h="@N(Model.Flow.Tall)"></i>
+      <svg viewBox="0 0 @SentFlow.Width @Model.Flow.Height" width="100%" height="@Model.Flow.Height" preserveAspectRatio="none" focusable="false">
+        @for (var i = 0; i < data.Groups.Count; i++) {<path class="sent--@data.Groups[i].Key" d="@Model.Flow.Bands[i].Path"/>}
+      </svg>
+    </div>
+    <ul class="sent__groups" role="list" aria-labelledby="sent-title">
+      @for (var i = 0; i < data.Groups.Count; i++)
+      {
+        var g = data.Groups[i];
+        var band = Model.Flow.Bands[i];
+        <li class="sent--@g.Key" data-flex="@N(band.Row) 1 0">
+          <i class="sent__bar" data-h="@N(band.BarShare)" aria-hidden="true"></i>
+          <strong>@g.Reports.ToString("N0", culture)</strong>
+          @if (Model.Link(g) is { } link) { <a href="@link" aria-current="@(Model.Shown == g.Outcome ? "true" : null)" data-list-link>@g.Name<span class="sr-only">, show them in the list</span></a> }
+          else { <span class="sent__name">@g.Name@if (g.Key == SentGroup.Work) {<small>accepted, not fixed yet</small>}</span> }
+          <span class="progress" aria-hidden="true"><span data-w="@Model.Share(g)"></span></span>
+        </li>
+      }
+    </ul>
+  </div>
+}

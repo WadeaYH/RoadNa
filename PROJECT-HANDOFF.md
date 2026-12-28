@@ -349,7 +349,7 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 Tidied 2026-12-28 and checked against the code. How each part was built stands in section 16; the old long lists are in `.claude/archive/PROJECT-HANDOFF-section-13-2026-12-28.md` (only on the owner's computer).
 
 ### Next, in this order (his, 2026-12-28; stop after each letter)
-- a. "How the day ended" (03-06) and the numbers on the crew page (02-01): done 2026-12-28, waits for his OK.
+- a. "How the day ended" (03-06) and the numbers on the crew page (02-01): done and approved 2026-12-28.
 - b. Two charts: on time by priority (Deadlines), what happened to reports (Archive).
 - c. Crew answers by kind of work, open jobs by department, the teal card on the Volunteer page.
 - d. Shifts, only the week plan (09-03). First the times and the migration, for his yes.
@@ -1450,4 +1450,17 @@ He pushed 10.5 and approved part 6. New address `/admin/day-end` (his choice inc
 - **Found while looking closely, fixed:** a hairline in the road where the bend starts.
 - **Not checked:** a real phone, Firefox, Safari, a screen reader. The jobs in the pictures are samples in the copy; his real numbers will be other ones, and a crew with few finished jobs shows "Not enough jobs yet".
 - Pictures: `RoadNa-before/phase-36`, `RoadNa-after/phase-36` (`sheet-1` to `sheet-6`). There is no "before" of the phone in light and glass.
-- **Next:** letter b, the two charts, after his OK.
+- **Approved by him (2026-12-28).** Next: letter b, the two charts. In Figma, the Dashboard and the crew page are from before letter a, and "How the day ended" is not drawn.
+
+### Session 2026-12-28 - letter b: the two charts
+He approved letter a and asked for one small fix first. No migration, package, table or new address.
+- **The fix:** the heading on "How the day ended" is "Next deadlines" when one of the three jobs is due later today, else "First thing tomorrow". A late job does not change it (`DayEndPage.NextTitle`, in the test that had this case).
+- **On time by priority** (Deadlines, `_OnTimeByPriority.cshtml`): four rows, "89%, 16 of 18 jobs". Under 5 jobs "1 of 4 jobs" without a percent and without a bar; 0 is "No jobs". One read feeds this card and "On time, last 6 months", so both always count the same jobs.
+- **What happened to reports** (Archive, `SentMonth.cs`, `SentChart.cs`, `_Sent.cshtml`): the reports sent in one month, in six groups that add up to the total. Arrows change the month; this month says "so far"; empty groups are hidden; a month without reports has one sentence. On a computer it is the flow of drawing 05-01, on a phone rows with bars. Pressing Fixed, Same as another, Turned down or Taken back shows exactly those reports in the list, and in the Excel file.
+- **My choices, for him to check:** "In work" also holds accepted reports that still wait for a crew. "In work" and "Waiting for review" cannot be pressed, because the Archive has no open reports. The chart stands above the list, so the list starts lower. "When a job runs late" moved up beside "What we promise", so the two on-time cards stand beside each other. On time by priority has straight bars, not the rings of the drawing: an outer ring is longer for the same percent. The priority is the one the report has now. The chart always counts the whole city, also for a supervisor.
+- **Different words:** the chart says "Turned down", "Same as another", "Taken back" (his words), the buttons of the list still say "Rejected", "Merged", "Withdrawn".
+- **Tests:** 1,030 .NET tests passed, 4 live AI skipped (new: `ChartTests`, 19). Browser on the copy `RoadNa_Day`: every number in the chart against the list, months, Back, search, keyboard focus, roles, 8 widths from 320 to 1536, reduced motion, every main page for every role. AI service not touched, its tests not run.
+- **Found while looking closely, fixed:** the flow drew itself again when the window was made narrow and wide again.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader. "Next deadlines" was seen only in the test, because the first three jobs in the copy are all late. The numbers in the pictures are samples in the copy.
+- Pictures: `RoadNa-before/phase-37`, `RoadNa-after/phase-37` (`sheet-1` to `sheet-5`).
+- **Next:** letter c, after his OK. In Figma, Deadlines and the Archive are from before letter b.

@@ -42,6 +42,8 @@ public interface IOverviewService
     /// <summary>The archive as an Excel file: everything the filters find, newest first, up to <see cref="ArchiveWorkbook.MaxRows"/>.</summary>
     Task<byte[]> ExportArchiveAsync(ArchiveFilter filter);
     Task<List<string>> ListArchiveDepartmentsAsync();
+    /// <summary>What happened to the reports sent in a month (<see cref="SentMonth.Of"/>), for the whole working city.</summary>
+    Task<SentMonth> GetSentAsync(DateOnly? month);
     /// <summary>Open reports and the ones fixed in the last 30 days, as pins for the operations map, with the live position of every vehicle.</summary>
     Task<OpsMapData> GetOpsMapAsync(int? kind = null);
     Task<HeatmapData> GetHeatmapAsync();
@@ -90,6 +92,14 @@ public sealed class OverviewService(
     public async Task<byte[]> ExportArchiveAsync(ArchiveFilter filter) =>
         ArchiveWorkbook.Build(await overview.PageArchiveAsync(filter, 1, ArchiveWorkbook.MaxRows), filter, clock.GetUtcNow().UtcDateTime);
     public Task<List<string>> ListArchiveDepartmentsAsync() => overview.ListArchiveDepartmentsAsync();
+
+    public async Task<SentMonth> GetSentAsync(DateOnly? month)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var shown = SentMonth.Of(month, now);
+        var (from, until) = SentMonth.Range(shown);
+        return SentMonth.From(shown, now, await overview.CountSentByStageAsync(from, until));
+    }
 
     public async Task<OpsMapData> GetOpsMapAsync(int? kind = null) =>
         new(await map.ListPinsAsync(0, kind), await fleet.GetLiveAsync());
