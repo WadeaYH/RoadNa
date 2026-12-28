@@ -157,6 +157,9 @@
 </div>
 
 <main id="main" tabindex="-1">
+  @* One picture from the end of the film to the ground: the numbers in the sky, the lost messages above the town, the people on the street. *@
+  <div class="land">
+  <div class="land__sky" aria-hidden="true"><i class="cloud cloud--1"></i><i class="cloud cloud--2"></i><i class="cloud cloud--3"></i><i class="cloud cloud--4"></i></div>
   <details class="words wrap" id="story-transcript">
     <summary>The story in words<span class="plus" aria-hidden="true"></span></summary>
     <ol>
@@ -186,14 +189,17 @@
       <p class="lead">Today a broken street lamp is a phone call, a WhatsApp group or a Facebook post. Nobody owns it, and nobody hears back.</p>
     </div>
     <div class="why__scene">
-      <svg class="why__draw" aria-hidden="true" focusable="false" viewBox="0 0 1440 330" preserveAspectRatio="xMinYMid slice">
-        <path class="why__mess" pathLength="100" d="M-30 92C70 40 150 52 176 118S96 214 62 160S122 66 222 92S330 214 262 236S150 190 214 138S372 60 412 128S352 236 304 190S372 96 452 128C520 156 520 176 590 176"/>
-        <path class="why__road" d="M590 176H3000"/><path class="why__dash" d="M606 176H3000"/>
+      <svg class="why__draw" aria-hidden="true" focusable="false" width="1440" height="590" viewBox="0 0 1440 590">
+        <linearGradient id="line-to-road" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="450"><stop class="why__from" offset="0"/><stop class="why__to" offset="1"/></linearGradient>
+        <path class="why__mess" pathLength="100" d="M214 52C262 6 356 8 366 66S282 150 246 104S322 18 398 46S470 142 392 148S318 74 392 40S508 36 470 92S330 176 236 158S128 232 176 300S250 392 206 440S196 519 262 519"/>
+        <path class="why__dash" d="M280 519H3200"/>
       </svg>
-      <svg class="why__down" aria-hidden="true" focusable="false" width="360" height="836" viewBox="0 0 360 836">
-        <path class="why__mess" pathLength="100" d="M-20 40C60 -10 170 10 200 62S120 150 76 104S150 10 250 40S370 130 300 168S170 130 220 84S352 60 330 128S170 214 122 172S44 120 40 170C38 200 60 206 60 240"/>
-        <path class="why__road" pathLength="100" d="M60 240C60 265 46 287 46 312S74 362 74 387S46 437 46 462S74 512 74 537S46 587 46 612S74 662 74 687S60 740 60 804"/>
-        <path class="why__dash" d="M60 256C60 275 46 287 46 312S74 362 74 387S46 437 46 462S74 512 74 537S46 587 46 612S74 662 74 687S60 740 60 804"/>
+      <svg class="why__down" aria-hidden="true" focusable="false" width="360" height="1000" viewBox="0 0 360 1000">
+        <linearGradient id="line-to-road-down" gradientUnits="userSpaceOnUse" x1="0" y1="290" x2="0" y2="390"><stop class="why__from" offset="0"/><stop class="why__to" offset="1"/></linearGradient>
+        <clipPath id="road-start"><path d="M0 408H360V1000H0z"/></clipPath>
+        <path class="why__mess" pathLength="100" d="M70 40C110 0 176 14 200 62S120 150 76 104S150 10 250 40S352 130 296 164S170 130 220 84S344 66 318 128S170 214 122 172S44 130 40 190C36 260 78 300 66 350C58 382 60 392 60 418"/>
+        <path class="why__road" clip-path="url(#road-start)" pathLength="100" d="M60 404C60 429 46 451 46 476S74 526 74 551S46 601 46 626S74 676 74 701S46 751 46 776S74 826 74 851S60 904 60 968"/>
+        <path class="why__dash" d="M60 420C60 439 46 451 46 476S74 526 74 551S46 601 46 626S74 676 74 701S46 751 46 776S74 826 74 851S60 904 60 968"/>
       </svg>
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>Phone call</span>
       <span class="why__pill"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp group</span>
@@ -206,6 +212,7 @@
       </ol>
     </div>
   </section>
+  </div>
 
   @if (kinds.Count > 0)
   {

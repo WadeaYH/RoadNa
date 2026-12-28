@@ -352,7 +352,7 @@ Tidied 2026-12-28 and checked against the code. How each part was built stands i
 - a. "How the day ended" (03-06) and the numbers on the crew page (02-01): done and approved 2026-12-28.
 - b. Two charts: on time by priority (Deadlines), what happened to reports (Archive): done and approved 2026-12-28.
 - c. Crew answers by kind of work, open jobs by department, the teal card on the Volunteer page: done and approved 2026-12-28.
-- d. Shifts, only the week plan (09-03): built 2026-12-28, waits for his look.
+- d. Shifts, only the week plan (09-03): done and approved 2026-12-28.
 - e. The numbers in the documentation and the slides.
 - f. The video, 30 to 40 seconds, last.
 - When his photos are in `../RoadNa-photo-test`: the photo test. Check work by the AI only if it passes (it needs a migration), and plate reading stays off until he has seen it.
@@ -1500,3 +1500,16 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** his own `RoadNa` was not opened. A real phone, Firefox, Safari, a screen reader. AI service not touched, its tests not run.
 - Pictures: `RoadNa-after/phase-39` (three looks, on an empty test database) and `your-data` in it (on `RoadNa_Day`). There is no "before", the page is new.
 - **Next:** his look. He makes a backup of `RoadNa` before he starts this version: the migration runs by itself. Then letter e.
+
+### Session 2026-12-28 - AI plan part 1: the home page sky and street
+- **His wish:** no big empty space after the hero. The numbers stand in a sky with clouds, and the lost messages and the people belong to one picture, with the ground under it.
+- **What it is:** one picture from the end of the film to "What is broken?". The numbers and the heading stand in the sky. Phone call, WhatsApp group and Facebook post hang above a Jordanian town, and their tangled line comes down, turns amber and becomes the line of the road. The four people stand on the pavement. By night the town has lit windows and street lamps.
+- **Pictures:** photos of our own 3D town pieces (`js/cityworld`), in `wwwroot/images/public/land`. A computer loads about 135 KB for one look, a phone about 100 KB. The big one meets at its edges, so any width is filled. No package, table, migration or address.
+- **Phones:** the town stands on the horizon and the road comes out from behind the hedge and goes down, with the people beside it.
+- **Movement:** the clouds slide in, the messages drop and the line draws itself, once. With reduced motion everything stands still from the start.
+- **Fixed on the way:** clouds never stand behind the big words; "2.2 days" no longer breaks into two lines at 1000 px.
+- **Tests:** 1,060 .NET tests passed, 4 live AI skipped in that run. Browser on `RoadNa_Job1`: widths 320, 390, 700, 768, 1000, 1180, 1200, 1440 and 1920, by day or by night, reduced motion, and no numbers at all; no script errors, no lost files, no sideways scroll, text contrast at least 4.5.
+- **AI, asked by him:** the 4 live AI tests were run against my own copy of the AI service on port 8001 with the local model, and all 4 passed (report check, daily cards, staff chat, wrong key).
+- **Not checked:** a real phone, Firefox, Safari, a screen reader.
+- Pictures: `RoadNa-before/phase-40-home-sky` (with the old code) and `RoadNa-after/phase-40-home-sky`.
+- **Next:** his look, then part 2, the report card.

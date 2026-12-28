@@ -21,6 +21,9 @@
   const why = document.querySelector(".why__scene");
   if (why && !calm) { why.classList.add("is-waiting"); seen([why], () => why.classList.remove("is-waiting"), 0.3); }
 
+  // ---- the clouds come in from the sides, once ----
+  if (!calm) $$(".cloud").forEach((el) => { el.classList.add("is-waiting"); seen([el], () => el.classList.remove("is-waiting"), 0.05); });
+
   // ---- the neighbors put their hands up, and the truck arrives: once ----
   if (!calm) $$(".voters, .last__art").forEach((el) => { el.classList.add("is-waiting"); seen([el], () => el.classList.remove("is-waiting"), 0.5); });
 
