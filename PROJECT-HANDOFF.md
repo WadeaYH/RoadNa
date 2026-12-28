@@ -349,7 +349,7 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 Tidied 2026-12-28 and checked against the code. How each part was built stands in section 16; the old long lists are in `.claude/archive/PROJECT-HANDOFF-section-13-2026-12-28.md` (only on the owner's computer).
 
 ### Next, in this order (his, 2026-12-28; stop after each letter)
-- a. "How the day ended" (03-06) and the numbers on the crew page (02-01).
+- a. "How the day ended" (03-06) and the numbers on the crew page (02-01): done 2026-12-28, waits for his OK.
 - b. Two charts: on time by priority (Deadlines), what happened to reports (Archive).
 - c. Crew answers by kind of work, open jobs by department, the teal card on the Volunteer page.
 - d. Shifts, only the week plan (09-03). First the times and the migration, for his yes.
@@ -1438,3 +1438,16 @@ He approved parts 3 and 4 and the vehicle photos, and asked for three small fixe
 - Pictures: `RoadNa-before/phase-35-scroll`, `RoadNa-after/phase-35-scroll` (four moments of the movement), `RoadNa-after/phase-35-compare`.
 - **His choice from the table:** the crew page numbers and "How the day ended", the charts "On time by priority" and "What happened to reports", crew answers by kind of work, open jobs by department, and the teal card. Later: People with photos, hours from report to fix, the crew leader's vehicle photos. Not: New crew with cards, one crew on the Work board, a switch for bigger text. His rules stand word for word in `.claude/HANDOFF.md`.
 - **Next:** letter a of section 13, after he clears the chat.
+
+### Session 2026-12-28 - letter a: "How the day ended" and the numbers on the crew page
+He pushed 10.5 and approved part 6. New address `/admin/day-end` (his choice included it). No migration, package or table.
+- **Numbers on the crew page** (`Services/Figures/CrewFigureService.cs`, `Views/Crews/_Figures.cshtml`): three cards. "Where the time goes" (on the way, on site before the work, working), "Jobs finished" in 14 days, and "Beside the city": approved the first time, finished on time, resident rating, each beside the whole city. Every number says its period and its jobs. Fewer than 5 jobs: "Not enough jobs yet", also for the city. A closed crew has no numbers.
+- **How the day ended** (`DayEndService.cs`, `DayEndController.cs`, `Views/DayEnd/Index.cshtml`, `css/admin/day-end.css`): the finished jobs of one day on a road, day before and day after, "Biggest save", a resident's words, "First thing tomorrow". Opened by a button on the Dashboard. A supervisor sees "Your crews". A day in the future or a wrong date becomes today.
+- **One rule for "on time":** `FigureRepository.Approved` is shared by the Dashboard and both new parts.
+- **My choices, for him to check:** the numbers stand on top of the crew page (the drawing has them at the bottom, but the open jobs can be a very long list). The times are the middle job of 30 days, not an average. "Biggest save" is the job that was on time with the least time left. The resident's words are the newest comment of the day, also when it is a bad one; "A resident" when the person hides the name or is from another city. The title says "jobs", not "streets". "Still open" and "First thing tomorrow" show only on today. The page also has one line in the Accounts table "What each role can open".
+- **Left out from the drawings:** breaks, depot, the shift line, the plan for each job, the map to the next stop (no data), and "Thank the crews" (his rule).
+- **Tests:** 1,011 .NET tests passed, 4 live AI skipped (new: `DayEndTests`, 15). Browser on the copy `RoadNa_Day`: who may open it, every main page for every role, no overlap at 8 widths from 320 to 1536, the road is drawn once and stands still with reduced motion. AI service not touched, its tests not run.
+- **Found while looking closely, fixed:** a hairline in the road where the bend starts.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader. The jobs in the pictures are samples in the copy; his real numbers will be other ones, and a crew with few finished jobs shows "Not enough jobs yet".
+- Pictures: `RoadNa-before/phase-36`, `RoadNa-after/phase-36` (`sheet-1` to `sheet-6`). There is no "before" of the phone in light and glass.
+- **Next:** letter b, the two charts, after his OK.

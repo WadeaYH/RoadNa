@@ -1,0 +1,117 @@
+@using RoadNa.Web.Areas.Admin.ViewModels
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Figures
+@model DayEndPage
+@{
+    var day = Model.Data;
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "How the day ended | RoadNa JO Admin";
+    ViewData["Description"] = "The jobs that were finished on one day, and the first jobs of tomorrow.";
+    ViewData["BodyClass"] = "page-day-end";
+    ViewData["Active"] = "/admin/dashboard";
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/admin/day-end.css">
+}
+@section Scripts {
+    <script src="/js/ai-chat.js" defer></script>
+}
+
+<main class="app-content app-content--wide" id="main">
+  <header class="page-head">
+    <div class="page-head__text">
+      <p>@Model.Who, @Model.Date</p>
+      <h1>@Model.Title</h1>
+    </div>
+    <nav class="page-head__actions" aria-label="Other days">
+      @if (Model.Before is { } before) { <a class="btn btn--outline" href="@before" rel="prev">@Ui.Icon("i-chevron-left", 18)Day before</a> }
+      @if (Model.After is { } after) { <a class="btn btn--outline" href="@after" rel="next">Day after@(Ui.Icon("i-chevron-right", 18))</a> }
+      else { <span class="btn" aria-disabled="true">Day after@(Ui.Icon("i-chevron-right", 18))</span> }
+    </nav>
+  </header>
+
+  <ul class="day-facts" aria-label="This day in numbers">
+    @if (day.Total > 0) {
+      <li>On time <b>@((day.Total - day.Late).ToString("N0"))</b></li>
+      <li class="@(day.Late > 0 ? "is-late" : null)">Late <b>@day.Late.ToString("N0")</b></li>
+    }
+    <li>Came back <b>@day.CameBack.ToString("N0")</b></li>
+    @if (day.StillOpen is int open) { <li>Still open <b>@open.ToString("N0")</b></li> }
+  </ul>
+
+  @if (day.Total == 0)
+  {
+    <section class="tile day-calm" aria-label="Finished jobs">
+      <p class="tile__empty"><strong>@(day.OwnCrews ? "Your crews had" : "There was") no job to put on the road</strong>@(day.IsToday ? "A job comes here when a supervisor approves it." : "No supervisor approved a job on this day.")</p>
+    </section>
+  }
+  else
+  {
+    <section class="tile day-road" aria-label="Finished jobs, from morning to evening">
+      <div class="day-road__way">
+        <svg class="day-road__wide" viewBox="0 0 @DayRoad.Width @Model.Road.Height" width="100%" height="@Model.Road.Height" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path class="day-road__rest" d="@Model.Road.Whole"/>
+          <path class="day-road__done" d="@Model.Road.Done" pathLength="100"/>
+          <path class="day-road__lane" d="@Model.Road.Whole"/>
+        </svg>
+        <span class="day-road__down" aria-hidden="true"></span>
+        <ol role="list">
+          @foreach (var job in day.Jobs)
+          {
+            <li>
+              <span class="day-road__stop is-fixed">@Ui.Icon(CategoryLook.Icon(job.Category), 26)</span>
+              <span class="day-road__words">
+                <a href="/admin/job/@job.OrderId" title="@job.Title">@job.Title</a>
+                <span class="day-road__when">@AmmanTime.Clock(job.At)@if (!job.OnTime) {<text>, </text><b>late</b>}</span>
+              </span>
+            </li>
+          }
+        </ol>
+      </div>
+      @if (day.More > 0) { <p class="day-road__more">The first @DayEnd.MostOnRoad jobs of the day are on the road. @day.More more @(day.More == 1 ? "is" : "are") in the Archive. <a href="@Model.Archive">Open the Archive</a></p> }
+    </section>
+  }
+
+  @if (day.Save is not null || day.Words is not null || day.IsToday)
+  {
+    <div class="day-cards">
+      @if (day.Save is { } save)
+      {
+        <section class="tile day-save" aria-labelledby="save-title">
+          <div class="tile__head"><h2 id="save-title">Biggest save</h2></div>
+          <p class="tile__line">On time, with the least time left</p>
+          <p class="day-card__big">@save.Crew finished <a href="/admin/job/@save.OrderId">@save.Title</a> <span class="nowrap">@DayEndPage.Spare(save)</span>.</p>
+        </section>
+      }
+      @if (day.Words is { } words)
+      {
+        <section class="day-words" aria-labelledby="words-title">
+          <h2 id="words-title">From a resident</h2>
+          <blockquote class="day-card__big @(words.Comment.Length > 140 ? "day-card__big--long" : null)">“@words.Comment”</blockquote>
+          <p>@(words.Name ?? "A resident")@(words.Crew is null ? "" : $", about {words.Crew}"). @words.Stars of 5</p>
+        </section>
+      }
+      @if (day.IsToday)
+      {
+        <section class="tile" aria-labelledby="next-title">
+          <div class="tile__head"><h2 id="next-title">First thing tomorrow</h2></div>
+          <p class="tile__line">Open jobs with the nearest deadline</p>
+          @if (day.Tomorrow.Count == 0) { <p class="tile__empty"><strong>No open jobs</strong>Nothing waits for @(day.OwnCrews ? "your crews" : "the crews").</p> }
+          else
+          {
+            <ul class="day-next">
+              @foreach (var job in day.Tomorrow)
+              {
+                var due = Model.Due(job);
+                <li>
+                  <span class="day-next__due @(due.Late ? "is-late" : null)"><b>@due.Time</b><small>@due.Day</small></span>
+                  <span class="day-next__job"><a href="/admin/job/@job.WorkOrderId">@job.Title</a><small>@job.Team, @CrewText.Status(job.Status).ToLowerInvariant()</small></span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </div>
+  }
+</main>

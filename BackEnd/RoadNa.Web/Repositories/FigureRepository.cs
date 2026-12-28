@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
+using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
@@ -22,8 +23,20 @@ public sealed record CostLine(int Id, int WorkOrderId, string Job, string Refere
     public bool Counts => VoidedAt is null;
 }
 public sealed record CategoryCount(int CategoryId, string Name, int Reports);
-/// <summary>A job the supervisor approved.</summary>
-public sealed record ApprovedJob(DateTime At, bool OnTime);
+/// <summary>A job the supervisor approved. <paramref name="FirstTime"/>: it was never sent back to the crew.</summary>
+public sealed record ApprovedJob(DateTime At, bool OnTime, int OrderId, int TeamId, bool FirstTime);
+/// <summary>One finished job with its words, for "How the day ended".</summary>
+public sealed record FinishedJob(int OrderId, string Title, string Category, string Crew, DateTime At, DateTime DueAt)
+{
+    /// <summary>The rule of <see cref="ApprovedJob.OnTime"/>.</summary>
+    public bool OnTime => At <= DueAt;
+}
+/// <summary>A step of a job and when the crew pressed it.</summary>
+public sealed record SavedStep(int OrderId, string Step, DateTime At);
+/// <summary>The stars of one report. <paramref name="TeamId"/> is the crew on its last job.</summary>
+public sealed record CrewRating(int? TeamId, int Stars);
+/// <summary>What a resident wrote with their stars. <paramref name="Name"/> is null when they do not want it shown, or live in another city.</summary>
+public sealed record ResidentWords(string Comment, int Stars, string? Name, string? Crew);
 /// <summary>One city's open reports, and its jobs approved since a date: how many, and how many before their deadline.</summary>
 public sealed record CityWork(int MunicipalityId, int Open, int Approved, int OnTime);
 
@@ -42,6 +55,16 @@ public interface IFigureRepository
     Task<(int Total, int OnTime)> CountApprovedOnTimeAsync(DateTime since);
     /// <summary>The same jobs one by one: when each was approved, and whether that was before its deadline.</summary>
     Task<List<ApprovedJob>> ListApprovedAsync(DateTime since);
+    /// <summary>The same jobs approved from one moment until another, the first one first; with a supervisor, only those of their crews.</summary>
+    Task<List<FinishedJob>> ListFinishedAsync(DateTime from, DateTime until, int? supervisorId);
+    /// <summary>How many repairs came back in that time: sent back by the supervisor or reopened by the resident. Each counts once.</summary>
+    Task<int> CountCameBackAsync(DateTime from, DateTime until, int? supervisorId);
+    /// <summary>The newest words a resident wrote with a rating in that time, or null.</summary>
+    Task<ResidentWords?> FindWordsAsync(DateTime from, DateTime until, int? supervisorId);
+    /// <summary>The steps of these jobs, in the order they happened.</summary>
+    Task<List<SavedStep>> ListStepsAsync(IReadOnlyCollection<int> orderIds);
+    /// <summary>The ratings given since a date, the ones the dashboard counts, each with its crew.</summary>
+    Task<List<CrewRating>> ListCrewRatingsAsync(DateTime since);
     /// <summary>The same two rules counted per city. Only a page that may see every city gets more than one row.</summary>
     Task<List<CityWork>> ListCityWorkAsync(DateTime since);
     /// <summary>Average hours from "received" to "closed" for reports closed since a date, or null if none.</summary>
@@ -102,14 +125,89 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public async Task<List<ApprovedJob>> ListApprovedAsync(DateTime since)
     {
-        var approved = await (from w in db.WorkOrders
-                              join due in db.WorkOrderDue on w.Id equals due.WorkOrderId
-                              join c in db.WorkChecks on w.Id equals c.WorkOrderId
-                              where w.Status == Statuses.WorkOrderStatus.Approved
-                                    && c.Decision == Statuses.WorkCheckDecision.Approved && c.CheckedAt >= since
-                              select new { c.CheckedAt, due.DueAt }).ToListAsync();
-        return approved.Select(a => new ApprovedJob(a.CheckedAt, a.CheckedAt <= a.DueAt)).ToList();
+        var approved = await Approved(since).Select(a => new { a.At, a.DueAt, a.Order.Id, a.Order.TeamId, a.SentBack }).ToListAsync();
+        return approved.Select(a => new ApprovedJob(a.At, a.At <= a.DueAt, a.Id, a.TeamId, a.SentBack == 0)).ToList();
     }
+
+    private sealed class ApprovedLine
+    {
+        public required WorkOrder Order { get; init; }
+        public DateTime At { get; init; }
+        public DateTime DueAt { get; init; }
+        public int SentBack { get; init; }
+    }
+
+    // A finished job is one the supervisor approved, at that moment. Its deadline is the one with every extension.
+    private IQueryable<ApprovedLine> Approved(DateTime since) =>
+        from w in db.WorkOrders
+        join due in db.WorkOrderDue on w.Id equals due.WorkOrderId
+        join c in db.WorkChecks on w.Id equals c.WorkOrderId
+        where w.Status == Statuses.WorkOrderStatus.Approved
+              && c.Decision == Statuses.WorkCheckDecision.Approved && c.CheckedAt >= since
+        select new ApprovedLine { Order = w, At = c.CheckedAt, DueAt = due.DueAt, SentBack = due.ReworkCount };
+
+    public async Task<List<FinishedJob>> ListFinishedAsync(DateTime from, DateTime until, int? supervisorId)
+    {
+        var jobs = await (from a in Approved(@from)
+                          join r in db.Reports on a.Order.ReportId equals r.Id
+                          join t in db.Teams on a.Order.TeamId equals t.Id
+                          where a.At < until && (supervisorId == null || t.SupervisorId == supervisorId)
+                          orderby a.At, a.Order.Id
+                          select new { a.Order.Id, r.Title, Category = r.Category.Name, Crew = t.Name, a.At, a.DueAt }).ToListAsync();
+        return jobs.Select(j => new FinishedJob(j.Id, j.Title, j.Category, j.Crew, j.At, j.DueAt)).ToList();
+    }
+
+    public async Task<int> CountCameBackAsync(DateTime from, DateTime until, int? supervisorId)
+    {
+        var mine = db.WorkOrders.Where(w => supervisorId == null || w.Team.SupervisorId == supervisorId);
+        var sentBack = from c in db.WorkChecks
+                       join w in mine on c.WorkOrderId equals w.Id
+                       where c.Decision == Statuses.WorkCheckDecision.SentBack && c.CheckedAt >= @from && c.CheckedAt < until
+                       select w.ReportId;
+        var reopened = from q in db.ReopenRequests
+                       join r in db.Reports.OfSupervisor(db, supervisorId) on q.ReportId equals r.Id
+                       where q.CreatedAt >= @from && q.CreatedAt < until
+                       select r.Id;
+        return await sentBack.Union(reopened).CountAsync();
+    }
+
+    public async Task<ResidentWords?> FindWordsAsync(DateTime from, DateTime until, int? supervisorId)
+    {
+        var rows = await (from x in db.Ratings
+                          join r in db.Reports.OfSupervisor(db, supervisorId) on x.ReportId equals r.Id
+                          where x.CreatedAt >= @from && x.CreatedAt < until && x.Comment != null && x.Comment != ""
+                          join u in db.AppUsers on r.ReporterId equals u.Id into people   // the city filter hides the name of a visitor
+                          from u in people.DefaultIfEmpty()
+                          join s in db.UserSettings on r.ReporterId equals s.UserId into settings
+                          from s in settings.DefaultIfEmpty()
+                          orderby x.CreatedAt descending
+                          select new
+                          {
+                              x.Comment, x.Stars, Name = s == null || s.ShowFirstName ? (string?)u.FullName : null,
+                              Crew = db.WorkOrders.Where(w => w.ReportId == r.Id).OrderByDescending(w => w.Id).Select(w => w.Team.Name).FirstOrDefault(),
+                          }).ToListAsync();
+        return rows.Where(x => !string.IsNullOrWhiteSpace(x.Comment))
+            .Select(x => new ResidentWords(x.Comment!.Trim(), x.Stars, x.Name is null ? null : CrewText.FirstName(x.Name), x.Crew)).FirstOrDefault();
+    }
+
+    public async Task<List<SavedStep>> ListStepsAsync(IReadOnlyCollection<int> orderIds) =>
+        (await (from e in db.WorkOrderEvents
+                join w in db.WorkOrders on e.WorkOrderId equals w.Id   // work orders carry the city filter
+                where orderIds.Contains(w.Id)
+                orderby e.CreatedAt, e.Id
+                select new { w.Id, e.Step, e.CreatedAt }).ToListAsync())
+        .Select(e => new SavedStep(e.Id, e.Step, e.CreatedAt)).ToList();
+
+    public async Task<List<CrewRating>> ListCrewRatingsAsync(DateTime since) =>
+        (await (from x in db.Ratings
+                join r in db.Reports on x.ReportId equals r.Id
+                where x.CreatedAt >= since
+                select new
+                {
+                    Stars = (int)x.Stars,
+                    TeamId = db.WorkOrders.Where(w => w.ReportId == r.Id).OrderByDescending(w => w.Id).Select(w => (int?)w.TeamId).FirstOrDefault(),
+                }).ToListAsync())
+        .Select(x => new CrewRating(x.TeamId, x.Stars)).ToList();
 
     public async Task<List<CityWork>> ListCityWorkAsync(DateTime since)
     {

@@ -90,6 +90,8 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IOverviewService, OverviewService>();
         services.AddScoped<IWorkBoardService, WorkBoardService>();
         services.AddScoped<ITrendService, TrendService>();
+        services.AddScoped<ICrewFigureService, CrewFigureService>();
+        services.AddScoped<IDayEndService, DayEndService>();
         services.AddScoped<ILiveMapService, LiveMapService>();
         services.AddScoped<IStaffBadgeService, StaffBadgeService>();
         services.AddScoped<ITopBarService, TopBarService>();

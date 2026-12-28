@@ -38,6 +38,8 @@
   <p class="form-error" role="alert" id="page-error" hidden></p>
 
   <div class="cols"><div class="cols__grid">
+    @if (Model.Figures is not null) { @await Html.PartialAsync("_Figures", Model.Figures) }
+
     <div class="cols__stack span-7">
       @if (closed)
       {

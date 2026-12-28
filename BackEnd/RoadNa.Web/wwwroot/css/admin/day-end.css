@@ -1,0 +1,90 @@
+/* How the day ended (design 03-06): the finished jobs along one road. Shared: base.css, app.css, staff.css (.tile). */
+.page-day-end .page-head { align-items: center; }
+.page-day-end .page-head__actions .btn { flex: none; }
+
+.day-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: calc(var(--s10) * -1) 0 var(--s16); }
+.day-facts li { padding: 5px var(--s12); border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-2); font-size: 14px; line-height: 20px; color: var(--muted); }
+.day-facts b { margin-inline-start: 4px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.day-facts .is-late b { color: var(--red-ink); }
+
+/* ---------- The road ---------- */
+.day-road { padding: 0; overflow: hidden; container-type: inline-size; }
+.day-road__way { position: relative; }
+.day-road ol { position: relative; }
+.day-road li { min-width: 0; }
+.day-road__stop { --ri-ink: var(--on-status); --ri-broken: var(--on-status); --ri-water: var(--on-status); --ri-back: var(--green);
+  display: grid; place-items: center; width: 60px; height: 60px; border: 5px solid var(--popover); border-radius: 50%; background: var(--green); color: var(--on-status); }
+.day-road__words { min-width: 0; font-size: 14px; line-height: 19px; }
+.day-road__words a { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.day-road__words a:hover { color: var(--accent-ink); }
+.day-road__when { display: block; margin-top: 1px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.day-road__when b { font-weight: 600; color: var(--red-ink); }
+.day-road__more { padding: var(--s12) var(--s20) var(--s16); border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; color: var(--muted); }
+.day-road__more a { font-weight: 600; }
+
+/* A narrow card: one straight road that goes down. The last stop has the grey rest of the road under it. */
+.day-road__wide { display: none; }
+.day-road ol { padding: var(--s16) var(--s16) 0; }
+.day-road li { position: relative; display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: start; gap: var(--s14); min-height: 88px; padding-bottom: var(--s16); }
+.day-road li:last-child { min-height: 116px; }
+.day-road__words { padding-top: 11px; }
+.day-road__down { position: absolute; top: 0; bottom: var(--s20); left: calc(var(--s16) + 7px); width: 46px; border-radius: 0 0 23px 23px; background: var(--teal); }
+.day-road li:last-child::before { content: ""; position: absolute; top: 30px; bottom: var(--s20); left: 7px; width: 46px; border-radius: 0 0 23px 23px; background: linear-gradient(var(--day-rest), var(--day-rest)), var(--popover); }
+.day-road ol::after { content: ""; position: absolute; top: 0; bottom: var(--s36); left: calc(var(--s16) + 28.5px); width: 3px; background: repeating-linear-gradient(180deg, var(--lane) 0 15px, transparent 15px 29px); }
+.day-road li > * { position: relative; z-index: 1; }
+.day-road { --day-rest: var(--surface-3); }
+
+/* A wide card: rows of five, there and back. DayRoad in ViewModels/DayEndPage.cs draws the road with the same numbers. */
+@container (min-width: 880px) {
+  .day-road__wide { position: absolute; inset: 0; display: block; }
+  .day-road__down, .day-road ol::after, .day-road li:last-child::before { display: none; }
+  .day-road__wide path { fill: none; stroke-width: 46; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .day-road__wide .day-road__rest { stroke: var(--day-rest); }
+  .day-road__wide .day-road__done { stroke: var(--teal); opacity: .999; } /* its own layer: without it the grey road shows as a hairline where the bend starts */
+  .day-road__wide .day-road__lane { stroke: var(--lane); stroke-width: 3; stroke-linecap: butt; stroke-dasharray: 17 15; }
+  .day-road ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 150px; padding: 0 8.5% 30px 6.5%; }
+  .day-road li, .day-road li:last-child { display: block; min-height: 0; padding: 46px 12px 0; text-align: center; }
+  .day-road__stop { margin: 0 auto; }
+  .day-road__words { display: block; padding-top: 6px; }
+  .day-road__words a { text-wrap: balance; }
+  .day-road li:nth-child(10n + 1), .day-road li:nth-child(10n + 10) { grid-column: 1; }
+  .day-road li:nth-child(10n + 2), .day-road li:nth-child(10n + 9) { grid-column: 2; }
+  .day-road li:nth-child(10n + 3), .day-road li:nth-child(10n + 8) { grid-column: 3; }
+  .day-road li:nth-child(10n + 4), .day-road li:nth-child(10n + 7) { grid-column: 4; }
+  .day-road li:nth-child(10n + 5), .day-road li:nth-child(10n + 6) { grid-column: 5; }
+  .day-road li { grid-row: 1; }
+  .day-road li:nth-child(n + 6) { grid-row: 2; }
+  .day-road li:nth-child(n + 11) { grid-row: 3; }
+  .day-road li:nth-child(n + 16) { grid-row: 4; }
+}
+
+/* Drawn once when the page opens, then it rests */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .day-road__done { animation: day-drive 1.8s cubic-bezier(.5, .05, .2, 1) backwards; }
+  .day-road__down { animation: day-down 1.4s cubic-bezier(.5, .05, .2, 1) backwards; }
+}
+@keyframes day-drive { from { stroke-dasharray: 110 110; stroke-dashoffset: 110; } to { stroke-dasharray: 110 110; stroke-dashoffset: 0; } }
+@keyframes day-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+
+/* ---------- The three cards under it. A card without real data is not there, and the others get its room. ---------- */
+.day-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s14); margin-top: var(--s14); }
+.day-card__big { margin: auto 0 0; padding-top: var(--s20); font: 600 var(--f22)/1.35 var(--font-head); letter-spacing: -.015em; text-wrap: pretty; overflow-wrap: anywhere; }
+.day-card__big--long { font-size: var(--f17); font-weight: 500; letter-spacing: -.01em; }
+.day-words { display: flex; flex-direction: column; min-width: 0; padding: var(--s20); border-radius: var(--radius-lg); background: var(--hero); color: var(--on-brand); }
+.day-words h2 { font: 600 var(--f17)/var(--l24) var(--font-head); letter-spacing: -.01em; }
+.day-words blockquote { margin-block: auto; padding-block: var(--s16); }
+.day-words p { font-size: 14px; line-height: 20px; }
+.day-next { display: grid; margin-top: 6px; }
+.day-next li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--s14); padding: var(--s10) 0; }
+.day-next li + li { border-top: 1px solid var(--line); }
+.day-next :is(b, a) { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.day-next b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.day-next a { font-weight: 500; color: var(--text); }
+.day-next a:hover { color: var(--accent-ink); }
+.day-next small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
+.day-next .is-late b { color: var(--red-ink); }
+
+@media (max-width: 600px) {
+  .page-day-end .page-head__actions > * { flex: 1 1 0; }
+  .day-next a { display: inline-block; padding: 2px 0; }
+}

@@ -45,6 +45,7 @@
     </div>
     <div class="page-head__actions">
       @if (Model.CanDecide && data.Escalations.Count > 0) { <a class="btn btn--now" id="esc-jump" href="#escalated">Decide now</a> }
+      <a class="btn btn--outline" href="/admin/day-end">How the day ended</a>
       <div class="segmented" role="group" aria-label="Days on the charts" id="range">
         @foreach (var days in new[] { 7, 14, 30 }) { <button type="button" aria-pressed="@(data.Days == days ? "true" : "false")" data-range="@days">@days days</button> }
       </div>

@@ -1,0 +1,75 @@
+@using System.Globalization
+@using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Figures
+@model CrewFigures
+@* The numbers of one crew (design 02-01). Each says its period and how many jobs it comes from; under five jobs there is no percent. *@
+@{
+    var culture = CultureInfo.InvariantCulture;
+    string Jobs(int n) => n == 1 ? "1 job" : $"{n.ToString("N0", culture)} jobs";
+    string Stars(double average) => average.ToString("0.0", culture);
+    var most = Math.Max(1, Model.Days.Max(d => d.Jobs));   // the highest bar leaves room for its number
+    var t = Model.Times;
+    var steps = new[] { ("way", "On the way", t.OnTheWay), ("site", "On site, before the work", t.OnSite), ("work", "Working", t.Working) };
+    (string Name, string? Value, double Bar, double? City, string Note, string CityNote) Share(string name, JobShare crew, JobShare city) =>
+        (name, crew.Percent is int p ? $"{p}%" : null, crew.Percent ?? 0, city.Percent, $"{crew.Part.ToString("N0", culture)} of {Jobs(crew.Total)}", city.Percent is int c ? $"City {c}%, from {Jobs(city.Total)}" : "City: not enough jobs yet");
+    var meters = new[]
+    {
+        Share("Approved the first time", Model.FirstTime, Model.CityFirstTime),
+        Share("Finished on time", Model.OnTime, Model.CityOnTime),
+        ("Resident rating", Model.Rating.Average is double a ? $"{Stars(a)} of 5" : null, (Model.Rating.Average ?? 0) * 20, Model.CityRating.Average * 20, $"{Jobs(Model.Rating.Total)} rated",
+            Model.CityRating.Average is double all ? $"City {Stars(all)}, from {Jobs(Model.CityRating.Total)}" : "City: not enough jobs yet"),
+    };
+}
+<section class="tile span-4" aria-labelledby="times-title" data-draws>
+  <div class="tile__head"><h2 id="times-title">Where the time goes</h2></div>
+  <p class="tile__line">Usual time for one job, last @CrewFigures.DaysCounted days</p>
+  @if (!t.Enough)
+  {
+    <p class="tile__empty"><strong>Not enough jobs yet</strong>@(t.Jobs == 0 ? "No finished job has" : t.Jobs == 1 ? "1 finished job has" : $"{t.Jobs} finished jobs have") every step saved. The first times come with @CrewFigures.FewestJobs.</p>
+  }
+  else
+  {
+    <div class="spent-bar" aria-hidden="true">@foreach (var (kind, _, time) in steps) {<i class="spent-bar__@kind" data-flex="@Math.Max(1, (int)time.TotalMinutes)"></i>}</div>
+    <dl class="spent-list">
+      @foreach (var (kind, name, time) in steps) {<div class="spent-list__@kind"><dt>@name</dt><dd>@DurationText.Of(time)</dd></div>}
+    </dl>
+    <p class="tile__foot">From @Jobs(t.Jobs) with every step saved. Half of them took less, half took more.</p>
+  }
+</section>
+
+<section class="tile span-4" aria-labelledby="done-title" data-draws>
+  <div class="tile__head"><h2 id="done-title">Jobs finished</h2></div>
+  <p class="figure"><strong>@Model.Finished</strong> in @CrewFigures.DaysOnChart days</p>
+  @if (Model.Finished == 0)
+  {
+    <p class="tile__empty"><strong>No finished jobs</strong>A job counts on the day the supervisor approves it.</p>
+  }
+  else
+  {
+    <ol class="days" role="list">
+      @foreach (var d in Model.Days) {<li><span class="sr-only">@AmmanTime.Day(d.Start): @Jobs(d.Jobs)</span><span class="days__track" aria-hidden="true">@if (d.Jobs > 0) {<i data-h="@((86.0 * d.Jobs / most).ToString("0.#", culture))"><b>@d.Jobs</b></i>}</span></li>}
+    </ol>
+    <p class="days__ends" aria-hidden="true"><span>@AmmanTime.ToLocal(Model.Days[0].Start).ToString("d MMM", culture)</span><span>Today</span></p>
+  }
+</section>
+
+<section class="tile span-4" aria-labelledby="against-title" data-draws>
+  <div class="tile__head"><h2 id="against-title">Beside the city</h2></div>
+  <p class="tile__line">Finished jobs, last @CrewFigures.DaysCounted days</p>
+  <ul class="against">
+    @foreach (var m in meters)
+    {
+      <li>
+        <span class="against__name">@m.Item1</span>
+        @if (m.Item2 is null) {<span class="against__few">Not enough jobs yet</span>}
+        else
+        {
+          <strong>@m.Item2</strong>
+          <span class="against__bar" aria-hidden="true"><span class="progress"><span data-w="@m.Item3.ToString("0.#", culture)"></span></span>@if (m.Item4 is double city) {<i data-left="@city.ToString("0.#", culture)"></i>}</span>
+        }
+        <small>@m.Item5</small><small class="against__city">@m.Item6</small>
+      </li>
+    }
+  </ul>
+  <p class="tile__foot"><i class="against__key" aria-hidden="true"></i>All crews of the city together</p>
+</section>

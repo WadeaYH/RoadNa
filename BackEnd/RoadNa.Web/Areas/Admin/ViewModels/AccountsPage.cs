@@ -29,6 +29,7 @@ public sealed record AccountsPage(AccountsBoard Board, bool EmailOn, IReadOnlyLi
     public static IReadOnlyList<ScreenAccess> Screens { get; } =
     [
         Screen<DashboardController>("Dashboard", "/admin/dashboard"),
+        Screen<DayEndController>("How the day ended", "/admin/day-end"),
         Screen<WorkBoardController>("Work board", "/admin/work-board"),
         Screen<ReviewAssignController>("Review and assign", "/admin/review-assign"),
         Screen<CheckWorkController>("Check work", "/admin/check-work"),

@@ -1,6 +1,7 @@
 using System.Globalization;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Areas.Admin.ViewModels;
@@ -23,8 +24,8 @@ public sealed record CrewsPage(CrewsBoard Board)
     }
 }
 
-/// <summary>/admin/crews/details/{id}.</summary>
-public sealed record CrewDetailsPage(CrewSheet Sheet, bool IsAdmin);
+/// <summary>/admin/crews/details/{id}. <see cref="Figures"/> is null for a closed crew.</summary>
+public sealed record CrewDetailsPage(CrewSheet Sheet, bool IsAdmin, CrewFigures? Figures = null);
 
 /// <summary>/admin/crews/new.</summary>
 public sealed record NewCrewPage(NewCrewSheet Sheet, bool IsAdmin);

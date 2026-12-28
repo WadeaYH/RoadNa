@@ -58,6 +58,43 @@
 .crew-form { display: grid; gap: var(--s14); margin-top: var(--s14); }
 .crew-close { align-self: flex-start; margin-top: var(--s14); }
 
+/* The numbers of the crew (_Figures) */
+.spent-bar { display: flex; gap: 4px; height: 52px; margin-top: var(--s16); }
+.spent-bar i { min-width: 8px; border-radius: 10px; background: var(--tone); }
+.spent-bar__way, .spent-list__way { --tone: var(--blue); }
+.spent-bar__site, .spent-list__site { --tone: var(--slate); }
+.spent-bar__work, .spent-list__work { --tone: var(--amber); }
+.spent-list { margin-top: var(--s10); font-size: 14px; line-height: 20px; }
+.spent-list div { display: flex; align-items: center; gap: var(--s10); padding: var(--s10) 0; }
+.spent-list div + div { border-top: 1px solid var(--line); }
+.spent-list div::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--tone); }
+.spent-list dd { margin-inline-start: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 5px; flex: 1; min-height: 150px; margin-top: var(--s12); }
+.days li { position: relative; display: flex; }
+.days__track { position: relative; flex: 1; border-radius: 7px; background: repeating-linear-gradient(135deg, var(--stripe-1) 0 5px, var(--stripe-2) 5px 8px); }
+.days__track i { position: absolute; inset: auto 0 0; min-height: 4px; border-radius: 7px; background: color-mix(in srgb, var(--chart-main) 46%, var(--popover)); font-style: normal; }
+.days__track b { position: absolute; inset: auto -6px calc(100% + 3px); text-align: center; font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.days li:last-child i { background: var(--accent); }
+.days__ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.days__ends span:last-child { color: var(--text); }
+.against { display: grid; gap: var(--s14); margin: var(--s14) 0 0; padding: 0; list-style: none; }
+.against li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s12); font-size: 14px; line-height: 20px; }
+.against :is(strong, .against__few) { justify-self: end; }
+.against strong { font: 600 var(--f20)/var(--l26) var(--font-head); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.against__few { color: var(--muted); }
+.against__bar { position: relative; grid-column: 1 / -1; margin: 3px 0 4px; }
+.against__bar .progress { height: 10px; border-radius: 5px; }
+.against__bar i, .against__key { width: 3px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--popover); }
+.against__bar i { position: absolute; top: -4px; bottom: -4px; margin-left: -1px; }
+.against small { font-size: 13px; line-height: 18px; color: var(--muted); }
+.against .against__city { text-align: end; }
+.against__key { display: inline-block; height: 13px; margin: 0 9px 0 2px; vertical-align: -2px; }
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .days i { animation: grow-days .6s var(--ease-out) backwards paused; }
+  .is-seen .days i { animation-play-state: running; }
+}
+@keyframes grow-days { from { clip-path: inset(100% -6px 0); } to { clip-path: inset(-26px -6px 0); } }
+
 /* ---------- New crew ---------- */
 .crew-new { max-width: 760px; }
 .crew-new .crew-form { margin-top: 0; }
