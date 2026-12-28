@@ -122,4 +122,9 @@
   .arch-bar__select { flex: 1 1 140px; }
   .arch-bar__select .select { width: 100%; }
 }
+/* A small phone: three buttons, then two, so none is hidden at the side. */
+@media (max-width: 480px) {
+  .arch-bar__tabs { flex-wrap: wrap; }
+  .arch-bar__tabs a:nth-child(-n + 3) { flex-basis: 30%; }
+}
 @media (prefers-reduced-motion: reduce) { .arch-card__after { transition: none; } }

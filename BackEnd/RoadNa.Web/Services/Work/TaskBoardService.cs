@@ -34,9 +34,9 @@ public sealed record TaskList(
 
 /// <summary>
 /// Every crew's jobs for the staff who only look: one page of the jobs to do and one of those waiting for a check.
-/// <see cref="Late"/> and <see cref="Crews"/> count all the jobs to do; <see cref="CrewName"/> is set when one crew is shown.
+/// <see cref="Late"/> and <see cref="Crews"/> count all the jobs to do; <see cref="Only"/> is the name of the one crew or department that is shown.
 /// </summary>
-public sealed record StaffTaskList(string? CrewName, Paged<TaskCard> Todo, Paged<TaskCard> Checking, IReadOnlyList<TaskCard> Done, int Late, int Crews);
+public sealed record StaffTaskList(string? Only, Paged<TaskCard> Todo, Paged<TaskCard> Checking, IReadOnlyList<TaskCard> Done, int Late, int Crews);
 
 /// <param name="Stays">Why this photo can never be removed, or null.</param>
 public sealed record TaskPhoto(string Url, string By, DateTime At, bool IsNew, int Id = 0, int TakenById = 0, string? Stays = null, bool OnHomePage = false);
@@ -64,8 +64,8 @@ public interface ITaskBoardService
 {
     /// <summary>A crew member's own list. With <paramref name="allCrews"/> (supervisor, manager, super admin) every crew's jobs.</summary>
     Task<TaskList> GetTasksAsync(int userId, bool allCrews);
-    /// <summary>The staff table. <paramref name="onlyTeam"/> narrows it to one crew (the top-bar search).</summary>
-    Task<StaffTaskList> GetStaffTasksAsync(int? onlyTeam, int page, int checkingPage);
+    /// <summary>The staff table. <paramref name="onlyTeam"/> narrows it to one crew (the top-bar search), <paramref name="onlyDepartment"/> to the crews of one department (the dashboard).</summary>
+    Task<StaffTaskList> GetStaffTasksAsync(int? onlyTeam, int page, int checkingPage, int? onlyDepartment = null);
     /// <summary>One job, or null when it does not exist or belongs to another crew (unless <paramref name="allCrews"/>).</summary>
     Task<TaskDetail?> GetTaskAsync(int orderId, int userId, bool allCrews);
 }
@@ -92,21 +92,17 @@ public sealed class TaskBoardService(
 {
     private const int RecentApproved = 5;
 
-    private static readonly string[] TodoStatuses =
-    [
-        Statuses.WorkOrderStatus.SentBack, Statuses.WorkOrderStatus.Assigned, Statuses.WorkOrderStatus.OnWay,
-        Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress,
-    ];
-
-    public async Task<StaffTaskList> GetStaffTasksAsync(int? onlyTeam, int page, int checkingPage)
+    public async Task<StaffTaskList> GetStaffTasksAsync(int? onlyTeam, int page, int checkingPage, int? onlyDepartment = null)
     {
-        // Read through the city filter, so another city's crew is never found and nothing is narrowed
-        var only = onlyTeam is int wanted ? await teams.FindAsync(wanted) : null;
-        var todo = await workOrders.PageByStatusAsync(TodoStatuses, only?.Id, newestFirst: false, page, Paging.Rows);
-        var checking = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Checking], only?.Id, newestFirst: true, checkingPage, Paging.Cards);
-        var approved = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Approved], only?.Id, newestFirst: true, 1, RecentApproved);
-        var (late, crews) = await workOrders.CountLateAndCrewsAsync(TodoStatuses, only?.Id, clock.GetUtcNow().UtcDateTime);
-        return new StaffTaskList(only?.Name, todo.With(await CardsAsync(todo.Items.ToList())), checking.With(await CardsAsync(checking.Items.ToList())),
+        // Read through the city filter, so another city's crew or department is never found and nothing is narrowed
+        var crew = onlyTeam is int wanted ? await teams.FindAsync(wanted) : null;
+        var department = crew is null && onlyDepartment is int asked ? await departments.FindAsync(asked) : null;
+        var only = new JobScope(crew?.Id, department?.Id);
+        var todo = await workOrders.PageByStatusAsync(Statuses.TodoWorkOrderStatuses, only, newestFirst: false, page, Paging.Rows);
+        var checking = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Checking], only, newestFirst: true, checkingPage, Paging.Cards);
+        var approved = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Approved], only, newestFirst: true, 1, RecentApproved);
+        var (late, crews) = await workOrders.CountLateAndCrewsAsync(Statuses.TodoWorkOrderStatuses, only, clock.GetUtcNow().UtcDateTime);
+        return new StaffTaskList(crew?.Name ?? department?.Name, todo.With(await CardsAsync(todo.Items.ToList())), checking.With(await CardsAsync(checking.Items.ToList())),
             await CardsAsync(approved.Items.ToList()), late, crews);
     }
 
@@ -129,7 +125,7 @@ public sealed class TaskBoardService(
         approved = approved.OrderByDescending(w => w.Id).Take(RecentApproved).ToList();
 
         var cards = await CardsAsync(open.Concat(approved).ToList());
-        var todo = cards.Where(c => TodoStatuses.Contains(c.Order.Status))
+        var todo = cards.Where(c => Statuses.TodoWorkOrderStatuses.Contains(c.Order.Status))
             .OrderBy(c => c.Order.Status == Statuses.WorkOrderStatus.SentBack ? 0 : 1).ThenBy(c => c.Order.QueuePosition).ThenBy(c => c.Order.CreatedAt).ToList();
 
         var department = team is null ? null : await departments.FindAsync(team.DepartmentId);

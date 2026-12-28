@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
+using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Export;
@@ -68,6 +69,24 @@ public class ArchiveExcelTests : ServiceTest
         var sent = await overview.ExportArchiveAsync(new ArchiveFilter(Outcome: "withdrawn", CityId: w.City.Id, SentIn: new DateOnly(2098, 2, 1)));
         Assert.Empty(Read(sent).Skip(1));
         Assert.Contains(Read(sent, 2), r => r["A"].Text == "Sent in" && r["B"].Text == "February 2098");
+    }
+
+    [Theory]
+    [InlineData(Statuses.ReportStage.Closed, "fixed", "Fixed")]
+    [InlineData(Statuses.ReportStage.Rejected, "rejected", "Rejected")]
+    [InlineData(Statuses.ReportStage.Merged, "merged", "Same as another")]
+    [InlineData(Statuses.ReportStage.Withdrawn, "withdrawn", "Withdrawn")]
+    public async Task The_list_and_the_file_say_the_same_words_for_how_it_ended(string stage, string outcome, string words)
+    {
+        var w = await SetUpWorldAsync();
+        await CloseAsync((await AddReportAsync(w.City, w.Resident, w.Category, createdAt: Clock.GetUtcNow().UtcDateTime)).Id, stage);
+        var overview = Get<IOverviewService>();
+        var filter = new ArchiveFilter(Outcome: outcome, CityId: w.City.Id);
+
+        Assert.Equal(words, new ArchiveLine(Assert.Single((await overview.PageArchiveAsync(filter, 1)).Items)).OutcomeLabel);
+        var file = await overview.ExportArchiveAsync(filter);
+        Assert.Equal(words, Assert.Single(Read(file).Skip(1))["E"].Text);
+        Assert.Contains(Read(file, 2), r => r["A"].Text == "How it ended" && r["B"].Text == words);
     }
 
     [Fact]

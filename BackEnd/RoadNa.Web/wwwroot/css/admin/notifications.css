@@ -31,7 +31,7 @@
 .tell { padding: var(--s24); scroll-margin-top: 80px; }
 .tell__sub { margin-top: 4px; max-width: 48ch; color: var(--muted); }
 .tell__table { width: 100%; margin-top: var(--s16); border-collapse: collapse; }
-.tell__table th { font-weight: 500; text-align: start; }
+.tell__table th { font-weight: 500; text-align: start; overflow-wrap: anywhere; }
 .tell__table thead th { padding-bottom: 6px; color: var(--muted); font-size: 13px; line-height: 18px; }
 .tell__table :is(td, thead th:not(:first-child)) { width: 84px; padding-inline-start: 8px; text-align: center; }
 .tell__table tbody :is(th, td) { padding-block: var(--s10); vertical-align: middle; }

@@ -75,7 +75,7 @@
             <li><button type="button" class="job" aria-current="false"
                 data-id="@o.Id" data-report="@r.Id" data-status="@o.Status" data-code="@o.Code" data-ref="@r.Reference" data-title="@r.Title"
                 data-place="@PlaceText.Of(r.Address, item.AreaName)" data-team="@item.TeamName" data-leader="@item.LeaderName" data-phone="@item.LeaderPhone" data-prio="@r.Priority" data-prio-label="@CrewText.Priority(r.Priority)"
-                data-status-label="@WorkStatusText.Label(o.Status)" data-tone="@WorkStatusText.Tone(o.Status)" data-reopened="@item.ReopenedNote" data-sendbacks="@item.SendBacks"
+                data-status-label="@WorkStatusText.Label(o.Status)" data-tone="@WorkStatusText.Tone(o.Status)" data-reopened="@item.ReopenedNote" data-temporary="@(item.TemporaryFix ? "true" : null)" data-sendbacks="@item.SendBacks"
                 data-result="@(o.Status == Statuses.WorkOrderStatus.Approved ? $"Approved {TimeAgo.Since(item.ApprovedAt ?? o.CreatedAt, now)}. Report {r.Reference} is closed and in the archive. The resident sees Fixed." : "")">
               <span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(item.TeamName)</span>
               <span class="job__text">
@@ -84,6 +84,7 @@
                 <span>@When(item)</span>
                 @if (item.SendBacks > 0 && o.Status == Statuses.WorkOrderStatus.Checking) { <span class="job__flag">Sent back @(item.SendBacks == 1 ? "once" : $"{item.SendBacks} times") before</span> }
                 @if (item.ReopenedNote is not null) { <span class="job__flag">Reopened by the resident</span> }
+                @if (item.TemporaryFix) { <span class="job__flag job__flag--temporary">@CrewAnswers.Temporary</span> }
                 <span class="job__counts">@Ui.Icon("i-image", 15) @Many(item.Before.Count + item.After.Count, "photo")@if (item.Notes.Count > 0) {<text>, @Many(item.Notes.Count, "note")</text>}</span>
               </span>
             </button>
@@ -148,6 +149,7 @@
           <p><span class="urgency" id="d-prio"></span></p>
           <a class="link-more" id="d-job" href="/admin/job">Open the job and its messages</a>
           <p class="notice notice--amber" id="d-reopened" hidden></p>
+          <p class="notice notice--amber" id="d-temporary" hidden><strong>@CrewAnswers.Temporary.</strong> The crew wrote this. Read their notes before you decide.</p>
         </section>
 
         <section class="panel decide__act" id="d-decide" aria-labelledby="act-title">

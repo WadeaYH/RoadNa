@@ -50,7 +50,7 @@
     <label class="search-field arch-bar__q"><span class="sr-only">Search the archive</span>@Ui.Icon("i-find", 18)<input type="search" id="q" name="q" value="@query["q"]" placeholder="Number, title, place or crew" autocomplete="off" maxlength="80"></label>
     <input type="hidden" name="outcome" value="@outcome">
     <div class="segmented arch-bar__tabs" data-list="outcome" role="group" aria-label="How it ended">
-      @foreach (var (value, label) in new[] { ("", "All"), ("fixed", "Fixed"), ("rejected", "Rejected"), ("merged", "Merged"), ("withdrawn", "Withdrawn") })
+      @foreach (var (value, label) in OutcomeText.All.Prepend(("", "All")))
       {
         <a href="@ListLinks.With(Context.Request, "outcome", value)" aria-current="@(outcome == value ? "true" : null)" data-list-link>@label</a>
       }
@@ -100,7 +100,7 @@
     <div class="empty panel">
       @Ui.RoadIcon(Model.Filtered ? "find" : "place")
       <h2>@(Model.Filtered ? "Nothing matches" : "No closed reports yet")</h2>
-      <p>@(Model.Filtered ? "Try another word, or show every closed report." : "A report comes here when its repair is approved, or when it is rejected, merged or withdrawn.")</p>
+      <p>@(Model.Filtered ? "Try another word, or show every closed report." : "A report comes here when its repair is approved, or when it is rejected, withdrawn or the same as another report.")</p>
       @if (Model.Filtered) { <a class="btn btn--outline" href="/admin/archive" data-list-link>Clear filters</a> }
     </div>
   }

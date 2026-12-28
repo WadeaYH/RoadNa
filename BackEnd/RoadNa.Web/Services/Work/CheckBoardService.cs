@@ -20,6 +20,8 @@ public sealed record CheckItem(
 {
     /// <summary>Everything that happened, newest first: the same lines as on the job page.</summary>
     public required IReadOnlyList<TaskHistoryLine> Past { get; init; }
+    /// <summary>The crew wrote "Temporary fix" in the round that is being checked, so not in one that was sent back before.</summary>
+    public bool TemporaryFix { get; init; }
     public required string LeaderName { get; init; }
     /// <summary>Empty when the crew leader has no phone number.</summary>
     public required string LeaderPhone { get; init; }
@@ -106,6 +108,8 @@ public sealed class CheckBoardService(
             var crew = crews.GetValueOrDefault(order.TeamId);
             var leader = crew is null ? null : accounts.GetValueOrDefault(crew.LeaderId);
             var crewNotes = allNotes.Where(n => n.WorkOrderId == order.Id).OrderBy(n => n.CreatedAt).Select(n => new CheckNote(n.Body, Name(n.AuthorId), n.CreatedAt)).ToList();
+            // The rounds end with a check. For an approved job the round is the one before that approval.
+            var roundStart = (order.Status == Statuses.WorkOrderStatus.Approved ? mine.SkipLast(1) : mine).LastOrDefault()?.CheckedAt;
             items.Add(new CheckItem(
                 order, report, crew?.Name ?? "A crew", report.AreaId is int a ? areaNames.GetValueOrDefault(a, "") : "",
                 Before: Photos(Statuses.WorkPhotoKind.Before), After: Photos(Statuses.WorkPhotoKind.After),
@@ -118,6 +122,7 @@ public sealed class CheckBoardService(
                 Steps: Steps())
             {
                 Past = JobHistory.Past(JobHistory.Steps(report, events[order.Id], moved[order.Id], mine, Name, now), crewNotes.Select(n => (n.At, n.By, n.Text))),
+                TemporaryFix = crewNotes.Any(n => (roundStart is null || n.At > roundStart) && CrewAnswers.SaysTemporary(n.Text)),
                 LeaderName = leader?.FullName ?? "", LeaderPhone = leader?.PhoneNumber ?? "",
             });
 

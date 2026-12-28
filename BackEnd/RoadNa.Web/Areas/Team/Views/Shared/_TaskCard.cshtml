@@ -20,7 +20,7 @@
   <span class="job__icon job__icon--@tone@(o.Status == Statuses.WorkOrderStatus.Approved ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(icon, icon.StartsWith("i-report-") ? 32 : 24)</span>
   <div class="job__text">
     <h3 class="job__title"><a href="/team/task/@o.Id">@r.Title</a></h3>
-    <p class="job__place">@if (loud is not null) {<strong class="job__loud job__loud--@(loud == "High" ? "high" : "red")">@loud</strong>}@PlaceText.Of(r.Address, c.AreaName)</p>
+    <p class="job__place">@if (loud is not null) {<strong class="job__loud job__loud--@(loud == "High" ? "high" : "red")">@loud</strong><text> </text>}@PlaceText.Of(r.Address, c.AreaName)</p>
     @if (c.SentBackReason is not null) {<p class="job__why">@c.SentBackReason</p>}
     <p class="job__when@(Model.Late ? " job__when--late" : "")">@Model.When@(Model.Late ? ", late" : "")</p>
   </div>

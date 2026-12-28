@@ -169,6 +169,8 @@ function renderDetail() {
   $("d-reopened").hidden = !d.reopened;
   $("d-reopened").textContent = d.reopened ? `${d.reopened}. Check the repair again.` : "";
 
+  $("d-temporary").hidden = !d.temporary;
+
   const waiting = d.status === "checking";
   $("d-decide").hidden = !waiting;
   showBack(null);

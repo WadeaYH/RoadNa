@@ -206,20 +206,22 @@
 
     <section class="tile dash__load" data-draws aria-labelledby="load-title">
       <header class="tile__head"><h2 id="load-title">Load by department</h2></header>
-      <p class="tile__line">Crews out on a job now</p>
       <ul class="load">
         @foreach (var d in data.Load)
         {
           var full = d.Teams > 0 && d.Busy == d.Teams;
           <li>
             <span class="load__icon">@Ui.Icon(DashboardView.DepartmentIcon(d.Name), 18)</span>
-            <span class="load__name">@d.Name</span>
-            <span class="load__count">@(d.Teams == 0 ? "No crew" : full ? "None free" : $"{d.Busy} of {d.Teams} out")</span>
+            @* Only a department with open jobs has a list to open *@
+            @if (d.OpenJobs > 0) { <a class="load__name" href="/team/tasks?dept=@d.DepartmentId">@d.Name<span class="sr-only">, see its open jobs</span></a> } else { <span class="load__name">@d.Name</span> }
+            <span class="load__jobs">@if (d.OpenJobs > 0) { <strong>@d.OpenJobs.ToString("N0")</strong> @(d.OpenJobs == 1 ? "open job" : "open jobs") } else { <text>No open jobs</text> }</span>
+            <span class="load__count">@(d.Teams == 0 ? "No crew" : $"{d.Busy} of {d.Teams} {(d.Teams == 1 ? "crew" : "crews")} out")</span>
             <span class="load__crews @(full ? "load__crews--full" : null)" aria-hidden="true">@for (var i = 0; i < Math.Max(1, d.Teams); i++) { <i class="@(i < d.Busy ? "is-out" : null)"></i> }</span>
           </li>
         }
       </ul>
       @if (data.Load.Count == 0) { <div class="tile__empty"><p>This city has no departments yet.</p></div> }
+      else if (f.Waiting > 0) { <p class="tile__foot">@(f.Waiting == 1 ? "1 report waits" : $"{f.Waiting:N0} reports wait") for a crew and @(f.Waiting == 1 ? "is" : "are") not counted here.</p> }
     </section>
 
     @* ---- Vehicles: working or out of work. Nothing else is known about them. ---- *@

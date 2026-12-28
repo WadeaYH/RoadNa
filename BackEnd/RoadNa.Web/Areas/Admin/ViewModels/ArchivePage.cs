@@ -8,7 +8,7 @@ namespace RoadNa.Web.Areas.Admin.ViewModels;
 public sealed record ArchiveLine(ArchiveRow Row)
 {
     public string Outcome => Row.Outcome;
-    public string OutcomeLabel => char.ToUpperInvariant(Outcome[0]) + Outcome[1..];
+    public string OutcomeLabel => OutcomeText.Of(Outcome);
     public string Chip => Outcome == "fixed" ? "chip--resolved" : "chip--rejected";
     /// <summary>How long the report was open: "3 h 10 min", "1 day 4 h". Empty when the closing time is not known.</summary>
     public string OpenFor => Row.ClosedAt is DateTime closed ? DurationText.Of(closed - Row.CreatedAt) : "";

@@ -13,7 +13,7 @@
 <header class="page-head"><div class="page-head__text">
   <h1>Team tasks</h1>
   <p>What every crew is doing now. Only the crews change their jobs, from their phones.</p>
-  @if (list.CrewName is not null) { <p class="only-crew">Showing <strong>@list.CrewName</strong> only. <a href="/team/tasks">Show all crews</a></p> }
+  @if (list.Only is not null) { <p class="only-crew">Showing <strong>@list.Only</strong> only. <a href="/team/tasks">Show all crews</a></p> }
 </div>
 <ul class="figs" aria-label="Jobs now">
   <li class="fig">Open <strong>@list.Todo.Total</strong></li>

@@ -29,6 +29,10 @@
     catch { say("Select the address and copy it by hand."); }
   });
 
+  // The bar with the next step grows with the text of the phone: the page leaves that much more room under it (--dock-more in crew.css).
+  const dock = $("step-dock");
+  if (dock) new ResizeObserver(() => document.documentElement.style.setProperty("--dock-more", `${Math.max(0, dock.offsetHeight - 124)}px`)).observe(dock);
+
   // "After photo needed first": shows where the camera is
   document.querySelector("[data-show-camera]")?.addEventListener("click", (event) => {
     const input = document.querySelector(`.shot--take [data-photo="${event.currentTarget.dataset.showCamera}"]`);

@@ -76,7 +76,7 @@
     <nav class="tabs-dock" aria-label="Crew pages">
       @foreach (var (key, url, icon, label) in tabs)
       {
-          <a class="tabs-dock__item" href="@url" aria-current="@Cur(key)">@Ui.Icon(icon, 22)<span>@label</span>@if (key == "tasks" && shell.SentBack > 0) {<span class="tabs-dock__badge"><bdi>@shell.SentBack</bdi><span class="sr-only"> sent back</span></span>}</a>
+          <a class="tabs-dock__item" href="@url" aria-current="@Cur(key)">@Ui.Icon(icon, 22)<span>@foreach (var word in label.Split(' ')) {<b>@word</b><text> </text>}</span>@if (key == "tasks" && shell.SentBack > 0) {<span class="tabs-dock__badge"><bdi>@shell.SentBack</bdi><span class="sr-only"> sent back</span></span>}</a>
       }
     </nav>
   </div>

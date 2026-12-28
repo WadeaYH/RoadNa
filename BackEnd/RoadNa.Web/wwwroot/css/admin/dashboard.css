@@ -134,12 +134,19 @@
 
 /* ---------- Load by department ---------- */
 .load { margin-top: 6px; }
-.load li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s12); padding: 9px 0; }
+.load li { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 2px var(--s12); padding: 9px 0; }
 .load li + li { border-top: 1px solid var(--line); }
 .load__icon { grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface-2); }
-.load__name { font-size: 14px; line-height: 20px; }
-.load__count { font-size: 13px; line-height: 18px; color: var(--muted); }
-.load__crews { grid-column: 2 / -1; display: flex; gap: 3px; }
+.load__name { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+a.load__name { color: var(--text); text-decoration: none; }
+a.load__name::after { content: ""; position: absolute; inset: 1px -8px; border-radius: 14px; }   /* the whole row can be pressed */
+.load li:has(a:hover) .load__name { text-decoration: underline; text-underline-offset: 3px; }
+a.load__name:focus-visible { outline: none; }
+a.load__name:focus-visible::after { box-shadow: var(--focus-ring); }
+.load__jobs, .load__count { font-size: 13px; line-height: 18px; color: var(--muted); text-align: end; }
+.load__jobs strong { font-weight: 600; font-size: 14px; color: var(--text); }
+.load__count { grid-area: 2 / 3; }
+.load__crews { grid-area: 2 / 2; display: flex; gap: 3px; }
 .load__crews i { flex: 1; height: 7px; border-radius: 9px; background: var(--surface-3); overflow: hidden; }
 .load__crews .is-out::before { content: ""; display: block; height: 100%; background: var(--accent); transform-origin: left; }
 .load__crews--full .is-out::before { background: var(--red); }

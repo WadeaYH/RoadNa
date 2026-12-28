@@ -23,6 +23,7 @@
 .job__text { display: grid; gap: 1px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 .job__text strong { font-size: var(--f15); line-height: 20px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
 .job__text .job__flag { color: var(--red-ink); }
+.job__text .job__flag--temporary { color: var(--amber-ink); font-weight: 600; }
 .job__counts { display: flex; align-items: center; gap: 5px; }
 .jobs__empty { padding: var(--s28) var(--s12); }
 

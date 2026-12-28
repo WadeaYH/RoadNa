@@ -19,7 +19,7 @@ public sealed record AttentionRow(
 public sealed record DayCount(DateTime Day, int Received, int Closed);
 
 /// <summary>How many crews a department has and how many of them are busy.</summary>
-public sealed record DepartmentLoad(int DepartmentId, string Name, int Teams, int Busy);
+public sealed record DepartmentLoad(int DepartmentId, string Name, int Teams, int Busy, int OpenJobs);
 
 /// <summary>One report as a point on the heatmap.</summary>
 public sealed record ReportPoint(int Id, string Reference, string Title, decimal Lat, decimal Lng, int CategoryId, int? AreaId, DateTime CreatedAt);
@@ -355,7 +355,13 @@ public sealed class OverviewRepository(ApplicationDbContext db) : IOverviewRepos
                            join s in db.TeamStatus on t.Id equals s.TeamId
                            select new { d.Id, d.Name, Status = emergencies.Any(w => w.TeamId == t.Id) ? "busy" : s.Status }).ToListAsync();
         var departments = await db.Departments.OrderBy(d => d.Name).Select(d => new { d.Id, d.Name }).ToListAsync();
-        return departments.Select(d => new DepartmentLoad(d.Id, d.Name, teams.Count(t => t.Id == d.Id), teams.Count(t => t.Id == d.Id && t.Status == "busy"))).ToList();
+        // The same jobs as "Open" on Team tasks. A job belongs to the department of its crew.
+        var jobs = await (from w in db.WorkOrders
+                          join t in db.Teams on w.TeamId equals t.Id
+                          where Statuses.TodoWorkOrderStatuses.Contains(w.Status)
+                          group w by t.DepartmentId into g
+                          select new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count);
+        return departments.Select(d => new DepartmentLoad(d.Id, d.Name, teams.Count(t => t.Id == d.Id), teams.Count(t => t.Id == d.Id && t.Status == "busy"), jobs.GetValueOrDefault(d.Id))).ToList();
     }
 
     public async Task<RatingSummary> GetRatingSummaryAsync(DateTime since)

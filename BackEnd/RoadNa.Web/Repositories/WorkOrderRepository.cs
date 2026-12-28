@@ -5,6 +5,9 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
+/// <summary>Whose jobs a list has: one crew's, those of a department's crews, or (both empty) every crew's.</summary>
+public readonly record struct JobScope(int? TeamId = null, int? DepartmentId = null);
+
 public sealed record ClosedCrewCheck(string Code, string Title, string Crew);
 
 public interface IWorkOrderRepository : IRepository<WorkOrder>
@@ -19,9 +22,9 @@ public interface IWorkOrderRepository : IRepository<WorkOrder>
     /// <summary>Open jobs that passed their deadline and whose supervisor was not told since, each with its report and crew.</summary>
     Task<List<WorkOrder>> ListNewlyLateAsync(DateTime now);
     /// <summary>One page of the city's jobs in these statuses, optionally of one crew. Sent-back jobs come first, then the crews' own order, or newest first.</summary>
-    Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, int? teamId, bool newestFirst, int page, int size);
+    Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, JobScope only, bool newestFirst, int page, int size);
     /// <summary>How many of those jobs are past their deadline, and how many crews have one.</summary>
-    Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, int? teamId, DateTime now);
+    Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, JobScope only, DateTime now);
     /// <summary>Jobs of a department's crews that are on the way or just arrived (work has not started) and are not critical: an emergency may take their crew, unless it already has an emergency ahead.</summary>
     Task<List<WorkOrder>> ListPullableAsync(int departmentId);
     /// <summary>The orders in one status that belong to a supervisor's crews (the supervisor's "to check" list), oldest first.</summary>
@@ -59,23 +62,28 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
                 && Db.WorkOrderDue.Any(d => d.WorkOrderId == w.Id && d.DueAt < now && (w.LateToldAt == null || w.LateToldAt < d.DueAt)))
             .OrderBy(w => w.Id).ToListAsync();
 
-    public Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, int? teamId, bool newestFirst, int page, int size)
+    public Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, JobScope only, bool newestFirst, int page, int size)
     {
-        var jobs = InStatuses(statuses, teamId);
+        var jobs = InStatuses(statuses, only);
         var ordered = newestFirst
             ? jobs.OrderByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id)
             : jobs.OrderBy(w => w.Status == Statuses.WorkOrderStatus.SentBack ? 0 : 1).ThenBy(w => w.QueuePosition).ThenBy(w => w.CreatedAt).ThenBy(w => w.Id);
         return ordered.ToPagedAsync(page, size);
     }
 
-    public async Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, int? teamId, DateTime now)
+    public async Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, JobScope only, DateTime now)
     {
-        var jobs = InStatuses(statuses, teamId);
+        var jobs = InStatuses(statuses, only);
         return (await jobs.CountAsync(w => Db.WorkOrderDue.Any(d => d.WorkOrderId == w.Id && d.DueAt < now)), await jobs.Select(w => w.TeamId).Distinct().CountAsync());
     }
 
-    private IQueryable<WorkOrder> InStatuses(IReadOnlyCollection<string> statuses, int? teamId) =>
-        Set.Where(w => statuses.Contains(w.Status) && (teamId == null || w.TeamId == teamId));
+    private IQueryable<WorkOrder> InStatuses(IReadOnlyCollection<string> statuses, JobScope only)
+    {
+        var jobs = Set.Where(w => statuses.Contains(w.Status));
+        if (only.TeamId is int team) jobs = jobs.Where(w => w.TeamId == team);
+        if (only.DepartmentId is int department) jobs = jobs.Where(w => Db.Teams.Any(t => t.Id == w.TeamId && t.DepartmentId == department));
+        return jobs;
+    }
 
     public Task<List<WorkOrder>> ListPullableAsync(int departmentId)
     {

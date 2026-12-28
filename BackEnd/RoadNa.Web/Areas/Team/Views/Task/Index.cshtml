@@ -153,7 +153,7 @@
           {
               <form class="note-form" id="note-form">
                 <div class="quick-chips" role="group" aria-label="Ready notes. Press the ones that fit.">
-                  @foreach (var quick in new[] { "Cones placed", "Area made safe", "Extra material needed", "Need a second team", "Road reopened", "Work finished and site cleaned" }) {<button class="quick-chip" type="button" aria-pressed="false" data-quick="@quick.">@quick</button>}
+                  @foreach (var quick in CrewAnswers.For(d.Category)) {<button class="quick-chip" type="button" aria-pressed="false" data-quick="@quick.">@quick</button>}
                 </div>
                 <label class="field__label" for="note-text">Or write it yourself</label>
                 <input class="input" id="note-text" name="note" maxlength="500" enterkeyhint="send" autocapitalize="sentences" autocomplete="off" aria-describedby="note-who">

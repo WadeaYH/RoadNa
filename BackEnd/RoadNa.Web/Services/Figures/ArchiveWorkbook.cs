@@ -13,14 +13,14 @@ public static class ArchiveWorkbook
 
     private static readonly ExcelColumn[] Columns =
     [
-        new("Number", 16), new("Report", 46), new("Kind", 20), new("Area", 22), new("How it ended", 14), new("Priority", 11), new("Department", 24), new("Crew", 20),
+        new("Number", 16), new("Report", 46), new("Kind", 20), new("Area", 22), new("How it ended", 18), new("Priority", 11), new("Department", 24), new("Crew", 20),
         new("Reported (Jordan time)", 24), new("Closed (Jordan time)", 24), new("Hours open", 12), new("Rating out of 5", 15),
     ];
 
     public static byte[] Build(Paged<ArchiveRow> found, ArchiveFilter filter, DateTime nowUtc) => ExcelFile.Write(
         new ExcelSheet("Archive", Columns, found.Items.Select(r => (IReadOnlyList<object?>)
         [
-            r.Reference, r.Title, r.Category, r.Area, Capital(r.Outcome), Capital(r.Priority), r.Department, r.Team,
+            r.Reference, r.Title, r.Category, r.Area, OutcomeText.Of(r.Outcome), Capital(r.Priority), r.Department, r.Team,
             Local(r.CreatedAt), r.ClosedAt is DateTime closed ? Local(closed) : null,
             r.ClosedAt is DateTime end ? Math.Round((end - r.CreatedAt).TotalHours, 1) : null, r.Stars,
         ])),
@@ -33,7 +33,7 @@ public static class ArchiveWorkbook
         if (found.Total > found.Items.Count)
             yield return ["Not in this file", string.Create(CultureInfo.InvariantCulture, $"{found.Total - found.Items.Count:N0} older reports. One file takes the newest {MaxRows:N0}.")];
         if (filter.Words is { } words) yield return ["Search", words];
-        if (filter.Outcome is { } outcome) yield return ["How it ended", Capital(outcome)];
+        if (filter.Outcome is { } outcome) yield return ["How it ended", OutcomeText.Of(outcome)];
         if (filter.Department is { } department) yield return ["Department", department];
         if (filter.SentIn is { } month) yield return ["Sent in", month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)];
         if (filter.Since is { } since) yield return ["Closed after", Local(since)];

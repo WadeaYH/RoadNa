@@ -1464,3 +1464,24 @@ He approved letter a and asked for one small fix first. No migration, package, t
 - **Not checked:** a real phone, Firefox, Safari, a screen reader. "Next deadlines" was seen only in the test, because the first three jobs in the copy are all late. The numbers in the pictures are samples in the copy.
 - Pictures: `RoadNa-before/phase-37`, `RoadNa-after/phase-37` (`sheet-1` to `sheet-5`).
 - **Next:** letter c, after his OK. In Figma, Deadlines and the Archive are from before letter b.
+
+### Session 2026-12-28 - the same words, and the start of letter c
+He pushed 10.7 and approved letter b with all my choices. No migration, package, table or new address.
+- **The same words for how a report ended:** the chart says "Rejected" and "Withdrawn by the resident"; the Archive list, its cards and details, and the Excel file say "Same as another" in place of "Merged". The addresses (`?outcome=merged`), stages and database are as before. The words stand once, in `Infrastructure/OutcomeText.cs`, and the chart, the list and the file all read them there.
+- **Because the word is longer:** on a small phone (up to 480 px) the five buttons stand in two rows, or "Withdrawn" was cut at the side. The Excel column "How it ended" is a little wider.
+- **Not changed, he did not name them:** "merged" in the top search, on the live map and in the message after a merge in Review and assign.
+- **Tests:** 1,034 .NET tests passed, 4 live AI skipped (4 new cases in `ArchiveExcelTests`). Browser on the copy `RoadNa_Day`: the words in the chart, buttons, cards and details, every number against the list, 9 widths. AI service not touched, its tests not run. Not checked: a real phone, Firefox, Safari, Excel itself (the file is read back by the test).
+- Pictures: `RoadNa-after/phase-38`.
+- **Letter c:** the list of crew answers for every category waits for his yes, nothing is built. The list stands in `.claude/HANDOFF.md`.
+
+### Session 2026-12-28 - letter c: crew answers, open jobs by department, the teal card
+He said yes to the list of crew answers. No migration, package, table or new address.
+- **Crew answers:** 4 answers for the category of the report, then 4 general ones; an unknown category shows the general ones only. One list, `Infrastructure/CrewAnswers.cs`. They stay notes that the crew can change.
+- **"Temporary fix" in Check work:** a mark on the job in the list, and a yellow note beside the decision. It is read from the crew's notes, only those written since the last check, so an old note does not mark a new repair.
+- **Load by department (Dashboard):** each row says the open jobs and "1 of 2 crews out". "Open" is the same rule as Team tasks. A row with open jobs opens Team tasks for that department (`/team/tasks?dept=1`). Reports without a crew are not counted, and the card says how many they are.
+- **Teal card (Volunteer):** it keeps its own height, and the other ads stand under it, beside the form (from 1024 px). First only for 2 or more free times; one free time still left it half empty, so now always.
+- **Text at 200% on the crew pages:** no switch, as he said. Names, bottom bar, steps, buttons, photo tiles, job cards, people and the email table were cut or on top of each other, and are fixed. In the bottom bar "My tasks" becomes "tasks" when there is no room. The job number goes over two lines in the job header on phones up to 360 px, or the AI button covers it. At normal text size the pages look as before.
+- **Tests:** 1,040 .NET tests passed, 4 live AI skipped (new: `CrewAnswerTests`). Browser on the copy `RoadNa_Day`: answers pressed, changed and saved; a job sent to check and its mark in three looks; every department number against its list, with pages; the volunteer page; the Dashboard, Team tasks and Archive at 8 widths from 320 to 1536; 9 crew pages at 200% and at 100%; every main page for every role. AI service not touched, its tests not run.
+- **Not checked:** a real phone (the text size was tested in the browser only), Firefox, Safari, a screen reader. Only Roads has crews in the copy, so a second department with jobs was seen only in the test.
+- Pictures: `RoadNa-before/phase-38`, `RoadNa-after/phase-38` (`sheet-1` to `sheet-4`).
+- **Next:** letter d, Shifts, after his OK. First the times and the migration are shown to him.

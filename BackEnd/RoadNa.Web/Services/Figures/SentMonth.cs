@@ -13,12 +13,12 @@ public sealed record SentGroup(string Key, string Name, string? Outcome, int Rep
     /// <summary>The groups in the order the chart shows them, each with its stages. Every stage stands in exactly one, so the groups add up to the total.</summary>
     public static readonly IReadOnlyList<(string Key, string Name, string? Outcome, string[] Stages)> All =
     [
-        ("fixed", "Fixed", "fixed", [Statuses.ReportStage.Closed]),
+        ("fixed", OutcomeText.Of("fixed"), "fixed", [Statuses.ReportStage.Closed]),
         (Work, "In work", null, [Statuses.ReportStage.Waiting, Statuses.ReportStage.Assigned, Statuses.ReportStage.InProgress, Statuses.ReportStage.Checking]),
         ("review", "Waiting for review", null, [Statuses.ReportStage.Review]),
-        ("same", "Same as another", "merged", [Statuses.ReportStage.Merged]),
-        ("down", "Turned down", "rejected", [Statuses.ReportStage.Rejected]),
-        ("back", "Taken back by the resident", "withdrawn", [Statuses.ReportStage.Withdrawn]),
+        ("same", OutcomeText.Of("merged"), "merged", [Statuses.ReportStage.Merged]),
+        ("down", OutcomeText.Of("rejected"), "rejected", [Statuses.ReportStage.Rejected]),
+        ("back", "Withdrawn by the resident", "withdrawn", [Statuses.ReportStage.Withdrawn]),
     ];
 }
 

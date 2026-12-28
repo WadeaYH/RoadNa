@@ -70,12 +70,12 @@ public class ChartTests : ServiceTest
         var march = await For(w.Manager).GetSentAsync(null);
         Assert.True(march.IsThisMonth);
         Assert.Equal((March, 10), (march.Month, march.Total));
-        Assert.Equal([("Fixed", 2), ("In work", 4), ("Waiting for review", 1), ("Same as another", 1), ("Turned down", 1), ("Taken back by the resident", 1)],
+        Assert.Equal([("Fixed", 2), ("In work", 4), ("Waiting for review", 1), ("Same as another", 1), ("Rejected", 1), ("Withdrawn by the resident", 1)],
             march.Groups.Select(g => (g.Name, g.Reports)));
 
         var february = await For(w.Manager).GetSentAsync(March.AddMonths(-1));
         Assert.False(february.IsThisMonth);
-        Assert.Equal(("Taken back by the resident", 1), (Assert.Single(february.Groups).Name, february.Total));   // the empty groups are left out
+        Assert.Equal(("Withdrawn by the resident", 1), (Assert.Single(february.Groups).Name, february.Total));   // the empty groups are left out
 
         var empty = await For(w.Manager).GetSentAsync(March.AddMonths(-2));
         Assert.Equal(0, empty.Total);
