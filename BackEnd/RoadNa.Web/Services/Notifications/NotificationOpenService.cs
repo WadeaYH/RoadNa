@@ -53,7 +53,7 @@ public sealed class NotificationOpenService(
         // A crew has one page for a job. For the others, a message about a job opens the job with its messages.
         if (newest is not null && crew) return $"/team/task/{newest.Id}{(note.Kind == NotificationKinds.JobMessage ? "#messages" : "")}";
         if (newest is not null && note.Kind == NotificationKinds.JobMessage) return $"/admin/job/{newest.Id}#messages";
-        if (newest is not null && note.Kind == NotificationKinds.JobLate) return $"/admin/job/{newest.Id}";   // where one more hour can be given
+        if (newest is not null && note.Kind is NotificationKinds.JobLate or NotificationKinds.EscalationDecided) return $"/admin/job/{newest.Id}";   // where one more hour can be given, and where all of the decision stands
         if (crew) return "/team/tasks";
         var supervisorId = newest is null ? null : (await teams.FindAsync(newest.TeamId))?.SupervisorId;
         return StaffPages.ForReport(report.Reference, report.Stage, supervisorId, role, me);

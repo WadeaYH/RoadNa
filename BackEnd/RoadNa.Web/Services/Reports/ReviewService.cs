@@ -164,7 +164,7 @@ public sealed class ReviewService(
 
         report.Stage = Statuses.ReportStage.Rejected;
         history.RecordReport(report, reviewerId, Statuses.ReportEventEventType.Rejected, reason);
-        await notifications.SendToReportPeopleAsync(report, NotificationKinds.Rejected, $"{report.Reference} was not accepted. Reason: {reason}");
+        await notifications.SendToReportPeopleAsync(report, NotificationKinds.Rejected, $"{report.Reference} was not accepted. Reason: {reason}", "on the report page");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }

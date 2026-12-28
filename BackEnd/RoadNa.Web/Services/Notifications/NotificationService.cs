@@ -50,10 +50,11 @@ public sealed record StaffMessages(Paged<Notification> Rows, IReadOnlySet<int> A
 public interface INotificationService
 {
     /// <summary>Adds one message about a report (or none). It is saved when the caller saves the unit of work.</summary>
-    void Send(int userId, Report? report, string kind, string body);
+    /// <param name="restAt">For words a person wrote: where all of them can be read when they do not fit (see <see cref="NoteText"/>).</param>
+    void Send(int userId, Report? report, string kind, string body, string? restAt = null);
 
     /// <summary>Tells the person who reported it and everyone following it.</summary>
-    Task SendToReportPeopleAsync(Report report, string kind, string body);
+    Task SendToReportPeopleAsync(Report report, string kind, string body, string? restAt = null);
 
     /// <summary>The newest messages, for a short preview.</summary>
     Task<List<Notification>> ListAsync(int userId);
@@ -71,14 +72,14 @@ public sealed class NotificationService(
     TimeProvider clock) : INotificationService
 {
     // Linked by navigation so a message about a brand-new report can be saved in the same save as the report.
-    public void Send(int userId, Report? report, string kind, string body) =>
-        notifications.Add(new Notification { UserId = userId, Report = report, Kind = kind, Body = body.Length > 300 ? body[..300] : body, CreatedAt = clock.GetUtcNow().UtcDateTime });
+    public void Send(int userId, Report? report, string kind, string body, string? restAt = null) =>
+        notifications.Add(new Notification { UserId = userId, Report = report, Kind = kind, Body = NoteText.Fit(body, restAt), CreatedAt = clock.GetUtcNow().UtcDateTime });
 
-    public async Task SendToReportPeopleAsync(Report report, string kind, string body)
+    public async Task SendToReportPeopleAsync(Report report, string kind, string body, string? restAt = null)
     {
         var followers = (await follows.ListAsync(f => f.ReportId == report.Id)).Select(f => f.UserId);
         foreach (var userId in followers.Append(report.ReporterId).Distinct())
-            Send(userId, report, kind, body);
+            Send(userId, report, kind, body, restAt);
     }
 
     public Task<List<Notification>> ListAsync(int userId) => notifications.ListForUserAsync(userId);

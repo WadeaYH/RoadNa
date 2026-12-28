@@ -38,6 +38,8 @@ public sealed class WorkCheckService(
 {
     // A job sent back this many times goes to the manager on its own.
     private const int SendBacksBeforeEscalation = 2;
+    /// <summary>In the history of a job that a closed crew cannot do again, before the reason (all of it stands in the check itself).</summary>
+    public const string ClosedCrew = " is closed, so the work needs another crew. ";
 
     public Task<List<WorkOrder>> ListToCheckAsync(int supervisorId) =>
         workOrders.ListByStatusForSupervisorAsync(supervisorId, Statuses.WorkOrderStatus.Checking);
@@ -108,11 +110,10 @@ public sealed class WorkCheckService(
             AddCheck(order, supervisorId, Statuses.WorkCheckDecision.SentBack, reason, aiReassessment);
             order.Status = Statuses.WorkOrderStatus.Returned;
             report.Stage = Statuses.ReportStage.Waiting;
-            var why = $"{team.Name} is closed, so the work needs another crew. {reason}";
-            history.RecordWork(order, supervisorId, Statuses.WorkOrderEventStep.Returned, why.Length > 300 ? why[..300] : why);
+            history.RecordWork(order, supervisorId, Statuses.WorkOrderEventStep.Returned, $"{team.Name}{ClosedCrew}{reason}");
             history.RecordReport(report, supervisorId, Statuses.ReportEventEventType.Reviewed, "Waiting for a team.");
             foreach (var reviewer in await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive))
-                notifications.Send(reviewer.Id, report, NotificationKinds.JobReturned, $"{report.Reference} needs more work and {team.Name} is closed: {reason}");
+                notifications.Send(reviewer.Id, report, NotificationKinds.JobReturned, $"{report.Reference} needs more work and {team.Name} is closed: {reason}", "in Review and assign");
             await unitOfWork.SaveChangesAsync();
             return Result.Ok();
         }
@@ -122,12 +123,12 @@ public sealed class WorkCheckService(
         order.Status = Statuses.WorkOrderStatus.SentBack;
         report.Stage = Statuses.ReportStage.InProgress; // the resident still sees "In progress"
         history.RecordReport(report, supervisorId, Statuses.ReportEventEventType.InProgress, "The repair is being corrected.");
-        notifications.Send(team.LeaderId, report, NotificationKinds.WorkSentBack, $"{order.Code} was sent back: {reason}");
+        notifications.Send(team.LeaderId, report, NotificationKinds.WorkSentBack, $"{order.Code} was sent back: {reason}", "on the job page");
 
         if (earlierSendBacks + 1 >= SendBacksBeforeEscalation)
         {
             // This saves everything above too. If it is refused (no manager, already escalated) the save below still keeps the send-back.
-            await escalations.RaiseAsync(orderId, supervisorId, $"Sent back {earlierSendBacks + 1} times. Last reason: {reason}");
+            await escalations.RaiseAsync(orderId, supervisorId, NoteText.Fit($"Sent back {earlierSendBacks + 1} times. Last reason: {reason}", "on the job page", EscalationService.MaxReason));
         }
 
         await unitOfWork.SaveChangesAsync();

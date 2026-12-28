@@ -258,7 +258,7 @@ public sealed class VolunteerOfferService(
 
         offer.DeclineReason = reason;
         Decide(offer, managerId, Statuses.VolunteerOfferStatus.Declined);
-        notifications.Send(offer.UserId, null, NotificationKinds.VolunteerAnswer, $"We could not use your offer now. {reason}");
+        notifications.Send(offer.UserId, null, NotificationKinds.VolunteerAnswer, $"We could not use your offer now. {reason}", "on the Volunteer page");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }

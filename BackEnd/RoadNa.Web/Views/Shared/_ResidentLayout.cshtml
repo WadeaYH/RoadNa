@@ -15,6 +15,7 @@
 @section Scripts {
   @await Html.PartialAsync("_CityCenterMeta")
   <script src="/js/ui.js" defer></script>
+  <script src="/js/scroll-in.js" defer></script>
   @if (shell && ViewData["Live"] as bool? != false)
   {
     @await Html.PartialAsync("_Live")

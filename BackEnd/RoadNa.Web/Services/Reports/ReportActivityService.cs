@@ -61,7 +61,7 @@ public sealed class ReportActivityService(
 
         comments.Add(new Comment { ReportId = reportId, UserId = userId, Body = body, CreatedAt = clock.GetUtcNow().UtcDateTime });
         if (report.ReporterId != userId)
-            notifications.Send(report.ReporterId, report, NotificationKinds.Comment, $"New comment on {report.Reference}: {body}");
+            notifications.Send(report.ReporterId, report, NotificationKinds.Comment, $"New comment on {report.Reference}: {body}", "on the report page");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }

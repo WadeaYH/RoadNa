@@ -344,70 +344,45 @@ Where the frontend simulates AI today: review-assign (suggested type, priority, 
 
 ---
 
-## 13. What remains (prioritised)
+## 13. What remains
 
-### The order now (owner, 2026-12-24; same as the table in `../RoadNa-design-pack/RoadNa-next.md`)
+Tidied 2026-12-28 and checked against the code. How each part was built stands in section 16; the old long lists are in `.claude/archive/PROJECT-HANDOFF-section-13-2026-12-28.md` (only on the owner's computer).
 
-Steps 1 to 5 below are done, approved and pushed (51a175d). Step 6 is built and waits for the owner's review (2026-12-25). The full plan, his answers and the routes are in `.claude/HANDOFF.md` (only on his computer); a short copy is the last entry of section 16.
+### Next, in this order (his, 2026-12-28; stop after each letter)
+- a. "How the day ended" (03-06) and the numbers on the crew page (02-01).
+- b. Two charts: on time by priority (Deadlines), what happened to reports (Archive).
+- c. Crew answers by kind of work, open jobs by department, the teal card on the Volunteer page.
+- d. Shifts, only the week plan (09-03). First the times and the migration, for his yes.
+- e. The numbers in the documentation and the slides.
+- f. The video, 30 to 40 seconds, last.
+- When his photos are in `../RoadNa-photo-test`: the photo test. Check work by the AI only if it passes (it needs a migration), and plate reading stays off until he has seen it.
+- Later, if there is time: People with photos (02-03), hours from report to fix (chart), the crew leader's vehicle photos.
 
-1. **Small fixes and the city at sign up** (city view "-23.3 h", staff notification links, no more `DefaultCityCode`). Stop.
-2. **Phase 11 parts 5 and 6:** pages for long lists, dropdowns. Stop.
-3. **Phase 12 part A:** crews and vehicles, plus a "My vehicle" page for the crew (plan in `.claude/HANDOFF.md`). Stop.
-4. **Phase 11 parts 7 and 8:** the new home film, big icons. Stop. Use the new files in `images/story-sharp` (replaced 2026-12-24), with the extra rules in RoadNa-next.md (there under "Step 3").
-5. **Phase 12 part B:** new cities (plan in `.claude/HANDOFF.md`). First: Amman, Zarqa, Aqaba, Salt and Madaba go back to "getting ready" before anyone can add areas, because sign up opens for any live city with one area. One that must stay live (reports, residents or staff) keeps sign up closed until every opening check passes. Counted 2026-12-25: none of the five has any, and Irbid gets the OpenStreetMap governorate outline as its border, so its sign up stays open. Stop.
-6. **Phase 13:** saved AI chats, the full AI page, "For you" (one migration approved, show the tables first). Stop after each part.
-7. **Phase 14:** what is on the canvas and not in the project. With the notifications work: team leaders get messages but have no page to read them, so they need one. Stop.
-8. **Volunteers:** time, things and the AI check. The message is in `../RoadNa-design-pack/RoadNa-volunteers.md`; not before steps 5 to 7 are finished.
-9. **Last check** of every page, role and look.
+### Really left, later
+- **Live GPS:** no vehicle sends its position. The table and `FleetService.RecordPositionAsync` exist, no address calls them. The moving vans on the Live map are a model on real roads.
+- **City buildings:** a model. Only Irbid has them, with gaps in the east; the other cities have none.
+- **Borders:** Irbid uses the OpenStreetMap governorate outline, not the official municipal border.
+- **Weak computers and phones:** the Live map has no lighter mode.
+- **Weather:** no data, so nothing about rain is shown.
+- **Arabic:** no Arabic screens. The language switch in the profile is hidden.
+- **Public hosting:** the site runs on one computer, or through a tunnel. A public site also needs its own or a paid map tile provider.
+- **A true check of who a person is:** needs an official identity service.
+- **Crew leaders take the vehicle photos,** and the check before driving (drawing 04-04).
+- **Old positions** in `vehicle_position` are never deleted. It matters only once vehicles send them.
+- **Old preview files:** no page loads `finance-data.js`, `ops-data.js`, `ops-metrics.js`, `sample-work.js` and `volunteer-data.js` in `wwwroot/js/data` any more. They can go to the archive.
+- **Not checked yet:** a passkey, the camera and the live messages on a real phone; real email; Firefox, Safari and a screen reader.
 
-**"My vehicle" (phase 12 part A, added 2026-12-24):** for the crew, on phone and computer. **Built** (`/team/vehicle`, stop 2 of part A), after the drawings `04-08-PhoneMyVehicle` and `04-09-PhoneNoVehicle`, not 04-04. Only real data: picture, kind, plate, department, state, and "with you since" from the history table. The crew can only look. With no vehicle, the page says so clearly. Drawing 04-04 shows a check before leaving (Good/Problem rows, AI advice, "Fixed, start driving"): that part is not built.
-
-Every step: scan first, short plan and questions, then build; test on a database copy with no real email; before and after pictures; log in section 16. Parts 5 to 8 of phase 11 are described in `RoadNa-phase-11.md`.
-
-**Everything below in this section is from November and December 2026 and is kept as history. Most of it is built (sign in, roles, city filter, services, AI). The order above wins.**
-
-### Old plan, built since: Phase 3, Identity and roles
-Goal: real sign-in replaces the preview role picker. Details are item A3 below; the steps in order:
-1. Decide how Identity relates to the `app_user` table (extend it, or a separate Identity table linked by id). Ask the owner first.
-2. Add ASP.NET Core Identity, the 7 roles (`resident`, `reviewer`, `team_member`, `team_leader`, `supervisor`, `manager`, `admin`); the super admin has no city.
-3. Real login, register and password recovery behind the existing Account screens; seed one account per role in Development (`SEED_TEST_USERS`).
-4. `[Authorize(Roles=…)]` on the three areas; role-aware layouts; retire `wwwroot/js/access.js` role switching.
-5. Then A4 (city scoping from a claim, global query filters, server-side "act as").
-Phases done so far: 1 = frontend preview, 2 = Areas structure and all 43 tables (Session 2).
-
-**Backend phases agreed with the owner on 2026-12-08** (build in this order; one project, `RoadNa.Web`, feature folders; simple SOLID code and simple design patterns; at each phase tell the owner which tools were used and when Docker, RabbitMQ, Nginx or CI/CD could be applied, but do NOT add those tools until the owner says so):
-- **Phase 1, recheck the database: DONE** (Session 3).
-- **Phase 2, auth: DONE** (Session 4; passkey ceremony still to be tried on a real device). ASP.NET Core Identity mapped onto `app_user` (the single `role` column stays the source of the role; no AspNetRoles tables), password sign-in, lockout, reset, plus **passkeys / Face ID** (WebAuthn; one credential belongs to exactly one account; the owner wants this; real server-side face matching was not chosen), city scoping from the signed-in user, `[Authorize]` per area, test users seeded from `.env`.
-- **Phase 3, repositories: DONE** (Session 5). Generic `IRepository<T>`, specific repositories for report, work order, team, notification, department, area, municipality, a unit of work, and 21 integration tests in `BackEnd/RoadNa.Tests`. The repositories for the Phase 5 areas (votes, volunteers, finance, SLA, vehicles) are added with their services.
-- **Phase 4, services, report flow: DONE** (Session 6). Services only, not yet connected to controllers (Phase 6 does that, screen by screen). Keyless entities for the SQL views `vw_work_order_due` and `vw_team_status` are not done yet; they come with the dashboard and SLA figures in Phase 5.
-- **Phase 5, the other services: DONE** (Session 7): community votes and decisions, report upvotes/comments/follows, volunteer policy/ads/offers, finance, SLA targets, dashboard figures and heatmap, vehicles and live positions. Services only; controllers are connected in Phase 6.
-- **Phase 6, connect and finish:** part 1 DONE (Session 8): rules, AI client with fallback, uploads, resident core screens. Python AI service: **DONE** (Session 9, `AIService/`, RAG chat included). Part 2 next: staff and crew screens (review-assign, check-work, tasks, task), a chat box and summary cards on the staff screens that call `IAiAssistantService`, then the other screens.
-- Code layout: `Data/Entities`, `Repositories/` (interface + EF class), `Services/` (business rules), `ViewModels/`; controllers thin (input, call a service, return a view); only repositories touch `DbContext`.
-
-**A. Backend (the main work now)**
-1. ~~Decide the MVC structure~~ **Done 2026-11-23** (Session 2): Areas, layouts, partials, new wwwroot, Models/ViewModels folders. Still to do inside it: a `Models`/`ViewModels` class per page as data arrives; consider `Areas/Shared` for pages two roles share.
-2. ~~Add the other 42 tables~~ **Done 2026-11-23** (Session 2): entities, configurations, DbSets, 9 migrations, 7 views, status constants. Still to do: map the 7 views as keyless entities if needed; the cross-table rules the schema leaves to "when a row is saved" (a report lies inside its city boundary, a staff member's department is in their city, transfers stay in one city, a team's leader and members work in its department) belong in services.
-3. **ASP.NET Core Identity + roles** (the 7 roles; the super admin has no city). Replace `wwwroot/js/access.js` with `[Authorize(Roles=…)]`, role layouts and real sign-in/register/recovery. `app_user` is a plain table from the design today (role column, no password hash); decide whether Identity extends it or sits beside it. Use `SEED_TEST_USERS` to create one account per role in Development.
-4. **City scoping:** the user's municipality as a claim and EF Core global query filters, replacing `wwwroot/js/tenants.js`. The super admin's "act as" becomes a server-side switch.
-5. **Replace sample data with the database** screen by screen (`wwwroot/js/data/*.js` goes away): reports, work orders, photos (uploads to `UPLOAD_ROOT_PATH`), notifications (+ SMTP when enabled), community votes, volunteer work, finance/SLA, ops map, accounts and teams. Controllers return ViewModels; JS pages that need live data get JSON endpoints. Seed the lookup data the screens need (categories, departments, depots, SLA targets).
-6. **Connect the AIService** (classify and prioritise reports, rework reassessment, summaries, the RoadNa AI chat) through `AiServiceOptions`; add the missing pieces to the FastAPI prototype as needed.
-7. **Live GPS:** `vehicle_position` feed replacing the drawn van positions in `js/admin/live-map.js` (smooth movement, SignalR or polling). Since Session 12 the crews, jobs, reports and escalations on the Live map and in City mode are real; only the van positions and the City buildings are a model.
-8. Tests, validation on the server (HTML validation in the preview is only a presentation aid), logging, deployment, a paid or own map tile provider. Turn tag helpers on per view as pages become real forms.
-
-**B. Map and data**
-9. **Weak-device mode for the live map** (offered, not built): detect low memory/CPU/phone and load only the buildings near the crews (about 2 MB) or switch to 2D, with a "Full city" button. Longer term: vector map tiles (PMTiles) so all 12 cities can have full buildings.
-10. Official **municipal boundaries** from the Ministry of Local Administration (or the Department of Lands and Survey) instead of governorate outlines; official building data to fill the missing blocks in east Irbid.
-11. Crews, routes and buildings for Aqaba, Salt, Madaba and the other cities.
-12. Not built from the ideas list: late-crew alerts (amber/red tags), live weather, day/night lights on the buildings, resident-facing "your crew is 4 min away" view.
-
-**C. Frontend and content**
-13. Arabic: full Arabic copy and RTL review (only direction is previewed today).
-14. Real destinations for legal/help links; real-device checks of the 3D scenes.
-15. Pages share no state in the static preview (a backend limit, solved by item 5).
-16. Update `FrontEnd/README.md` and the root `README.md` (stale; `BackEnd/README.md` was rewritten in Session 2), and the deck (add City mode and Live map slides; update the database slide to 43/88; remove orphan donate/funding slide files if the owner agrees).
-
-**D. Housekeeping**
-17. The owner commits and pushes the uncommitted changes (the AI must not). The tree now also has the Areas restructure, 43 entities and 9 migrations on top of the ~114 paths noted earlier.
+### Done
+- [x] Sign in with ASP.NET Core Identity: 7 roles, email code, password reset, passkeys, lockout. The server decides who opens a page (`js/access.js` is only left for the menus).
+- [x] Each city apart: global query filters, and the super admin's city choice on the server.
+- [x] Real data on every page. What is still a model is in the list above.
+- [x] All tables, the SQL views the pages need, repositories, services and the rules on the server.
+- [x] AI service: report check, summaries, chat with documents, daily analyses, saved chats, "For you".
+- [x] Photos, notifications, staff emails, live messages (SignalR).
+- [x] Crews, people, vehicles, opening a new city, votes, volunteers, finance, deadlines, late jobs.
+- [x] Day and night on the maps, help and legal texts, the presentation and the documentation (their numbers are updated in step 5 above).
+- [x] Tests: see section 16 for the newest count.
+- [x] The old "order now" of 2026-12-24, steps 1 to 9, and his test notes, parts 1 to 4, the vehicle photos of part 5, and the movement and compare table of part 6.
 
 ---
 
@@ -1445,3 +1420,21 @@ Built after his "OK, start part 5" and four card answers (in `.claude/HANDOFF.md
 - **Found by the Figma session, fixed after his yes:** on Deadlines, "On time, last 6 months", the bars of the earlier months are empty: `css/admin/sla-orders.css` line 111 mixes a colour with `--card`, which is a gradient. Now it uses `--surface`. The copy has no finished jobs in the earlier months, so the check used sample bars put into the page in the browser only (`part34-bars.mjs`): dark, light and glass, 1536, 390 and 360. Pictures: `RoadNa-after/phase-34-deadlines-bars`.
 - Pictures: `RoadNa-before/phase-34-ai-advice`, `RoadNa-after/phase-34-vehicle-photos` (`before-after-phone.jpg`, `before-after-desktop.jpg`). The vehicles in them are drawings and test data, removed from the copy afterwards.
 - **The vehicle photo pages are approved by him (2026-12-28).** Next: his backup, his photos in the folder, the test, and Check work only if it passes. Part 6 waits for his OK.
+
+### Session 2026-12-28 - three small fixes, and his test notes, part 6 (movement and the compare table)
+He approved parts 3 and 4 and the vehicle photos, and asked for three small fixes first. No migration, package, table or new address.
+- **Long reasons in messages** (`Services/Notifications/NoteText.cs`): a message stops after a whole word and says where the rest is, for example "... Read all of it on the job page." Used for votes, sent back, escalated, the manager's decision, reopened, taken back, rejected, job messages and volunteer offers. The rest really stands there: Check work, Review and assign and the job page now show the full reason. The manager's whole decision is shown only to the one who asked, that crew's supervisor and managers.
+- **Found with it and fixed:** when a job was sent back a second time with a long reason, the automatic escalation got longer than 500 characters and was refused.
+- **Behind a tunnel** (`Infrastructure/Tunnel.cs`): the visitor's address and https are taken from the forwarded headers, one step only, and only from this computer (127.x and ::1). The host name is never taken. So the tunnel program must run on this computer. Known and not changed: the antiforgery cookie is not "Secure", as is the default of ASP.NET.
+- **Section 13** says again what is really left. The old text is in `.claude/archive`.
+- **Movement while scrolling** (`js/scroll-in.js`, one rule in `css/base.css`), on the home page and the resident pages: a heading, card or picture that comes into view moves up 20 px, once, in at most 0.47 s. Words are never faded; a single picture fades in from 40%. What is on the screen at the start does not move. Without the script or with reduced motion nothing waits and nothing moves. The Help page and the staff pages do not have it.
+- **Every drawing compared with its page:** `../RoadNa-after/phase-35-compare` (35 sheets, drawing left and page right, and `TABLE.md` with all of it). In short:
+  - Missing, and we have the data: numbers on the crew page (02-01), "How the day ended" (03-06), People with photos (02-03), New crew with cards (16-02), six charts (05-01), crew answers by kind of work (04-03), bigger text for crews (04-07), one crew on the Work board (02-05), open jobs by department (01-01), "This crew needs a hand" (02-02), "3 of 5 steps" on Cities (10-01), the map at the chosen area when registering (07-03).
+  - Missing, no data: hours and breaks, fuel, tyres and service, minutes and distance to a job, rain, repairs to pay, AI advice for one job, text messages, "Show me" in the chat. "Questions with no answer" is left out because chats are private.
+  - Its own job: Shifts (next), Arabic.
+  - Found: on the Volunteer page on a computer the teal card is almost empty when a resident has many free times.
+- **Tests:** 996 .NET tests passed, 4 live AI skipped (new: `LongReasonTests`, `TunnelTests`), run again at the end. AI service not touched. `doors.mjs`: every main page opens for every role. Movement on the copy (`part35-move.mjs`): home, my home, votes, report, volunteer and my reports, at 360, 390 and 1536, light and dark, signed out and signed in, reduced motion, script blocked: all right. Tunnel on the copy: visitor A was stopped after 20 tries, visitor B was still let in.
+- **Not checked:** a real tunnel, a faked header from a real second computer (only in the tests, 4 other addresses ignored), a real phone, Firefox, Safari. Some drawings were compared by headings and code only; `TABLE.md` names them. Check work and the job page were seen without photos, because the copy has no picture files.
+- Pictures: `RoadNa-before/phase-35-scroll`, `RoadNa-after/phase-35-scroll` (four moments of the movement), `RoadNa-after/phase-35-compare`.
+- **His choice from the table:** the crew page numbers and "How the day ended", the charts "On time by priority" and "What happened to reports", crew answers by kind of work, open jobs by department, and the teal card. Later: People with photos, hours from report to fix, the crew leader's vehicle photos. Not: New crew with cards, one crew on the Work board, a switch for bigger text. His rules stand word for word in `.claude/HANDOFF.md`.
+- **Next:** letter a of section 13, after he clears the chat.

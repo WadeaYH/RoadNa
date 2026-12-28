@@ -30,6 +30,8 @@ public sealed class EscalationService(
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IEscalationService
 {
+    public const int MaxReason = 500;
+
     public async Task<Result> RaiseAsync(int orderId, int supervisorId, string reason)
     {
         var order = await workOrders.FindAsync(orderId);
@@ -40,7 +42,7 @@ public sealed class EscalationService(
         if (team.SupervisorId != supervisorId) return Result.Fail("Only the supervisor of the crew can escalate its job.");
         if (!Statuses.OpenWorkOrderStatuses.Contains(order.Status)) return Result.Fail("This job is already finished.");
         reason = reason.Trim();
-        if (reason.Length is < 5 or > 500) return Result.Fail("Say why (5 to 500 characters).");
+        if (reason.Length is < 5 or > MaxReason) return Result.Fail($"Say why (5 to {MaxReason} characters).");
         if (await escalations.FindOpenForOrderAsync(orderId) is not null) return Result.Fail("This job is already escalated.");
 
         var manager = (await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Manager && u.IsActive))
@@ -48,7 +50,7 @@ public sealed class EscalationService(
         if (manager is null) return Result.Fail("This city has no manager to send it to.");
 
         escalations.Add(new Escalation { WorkOrderId = orderId, RaisedById = supervisorId, SentToId = manager.Id, Reason = reason, RaisedAt = clock.GetUtcNow().UtcDateTime });
-        notifications.Send(manager.Id, report, NotificationKinds.Escalated, $"{order.Code} for {report.Reference} needs your decision: {reason}");
+        notifications.Send(manager.Id, report, NotificationKinds.Escalated, $"{order.Code} for {report.Reference} needs your decision: {reason}", "on the dashboard");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }
@@ -74,7 +76,7 @@ public sealed class EscalationService(
         }
 
         decisions.Add(new EscalationDecision { EscalationId = escalationId, DecidedById = managerId, Choice = choice, Message = message, DecidedAt = clock.GetUtcNow().UtcDateTime });
-        notifications.Send(escalation.RaisedById, report, NotificationKinds.EscalationDecided, $"Decision for {order.Code}: {message}");
+        notifications.Send(escalation.RaisedById, report, NotificationKinds.EscalationDecided, $"Decision for {order.Code}: {message}", "on the job page");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }
@@ -121,7 +123,7 @@ public sealed class EscalationService(
         extensions.Add(new DeadlineExtension
         {
             WorkOrderId = order.Id, ExtendedById = personId, NewDueAt = newDueAt, Reason = reason,
-            Note = note is { Length: > 300 } ? note[..300] : note, ResidentsTold = residentsTold, CreatedAt = clock.GetUtcNow().UtcDateTime,
+            Note = note is null ? null : NoteText.Fit(note), ResidentsTold = residentsTold, CreatedAt = clock.GetUtcNow().UtcDateTime,
         });
         // Residents never see a promised date, only that it takes longer.
         if (residentsTold)

@@ -1,6 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Services.Reports;
 
@@ -75,6 +76,8 @@ public sealed class ReviewBoardService(
     IRepository<ReportPhoto> photos,
     IRepository<ReportFlag> flags,
     IRepository<WorkOrderEvent> workEvents,
+    IRepository<WorkCheck> checks,
+    IRepository<ReopenRequest> reopened,
     INotificationRepository notes,
     TimeProvider clock) : IReviewBoardService
 {
@@ -191,11 +194,21 @@ public sealed class ReviewBoardService(
         var crews = (await teams.ListAsync()).ToDictionary(t => t.Id);
         var events = (await workEvents.ListAsync(e => orderIds.Contains(e.WorkOrderId) && e.Step == Statuses.WorkOrderEventStep.Returned))
             .GroupBy(e => e.WorkOrderId).ToDictionary(g => g.Key, g => g.MaxBy(e => e.Id)!);
+        // A closed crew: its supervisor (a check) or the resident (a request) says why, and all of the reason stands there.
+        var lastCheck = (await checks.ListAsync(c => orderIds.Contains(c.WorkOrderId) && c.Reason != null)).GroupBy(c => c.WorkOrderId).ToDictionary(g => g.Key, g => g.MaxBy(c => c.Id)!.Reason!);
+        var again = (await reopened.ListAsync(r => r.WorkOrderId != null && orderIds.Contains(r.WorkOrderId.Value))).GroupBy(r => r.WorkOrderId!.Value).ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!.Reason);
         foreach (var order in orders)
         {
             var given = events.GetValueOrDefault(order.Id);
-            var reason = given?.Note ?? "no reason given";
             var crew = crews.GetValueOrDefault(order.TeamId);
+            if (given is null && again.TryGetValue(order.Id, out var still))
+            {
+                notes[order.ReportId] = ($"The resident reopened it and {crew?.Name ?? "the crew"} is closed: {still}", order.TeamId);
+                continue;
+            }
+            var reason = given?.Note ?? "no reason given";
+            if (reason.IndexOf(WorkCheckService.ClosedCrew, StringComparison.Ordinal) is >= 0 and var at && lastCheck.TryGetValue(order.Id, out var why))
+                reason = reason[..(at + WorkCheckService.ClosedCrew.Length)] + why;
             var takenBack = crew is { ClosedAt: null } && given?.ActorId == crew.SupervisorId;
             notes[order.ReportId] = (takenBack ? $"The supervisor took it back from {crew!.Name}: {reason}" : $"{crew?.Name ?? "A crew"} returned it: {reason}", order.TeamId);
         }

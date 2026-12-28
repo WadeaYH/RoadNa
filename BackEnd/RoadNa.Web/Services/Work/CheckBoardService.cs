@@ -53,6 +53,7 @@ public sealed class CheckBoardService(
     IRepository<WorkCheck> checks,
     IRepository<WorkOrderEvent> workEvents,
     IRepository<DeadlineExtension> extensions,
+    IRepository<ReopenRequest> reopened,
     IVisitorReportRepository visitors,
     TimeProvider clock) : ICheckBoardService
 {
@@ -83,6 +84,9 @@ public sealed class CheckBoardService(
         var submitted = events.SelectMany(g => g).Where(e => e.Step == Statuses.WorkOrderEventStep.Submitted).ToLookup(e => e.WorkOrderId);
         var moved = (await extensions.ListAsync(e => orderIds.Contains(e.WorkOrderId))).OrderBy(e => e.CreatedAt).ToLookup(e => e.WorkOrderId);
 
+        // The history line stops at 300 characters; the resident's own request holds all of the reason.
+        var again = (await reopened.ListAsync(r => r.WorkOrderId != null && orderIds.Contains(r.WorkOrderId.Value))).ToLookup(r => r.WorkOrderId!.Value);
+
         var peopleIds = allPhotos.Select(p => p.TakenById).Concat(allNotes.Select(n => n.AuthorId)).Concat(allChecks.Select(c => c.SupervisorId))
             .Concat(events.SelectMany(g => g).Where(e => e.ActorId is not null).Select(e => e.ActorId!.Value)).Concat(moved.SelectMany(g => g).Select(e => e.ExtendedById))
             .Concat(orders.Where(o => crews.ContainsKey(o.TeamId)).Select(o => crews[o.TeamId].LeaderId)).Distinct().ToList();
@@ -108,7 +112,7 @@ public sealed class CheckBoardService(
                 Notes: crewNotes,
                 LastSendBack: lastBack is null ? null : new SendBackInfo(Name(lastBack.SupervisorId), lastBack.CheckedAt, lastBack.Reason ?? "", lastBack.AiReassessment),
                 SendBacks: sentBacks.Count,
-                ReopenedNote: submitted[order.Id].Select(e => e.Note).FirstOrDefault(n => n is not null && n.StartsWith("Reopened by the resident")), // a reopened report starts its job at "checking" with this note
+                ReopenedNote: again[order.Id].Select(r => $"Reopened by the resident: {r.Reason}").FirstOrDefault(),
                 SubmittedAt: submitted[order.Id].Select(e => (DateTime?)e.CreatedAt).Max(),
                 ApprovedAt: mine.LastOrDefault(c => c.Decision == Statuses.WorkCheckDecision.Approved)?.CheckedAt,
                 Steps: Steps())

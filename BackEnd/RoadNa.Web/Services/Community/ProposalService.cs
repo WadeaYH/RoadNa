@@ -44,6 +44,8 @@ public sealed class ProposalService(
     IUnitOfWork unitOfWork,
     TimeProvider clock, ICurrentUser current) : IProposalService
 {
+    private const string VotesPage = "on the votes page";   // it shows the whole reason and the whole decision
+
     public async Task<Result<Proposal>> PublishAsync(int managerId, NewProposal request)
     {
         var manager = await users.FindAsync(managerId);
@@ -139,23 +141,14 @@ public sealed class ProposalService(
         proposals.AddEnd(new ProposalEnd { ProposalId = proposalId, Kind = kind, Reason = reason, EndedById = managerId, EndedAt = now, FirstClosesAt = proposal.ClosesAt });
         var early = kind == Statuses.ProposalEndKind.Early;
         if (early) proposal.ClosesAt = now;
-        var message = Short(early
+        var message = early
             ? $"Voting on \"{proposal.Question}\" ended early. The reason: {reason}"
-            : $"The vote \"{proposal.Question}\" was cancelled, so it has no result. The reason: {reason}");
+            : $"The vote \"{proposal.Question}\" was cancelled, so it has no result. The reason: {reason}";
         foreach (var voterId in await proposals.ListVoterIdsAsync(proposalId))
-            notifications.Send(voterId, null, early ? NotificationKinds.VoteEndedEarly : NotificationKinds.VoteCancelled, message);
+            notifications.Send(voterId, null, early ? NotificationKinds.VoteEndedEarly : NotificationKinds.VoteCancelled, message, VotesPage);
         await unitOfWork.SaveChangesAsync();
         return Result<bool>.Ok(true);
     });
-
-    // A message holds 300 characters. A longer reason stops after a whole word and says where the rest is.
-    private static string Short(string message)
-    {
-        const string more = "... Read all of it on the votes page.";
-        if (message.Length <= 300) return message;
-        var cut = message[..(300 - more.Length)];
-        return (cut.LastIndexOf(' ') is > 0 and var space ? cut[..space] : cut) + more;
-    }
 
     public async Task<Result<ProposalResults>> GetResultsAsync(int proposalId)
     {
@@ -185,7 +178,7 @@ public sealed class ProposalService(
 
         proposals.AddDecision(new ProposalDecision { ProposalId = proposalId, DecidedById = managerId, Choice = choice, Message = message, DecidedAt = clock.GetUtcNow().UtcDateTime });
         foreach (var voterId in await proposals.ListVoterIdsAsync(proposalId))
-            notifications.Send(voterId, null, NotificationKinds.ProposalDecided, $"The city decided on \"{proposal.Question}\": {message}");
+            notifications.Send(voterId, null, NotificationKinds.ProposalDecided, $"The city decided on \"{proposal.Question}\": {message}", VotesPage);
         await unitOfWork.SaveChangesAsync();
         return Result<bool>.Ok(true);
     });

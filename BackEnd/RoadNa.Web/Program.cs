@@ -50,6 +50,7 @@ builder.Services.AddControllersWithViews(options =>
 });
 builder.Services.AddFeatureModules(builder.Configuration);
 builder.Services.AddAskLimits();      // how often a visitor may ask for their city
+builder.Services.AddTunnel();         // behind a tunnel: the visitor's own address, and https
 
 var app = builder.Build();
 
@@ -73,6 +74,8 @@ using (var scope = app.Services.CreateScope())
         throw;
     }
 }
+
+app.UseForwardedHeaders();   // first: everything after it must see the real address and https (Infrastructure/Tunnel.cs)
 
 if (app.Environment.IsDevelopment())
 {

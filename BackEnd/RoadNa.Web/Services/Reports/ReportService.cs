@@ -297,9 +297,9 @@ public sealed class ReportService(
             order.Status = Statuses.WorkOrderStatus.Returned;
             report.Stage = Statuses.ReportStage.Waiting;
             foreach (var reviewerId in await visitors.ListReviewerIdsAsync(report.MunicipalityId))
-                notifications.Send(reviewerId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened and {team.Name} is closed: {reason}");
+                notifications.Send(reviewerId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened and {team.Name} is closed: {reason}", "in Review and assign");
         }
-        else notifications.Send(team.SupervisorId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened by the resident: {reason}");
+        else notifications.Send(team.SupervisorId, report, NotificationKinds.Reopened, $"{report.Reference} was reopened by the resident: {reason}", "in Check work");
 
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();

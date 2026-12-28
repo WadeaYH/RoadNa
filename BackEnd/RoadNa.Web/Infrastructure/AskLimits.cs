@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace RoadNa.Web.Infrastructure;
 
 /// <summary>
-/// How often one visitor may ask a public question of the server. Counted in memory by the address of the connection, and never written down.
+/// How often one visitor may ask a public question of the server. Counted in memory by the visitor's address (behind a tunnel the one it reports, see Tunnel), and never written down.
 /// Several phones can share one address (a mobile network), so the numbers are generous. An email has its own, stricter limit (SignUpCodeService).
 /// </summary>
 public static class AskLimits

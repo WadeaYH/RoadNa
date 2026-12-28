@@ -246,7 +246,7 @@ public sealed class WorkOrderService(
         if (reason.Length is < 5 or > 300) return Result.Fail("Say why the job needs another crew (5 to 300 characters).");
 
         await GiveBackAsync(order, report, supervisorId, reason, NotificationKinds.JobTakenBack, $"{report.Reference} needs another crew. It was with {team.Name}: {reason}");
-        notifications.Send(team.LeaderId, report, NotificationKinds.JobTakenBack, $"Your supervisor took back {order.Code}: {reason}");
+        notifications.Send(team.LeaderId, report, NotificationKinds.JobTakenBack, $"Your supervisor took back {order.Code}: {reason}", "on the job page");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
     }
@@ -259,7 +259,7 @@ public sealed class WorkOrderService(
         history.RecordWork(order, actorId, Statuses.WorkOrderEventStep.Returned, reason);
         history.RecordReport(report, actorId, Statuses.ReportEventEventType.Reviewed, "Waiting for a team.");
         var reviewers = await users.ListAsync(u => u.MunicipalityId == report.MunicipalityId && u.Role == Statuses.AppUserRole.Reviewer && u.IsActive);
-        foreach (var reviewer in reviewers) notifications.Send(reviewer.Id, report, kind, message);
+        foreach (var reviewer in reviewers) notifications.Send(reviewer.Id, report, kind, message, "in Review and assign");
     }
 
     private async Task<Result<Job>> LoadAsync(int orderId, int userId)

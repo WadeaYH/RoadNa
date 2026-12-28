@@ -81,8 +81,7 @@ public sealed class JobMessageService(
         messages.Add(new JobMessage { WorkOrderId = orderId, AuthorId = userId, Body = body, PhotoUrl = photoUrl, CreatedAt = now });
 
         // One notification for each job, until the person reads it: a new message changes its words instead of adding a line.
-        var text = $"{CrewText.ShortName(place.Me.FullName)}, {place.Report.Reference}: {(body.Length == 0 ? "sent a photo" : body)}";
-        if (text.Length > 300) text = text[..300];
+        var text = NoteText.Fit($"{CrewText.ShortName(place.Me.FullName)}, {place.Report.Reference}: {(body.Length == 0 ? "sent a photo" : body)}", "on the job page");
         var people = await PeopleAsync(place);
         var waiting = (await bell.ListAsync(n => n.ReportId == place.Report.Id && n.Kind == NotificationKinds.JobMessage && !n.IsRead)).ToLookup(n => n.UserId);
         foreach (var id in people.Where(id => id != userId))

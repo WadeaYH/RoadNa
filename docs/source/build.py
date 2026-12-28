@@ -86,7 +86,7 @@ def page() -> str:
 
 ABOUT = ('<meta name="claude:search" content="Animated slide presentation of RoadNa JO, a website where residents of Jordan\'s cities '
          "report street problems and the city fixes them. It has a short 3D city film, real screens, a before and after slider, the "
-         'business model and where the project stands. A click or the arrow keys move the slides. Also: pitch deck, slideshow.">')
+         'business model canvas and where the project stands. A click or the arrow keys move the slides. Also: pitch deck, slideshow.">')
 
 
 def main() -> None:
