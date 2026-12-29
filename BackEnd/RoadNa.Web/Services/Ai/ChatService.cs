@@ -59,7 +59,7 @@ public interface IChatService
 
 public sealed class ChatService(
     IAiClient ai, IAiChatRepository chats, IRepository<AppUser> users, IAiDocumentRepository documents, ICurrentUser current,
-    ILiveRecordService live, IChatQueue queue, IActivityCounter counter, IUnitOfWork unitOfWork, TimeProvider clock) : IChatService
+    ILiveRecordService live, IChatQueue queue, IActivityCounter counter, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<ChatService> logger) : IChatService
 {
     public const int MaxQuestionLength = 500, PageSize = 20;
     /// <summary>The page shows Undo for 8 seconds; the server gives a slow connection some more.</summary>
@@ -69,6 +69,9 @@ public sealed class ChatService(
     private const int EarlierTurns = 3;
     /// <summary>In <see cref="AiChatSource.FileName"/>, before the name of a live list. No file of the AI service can be called this.</summary>
     private const string LiveFile = "live:";
+    /// <summary>For an AI service that was started before the live lists existed.</summary>
+    public const string OldService = "I cannot look at the live records right now. The AI service is still an older version and must be started again.",
+        OldServiceArabic = "لا أستطيع قراءة السجلات المباشرة الآن. خدمة الذكاء الاصطناعي ما زالت نسخة قديمة ويجب تشغيلها من جديد.";
     /// <summary>The same words for a chat that is deleted and for one of somebody else: nobody learns that it exists.</summary>
     public const string Gone = "This chat is no longer here.";
 
@@ -167,6 +170,12 @@ public sealed class ChatService(
                 job.Earlier.Select(t => new AiChatTurn(t.Question, t.Answer.Length > 4000 ? t.Answer[..4000] : t.Answer)).ToList(),
                 LiveLists.For(job.Role).Select(l => new AiChatList(l.Key, l.Name, l.About)).ToList());
             reply = await ai.ChatAsync(ask, stopped);
+            if (reply is { LooksAtLists: false } && ask.Lists.Count > 0)
+            {
+                // It would answer "Which jobs are late?" from the documents, and that answer is wrong. Better no answer than that one.
+                logger.LogWarning("The AI service is an older version that does not know the live lists. Start it again.");
+                reply = new AiChatReply(job.Question.Any(c => c is >= '\u0600' and <= '\u06FF') ? OldServiceArabic : OldService, []);
+            }
             if (reply?.Use is { } use) reply = await AnswerLiveAsync(ask, use, new LiveAsker(job.UserId, job.Role, job.MunicipalityId), stopped);
         }
         catch (OperationCanceledException)

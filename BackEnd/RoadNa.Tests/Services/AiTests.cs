@@ -51,6 +51,7 @@ public class AiTests : ServiceTest
         var reply = await client.ChatAsync(new AiChatRequest(1, "manager", "Hi?", []));
 
         Assert.Equal("Hello [1]", reply!.Text);
+        Assert.False(reply.LooksAtLists);   // this answer does not say it, as an AI service from before the live lists
         Assert.Equal(new AiChatPart(1, "Rules", "Times", "Four hours.", null, "rules.md"), reply.Sources!.Single());
         Assert.Equal("secret", handler.Seen!.Headers.GetValues("X-Api-Key").Single());
         Assert.Equal("http://ai.test/chat", handler.Seen.RequestUri!.ToString());

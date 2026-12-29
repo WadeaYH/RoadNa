@@ -79,12 +79,14 @@ public sealed class FakeAiClient : IAiClient
         LastBriefing = request;
         return Task.FromResult(Briefing);
     }
+    /// <summary>An AI service that was started before the live lists existed.</summary>
+    public bool OldService { get; set; }
     public async Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default)
     {
         LastChat = request;
         if (WhileChatting is not null) await WhileChatting(cancel);
         cancel.ThrowIfCancellationRequested();
-        if (request.Records is null) return Use is null ? Chat : new AiChatReply("", [], Use);
+        if (request.Records is null) return (Use is null ? Chat : new AiChatReply("", [], Use)) is { } reply ? reply with { LooksAtLists = !OldService } : null;
         LastRecords = request.Records;
         return Written is null ? null : new AiChatReply(Written(request.Records), []);
     }

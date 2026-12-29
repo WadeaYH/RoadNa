@@ -247,6 +247,22 @@ public class LiveRecordTests : ServiceTest
         Assert.Single(done.Sources);
     }
 
+    [Theory]
+    [InlineData("What waits for my decision?", ChatService.OldService)]
+    [InlineData("ما الذي ينتظر قراري؟", ChatService.OldServiceArabic)]
+    public async Task An_ai_service_from_before_the_live_lists_never_answers_from_the_documents(string question, string says)
+    {
+        var w = await OneLateJobAsync();
+        Ai.Use = null;
+        Ai.OldService = true;
+        Ai.Chat = new AiChatReply("Nothing waits for your decision [1].", [new AiChatPart(1, "RoadNa main flow", "", "Reports are assigned to teams.", null, "main-flow.md")]);
+        var told = await AskAsync(w, w.Manager, question);
+        Assert.Equal((States.Done, says, 0), (told.State, told.Answer, told.Sources.Count));
+
+        Ai.OldService = false;
+        Assert.Equal("Nothing waits for your decision [1].", (await AskAsync(w, w.Manager, question)).Answer);
+    }
+
     [Fact]
     public async Task When_the_ai_stops_after_choosing_the_list_itself_is_the_answer()
     {
@@ -285,6 +301,17 @@ public class LiveRecordTests : ServiceTest
         Assert.Equal("Late:\n" + Rows(3), LiveNumbers.Complete("Late:\n" + Rows(3), "3 jobs are late.", 3));
         Assert.StartsWith("العدد الكلي: 48.\n", LiveNumbers.Complete("الأعمال المتأخرة:\n" + Rows(3), "48 jobs are late.", 48));
         Assert.Equal("Two crews have them.", LiveNumbers.Complete("Two crews have them.", "48 jobs are late.", 48));
+    }
+
+    [Fact]
+    public async Task Offers_and_applications_are_never_one_number()
+    {
+        var w = await SetUpWorldAsync();
+        await ChangeAsync(db => db.VolunteerOffers.AddRange(Enumerable.Range(1, 2).Select(n => new VolunteerOffer
+            { UserId = w.Resident.Id, MunicipalityId = w.City.Id, Kind = "work", What = $"Help {n}", Status = "new", CreatedAt = Now.AddDays(-n) })));
+        var text = await Text(w.Manager, w, LiveLists.Volunteers);
+        Assert.StartsWith("- No volunteer application waits for an answer.\n- 2 offers of free help wait for an answer, the oldest for 2 days.\n- No volunteer ad is open.", text);
+        Assert.DoesNotContain("Waiting for an answer:", text);
     }
 
     [Fact]

@@ -69,7 +69,7 @@ public sealed partial class LiveRecordService(
             LiveLists.Decisions => await DecisionsAsync(),
             LiveLists.Budget => (await FactsAsync(asker.CityId, BriefingSections.Money), null),
             LiveLists.Votes => (await FactsAsync(asker.CityId, BriefingSections.Community), null),
-            LiveLists.Volunteers => (await FactsAsync(asker.CityId, BriefingSections.Volunteers), null),
+            LiveLists.Volunteers => (await VolunteersAsync(asker.CityId), null),
             LiveLists.Trends => (await TrendsAsync(asker.CityId), null),
             LiveLists.Report => (await ReportAsync(report, asker.CityId), null),
             LiveLists.MyTasks => await MyTasksAsync(asker.UserId),
@@ -197,6 +197,19 @@ public sealed partial class LiveRecordService(
         if (read.Facts.Count == 0) return only is null ? "There are no records about this yet." : "";
         var lines = read.Facts.Where(f => only?.Invoke(f) ?? true).Select(f => f.Text);
         return Fit((only is null ? read.Metrics.Select(m => $"{m.Label}: {m.Value}").Concat(lines) : lines).ToList());
+    }
+
+    // Applications and offers each on their own line. The card has one number for both, and the model called all of them offers.
+    private async Task<string> VolunteersAsync(int cityId)
+    {
+        var read = await facts.First(f => f.Key == BriefingSections.Volunteers).ReadAsync(cityId, Now);
+        if (read.Facts.Count == 0) return "There are no records about this yet.";
+        string Of(string id, string none) => read.Facts.FirstOrDefault(f => f.Id == id)?.Text ?? none;
+        return Fit(
+        [
+            Of("V1", "No volunteer application waits for an answer."), Of("V2", "No offer of free help waits for an answer."), Of("V3", "No volunteer ad is open."),
+            Of("V5", "No volunteer is free this weekend."), Of("V4", "Volunteers gave no hours to the city yet this year."),
+        ]);
     }
 
     private async Task<string> TrendsAsync(int cityId)

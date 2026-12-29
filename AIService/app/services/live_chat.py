@@ -3,11 +3,13 @@ person's account; this service never sees a database and cannot widen what a rol
 
 Two small steps, both always on the model of this computer, because records of the city never go to an online model:
 1. choose: the question and the names of the lists go in, the key of ONE list comes out (or the documents). The JSON schema leaves the
-   model no other words, so it cannot invent a list.
+   model no other words, so it cannot invent a list. A clear question is chosen alone, without the chat before it: that chat once turned
+   "Who works today?" into "Who approves finished work?". Only a short follow-up ("which crews?") is read together with the chat.
 2. write: the list the web app read comes in, one short answer comes out. The web app checks every number in it.
 """
 import json
 import logging
+import re
 from dataclasses import dataclass
 
 from ..config import Settings
@@ -50,6 +52,17 @@ WRITE = (
 )
 
 
+# Words that point back at the chat, and a start that goes on from it. English and Arabic.
+_POINTS_BACK = re.compile(
+    r"^\W*(and|but|or|so|also|then|what about|how about)\b|\b(it|its|this|that|these|those|they|them|their|he|him|his|she|her|one|ones|there|same|other|others)\b"
+    r"|^\W*(وماذا|ماذا عن|وكم|ومن|ومتى|وأي|واي|وهل|وكيف)|(^|\s)(هذا|هذه|ذلك|تلك|هؤلاء|هو|هي|هم|منها|منهم|فيها|فيه|عنها|عنه)(?=\W|$)", re.IGNORECASE)
+
+
+def needs_the_chat(question: str) -> bool:
+    """True for a message that means nothing without the chat before it: one or two words, or a word that points back."""
+    return len(question.split()) <= 2 or bool(_POINTS_BACK.search(question))
+
+
 @dataclass(frozen=True)
 class Choice:
     pick: str
@@ -61,15 +74,35 @@ class LiveChat:
         self._llm = llm
         self._settings = settings
 
-    async def choose(self, request: ChatRequest, conversation: str) -> Choice | None:
-        """None when the model is off or unreadable: then the documents are searched, as before there were lists."""
-        keys = [l.key for l in request.lists]
+    async def choose(self, request: ChatRequest, conversation: str, documents: bool = True) -> Choice | None:
+        """None when the model is off or unreadable: then the documents are searched, as before there were lists.
+        Without `documents` only the lists are left: the second look, after the documents had no answer."""
+        first = await self._pick(request, request.question, conversation if needs_the_chat(request.question) else "", documents)
+        if first is None:
+            return None
+        pick, report, full, goes_on = first
+        if goes_on and full:
+            # The full question alone chooses the better list; but a list is not given up for the documents.
+            alone = await self._pick(request, full, "", documents)
+            if alone and alone[0] not in (DOCUMENTS, NO_LIST):
+                pick, report = alone[0], alone[1] or report
+        # The full question only helps to choose. The answer is written for the person's own words, or "who leads it?" gets lost on the way.
+        question = request.question
+        if goes_on:
+            question = f'{question} (it goes on from the question: "{request.history[-1].question[:300]}")'
+        log.info("chat: %s%s", pick, "" if documents else " (second look)")      # only the place, never the words
+        listed = pick not in (DOCUMENTS, NO_LIST)
+        return Choice(pick, ChatUse(list=pick, report=report if pick == ONE_REPORT else "", question=question) if listed else None)
+
+    async def _pick(self, request: ChatRequest, question: str, conversation: str, documents: bool) -> tuple[str, str, str, bool] | None:
+        """One question to the model: the place, the number of a report, the full question, and whether it goes on from the last one."""
+        places = [*(l.key for l in request.lists), *([DOCUMENTS] if documents else []), NO_LIST]
         schema = {"type": "object", "additionalProperties": False, "required": ["question", "place", "report"], "properties": {
-            "question": {"type": "string", "maxLength": 400}, "place": {"type": "string", "enum": [*keys, DOCUMENTS, NO_LIST]}, "report": {"type": "string", "maxLength": 40}}}
+            "question": {"type": "string", "maxLength": 400}, "place": {"type": "string", "enum": places}, "report": {"type": "string", "maxLength": 40}}}
         prompt = "Lists:\n" + "\n".join(f"- {l.key}: {l.about}" for l in request.lists)
         if conversation:
             prompt += f"\n\nConversation:\n{conversation}"
-        prompt += f"\n\nNew message:\n{request.question}"
+        prompt += f"\n\nNew message:\n{question}"
         if conversation:
             # Thinking in two small steps first: without them "which crews?" after "how many jobs are late?" became a question about free crews.
             schema["properties"] = {"subject": {"type": "string", "maxLength": 80}, "goes_on": {"type": "boolean"}, **schema["properties"]}
@@ -80,17 +113,10 @@ class LiveChat:
         written = await ask_model(_WithSchema(self._llm, schema), "choose", CHOOSE, prompt, 250, min(CHOOSE_SECONDS, self._settings.llm_timeout_seconds))
         try:
             answer = json.loads(written or "")
-            pick, report = answer["place"], str(answer.get("report") or "").strip()[:40]
+            pick, report, full = answer["place"], str(answer.get("report") or "").strip()[:40], str(answer.get("question") or "").strip()[:400]
         except (ValueError, KeyError, TypeError):
             return None
-        if pick not in (*keys, DOCUMENTS, NO_LIST):
-            return None
-        # The full question only helps to choose. The answer is written for the person's own words, or "who leads it?" gets lost on the way.
-        question = request.question
-        if request.history and answer.get("goes_on") is True:
-            question = f'{question} (it goes on from the question: "{request.history[-1].question[:300]}")'
-        log.info("chat: %s", pick)      # only the place, never the words
-        return Choice(pick, ChatUse(list=pick, report=report if pick == ONE_REPORT else "", question=question) if pick in keys else None)
+        return (pick, report, full, bool(conversation) and answer.get("goes_on") is True) if pick in places else None
 
     async def write(self, question: str, records: str) -> str:
         """Empty when there is no usable sentence: the web app then shows the list itself."""

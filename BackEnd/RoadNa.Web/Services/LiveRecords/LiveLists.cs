@@ -30,7 +30,7 @@ public static class LiveLists
         new(Decisions, "decisions waiting for the manager", "what waits for the manager's decision: escalated jobs and closed votes", [Manager]),
         new(Budget, "budget and costs", "money of this year: budgets, spending and what is left by department, the most expensive repair", [Manager]),
         new(Votes, "community votes", "votes of the residents that are open, closed or waiting for a decision", [Manager]),
-        new(Volunteers, "volunteer work", "volunteer ads, applications and offers that wait for an answer, volunteer hours", [Manager]),
+        new(Volunteers, "volunteer work", "volunteer ads, applications (طلبات) and offers of help (عروض) that wait for an answer, volunteer hours", [Manager]),
         new(Trends, "trends", "this week against last week, on-time work of the last 30 days, ratings, busiest area, most common problem, what the crews finished yesterday", [Manager]),
         new(Report, "one report", "one report by its number, like RN-2026-0123: its status, crew, deadline and history", [Reviewer, Supervisor, Manager]),
         new(MyTasks, "your crew's jobs", "the jobs of this person's own crew: what to do next, what is late, what waits for a check, what is done today", [Leader, Member]),

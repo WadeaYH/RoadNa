@@ -34,7 +34,8 @@ public sealed record AiChatList(string Key, string Name, string About);
 public sealed record AiChatTurn(string Question, string Answer);
 
 /// <summary>The answer, and the parts of the documents it used. With <paramref name="Use"/> there is no answer yet: the model asks for that list first.</summary>
-public sealed record AiChatReply(string Text, List<AiChatPart>? Sources, AiChatUse? Use = null);
+/// <param name="LooksAtLists">False from an AI service that was started before the live lists existed: it ignores them without a word.</param>
+public sealed record AiChatReply(string Text, List<AiChatPart>? Sources, AiChatUse? Use = null, bool LooksAtLists = false);
 
 /// <param name="Report">The number of a report, only for the list about one report.</param>
 /// <param name="Question">The question in full, also when it was a follow-up.</param>

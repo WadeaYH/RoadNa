@@ -182,6 +182,7 @@ class ChatReply(Camel):
     text: str
     sources: list[ChatSource] = []
     use: ChatUse | None = None
+    looks_at_lists: bool = False    # this service knows the live lists; one that was started before they existed never says so
 
 
 # ---------- /for-you (one sentence for each card on one person's dashboard) ----------

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.llm import FakeLlmProvider, LlmError
 from app.main import create_app
+from app.services.live_chat import needs_the_chat
 
 from conftest import HEADERS, make_store
 
@@ -33,7 +34,7 @@ def talk(settings):
 
 def test_a_question_about_now_asks_for_a_list_and_gives_no_answer_yet(talk):
     ask, here, away = talk({"choose": chosen("late_jobs", "Something the model made of it")})
-    assert ask().json() == {"text": "", "sources": [], "use": {"list": "late_jobs", "report": "", "question": "How many jobs are late?"}}
+    assert ask().json() == {"text": "", "sources": [], "use": {"list": "late_jobs", "report": "", "question": "How many jobs are late?"}, "looksAtLists": True}
     assert [c[0] for c in here.calls] == ["choose"] and away.calls == []
     assert "late_jobs: jobs past their deadline" in here.calls[0][2]
 
@@ -53,11 +54,68 @@ def test_a_follow_up_keeps_its_own_words_and_the_question_before_it(talk):
     assert ask("Which jobs are late in Downtown?", history=EARLIER).json()["use"]["question"] == "Which jobs are late in Downtown?"
 
 
+class Answers(FakeLlmProvider):
+    """Another choice for every time it is asked."""
+    def __init__(self, *choices, **others):
+        super().__init__(others); self.choices = list(choices)
+
+    async def complete(self, task, system, prompt, max_tokens, **more):
+        if task == "choose":
+            self.replies["choose"] = self.choices.pop(0)
+        return await super().complete(task, system, prompt, max_tokens, **more)
+
+
+@pytest.fixture
+def two_steps(settings):
+    def build(here, online=None):
+        client = TestClient(create_app(settings, llm=FakeLlmProvider(online or {}), local_llm=here, store=make_store()), headers=HEADERS)
+        return lambda question, **more: client.post("/chat", json={"municipalityId": 1, "role": "manager", "question": question, "lists": LISTS} | more).json()
+    return build
+
+
+def test_the_questions_before_it_do_not_pull_the_choice(two_steps):
+    """His chat of 2026-12-29: "Who works today?" after "Who approves finished work?" went to the documents."""
+    here = Answers(chosen("late_jobs"))
+    reply = two_steps(here)("How many jobs are late?", history=[{"question": "Who approves finished work?", "answer": "The supervisor."}])
+    assert reply["use"] == {"list": "late_jobs", "report": "", "question": "How many jobs are late?"}
+    assert len(here.calls) == 1 and "Who approves" not in here.calls[0][2]
+
+
+@pytest.mark.parametrize("question, needs", [("Who works today?", False), ("What waits for my decision?", False), ("Which jobs are close to the deadline?", False), ("من يعمل اليوم؟", False),
+    ("which crews?", True), ("who leads it?", True), ("and a high one?", True), ("which one is the oldest?", True), ("وكم عددها الآن؟", True), ("How many of them are critical?", True)])
+def test_only_a_follow_up_is_read_with_the_chat(question, needs):
+    assert needs_the_chat(question) is needs
+
+
+def test_a_short_follow_up_is_chosen_by_its_full_question(two_steps):
+    here = Answers(chosen("documents", "Which crews have the late jobs?", goes_on=True), chosen("late_jobs"))
+    assert two_steps(here)("which crews?", history=EARLIER)["use"]["list"] == "late_jobs"
+    assert "New message:\nWhich crews have the late jobs?" in here.calls[1][2]
+
+
+def test_a_follow_up_about_records_is_not_given_up_for_the_documents(two_steps):
+    here = Answers(chosen("late_jobs", "Which jobs broke the rule of 4 hours?", goes_on=True), chosen("documents"))
+    assert two_steps(here)("which jobs broke this rule?", history=EARLIER)["use"]["list"] == "late_jobs"
+
+
+def test_when_the_documents_have_no_answer_the_lists_get_a_second_look(two_steps):
+    here = Answers(chosen("documents"), chosen("late_jobs"))
+    reply = two_steps(here, {"chat": "NO_ANSWER"})("How many critical reports are late?")
+    assert reply["use"]["list"] == "late_jobs" and reply["text"] == ""
+    assert two_steps(Answers(chosen("documents"), chosen("no_list")), {"chat": "NO_ANSWER"})("Who built the old bridge?")["text"].startswith("I could not find")
+
+
+def test_the_documents_are_told_that_they_do_not_know_what_is_true_now(talk):
+    ask, _, away = talk({"choose": chosen("documents")}, {"chat": "Within 4 hours. [1]"})
+    ask("How fast must a critical report get a crew on site?")
+    assert "never know what is true at this moment" in away.calls[0][1]
+
+
 def test_a_rule_asked_as_a_follow_up_is_searched_as_a_full_question(talk):
     ask, here, away = talk({"choose": chosen("documents", goes_on=True), "rewrite": "How fast must a critical report get a crew on site?"}, {"chat": "Within 4 hours. [1]"})
     reply = ask("How fast must they be there?", history=EARLIER).json()
     assert reply["text"] == "Within 4 hours. [1]" and "Response times Irbid" in [s["title"] for s in reply["sources"]]
-    assert [c[0] for c in here.calls] == ["choose", "rewrite"] and [c[0] for c in away.calls] == ["chat"]
+    assert [c[0] for c in here.calls] == ["choose", "choose", "rewrite"] and [c[0] for c in away.calls] == ["chat"]
     assert 'How fast must they be there? (it goes on from the question: "How many jobs are late?")' in away.calls[0][2]
 
 
@@ -70,7 +128,7 @@ def test_an_earlier_answer_never_reaches_the_online_model(talk, rewrite):
     ask, here, away = talk({"choose": chosen("documents", goes_on=True), "rewrite": rewrite}, {"chat": "Yes, the council approves it. [1]"})
     reply = ask("Does a transfer of all of it need the approval of the city council?", history=BUDGET).json()
     assert reply["text"].startswith("Yes") and "Budget rules Irbid" in [s["title"] for s in reply["sources"]]
-    assert "41,250" in here.calls[1][2] and here.calls[1][0] == "rewrite"
+    assert "41,250" in here.calls[2][2] and here.calls[2][0] == "rewrite"
     assert [c[0] for c in away.calls] == ["chat"]
     assert "41,250" not in str(away.calls) and "Roads Department" not in str(away.calls)
     assert "Does a transfer of all of it" in away.calls[0][2]
@@ -111,14 +169,14 @@ def test_a_busy_model_never_says_that_the_records_are_not_in_the_documents(talk)
 
 def test_the_answer_is_written_from_the_records_on_this_computer_only(talk):
     ask, here, away = talk({"live": "3 jobs are late.\u00a0"})
-    assert ask(records=RECORDS).json() == {"text": "3 jobs are late.", "sources": [], "use": None}
+    assert ask(records=RECORDS).json() == {"text": "3 jobs are late.", "sources": [], "use": None, "looksAtLists": True}
     assert [c[0] for c in here.calls] == ["live"] and RECORDS in here.calls[0][2] and away.calls == []
 
 
 @pytest.mark.parametrize("written", [LlmError("down"), "NO_ANSWER", "The records do not say. NO_ANSWER"])
 def test_without_a_sentence_the_web_app_gets_nothing_to_show(talk, written):
     ask, _, _ = talk({"live": written})
-    assert ask(records=RECORDS).json() == {"text": "", "sources": [], "use": None}
+    assert ask(records=RECORDS).json() == {"text": "", "sources": [], "use": None, "looksAtLists": True}
 
 
 def test_records_and_question_are_data(talk):
