@@ -25,7 +25,7 @@ public sealed class ReportCardQueue : IReportCardQueue
     }
 }
 
-/// <summary>Writes the waiting report cards one after another, away from the web request: the graphics card answers one question at a time.</summary>
+/// <summary>Writes the waiting report cards one after another, and then the sentences for the crews, away from the web request: the graphics card answers one question at a time.</summary>
 public sealed class ReportCardWorker(ReportCardQueue queue, IServiceScopeFactory scopes, TimeProvider clock, ILogger<ReportCardWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -33,10 +33,17 @@ public sealed class ReportCardWorker(ReportCardQueue queue, IServiceScopeFactory
         while (!stop.IsCancellationRequested)
         {
             var failed = new HashSet<int>();   // so one that breaks does not hold up the others
+            var tried = new HashSet<int>();
             try
             {
-                while (await NextAsync(failed) is int cardId)
+                while (true)
                 {
+                    if (await NextAsync(failed) is not int cardId)
+                    {
+                        // A reviewer waits for a card, a crew has all it needs without the sentence: so one sentence, and then a look for new reports again.
+                        if (!await WriteJobLineAsync(tried, stop)) break;
+                        continue;
+                    }
                     try
                     {
                         using var scope = scopes.CreateScope();
@@ -55,6 +62,20 @@ public sealed class ReportCardWorker(ReportCardQueue queue, IServiceScopeFactory
             }
             await queue.WaitAsync(TimeSpan.FromSeconds(30), stop);
         }
+    }
+
+    private async Task<bool> WriteJobLineAsync(HashSet<int> tried, CancellationToken stop)
+    {
+        using var scope = scopes.CreateScope();
+        var lines = scope.ServiceProvider.GetRequiredService<IJobLineService>();
+        if (await lines.NextDueAsync(tried) is not int reportId) return false;
+        tried.Add(reportId);
+        try { await lines.RunAsync(reportId, stop); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not save the sentence for the crew of report {ReportId}; will try again.", reportId);
+        }
+        return true;
     }
 
     private async Task<int?> NextAsync(HashSet<int> failed)

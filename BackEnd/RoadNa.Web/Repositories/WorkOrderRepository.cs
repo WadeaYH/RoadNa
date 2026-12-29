@@ -14,15 +14,15 @@ public interface IWorkOrderRepository : IRepository<WorkOrder>
 {
     /// <summary>The order a team is working on for this report, or null. A report has at most one (the database enforces it).</summary>
     Task<WorkOrder?> FindOpenForReportAsync(int reportId);
-    /// <summary>A team's open orders in route order (the queue position is the order of stops).</summary>
+    /// <summary>A team's open orders, in the order they were given. The order to do them in is Services/Work/CrewOrder.cs.</summary>
     Task<List<WorkOrder>> ListOpenForTeamAsync(int teamId);
     Task<List<WorkOrder>> ListByStatusAsync(string status);
     /// <summary>The deadline each of these jobs has now: its newest extension, or its own.</summary>
     Task<Dictionary<int, DateTime>> ListDeadlinesAsync(IReadOnlyCollection<int> orderIds);
     /// <summary>Open jobs that passed their deadline and whose supervisor was not told since, each with its report and crew.</summary>
     Task<List<WorkOrder>> ListNewlyLateAsync(DateTime now);
-    /// <summary>One page of the city's jobs in these statuses, optionally of one crew. Sent-back jobs come first, then the crews' own order, or newest first.</summary>
-    Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, JobScope only, bool newestFirst, int page, int size);
+    /// <summary>One page of the city's jobs in this status, newest first, optionally of one crew. The jobs a crew still has to do are sorted in Services/Work/CrewOrder.cs.</summary>
+    Task<Paged<WorkOrder>> PageNewestAsync(string status, JobScope only, int page, int size);
     /// <summary>How many of those jobs are past their deadline, and how many crews have one.</summary>
     Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, JobScope only, DateTime now);
     /// <summary>Jobs of a department's crews that are on the way or just arrived (work has not started) and are not critical: an emergency may take their crew, unless it already has an emergency ahead.</summary>
@@ -62,14 +62,8 @@ public sealed class WorkOrderRepository(ApplicationDbContext db) : Repository<Wo
                 && Db.WorkOrderDue.Any(d => d.WorkOrderId == w.Id && d.DueAt < now && (w.LateToldAt == null || w.LateToldAt < d.DueAt)))
             .OrderBy(w => w.Id).ToListAsync();
 
-    public Task<Paged<WorkOrder>> PageByStatusAsync(IReadOnlyCollection<string> statuses, JobScope only, bool newestFirst, int page, int size)
-    {
-        var jobs = InStatuses(statuses, only);
-        var ordered = newestFirst
-            ? jobs.OrderByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id)
-            : jobs.OrderBy(w => w.Status == Statuses.WorkOrderStatus.SentBack ? 0 : 1).ThenBy(w => w.QueuePosition).ThenBy(w => w.CreatedAt).ThenBy(w => w.Id);
-        return ordered.ToPagedAsync(page, size);
-    }
+    public Task<Paged<WorkOrder>> PageNewestAsync(string status, JobScope only, int page, int size) =>
+        InStatuses([status], only).OrderByDescending(w => w.CreatedAt).ThenByDescending(w => w.Id).ToPagedAsync(page, size);
 
     public async Task<(int Late, int Crews)> CountLateAndCrewsAsync(IReadOnlyCollection<string> statuses, JobScope only, DateTime now)
     {

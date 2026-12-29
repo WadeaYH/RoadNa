@@ -14,6 +14,7 @@ public class WorkOrder
     public int? ReworkOfId { get; set; }
     /// <summary>One of: assigned, on_way, arrived, in_progress, checking, sent_back, returned, approved (see Infrastructure/Statuses.Values.cs).</summary>
     public string Status { get; set; } = "";
+    /// <summary>The place the job got when it was given. The order a crew works in comes from Services/Work/CrewOrder.cs, not from here.</summary>
     public short QueuePosition { get; set; }
     public DateTime DueAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

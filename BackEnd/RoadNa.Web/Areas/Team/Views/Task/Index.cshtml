@@ -189,6 +189,26 @@
   </div>
 
   <div class="task-layout__side">
+    @if (d.About is { } about && (about.Shows is not null || about.Danger is not null || about.Ticks.Count > 0))
+    {
+        <section class="card o-about about" aria-labelledby="about-h">
+          <h2 class="card__title" id="about-h">What is there</h2>
+          @if (about.Shows is not null)
+          {
+              <div class="about__ai">
+                <p class="about__by">@Ui.Icon("i-sparkle", 18)RoadNa AI, from the photos</p>
+                <p>@about.Shows</p>
+                @if (d.ReportPhotos.Count > 0) {<p class="about__photos">@for (var i = 0; i < d.ReportPhotos.Count; i++) {<a href="@d.ReportPhotos[i]" target="_blank" rel="noopener" aria-label="Open photo @(i + 1) of @d.ReportPhotos.Count from the resident"><img src="@d.ReportPhotos[i]" alt="" width="56" height="56" loading="lazy"></a>}</p>}
+              </div>
+          }
+          @if (about.Danger is { } danger) {<p class="care care--@danger.Kind.ToString().ToLowerInvariant()">@if (danger.Kind == RoadNa.Web.Services.Work.CareKind.Life) {@Ui.Icon("i-alert", 22)}<span>@danger.Text</span></p>}
+          @if (about.Ticks.Count > 0)
+          {
+              <div class="about__says"><p id="says-h">The resident says:</p><ul aria-labelledby="says-h">@foreach (var tick in about.Ticks) {<li>@tick.Text</li>}</ul></div>
+          }
+          @if (about.Danger is not null || about.Ticks.Count > 0) {<p class="hint">@RoadNa.Web.Services.Work.CareWords.Follow</p>}
+        </section>
+    }
     <section class="card o-place" aria-labelledby="pl-h">
       <h2 class="card__title" id="pl-h">Place</h2>
       <p class="place-line" id="t-place">@place</p>

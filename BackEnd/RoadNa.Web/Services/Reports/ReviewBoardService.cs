@@ -79,6 +79,7 @@ public sealed class ReviewBoardService(
     IRepository<WorkCheck> checks,
     IRepository<ReopenRequest> reopened,
     INotificationRepository notes,
+    ICrewOrderService crewOrder,
     TimeProvider clock) : IReviewBoardService
 {
     private const int DuplicateMeters = 100;
@@ -217,8 +218,9 @@ public sealed class ReviewBoardService(
 
     private async Task<IReadOnlyList<BoardTeam>> TeamsAsync(Dictionary<int, string> departmentNames)
     {
+        var turns = await crewOrder.GetAsync();
         var busyOrders = (await workOrders.ListAsync(CrewRules.KeepsCrew)).GroupBy(w => w.TeamId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(w => w.Status == Statuses.WorkOrderStatus.Assigned).ThenBy(w => w.QueuePosition).First()); // the job it is out on comes before an emergency ahead
+            .ToDictionary(g => g.Key, g => turns.InOrder(g, w => w.Id)[0]);   // the job it is out on comes before an emergency ahead
         var busyReportIds = busyOrders.Values.Select(w => w.ReportId).ToList();
         var references = (await reports.ListAsync(r => busyReportIds.Contains(r.Id))).ToDictionary(r => r.Id, r => r.Reference);
         var allTeams = await teams.ListAsync(CrewRules.IsOpen);

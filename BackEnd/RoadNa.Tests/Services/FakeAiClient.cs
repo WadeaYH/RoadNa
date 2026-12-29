@@ -39,6 +39,16 @@ public sealed class FakeAiClient : IAiClient
         return ReportCheck;
     }
 
+    /// <summary>The sentence for the crew: "" for a model that is not sure, null for a service that is off or older.</summary>
+    public string? JobLine { get; set; }
+    public List<AiJobLineRequest> JobLinesAsked { get; } = [];
+    public async Task<AiJobLineReply?> WriteJobLineAsync(AiJobLineRequest request, CancellationToken cancel = default)
+    {
+        JobLinesAsked.Add(request);
+        if (WhileChecking is not null) await WhileChecking(cancel);
+        return JobLine is null ? null : new AiJobLineReply(JobLine);
+    }
+
     public AiVehicleReply? Vehicle { get; set; }
     public AiVehicleRequest? LastVehicle { get; private set; }
     public Task<AiVehicleReply?> ReadVehicleAsync(AiVehicleRequest request, CancellationToken cancel = default)

@@ -48,6 +48,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddSingleton<IThingCheckQueue>(s => s.GetRequiredService<ThingCheckQueue>());
         services.AddHostedService<ThingCheckWorker>();
         services.AddScoped<IReportCardService, ReportCardService>();
+        services.AddScoped<IJobLineService, JobLineService>();
         services.AddSingleton<ReportCardQueue>();
         services.AddSingleton<IReportCardQueue>(s => s.GetRequiredService<ReportCardQueue>());
         services.AddHostedService<ReportCardWorker>();
@@ -74,6 +75,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IWorkCheckService, WorkCheckService>();
         services.AddScoped<IReviewBoardService, ReviewBoardService>();
         services.AddScoped<ICheckBoardService, CheckBoardService>();
+        services.AddScoped<ICrewOrderService, CrewOrderService>();
         services.AddScoped<ITaskBoardService, TaskBoardService>();
         services.AddScoped<ICrewService, CrewService>();
         services.AddScoped<ICrewChanges, CrewChanges>();

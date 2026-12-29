@@ -21,6 +21,8 @@ public interface IAiClient
     Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default);
     /// <summary>Could this text be a person's name? Always the model on our own machine, and at most 4 seconds.</summary>
     Task<AiNameReply?> CheckNameAsync(AiNameRequest request, CancellationToken cancel = default);
+    /// <summary>One sentence that says what is there at a job, for its crew. Always the model on our own machine. Background only.</summary>
+    Task<AiJobLineReply?> WriteJobLineAsync(AiJobLineRequest request, CancellationToken cancel = default);
     /// <summary>Null when the service is off. Throws <see cref="OperationCanceledException"/> when the person stopped it (<paramref name="cancel"/>).</summary>
     Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default);
 }

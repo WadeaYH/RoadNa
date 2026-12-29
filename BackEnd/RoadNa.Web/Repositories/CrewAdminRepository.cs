@@ -109,7 +109,6 @@ public sealed class CrewAdminRepository(ApplicationDbContext db) : ICrewAdminRep
                 join a in db.Areas on r.AreaId equals a.Id into areas
                 from a in areas.DefaultIfEmpty()
                 where teamIds.Contains(w.TeamId) && Statuses.OpenWorkOrderStatuses.Contains(w.Status)
-                orderby w.QueuePosition, w.CreatedAt
                 select new { w.TeamId, w.Id, w.Code, r.Title, Area = a.Name, w.Status, r.Priority, due.DueAt }).ToListAsync())
         .Select(x => new CrewJob(x.TeamId, x.Id, x.Code, x.Title, x.Area, x.Status, x.Priority, x.DueAt)).ToList();
 

@@ -61,7 +61,9 @@ public sealed record FocusJob(RoadNa.Web.Services.Work.TaskCard Card, DateTime N
         Statuses.WorkOrderStatus.Arrived => Since("On site"),
         Statuses.WorkOrderStatus.OnWay => Since("On the way"),
         Statuses.WorkOrderStatus.SentBack => "Sent back, fix this first",
-        _ => Card.Report.Priority == Statuses.ReportPriority.Critical ? "Emergency, go now" : "Next job",
+        _ => Card.Report.Priority == Statuses.ReportPriority.Critical ? "Emergency, go now"
+            // "Late" and "2 h left" stand beside the button already.
+            : Card.Turn is { Reason: RoadNa.Web.Services.Work.CrewReason.Close } near ? $"Next job, {near.Words(Now, !CanAct)!.ToLowerInvariant()}" : "Next job",
     };
     public bool Urgent => Card.Order.Status == Statuses.WorkOrderStatus.SentBack
         || (Card.Order.Status == Statuses.WorkOrderStatus.Assigned && Card.Report.Priority == Statuses.ReportPriority.Critical);

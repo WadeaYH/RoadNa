@@ -38,6 +38,7 @@ public sealed class RepositoryModule : IFeatureModule
         services.AddScoped<ISearchRepository, SearchRepository>();
         services.AddScoped<ITrendRepository, TrendRepository>();
         services.AddScoped<ILiveMapRepository, LiveMapRepository>();
+        services.AddScoped<ICrewOrderRepository, CrewOrderRepository>();
         services.AddScoped<IVehicleRepository, VehicleRepository>();
         services.AddScoped<IPublicRepository, PublicRepository>();
         services.AddScoped<IAiDocumentRepository, AiDocumentRepository>();

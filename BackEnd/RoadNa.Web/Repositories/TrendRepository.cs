@@ -11,7 +11,7 @@ public sealed record ReturnRow(int ReportId, string Title, string? Area, DateTim
 public sealed record CrewNameRow(int TeamId, string Name, string Leader, string Department, int LeaderId);
 
 /// <summary>A job a crew still has to do.</summary>
-public sealed record CrewJobRow(int TeamId, string Title, string? Area, string Status, string Priority, DateTime DueAt);
+public sealed record CrewJobRow(int TeamId, int OrderId, string Title, string? Area, string Status, string Priority, DateTime DueAt);
 
 /// <summary>How many jobs a crew handed in during a time, and how many of all its jobs wait for the supervisor.</summary>
 public sealed record CrewDoneRow(int TeamId, int Done, int Checking);
@@ -33,7 +33,7 @@ public interface ITrendRepository
     /// <summary>How many times a supervisor checked a job since a moment (approved or sent back).</summary>
     Task<int> CountChecksAsync(DateTime since);
     Task<List<CrewNameRow>> ListCrewsAsync();
-    /// <summary>The jobs crews still have to do. The one the crew is on comes first, then the queue.</summary>
+    /// <summary>The jobs crews still have to do, in no order (Services/Work/CrewOrder.cs sorts them).</summary>
     Task<List<CrewJobRow>> ListCrewJobsAsync();
     /// <summary>What each crew handed in from <paramref name="since"/> until <paramref name="until"/> (or until now).</summary>
     Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since, DateTime? until = null);
@@ -97,9 +97,8 @@ public sealed class TrendRepository(ApplicationDbContext db) : ITrendRepository
                 join a in db.Areas on r.AreaId equals a.Id into areas
                 from a in areas.DefaultIfEmpty()
                 where ToDo.Contains(w.Status)
-                orderby Statuses.BusyWorkOrderStatuses.Contains(w.Status) ? 0 : 1, w.QueuePosition, w.CreatedAt
-                select new { w.TeamId, r.Title, Area = a.Name, w.Status, r.Priority, due.DueAt }).ToListAsync())
-        .Select(x => new CrewJobRow(x.TeamId, x.Title, x.Area, x.Status, x.Priority, x.DueAt)).ToList();
+                select new { w.TeamId, w.Id, r.Title, Area = a.Name, w.Status, r.Priority, due.DueAt }).ToListAsync())
+        .Select(x => new CrewJobRow(x.TeamId, x.Id, x.Title, x.Area, x.Status, x.Priority, x.DueAt)).ToList();
 
     public async Task<List<CrewDoneRow>> ListCrewDoneAsync(DateTime since, DateTime? until = null)
     {

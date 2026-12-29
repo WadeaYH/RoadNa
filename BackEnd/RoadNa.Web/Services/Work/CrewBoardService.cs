@@ -9,7 +9,7 @@ public enum CrewState { Emergency, OnTheWay, OnTheJob, Checking, Free }
 
 /// <summary>One crew on the board. <see cref="Job"/> is the job that gives the state, or for a free crew the next one.
 /// <see cref="Needs"/> is "Needs 1 more member" for a short crew.</summary>
-public sealed record CrewCard(CrewData Crew, string? Needs, CrewState State, CrewJob? Job);
+public sealed record CrewCard(CrewData Crew, string? Needs, CrewState State, CrewJob? Job, CrewTurn? Turn = null);
 
 /// <summary>The open crews, or one page of the closed ones.</summary>
 public sealed record CrewsBoard(bool Closed, bool Everything, IReadOnlyList<CrewCard> Crews, Paged<CrewCard>? Page, int Open, int ClosedCount, int Short);
@@ -24,7 +24,7 @@ public sealed record CrewSheet(
     CrewData Crew, string? Needs, CrewState State, CrewJob? Job, bool Everything, int Version,
     IReadOnlyList<CrewSeat> People, IReadOnlyList<CrewJob> Jobs, Paged<CrewHistoryLine> History,
     IReadOnlyList<CrewStaff> FreeLeaders, IReadOnlyList<CrewStaff> FreeMembers, IReadOnlyList<SupervisorData> Supervisors,
-    IReadOnlyList<VehicleChoice> FreeVehicles, bool CanOpenVehicle);
+    IReadOnlyList<VehicleChoice> FreeVehicles, bool CanOpenVehicle, CrewTurns Turns);
 
 public sealed record NewCrewSheet(
     IReadOnlyList<DepartmentChoice> Departments, IReadOnlyList<CrewStaff> Leaders, IReadOnlyList<CrewStaff> Members,
@@ -56,7 +56,8 @@ public sealed class CrewBoardService(
     IRepository<TeamMember> teamMembers,
     IRepository<Department> departments,
     ICrewChanges changes,
-    IVehicleRepository vehicles) : ICrewBoardService
+    IVehicleRepository vehicles,
+    ICrewOrderService crewOrder) : ICrewBoardService
 {
     private const int HistoryRows = 10;
     private static readonly string[] UnderWay =
@@ -75,13 +76,21 @@ public sealed class CrewBoardService(
             var past = Paging.Of(shut.OrderByDescending(c => c.ClosedAt).Select(c => new CrewCard(c, null, CrewState.Free, null)).ToList(), page, Paging.Cards);
             return new CrewsBoard(true, me.Everything, past.Items, past, open.Count, shut.Count, isShort);
         }
-        var jobs = (await data.ListOpenJobsAsync(open.Select(c => c.Id).ToList())).ToLookup(j => j.TeamId);
+        var (all, turns) = await JobsAsync(open.Select(c => c.Id).ToList());
+        var jobs = all.ToLookup(j => j.TeamId);
         var cards = open.Select(c =>
         {
             var (state, job) = StateOf(jobs[c.Id].ToList());
-            return new CrewCard(c, CrewRules.NeedsMembers(c.Members), state, job);
+            return new CrewCard(c, CrewRules.NeedsMembers(c.Members), state, job, job is null ? null : turns.Of(job.OrderId));
         }).ToList();
         return new CrewsBoard(false, me.Everything, cards, null, open.Count, shut.Count, isShort);
+    }
+
+    /// <summary>The open jobs of these crews, each crew's own in the order it does them, and the ones that wait for a check last.</summary>
+    private async Task<(IReadOnlyList<CrewJob> Jobs, CrewTurns Turns)> JobsAsync(IReadOnlyCollection<int> teamIds)
+    {
+        var turns = await crewOrder.GetAsync(teamIds);
+        return (turns.InOrder(await data.ListOpenJobsAsync(teamIds), j => j.OrderId), turns);
     }
 
     // Out on a job, or going to an emergency, or waiting for the supervisor; anything else is free (with a job queued or not).
@@ -110,7 +119,7 @@ public sealed class CrewBoardService(
         bool Fits(int? departmentId) => departmentId is null || departmentId == crew.DepartmentId;
 
         var canChange = open && me.Everything;
-        var jobs = open ? await data.ListOpenJobsAsync([teamId]) : [];
+        var (jobs, turns) = await JobsAsync(open ? [teamId] : []);
         var (state, job) = StateOf(jobs);
         return new CrewSheet(
             crew, open ? CrewRules.NeedsMembers(crew.Members) : null, state, job, me.Everything,
@@ -121,7 +130,7 @@ public sealed class CrewBoardService(
             canChange ? staff.Where(p => p.Role == Statuses.AppUserRole.TeamMember && p.Active && p.TeamId is null && Fits(p.DepartmentId)).ToList() : [],
             canChange ? supervisors.Where(s => Fits(s.DepartmentId)).ToList() : [],
             canChange ? await FreeVehiclesAsync(me.CityId, crew.DepartmentId) : [],
-            CanOpenVehicle: me.Everything || (await vehicles.DepartmentsOfSupervisorAsync(me.Id)).Contains(crew.DepartmentId));
+            CanOpenVehicle: me.Everything || (await vehicles.DepartmentsOfSupervisorAsync(me.Id)).Contains(crew.DepartmentId), Turns: turns);
     }
 
     public async Task<NewCrewSheet?> GetNewAsync(int actorId)

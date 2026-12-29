@@ -8,7 +8,12 @@ namespace RoadNa.Web.Areas.Team.ViewModels;
 public sealed record TasksPage(TaskList List, DateTime Now, bool IsLeader, bool CanAct);
 
 /// <summary>Team tasks as the supervisor, the manager and the super admin see it.</summary>
-public sealed record StaffTasksPage(StaffTaskList List, DateTime Now);
+public sealed record StaffTasksPage(StaffTaskList List, DateTime Now)
+{
+    /// <summary>"Number 2 in their order, 2 h left". Late, sent back and an emergency stand in the row already.</summary>
+    public static string Place(CrewTurn turn, DateTime now) =>
+        $"Number {turn.Number} in their order{(turn.Reason is CrewReason.Soon or CrewReason.Close ? $", {turn.Words(now, forStaff: true)!.ToLowerInvariant()}" : "")}";
+}
 
 /// <summary>One job. <see cref="IsLeader"/> decides who may submit the work or give the job back. <see cref="Talk"/>: the messages, only for the crew itself.</summary>
 public sealed record TaskPage(TaskDetail Detail, DateTime Now, bool IsLeader, bool CanAct, JobTalk? Talk = null, int Me = 0)
@@ -45,7 +50,16 @@ public sealed record TodayPage(TaskList List, CrewView? Crew, DateTime Now, bool
         }
     }
     public string LeaderFirstName => Crew?.Leader?.FirstName ?? "Your leader";
+    /// <summary>What an open page compares with later: each job with its reason and its deadline (js/crew/order.js).</summary>
+    public string OrderKey => CrewOrderKey.Of(List);
     public bool IsEmpty => List.Todo.Count == 0 && List.Checking.Count == 0 && List.Done.Count == 0;
+}
+
+/// <summary>"12:late:29450" for each job, in order. Only for the script that says when the order changed while the page is open.</summary>
+public static class CrewOrderKey
+{
+    public static string Of(TaskList list) => string.Join(' ', list.Todo.Select(c =>
+        $"{c.Order.Id}:{(c.Turn?.Reason is { } why ? why.ToString().ToLowerInvariant() : "none")}:{new DateTimeOffset(c.DueAt, TimeSpan.Zero).ToUnixTimeSeconds() / 60}"));
 }
 
 /// <summary>The crew page: the signed-in member's crew, or for a supervisor or manager the crews they can look at.</summary>
@@ -56,7 +70,7 @@ public sealed record CrewPage(IReadOnlyList<CrewView> Crews, bool CanAct, int Me
 public sealed record CrewProfilePage(StaffProfileView Profile, RoadNa.Web.Services.Work.CrewView? Crew = null, int Finished = 0);
 
 /// <summary>One card on a crew list: the job, the time line under it ("Today, 3:00 pm", "Sent 2 hr ago") and an optional flag ("Next up").</summary>
-public sealed record TaskCardModel(TaskCard Card, string When, bool Late = false, string? Flag = null, bool Directions = true)
+public sealed record TaskCardModel(TaskCard Card, DateTime Now, string When, bool Late = false, string? Flag = null, bool Directions = true)
 {
     public static string Cap(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
@@ -66,9 +80,9 @@ public sealed record TaskCardModel(TaskCard Card, string When, bool Late = false
         var o = card.Order;
         return o.Status switch
         {
-            Statuses.WorkOrderStatus.Checking => new(card, $"Sent {TimeAgo.Since(card.SubmittedAt ?? o.CreatedAt, now)}", Flag: flag, Directions: false),
-            Statuses.WorkOrderStatus.Approved => new(card, $"Approved {TimeAgo.Since(card.ApprovedAt ?? o.CreatedAt, now)}", Flag: flag, Directions: false),
-            _ => new(card, $"Due {AmmanTime.Label(card.DueAt, now)}", card.DueAt < now, flag),
+            Statuses.WorkOrderStatus.Checking => new(card, now, $"Sent {TimeAgo.Since(card.SubmittedAt ?? o.CreatedAt, now)}", Flag: flag, Directions: false),
+            Statuses.WorkOrderStatus.Approved => new(card, now, $"Approved {TimeAgo.Since(card.ApprovedAt ?? o.CreatedAt, now)}", Flag: flag, Directions: false),
+            _ => new(card, now, $"Due {AmmanTime.Label(card.DueAt, now)}", card.DueAt < now, flag),
         };
     }
 }

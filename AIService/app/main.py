@@ -12,12 +12,13 @@ from .llm import LlmProvider, OllamaProvider, make_photo_fallback, make_provider
 from .rag import DocumentBody, DocumentStore, ManagedDocument, ManagedDocuments, Reranker, RetrievalSettings, Retriever
 from .rag.factory import build_embedder, build_reranker
 from .roles import STAFF_ROLES, is_staff
-from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, CheckNameReply, CheckNameRequest, CheckReportReply, CheckReportRequest, CheckThingReply, CheckThingRequest, FitAdReply, FitAdRequest, ForYouReply, ForYouRequest, ReadVehicleReply, ReadVehicleRequest, SummarizeRequest, TextReply
+from .schemas import AnalyzeReportReply, AnalyzeReportRequest, BriefingReply, BriefingRequest, ChatReply, ChatRequest, CheckNameReply, CheckNameRequest, CheckReportReply, CheckReportRequest, CheckThingReply, CheckThingRequest, FitAdReply, FitAdRequest, ForYouReply, ForYouRequest, JobLineReply, JobLineRequest, ReadVehicleReply, ReadVehicleRequest, SummarizeRequest, TextReply
 from .security import require_api_key
 from .services.briefing import BriefingWriter
 from .services.chat import ChatService
 from .services.fit_judge import FitJudge, JudgeFailed
 from .services.for_you import ForYouWriter
+from .services.job_liner import JobLiner, JobLineFailed
 from .services.live_chat import LiveChat
 from .services.name_checker import NameChecker, NameCheckFailed
 from .services.report_analyzer import ReportAnalyzer
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     reports = ReportChecker(local_llm, photo_fallback or make_photo_fallback(settings))
     fits = FitJudge(local_llm)
     names = NameChecker(local_llm)
+    job_lines = JobLiner(local_llm)
     vehicles = VehicleReader(local_llm)
     retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
     chat = ChatService(llm, local_llm, retriever, settings, LiveChat(local_llm, settings))
@@ -122,6 +124,14 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
             return await until_hung_up(names.check(request), http)
         except NameCheckFailed as ex:
             log.warning("check name: %s", ex)
+            raise HTTPException(status_code=503, detail="No answer now.") from ex
+
+    @app.post("/job-line", response_model=JobLineReply, response_model_by_alias=True, dependencies=protected)
+    async def job_line(request: JobLineRequest, http: Request):
+        try:
+            return await until_hung_up(job_lines.write(request), http)
+        except JobLineFailed as ex:
+            log.warning("job line: %s", ex)
             raise HTTPException(status_code=503, detail="No answer now.") from ex
 
     @app.post("/fit-ad", response_model=FitAdReply, response_model_by_alias=True, dependencies=protected)

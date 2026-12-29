@@ -39,7 +39,7 @@
           var card = TaskCardModel.For(c, now);
           <tr>
             <td><a href="/admin/job/@o.Id">@r.Title</a><small>@o.Code, @PlaceText.Of(r.Address, c.AreaName)</small>@if (o.Status == Statuses.WorkOrderStatus.SentBack && c.SentBackReason is not null) {<small class="team-table__why">@c.SentBackReason</small>}</td>
-            <td data-label="Crew"><span class="team-table__crew"><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span>@c.TeamName</span></td>
+            <td data-label="Crew"><span class="team-table__crew"><span class="sq sq--crew" aria-hidden="true">@CrewText.Initials(c.TeamName)</span><span>@c.TeamName@if (c.Turn is { } turn) {<small>@StaffTasksPage.Place(turn, now)</small>}</span></span></td>
             <td data-label="Urgency"><span class="urgency urgency--@r.Priority">@CrewText.Priority(r.Priority)</span></td>
             <td data-label="Status"><span class="chip chip--@WorkStatusText.Tone(o.Status)">@WorkStatusText.Label(o.Status)</span></td>
             <td data-label="Deadline"><span class="@(card.Late ? "team-table__late" : null)">@TaskCardModel.Cap(AmmanTime.Label(c.DueAt, now))@if (card.Late) {<text>, late</text>}</span></td>

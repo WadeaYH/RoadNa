@@ -61,15 +61,18 @@ public interface ILiveMapService
 /// <summary>Real crews, jobs, reports and escalations for the map views. Van positions are still simulated on the page: no vehicle sends GPS yet.</summary>
 public sealed class LiveMapService(
     ILiveMapRepository map, IOverviewRepository overview, IFigureRepository figures, IWorkOrderRepository workOrders,
-    IRepository<SlaTarget> targets, IRepository<Category> categories, INotificationRepository notes, TimeProvider clock) : ILiveMapService
+    IRepository<SlaTarget> targets, IRepository<Category> categories, INotificationRepository notes, ICrewOrderService crewOrder, TimeProvider clock) : ILiveMapService
 {
     public async Task<LiveMapData> GetAsync(int viewerId, int? municipalityId, int? kind = null)
     {
+        var turns = await crewOrder.GetAsync();
         var crews = (await map.ListCrewsAsync()).Select(c =>
         {
+            var jobs = turns.InOrder(c.Jobs, j => j.OrderId);   // the job the crew is on comes first, then the next ones
             var trade = KindOf(c.Department);
             return new MapCrew(c.TeamId, c.MunicipalityId, c.Name, trade, c.VehicleKind, c.Plate,   // no vehicle: null, and the maps draw the crew on foot
-                c.Leader, c.Members, c.Supervisor, c.Department, c.Plan, c.Doing, c.Emergency,
+                c.Leader, c.Members, c.Supervisor, c.Department, jobs.Select(j => j.Reference).ToList(), jobs.FirstOrDefault()?.Status,
+                jobs.FirstOrDefault(j => j is { Status: Statuses.WorkOrderStatus.Assigned, Priority: Statuses.ReportPriority.Critical })?.Reference,
                 VehicleNote: c.HasWorkingVehicle ? null : CrewRules.NoVehicleLabel);
         }).ToList();
         var pins = await ListPinsAsync(viewerId, kind);

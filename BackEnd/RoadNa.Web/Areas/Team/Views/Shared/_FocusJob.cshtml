@@ -12,12 +12,13 @@
   <div class="focus__photo@(c.Photo is null ? " focus__photo--none" : "")">
     @if (c.Photo is not null) {<img src="@c.Photo" alt="The resident's photo of the problem" width="720" height="412" fetchpriority="high">}
     else {@Ui.Icon(CategoryLook.Icon(c.Category), 72)}
-    <p class="focus__state@(job.Urgent ? " focus__state--urgent" : "")">@job.State</p>
+    <p class="focus__state@(job.Urgent ? " focus__state--urgent" : "")"><b><span class="sr-only">Number </span>@(c.Turn?.Number ?? 1)</b>@job.State</p>
   </div>
   <div class="focus__body">
     <h2 class="focus__title" id="focus-h"><a href="/team/task/@o.Id">@c.Report.Title</a></h2>
     <p class="focus__place">@PlaceText.Of(c.Report.Address, c.AreaName)@(job.CanAct ? "" : $", {c.TeamName}")</p>
     @if (c.SentBackReason is not null) {<p class="focus__why"><strong>Why it came back:</strong> @c.SentBackReason</p>}
+    @if (c.About is { } about && (about.Shows is not null || about.OnList(job.Now) is not null)) {<p class="focus__about">@await Html.PartialAsync("_JobAbout", (c.About, job.Now))</p>}
     <div class="focus__row">
       @if (job.Step is { Kind: not CrewStepKind.Wait } step) {@await Html.PartialAsync("_CrewStep", (step, o.Id, Model.Leader))}
       else {<a class="go" href="/team/task/@o.Id">@Ui.Icon("i-visibility", 22)<span>Open the job</span></a>}

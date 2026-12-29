@@ -558,11 +558,14 @@ public sealed partial class LiveRecordService(
         if (await teams.FindForMemberAsync(ask.Asker.UserId) is null) return Plain(ask, "You are in no crew yet, so there are no jobs to show.");
         var list = await tasks.GetTasksAsync(ask.Asker.UserId, allCrews: false);
         // The same order as on the page: the job to do now, then the others.
-        var todo = (list.Focus is null ? [] : new[] { list.Focus }).Concat(list.After).ToList();
+        var todo = list.Todo;
         var w = ask.Words;
+        // The number and the reason are those of the page. What the row says already (late, how long is left, sent back) is not said twice.
         Item Row(TaskCard t, int place) => new(
-            $"{t.Report.Reference} {Say.Title(t.Report.Title)}{In(t.AreaName)}, {t.Report.Priority}, {(t.DueAt < Now ? "" : "not late, ")}{Due(t.DueAt)}, {WorkStatusText.Label(t.Order.Status).ToLowerInvariant()}",
-            new(CategoryLook.Icon(t.Category), t.Report.Title, w.Join(t.AreaName, w.Priority(t.Report.Priority), w.Step(t.Order.Status)), w.Against(t.DueAt), Tone(t.Order.CreatedAt, t.DueAt), t.Report.Reference, $"/team/task/{t.Order.Id}"),
+            $"{t.Report.Reference} {Say.Title(t.Report.Title)}{In(t.AreaName)}, {(t.Turn is { } turn ? $"number {turn.Number}, " : "")}{t.Report.Priority}, {(t.DueAt < Now ? "" : "not late, ")}{Due(t.DueAt)}, {WorkStatusText.Label(t.Order.Status).ToLowerInvariant()}{(t.Turn?.Reason == CrewReason.Close ? ", close to the crew" : "")}",
+            new(CategoryLook.Icon(t.Category), t.Turn is null ? t.Report.Title : $"{t.Turn.Number}. {t.Report.Title}",
+                w.Join(t.Turn?.Reason switch { CrewReason.Emergency => w.Say("emergency", "حالة طارئة"), CrewReason.Close => w.Say("close to you", "قريب منك"), _ => null },
+                    t.AreaName, t.Turn?.Reason == CrewReason.Emergency ? null : w.Priority(t.Report.Priority), w.Step(t.Order.Status)), w.Against(t.DueAt), Tone(t.Order.CreatedAt, t.DueAt), t.Report.Reference, $"/team/task/{t.Order.Id}"),
             [LivePick.Priority(t.Report.Priority), .. LivePick.Area(t.AreaName), LivePick.Step(t.Order.Status), .. t.DueAt < Now ? (LiveMark[])[LivePick.IsLate] : []], -place);
         var (toDo, checking) = (todo.Select(Row).ToList(), list.Checking.Select(Row).ToList());
         var pick = ask.Pick([.. LivePick.Priorities, .. LivePick.Steps, LivePick.IsLate, .. Names(toDo.Concat(checking))], "crew, our crew, my crew, crews, team, open, left, to do, must we do, should we do, start, فريق, فريقنا, أعمالنا, مهامنا, " + JobWords,

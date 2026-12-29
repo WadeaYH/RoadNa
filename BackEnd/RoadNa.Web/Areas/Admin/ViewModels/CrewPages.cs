@@ -60,6 +60,9 @@ public static class CrewWords
         return ($"{amount} {word}", word == "late");
     }
 
+    /// <summary>Why the job stands there, when the chip and the time beside it do not say it already.</summary>
+    public static string? Why(CrewTurn? turn) => turn?.Reason is CrewReason.Emergency or CrewReason.Close ? turn.Words(DateTime.UtcNow, forStaff: true) : null;
+
     public static string Kind(string kind) => CrewText.Vehicle(kind).Name;
 
     public static string History(CrewHistoryLine line) => line.What switch

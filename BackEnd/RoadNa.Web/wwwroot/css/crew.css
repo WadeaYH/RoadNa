@@ -163,6 +163,10 @@
 .focus__title { font-size: var(--f24); line-height: 1.18; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
 .focus__title a { color: inherit; }
 .focus__why { margin-top: 6px; padding: var(--s12) var(--s14); border-radius: 16px; background: rgb(255 255 255 / 42%); font-size: var(--f15); }
+.focus__state { display: inline-flex; align-items: center; gap: 8px; }
+.focus__state b, .on-it__num { display: inline-grid; place-items: center; flex: none; min-width: 24px; height: 24px; padding-inline: 6px; border-radius: 9px; background: var(--lane); color: var(--on-now); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.on-it__num { margin-inline-end: 8px; background: var(--on-now); color: var(--lane); }
+.focus__about { display: grid; gap: 6px; margin-top: var(--s10); }
 .focus__row { display: flex; align-items: center; gap: var(--s14); margin-top: var(--s12); }
 .focus .go { flex: 1; width: auto; background: #0b0e0f; color: #fff; }
 .focus :is(a, .go):focus-visible, .focus .go:focus-within { box-shadow: 0 0 0 3px var(--lane), 0 0 0 6px #241400; border-radius: 18px; }
@@ -199,6 +203,8 @@
 .job__icon--violet { background: var(--violet-tint); color: var(--violet-ink); }
 .job__icon--green { background: var(--green-tint); color: var(--green-ink); --ri-back: var(--green-tint); }
 .job__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.job__num { display: grid; place-items: center; flex: none; align-self: flex-start; min-width: 44px; height: 44px; padding-inline: 6px; border-radius: 15px; background: var(--amber-tint); color: var(--amber-ink); font-size: var(--f18); font-weight: 700; font-variant-numeric: tabular-nums; }
+.job__num--red { background: var(--red-tint); color: var(--red-ink); }
 .job__title { font-size: var(--f16); line-height: 1.3; font-weight: 600; }
 .job__title a { color: var(--text); }
 .job__title a:hover { text-decoration: none; }
@@ -206,11 +212,32 @@
 .job__title a:focus-visible { box-shadow: none; }
 .job__title a:focus-visible::after { box-shadow: var(--focus-ring); }
 .job__place { margin-top: 2px; color: var(--muted); font-size: var(--f15); }
-.job__loud { margin-inline-end: 4px; color: var(--amber-ink); font-weight: 600; }
-.job__loud--red { color: var(--red-ink); }
 .job__why { margin-top: 3px; font-size: var(--f15); }
 .job__when { margin-top: 2px; font-size: var(--f15); font-weight: 500; }
 .job__when--late { color: var(--red-ink); font-weight: 600; }
+.job__when:has(.job__reason) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; }
+.job__reason { padding: 2px 9px; border-radius: 9px; background: var(--amber-tint); color: var(--amber-ink); font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.job__reason--red { background: var(--red-tint); color: var(--red-ink); }
+.job:has(.job__about) { flex-wrap: wrap; }
+.job__about { display: grid; flex: 1 0 100%; gap: 5px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+/* The care words come from a list in the code, the line with the stars from RoadNa AI. On a list the sentence keeps to one line, the care words never lose one. */
+.care { display: flex; align-items: flex-start; gap: 8px; font-size: var(--f15); line-height: 1.4; font-weight: 500; }
+.care .icon { flex: none; }
+.care--life { color: var(--red-ink); font-weight: 600; }
+.care--real { color: var(--amber-ink); }
+.ai-line { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: var(--f15); line-height: 1.4; }
+.ai-line .icon { flex: none; }
+.ai-line > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.focus, .on-it) :is(.care, .ai-line) { padding: 9px var(--s12); border-radius: 14px; background: rgb(255 255 255 / 42%); color: var(--on-now); }
+:is(.focus, .on-it) .care--life { background: var(--red-solid); color: #fff; }
+.on-it__about { display: grid; gap: 6px; min-width: 0; margin-top: 8px; }
+.order-note { margin: var(--s10) 6px 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+/* The order changed while the page is open: said once, over the page, so no job moves under a finger. */
+.order-news { position: fixed; inset-inline: 16px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px); z-index: var(--z-sticky); display: flex; align-items: center; gap: 8px; width: fit-content; max-width: min(480px, calc(100vw - 32px)); margin-inline: auto; padding: 5px 5px 5px var(--s14); border: 1px solid var(--line-strong); border-radius: 20px; background: var(--popover); box-shadow: var(--shadow-lg); font-size: 14px; line-height: 20px; }
+.order-news .btn { flex: none; min-width: 0; min-height: 44px; padding: 0 10px; font-size: 14px; }
+.order-news__text { flex: 1; min-width: 0; }
+.order-news[hidden] { display: none; }
+@media (min-width: 1024px) { .order-news { bottom: 24px; } }
 .job__go { position: relative; z-index: 1; }
 .note-link { display: flex; align-items: center; gap: var(--s12); min-height: var(--h58); padding: var(--s10) var(--s16); border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--text); font-weight: 500; }
 .note-link:hover { border-color: var(--line-strong); text-decoration: none; }
@@ -244,6 +271,16 @@
 /* Phones: one column in the order of the job. On the way, the place comes first; at the place, the photos come first. */
 .task-layout { display: flex; flex-direction: column; gap: var(--s14); }
 .task-layout__work, .task-layout__side { display: contents; }
+.about { display: grid; gap: var(--s12); }
+.about__ai { display: grid; gap: 4px; }
+.about__by { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
+.about__photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.about__photos a { display: block; border-radius: 14px; }
+.about__photos img { display: block; width: 56px; height: 56px; border-radius: 14px; object-fit: cover; }
+.about .care { padding: var(--s12) var(--s14); border-radius: 16px; background: var(--amber-tint); font-size: var(--f16); }
+.about .care--life { background: var(--red-tint); }
+.about__says ul { margin-top: 2px; padding-inline-start: 20px; list-style: disc; }
+.o-about { order: 0; }
 .o-reason { order: 0; } .o-place { order: 1; } .o-report { order: 2; } .o-photos { order: 3; } .o-notes { order: 4; }
 .task-layout .helpers { order: 5; } .o-checker { order: 6; } .o-activity { order: 7; } .o-cant { order: 8; }
 .task-layout--site .o-photos { order: 1; } .task-layout--site .o-notes { order: 2; } .task-layout--site .o-checker { order: 3; }

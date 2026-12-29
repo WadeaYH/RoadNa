@@ -11,23 +11,21 @@ public sealed record TaskCard(
 {
     /// <summary>The deadline now, with any extra time that was given (<c>Order.DueAt</c> is the first one).</summary>
     public required DateTime DueAt { get; init; }
+    /// <summary>Its number in the crew's order and why. Null for a job that is handed in or closed.</summary>
+    public CrewTurn? Turn { get; init; }
+    /// <summary>What is there, and the care words. Null for a job that is handed in or closed.</summary>
+    public JobAbout? About { get; init; }
 }
 
-/// <summary>The crew's task list. <see cref="Todo"/> has the jobs to do, with a sent-back job first.</summary>
+/// <summary>The crew's task list. <see cref="Todo"/> has the jobs to do, in the order of <see cref="CrewOrder"/>.</summary>
 public sealed record TaskList(
     string PersonName, string TeamName, string DepartmentName, string CityName, string? Vehicle, string? SupervisorName,
     IReadOnlyList<TaskCard> Todo, IReadOnlyList<TaskCard> Checking, IReadOnlyList<TaskCard> Done, int DoneToday = 0)
 {
-    private static readonly string[] Active = [Statuses.WorkOrderStatus.InProgress, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.OnWay];
-    private static bool Critical(TaskCard c) => c.Report.Priority == Statuses.ReportPriority.Critical;
-
-    /// <summary>The one job to do now: the job the crew is on, then an emergency, then a job that was sent back, then the first of the list.</summary>
-    public TaskCard? Focus =>
-        Todo.Where(c => Active.Contains(c.Order.Status)).OrderBy(c => Array.IndexOf(Active, c.Order.Status)).FirstOrDefault()
-        ?? Todo.FirstOrDefault(Critical)
-        ?? Todo.FirstOrDefault();
-    /// <summary>The jobs after <see cref="Focus"/>, in the order to do them: an emergency first, then the list's own order.</summary>
-    public IReadOnlyList<TaskCard> After => Todo.Where(c => c != Focus).OrderBy(c => Critical(c) ? 0 : 1).ToList();
+    /// <summary>The one job to do now: number 1.</summary>
+    public TaskCard? Focus => Todo.FirstOrDefault();
+    /// <summary>The jobs after <see cref="Focus"/>, from number 2.</summary>
+    public IReadOnlyList<TaskCard> After => Todo.Skip(1).ToList();
 
     public int Count(params string[] statuses) => Todo.Concat(Checking).Concat(Done).Count(c => statuses.Contains(c.Order.Status));
 }
@@ -54,6 +52,10 @@ public sealed record TaskDetail(
     public required DateTime DueAt { get; init; }
     /// <summary>When the job got to each step (see Statuses.WorkOrderEventStep), the newest time of each.</summary>
     public required IReadOnlyDictionary<string, DateTime> StepAt { get; init; }
+    /// <summary>What is there, and the care words. Null when the crew has nothing more to do here.</summary>
+    public JobAbout? About { get; init; }
+    /// <summary>Its number in the crew's order and why. Null as above.</summary>
+    public CrewTurn? Turn { get; init; }
 
     /// <summary>The leader's first name, for "Tell Omar it's ready" on a member's screen.</summary>
     public string LeaderFirstName => LeaderName?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(w => !w.EndsWith('.')) ?? "the team leader";
@@ -88,6 +90,8 @@ public sealed class TaskBoardService(
     IRepository<WorkOrderEvent> workEvents,
     IRepository<DeadlineExtension> extensions,
     ITrendRepository trends,
+    ICrewOrderService crewOrder,
+    AiCards.IJobLineService lines,
     TimeProvider clock) : ITaskBoardService
 {
     private const int RecentApproved = 5;
@@ -98,11 +102,16 @@ public sealed class TaskBoardService(
         var crew = onlyTeam is int wanted ? await teams.FindAsync(wanted) : null;
         var department = crew is null && onlyDepartment is int asked ? await departments.FindAsync(asked) : null;
         var only = new JobScope(crew?.Id, department?.Id);
-        var todo = await workOrders.PageByStatusAsync(Statuses.TodoWorkOrderStatuses, only, newestFirst: false, page, Paging.Rows);
-        var checking = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Checking], only, newestFirst: true, checkingPage, Paging.Cards);
-        var approved = await workOrders.PageByStatusAsync([Statuses.WorkOrderStatus.Approved], only, newestFirst: true, 1, RecentApproved);
+        var turns = await crewOrder.GetAsync(crew is not null ? [crew.Id]
+            : department is not null ? (await teams.ListAsync(t => t.DepartmentId == department.Id)).Select(t => t.Id).ToList() : null);
+        // The order is a rule in code, so the page is cut from the numbers of the open jobs, and only that page is read.
+        var todo = Paging.Of(turns.Ids, page, Paging.Rows);
+        var shown = todo.Items.ToList();
+        var todoCards = turns.InOrder(await CardsAsync(await workOrders.ListAsync(w => shown.Contains(w.Id)), turns), c => c.Order.Id);
+        var checking = await workOrders.PageNewestAsync(Statuses.WorkOrderStatus.Checking, only, checkingPage, Paging.Cards);
+        var approved = await workOrders.PageNewestAsync(Statuses.WorkOrderStatus.Approved, only, 1, RecentApproved);
         var (late, crews) = await workOrders.CountLateAndCrewsAsync(Statuses.TodoWorkOrderStatuses, only, clock.GetUtcNow().UtcDateTime);
-        return new StaffTaskList(crew?.Name ?? department?.Name, todo.With(await CardsAsync(todo.Items.ToList())), checking.With(await CardsAsync(checking.Items.ToList())),
+        return new StaffTaskList(crew?.Name ?? department?.Name, todo.With(todoCards), checking.With(await CardsAsync(checking.Items.ToList())),
             await CardsAsync(approved.Items.ToList()), late, crews);
     }
 
@@ -124,9 +133,9 @@ public sealed class TaskBoardService(
         }
         approved = approved.OrderByDescending(w => w.Id).Take(RecentApproved).ToList();
 
-        var cards = await CardsAsync(open.Concat(approved).ToList());
-        var todo = cards.Where(c => Statuses.TodoWorkOrderStatuses.Contains(c.Order.Status))
-            .OrderBy(c => c.Order.Status == Statuses.WorkOrderStatus.SentBack ? 0 : 1).ThenBy(c => c.Order.QueuePosition).ThenBy(c => c.Order.CreatedAt).ToList();
+        var turns = await crewOrder.GetAsync(allCrews ? null : team is null ? [] : [team.Id]);
+        var cards = await CardsAsync(open.Concat(approved).ToList(), turns);
+        var todo = turns.InOrder(cards.Where(c => Statuses.TodoWorkOrderStatuses.Contains(c.Order.Status)), c => c.Order.Id);
 
         var department = team is null ? null : await departments.FindAsync(team.DepartmentId);
         var city = department is null ? null : await municipalities.FindAsync(department.MunicipalityId);
@@ -192,11 +201,13 @@ public sealed class TaskBoardService(
         {
             DueAt = moved.LastOrDefault()?.NewDueAt ?? order.DueAt,
             StepAt = events.GroupBy(e => e.Step).ToDictionary(g => g.Key, g => g.Max(e => e.CreatedAt)),
+            About = Statuses.TodoWorkOrderStatuses.Contains(order.Status) ? (await lines.ListAsync([report])).GetValueOrDefault(report.Id) : null,
+            Turn = (await crewOrder.GetAsync([team.Id])).Of(order.Id),
         };
     }
 
     // Cards for a set of jobs, with their reports, areas and the newest send-back reason.
-    private async Task<List<TaskCard>> CardsAsync(List<WorkOrder> orders)
+    private async Task<List<TaskCard>> CardsAsync(List<WorkOrder> orders, CrewTurns? turns = null)
     {
         if (orders.Count == 0) return [];
         var orderIds = orders.Select(o => o.Id).ToList();
@@ -211,6 +222,7 @@ public sealed class TaskBoardService(
         var sent = (await reportPhotos.ListAsync(p => reportIds.Contains(p.ReportId))).OrderBy(p => p.Id).ToLookup(p => p.ReportId);
 
         var due = await workOrders.ListDeadlinesAsync(orderIds);
+        var about = await lines.ListAsync(orders.Where(o => Statuses.TodoWorkOrderStatuses.Contains(o.Status) && reportMap.ContainsKey(o.ReportId)).Select(o => reportMap[o.ReportId]).DistinctBy(r => r.Id).ToList());
 
         var cards = new List<TaskCard>();
         foreach (var order in orders)
@@ -228,7 +240,7 @@ public sealed class TaskBoardService(
                 HasBefore: taken[order.Id].Any(p => p.Kind == Statuses.WorkPhotoKind.Before),
                 HasNewAfter: taken[order.Id].Any(p => p.Kind == Statuses.WorkPhotoKind.After && (mine.Count == 0 || p.TakenAt > mine[^1].CheckedAt)),
                 Reworked: lastBack is not null,
-                Category: kinds.GetValueOrDefault(report.CategoryId, "")) { DueAt = due.GetValueOrDefault(order.Id, order.DueAt) });
+                Category: kinds.GetValueOrDefault(report.CategoryId, "")) { DueAt = due.GetValueOrDefault(order.Id, order.DueAt), Turn = turns?.Of(order.Id), About = Statuses.TodoWorkOrderStatuses.Contains(order.Status) ? about.GetValueOrDefault(order.ReportId) : null });
         }
         return cards;
     }

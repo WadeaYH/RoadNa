@@ -86,3 +86,10 @@ public sealed record AiFitReply(Dictionary<string, string>? Fits, string? Model)
 // ---------- /check-name (could this text be a person's name? The one question that holds a name, so the AI service only ever asks the model on this computer) ----------
 public sealed record AiNameRequest(string Name);
 public sealed record AiNameReply(bool IsName);
+
+// ---------- /job-line (what is there at a job, one sentence for its crew; no address, no crew and no place on the map) ----------
+/// <param name="Kind">The name of the kind of problem.</param>
+/// <param name="Shows">What the AI already saw in the photos.</param>
+public sealed record AiJobLineRequest(string Title, string Description, string Kind, string Shows);
+/// <param name="Line">Empty: nothing that can be used.</param>
+public sealed record AiJobLineReply(string? Line);

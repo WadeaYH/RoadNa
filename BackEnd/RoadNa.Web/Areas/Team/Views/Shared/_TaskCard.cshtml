@@ -1,5 +1,6 @@
 @* One job in a list. The whole row opens the job; Directions stays its own target. *@
 @using RoadNa.Web.Areas.Team.ViewModels
+@using RoadNa.Web.Services.Work
 @model TaskCardModel
 @{
     var c = Model.Card;
@@ -12,17 +13,18 @@
         Statuses.WorkOrderStatus.Approved => ("green", CategoryLook.Icon(c.Category)),
         _ => r.Priority == Statuses.ReportPriority.Critical ? ("red", "i-alert") : ("blue", CategoryLook.Icon(c.Category)),
     };
-    var loud = o.Status == Statuses.WorkOrderStatus.SentBack ? "Sent back"
-        : o.Status == Statuses.WorkOrderStatus.Assigned && r.Priority == Statuses.ReportPriority.Critical ? "Emergency"
-        : o.Status == Statuses.WorkOrderStatus.Assigned && r.Priority == Statuses.ReportPriority.High ? "High" : null;
+    var why = c.Turn?.Words(Model.Now);
+    var loud = c.Turn?.Reason is CrewReason.Emergency or CrewReason.SentBack or CrewReason.Late;
 }
 <li class="job">
-  <span class="job__icon job__icon--@tone@(o.Status == Statuses.WorkOrderStatus.Approved ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(icon, icon.StartsWith("i-report-") ? 32 : 24)</span>
+  @if (c.Turn is { } turn) {<span class="job__num@(loud ? " job__num--red" : "")"><span class="sr-only">Number </span>@turn.Number</span>}
+  else {<span class="job__icon job__icon--@tone@(o.Status == Statuses.WorkOrderStatus.Approved ? " is-fixed" : "")" aria-hidden="true">@Ui.Icon(icon, icon.StartsWith("i-report-") ? 32 : 24)</span>}
   <div class="job__text">
     <h3 class="job__title"><a href="/team/task/@o.Id">@r.Title</a></h3>
-    <p class="job__place">@if (loud is not null) {<strong class="job__loud job__loud--@(loud == "High" ? "high" : "red")">@loud</strong><text> </text>}@PlaceText.Of(r.Address, c.AreaName)</p>
+    <p class="job__place">@PlaceText.Of(r.Address, c.AreaName)</p>
     @if (c.SentBackReason is not null) {<p class="job__why">@c.SentBackReason</p>}
-    <p class="job__when@(Model.Late ? " job__when--late" : "")">@Model.When@(Model.Late ? ", late" : "")</p>
+    <p class="job__when@(Model.Late ? " job__when--late" : "")">@if (why is not null) {<strong class="job__reason@(loud ? " job__reason--red" : "")">@why</strong>}<span>@Model.When@(Model.Late && c.Turn?.Reason != CrewReason.Late ? ", late" : "")</span></p>
   </div>
   @if (Model.Directions) {<a class="round job__go" href="@CrewText.Directions(r.Lat, r.Lng)" target="_blank" rel="noopener" aria-label="Directions to @r.Title" title="Directions">@Ui.Icon("i-navigation", 22)</a>}
+  @if (c.About is { } about && (about.Shows is not null || about.OnList(Model.Now) is not null)) {<p class="job__about">@await Html.PartialAsync("_JobAbout", (c.About, Model.Now))</p>}
 </li>

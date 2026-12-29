@@ -41,6 +41,9 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
     public Task<AiNameReply?> CheckNameAsync(AiNameRequest request, CancellationToken cancel = default) =>
         PostAsync<AiNameRequest, AiNameReply>("check-name", request, Auth.NameChecks.Limit, cancel);
 
+    public Task<AiJobLineReply?> WriteJobLineAsync(AiJobLineRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiJobLineRequest, AiJobLineReply>("job-line", request, CheckLimit, cancel);
+
     public Task<AiChatReply?> ChatAsync(AiChatRequest request, CancellationToken cancel = default) =>
         PostAsync<AiChatRequest, AiChatReply>("chat", request, null, cancel);
 

@@ -101,8 +101,10 @@
                   @foreach (var job in sheet.Jobs)
                   {
                       var due = CrewWords.Due(job);
+                      var turn = sheet.Turns.Of(job.OrderId);
                       <li>
-                        <span><strong><a href="/admin/job/@job.OrderId">@job.Title</a></strong><small><span class="ltr nowrap" dir="ltr">@job.Code</span>@(job.Area is null ? "" : $", {job.Area}")</small></span>
+                        @if (turn is not null) {<span class="jobs__num"><span class="sr-only">Number </span>@turn.Number</span>}
+                        <span><strong><a href="/admin/job/@job.OrderId">@job.Title</a></strong><small><span class="ltr nowrap" dir="ltr">@job.Code</span>@(job.Area is null ? "" : $", {job.Area}")@(CrewWords.Why(turn) is { } why ? $". {why}" : "")</small></span>
                         <span class="jobs__state"><span class="chip chip--@CrewText.Chip(job.Status)">@CrewText.Status(job.Status)</span><small class="@(due.Late ? "is-late" : null)">@due.Text</small></span>
                       </li>
                   }

@@ -1672,3 +1672,48 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** "No cost is written down for 2026 yet" only in a test, not in the browser; not every look in every size; a real phone, Firefox, Safari, a screen reader. The buttons of the chat ("Ask in English or Arabic", the next questions) stay English in an Arabic chat, as before. "48 عمل" is not perfect Arabic grammar: the model writes it.
 - **Still wrong:** "Can I see the reports of another city?" says "no live list" in the first step, and is then searched in the documents.
 - Pictures: `RoadNa-after/phase-51-ai-answers` (three sheets), before: `RoadNa-before/phase-51-ai-answers` (the old look, from phase 50).
+
+### Session 2026-12-29 - The hidden helper, step 1a: the bird, in a test folder only
+
+- He approved job 1 (phase 51, in 11.8) and asked for step 1a: "the bird, only in ../RoadNa-helper-test. No microphone, no account, no training, no change in the project except the notes in section 16."
+- **Built:** `../RoadNa-helper-test`: two pages with links and invented numbers, his own bird (`22-characters.js`, not changed), the three.js of the project (r180), nothing downloaded. Open it with `start.cmd` (http://localhost:5290). Alt + B calls it (also on an Arabic keyboard), "Thank you" is a button, two buttons on each page make it point at a card.
+- **The other page:** when the page closes, the bird's last picture, its place and its movement are kept in `sessionStorage`. A small script at the top of the next page puts the picture back before the page is shown; the 3D bird starts behind it and takes over. RoadNa's page fade runs as before, and the bird does not fade.
+- **Gone: 0 ms.** Filmed 21 page changes: it is on every picture, in the same place. It stands still for about 0.1 second (77 to 156 ms); with a processor made 4 times slower 0.3 to 0.5 second. Control without the saved picture: gone 103 to 145 ms, so the film does show a gap.
+- **Pictures, processor, memory** (his computer, RTX 3070, 165 Hz, Edge, window 1536 x 734): hidden 0 pictures, about 0.5% of one core, at most 7 MB more than the page without it; here 24 a second, 11% of one core (0.7% of the processor), about 40 to 50 MB more; flying without a stop 55 a second, 29% of one core (1.8%), about 50 to 75 MB more, graphics card 1%, no step of the screen over 13 ms. 12 seconds after "thank you" about 25 MB is still held.
+- **Hidden** = no 3D file is loaded, no canvas, no timer of the bird. The 3D part (about 740 KB, not packed) is loaded at the first call and closed when it leaves.
+- **Words:** 64 cases (8 cards, 8 window sizes from 320 to 1920), counted in the bird's real pixels: 0 of the words of its card. After a page change it stands in the same place first; if it hides words there, it glides aside after 1.5 seconds.
+- **Reduced motion:** no flight, it stands there at once, a still picture, 4 pictures drawn in all.
+- **Found and fixed on the way:** a page change while it flew in left it stuck outside the window; the browser skipped the page fade in 11 of 28 page changes until the early script read the style once (28 of 28 after; RoadNa's own pages: 16 of 16, nothing to fix there).
+- **For later, in RoadNa:** the test page has an import map in the page, and RoadNa allows no script in a view: two import lines of `22-characters.js` must name the path instead. Alt + B is free. The chat button stands bottom right, where the bird likes to stand.
+- **Not checked:** the bird on a real RoadNa page; a real phone, Firefox, Safari, a screen reader; a real weak computer (without a graphics card, on his strong processor: 24 pictures here, 27 flying, still for 0.45 second). When the page is scrolled while it stands in its corner, words can pass behind it (clicks go through it).
+- Checks, in `RoadNa-helper-test/check` (Node): `behave.mjs` 34 ok, `words.mjs`, `gap.mjs` with `gap.py`, `cost.mjs`, `memory.mjs`, `weak.mjs`. Pictures: `RoadNa-helper-test/pictures`. No test of the project was run: nothing in it changed but the notes.
+- **On hold (2026-12-29, his words: "let's hold the whole bird thing"):** no step 1b, no voice, nothing in the project. `../RoadNa-helper-test` stays as it is.
+
+### Session 2026-12-29 - AI plan part 3, the crew cards: the plan, no code yet
+
+- **His wish:** "Crew cards for leader and member: what to do, which report first, the best order, with reasons."
+- **Found:** the crew's list (`TaskBoardService.GetTasksAsync`, `TaskList.Focus` and `After`) is: the job they are on, an emergency, a job sent back, then the order in which the reviewer gave the jobs (`queue_position`). The deadline plays no part, so a job with one hour left can stand last.
+- **Who decides what:** the website works out the order and the reasons by fixed rules, so they are always right, always up to date, and there without the AI. The model writes only one line for each job, from the words of the report, the supervisor's reason when it was sent back, and what the report card saw in the photos (`ai_card.shows`). As in part 2: the code decides, the model describes.
+- **Proposed order:** the job they are on, emergency, sent back, late (longest first), then by deadline; on the same day a job close by may go first, but never before a job with less than 3 hours left. The leader is still free to start any job.
+- **One order everywhere:** Today, My tasks, the chat and the staff pages that show a crew's next job read the same rule.
+- **Never:** how long a repair takes or "you will be on time" (we have no such data), a repair method the model made up, names or phone numbers to the model, the online model.
+- **No migration:** one row for each job in `ai_card` (kind `crew`, `report_id` and `team_id`, the line in `explanation`). **No new page address.** One new address in the AI service: `POST /job-line`. Written in the background when a job is given or sent back; new after a change of the report.
+- Drawing, with invented names: `RoadNa-after/phase-52-crew-cards-plan/two-ideas.jpg` (A: one list with reasons, B: a separate card).
+- **Next:** his answers.
+
+### Session 2026-12-29 - Phase 52: AI plan part 3, the crew cards (approved by him 2026-12-29)
+
+- **His choices:** the order "Deadline, then near", the look "A: one list", the AI line "What is there", his own list of care words, all four ticks of the resident, close = 1 km. Word for word in `.claude/HANDOFF.md`.
+- **One order, one place:** `Services/Work/CrewOrder.cs`. The job they are on, emergency, sent back, late, under 3 hours left, then the deadline (with extra time); on the same day in Jordan a close job may go first. Read by Today, My tasks, the chat, Team tasks, the crew pages for staff, the maps, the review board and the trends. `queue_position` decides nothing any more.
+- **It does not jump:** the place of the vehicle is read as it was at the last change (a job started, ended, given, sent back, more time, or under 3 hours left), not as it is now. Fresh = at most 10 minutes old at that moment. **No vehicle sends its place yet**, so today "Close to you" comes only from the job the crew is on.
+- **On the pages:** number 1 on the big job, 2 and on below; one reason on each row (Late, 2 h left, Close to you, Sent back, Emergency; staff read "Close to the crew"). The numbers took the place of the kind icons in the list, and "High" no longer stands on a row.
+- **The order changes while the page is open:** `js/crew/order.js` reads the same page again every minute, and at once when the bell rings, and says one quiet line with "Show". No job moves by itself.
+- **Care words:** `Services/Work/CareWords.cs`, never from the model. "Worse at night" on the list from 17:00 to 07:00.
+- **The sentence:** `POST /job-line` in the AI service (new, same key, only the local model) and `JobLineService`. It uses what the report card saw; the photos are looked at only when there is no such answer. The code refuses numbers, names, danger or safety words, tools, repair, time, depth, price and people. Saved in `ai_card` (kind `crew`). No table, column, package or page address was added.
+- **AI off or an old AI service:** same order, numbers, reasons and care words, no sentence. It asks again later and the sentences come by themselves.
+- **Tests:** website 1,295 passed, 4 live AI skipped; AI service 376 passed, 2 skipped.
+- **Tried on the copy `RoadNa_Job1` with the real model:** `part52-order.mjs` (same order everywhere, three states), `part52-place.mjs` (fresh, old and no place), `part52-live.mjs` (real steps of the reviewer and the supervisor, the clock, keyboard, no signal), `part52-life.mjs` (danger to life, contrast 5.0 to 10.1), `part52-off.mjs` (AI off, old AI service), `part52-chat.mjs`, `part52-window.mjs`, `part52-look.mjs` (22 views, 320 to 1536 px, light, dark, glass). All ok. A sentence takes 0.6 to 0.8 second; after the AI came back all four were there in 51 seconds.
+- **"Danger to life" was set by hand in the copy:** in these photos the model saw "real" at most.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader, a real vehicle that sends its place.
+- Pictures: `RoadNa-after/phase-52-crew-cards`.
+- **Before he uses it:** start the AI service on 8000 again, or there is no sentence. No migration.

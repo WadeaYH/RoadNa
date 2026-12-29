@@ -1,6 +1,7 @@
 using RoadNa.Web.Areas.Team.ViewModels;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Tests.Services;
@@ -53,7 +54,12 @@ public sealed class CrewStepTests
 
     private static TaskCard Card(int id, string status, string priority = Statuses.ReportPriority.Medium) =>
         new(new WorkOrder { Id = id, Status = status }, new Report { Priority = priority }, "", null, null, null, "Roads Crew 4") { DueAt = DateTime.UnixEpoch };
-    private static TaskList List(params TaskCard[] todo) => new("Roads Crew 4", "", "", "", "Eng. Rana Al-Khatib", null, todo, [], []);
+    // In the order the page gets them: the rule is in CrewOrder.
+    private static TaskList List(params TaskCard[] todo)
+    {
+        var turns = new CrewTurns(CrewOrder.Sort(todo.Select(c => new CrewJobPoint(c.Order.Id, 1, c.Order.Status, c.Report.Priority, c.DueAt, 0, 0)).ToList(), null, DateTime.UnixEpoch).ToDictionary(t => t.OrderId));
+        return new("Roads Crew 4", "", "", "", "Eng. Rana Al-Khatib", null, turns.InOrder(todo, c => c.Order.Id), [], []);
+    }
 
     [Fact]
     public void The_job_the_crew_is_on_comes_first_and_an_emergency_is_next()

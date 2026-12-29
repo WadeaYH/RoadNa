@@ -230,6 +230,18 @@ class CheckNameReply(Camel):
     is_name: bool
 
 
+# ---------- /job-line (what is there at a job, one sentence for its crew; only for the model on this computer) ----------
+class JobLineRequest(Camel):
+    title: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=5000)
+    kind: str = Field(default="", max_length=120)
+    shows: str = Field(min_length=1, max_length=600)   # what the AI already saw in the photos
+
+
+class JobLineReply(Camel):
+    line: str                                          # empty: nothing that can be used
+
+
 # ---------- /check-thing (a thing a resident lends or gives; no name, no phone, no address is ever sent) ----------
 class ReadVehicleRequest(Camel):
     vehicle: str | None = None   # base64, a photo of the vehicle

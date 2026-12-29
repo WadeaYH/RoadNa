@@ -15,6 +15,7 @@
 @section Scripts {
   <script src="/js/crew/crew.js" defer></script>
   <script src="/js/crew/photos.js" defer></script>
+  @if (Model.CanAct) {<script src="/js/crew/order.js" defer></script>}
 }
 
 @if (Model.CanAct)
@@ -38,7 +39,7 @@ else
     return;
 }
 
-<div class="day@(mine is null && (Model.Focus is null || (after.Count == 0 && checking == 0)) ? " day--one" : "")">
+<div class="day@(mine is null && (Model.Focus is null || (after.Count == 0 && checking == 0)) ? " day--one" : "")" data-crew-order="@Model.OrderKey">
   @if (Model.Focus is { } focus)
   {
       @await Html.PartialAsync("_FocusJob", (focus, Model.LeaderFirstName))
@@ -59,6 +60,7 @@ else
           <ul class="jobs">
             @foreach (var c in after.Take(TodayPage.NextJobs)) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, Model.Now))}
           </ul>
+          @if (list.Todo.Count > 1 || list.Todo.Any(c => c.About?.Shows is not null)) {<p class="order-note">@(list.Todo.Count > 1 ? "The order comes from the deadlines. " : "")@(list.Todo.Any(c => c.About?.Shows is not null) ? "The lines with the stars are from RoadNa AI, from the photos." : "")</p>}
           @if (after.Count > TodayPage.NextJobs) {<a class="btn btn--quiet" href="/team/tasks">See all @list.Todo.Count jobs</a>}
         </section>
     }

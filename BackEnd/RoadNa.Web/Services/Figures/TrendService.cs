@@ -1,5 +1,6 @@
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
+using RoadNa.Web.Services.Work;
 
 namespace RoadNa.Web.Services.Figures;
 
@@ -91,7 +92,7 @@ public interface ITrendService
 }
 
 /// <summary>Works out the trends from rows we already have. It changes nothing.</summary>
-public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : ITrendService
+public sealed class TrendService(ITrendRepository trends, ICrewOrderService crewOrder, TimeProvider clock) : ITrendService
 {
     public async Task<CityTrends> GetAsync()
     {
@@ -146,13 +147,12 @@ public sealed class TrendService(ITrendRepository trends, TimeProvider clock) : 
     // Crews that are out come first (the most urgent job on top), then the free ones by name.
     private async Task<List<CrewToday>> CrewsAsync(DateTime now)
     {
-        var jobs = (await trends.ListCrewJobsAsync()).ToLookup(j => j.TeamId);
+        var turns = await crewOrder.GetAsync();
+        var jobs = turns.InOrder(await trends.ListCrewJobsAsync(), j => j.OrderId).ToLookup(j => j.TeamId);
         var done = (await trends.ListCrewDoneAsync(AmmanTime.DayStart(now))).ToDictionary(d => d.TeamId);
         return (await trends.ListCrewsAsync()).Select(c =>
         {
-            // The job it is out on, else the emergency it must go to, else the next one in its queue.
-            var job = jobs[c.TeamId].FirstOrDefault();
-            if (job is not null && !Statuses.BusyWorkOrderStatuses.Contains(job.Status)) job = jobs[c.TeamId].FirstOrDefault(IsEmergency) ?? job;
+            var job = jobs[c.TeamId].FirstOrDefault();   // number 1: the job it is out on, else the one it does next
             var handed = done.GetValueOrDefault(c.TeamId);
             var status = job is not null && Statuses.BusyWorkOrderStatuses.Contains(job.Status) ? job.Status : null;
             return new CrewToday(c.TeamId, c.Name, c.Leader, c.Department, status, job?.Title, job?.Area, job?.DueAt,

@@ -14,7 +14,7 @@ public class TrendServiceTests : ServiceTest
     private Task<CityTrends> TrendsAsync() => Get<ITrendService>().GetAsync();
 
     /// <summary>The trends as a person of one city gets them: the same service, on a context with that city's filter.</summary>
-    private Task<CityTrends> TrendsOfAsync(Municipality city) => new TrendService(new TrendRepository(AsCity(city.Id)), Clock).GetAsync();
+    private Task<CityTrends> TrendsOfAsync(Municipality city) => new TrendService(new TrendRepository(AsCity(city.Id)), new CrewOrderService(new CrewOrderRepository(AsCity(city.Id)), Clock), Clock).GetAsync();
 
     private async Task CloseAsync(Report report, DateTime at) => await ChangeAsync(db => db.ReportEvents.Add(new ReportEvent { ReportId = report.Id, EventType = Statuses.ReportEventEventType.Closed, CreatedAt = at }));
 

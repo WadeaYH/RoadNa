@@ -2,7 +2,7 @@
 @* The crew's own list. Staff get Staff.cshtml. *@
 @{
     ViewData["Title"] = "My tasks | RoadNa JO Field Crew";
-    ViewData["Description"] = "Field crew task list: jobs to do with the sent-back job first, jobs waiting for the supervisor's check, and jobs approved recently.";
+    ViewData["Description"] = "Field crew task list: the jobs to do in their order, jobs waiting for the supervisor's check, and jobs approved recently.";
     ViewData["CrewTab"] = "tasks";
     var list = Model.List;
     var now = Model.Now;
@@ -10,9 +10,12 @@
     var boss = CrewText.ShortName(list.SupervisorName);
 }
 
+@section Scripts {
+  <script src="/js/crew/order.js" defer></script>
+}
 <header class="crew-head"><h1>My tasks</h1><p>@list.TeamName</p></header>
 
-<div class="day">
+<div class="day" data-crew-order="@CrewOrderKey.Of(list)">
   <div class="day__next">
     @if (focus is not null)
     {
@@ -20,10 +23,11 @@
         var (amount, word) = CrewText.TimeLeft(focus.DueAt, now);
         var at = CrewStep.At(o.Status);
         <a class="on-it" href="/team/task/@o.Id">
-          <span class="on-it__top"><strong>@(o.Status is Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress ? "You are on this one" : new FocusJob(focus, now, null, true).State)</strong><strong>@amount @word</strong></span>
+          <span class="on-it__top"><strong><b class="on-it__num"><span class="sr-only">Number </span>@(focus.Turn?.Number ?? 1)</b>@(o.Status is Statuses.WorkOrderStatus.OnWay or Statuses.WorkOrderStatus.Arrived or Statuses.WorkOrderStatus.InProgress ? "You are on this one" : new FocusJob(focus, now, null, true).State)</strong><strong>@amount @word</strong></span>
           <span class="on-it__title">@focus.Report.Title</span>
           <span>@PlaceText.Of(focus.Report.Address, focus.AreaName)</span>
           @if (focus.SentBackReason is not null) {<span class="on-it__why">@focus.SentBackReason</span>}
+          @if (focus.About is { } about && (about.Shows is not null || about.OnList(now) is not null)) {<span class="on-it__about">@await Html.PartialAsync("_JobAbout", (focus.About, now))</span>}
           <span class="on-it__bar" aria-hidden="true">@for (var i = 0; i < CrewStep.Names.Length; i++) {<i class="@(i <= at ? "is-on" : null)"></i>}</span>
           <span class="sr-only">Step @(at + 1) of @CrewStep.Names.Length: @CrewStep.Names[at]</span>
         </a>
@@ -35,6 +39,7 @@
           <p class="empty-line">@(list.TeamName == "No crew yet" ? "You are not in a crew yet. Your supervisor adds you to one, then its jobs appear here." : focus is null ? "No open jobs. A new job appears here as soon as a reviewer gives it to your crew." : "Nothing after this job.")</p>
       }
       else {<ul class="jobs">@foreach (var c in list.After) {@await Html.PartialAsync("_TaskCard", TaskCardModel.For(c, now))}</ul>}
+      @if (list.Todo.Count > 1 || list.Todo.Any(c => c.About?.Shows is not null)) {<p class="order-note">@(list.Todo.Count > 1 ? "The order comes from the deadlines. " : "")@(list.Todo.Any(c => c.About?.Shows is not null) ? "The lines with the stars are from RoadNa AI, from the photos." : "")</p>}
     </section>
   </div>
   <div class="day__next">

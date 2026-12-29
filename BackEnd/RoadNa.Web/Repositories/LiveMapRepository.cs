@@ -4,10 +4,12 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
-/// <summary>A crew as the live map and City mode draw it: its people, its vehicle and the jobs it still has to do, in route order.</summary>
+/// <summary>A crew as the live map and City mode draw it: its people, its vehicle and the jobs it still has to do, in no order.</summary>
 public sealed record CrewRow(
     int TeamId, int MunicipalityId, string Name, string Department, string? VehicleKind, string? Plate,
-    string Leader, IReadOnlyList<string> Members, string Supervisor, IReadOnlyList<string> Plan, string? Doing, string? Emergency, bool HasWorkingVehicle);
+    string Leader, IReadOnlyList<string> Members, string Supervisor, IReadOnlyList<CrewPlanRow> Jobs, bool HasWorkingVehicle);
+
+public sealed record CrewPlanRow(int OrderId, string Reference, string Status, string Priority);
 
 /// <summary>A report pin: where it is, which department fixes it, and its stage.</summary>
 public sealed record PinRow(
@@ -35,10 +37,6 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
         Statuses.WorkOrderStatus.InProgress, Statuses.WorkOrderStatus.SentBack,
     ];
 
-    // The crew is out on this job right now.
-    private static readonly string[] Busy =
-        [Statuses.WorkOrderStatus.OnWay, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.InProgress];
-
     public async Task<List<CrewRow>> ListCrewsAsync()
     {
         var teams = await (from t in db.Teams.Open()
@@ -60,22 +58,15 @@ public sealed class LiveMapRepository(ApplicationDbContext db) : ILiveMapReposit
                              where ids.Contains(m.TeamId) && m.UserId != t.LeaderId
                              orderby u.FullName
                              select new { m.TeamId, u.FullName }).ToListAsync();
-        // The job the crew is on (on the way, arrived, working) comes first, then the queue.
         var plans = await (from w in db.WorkOrders
                            join r in db.Reports on w.ReportId equals r.Id
                            where ids.Contains(w.TeamId) && OpenOrder.Contains(w.Status)
-                           orderby (Busy.Contains(w.Status) ? 0 : 1), w.QueuePosition, w.CreatedAt
-                           select new { w.TeamId, r.Reference, w.Status, r.Priority }).ToListAsync();
+                           select new { w.TeamId, w.Id, r.Reference, w.Status, r.Priority }).ToListAsync();
 
-        return teams.Select(t =>
-        {
-            var mine = plans.Where(p => p.TeamId == t.Id).ToList();
-            return new CrewRow(t.Id, t.MunicipalityId, t.Name, t.Department, t.Kind, t.Plate, t.Leader,
-                members.Where(m => m.TeamId == t.Id).Select(m => m.FullName).ToList(), t.Supervisor,
-                mine.Select(p => p.Reference).ToList(), mine.FirstOrDefault()?.Status,
-                Emergency: mine.FirstOrDefault(p => p.Status == Statuses.WorkOrderStatus.Assigned && p.Priority == Statuses.ReportPriority.Critical)?.Reference,
-                HasWorkingVehicle: t.Works);
-        }).ToList();
+        return teams.Select(t => new CrewRow(t.Id, t.MunicipalityId, t.Name, t.Department, t.Kind, t.Plate, t.Leader,
+            members.Where(m => m.TeamId == t.Id).Select(m => m.FullName).ToList(), t.Supervisor,
+            plans.Where(p => p.TeamId == t.Id).Select(p => new CrewPlanRow(p.Id, p.Reference, p.Status, p.Priority)).ToList(),
+            HasWorkingVehicle: t.Works)).ToList();
     }
 
     public async Task<(List<PinRow> Items, int Total, int Open)> ListPinsAsync(DateTime closedSince, int take, int? categoryId = null)

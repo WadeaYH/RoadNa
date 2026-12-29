@@ -99,7 +99,7 @@
                         {
                             var due = CrewWords.Due(job);
                             <strong>@(card.State == CrewState.Free ? "Next: " : "")@job.Title</strong>
-                            <span>@(job.Area ?? job.Code)</span>
+                            <span>@(job.Area ?? job.Code)@(card.State != CrewState.Emergency && CrewWords.Why(card.Turn) is { } why ? $". {why}" : "")</span>
                             <span class="@(due.Late ? "is-late" : null)">@due.Text</span>
                         }
                         else

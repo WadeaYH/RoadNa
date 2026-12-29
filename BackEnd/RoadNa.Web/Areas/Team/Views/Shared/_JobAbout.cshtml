@@ -1,0 +1,12 @@
+@* What is there, and the care words, as they stand on a list: one line of each. Only spans, because the card of My tasks is one big link.
+   The stars are only for a sentence the model wrote. The whole text is on the job page. *@
+@using RoadNa.Web.Services.Work
+@model (JobAbout? About, DateTime Now)
+@if (Model.About is { } about)
+{
+    if (about.OnList(Model.Now) is { } care)
+    {
+        <span class="care care--@care.Kind.ToString().ToLowerInvariant()">@if (care.Kind == CareKind.Life) {@Ui.Icon("i-alert", 20)}<span>@if (care.Kind == CareKind.Tick) {<text>The resident says: </text>}@care.Text</span></span>
+    }
+    if (about.Shows is not null) {<span class="ai-line">@Ui.Icon("i-sparkle", 18)<span><span class="sr-only">RoadNa AI, from the photos: </span>@about.Shows</span></span>}
+}
