@@ -2,7 +2,10 @@
 answer from them only, citing them as [1], [2] ... The parts it used come back as a list beside the text.
 
 A follow-up ("and if it is sent back?") means nothing to the search on its own. So when the chat has earlier questions, the model
-first writes it as a full question, and the documents are searched with that."""
+first writes it as a full question, and the documents are searched with that.
+
+Questions about today's records ("how many jobs are late now?") are not in any document. When the web app offers live lists, live_chat.py
+chooses first: one of the lists, or the documents."""
 import asyncio
 import re
 
@@ -11,12 +14,17 @@ from ..llm import LlmProvider
 from ..rag.retriever import Retriever
 from ..schemas import ChatReply, ChatRequest, ChatSource, ChatTurn
 from .ask import ask_model
+from .live_chat import NO_LIST, LiveChat
 
 NOT_FOUND = "I could not find this in your city's documents."
 NOT_FOUND_AR = "لم أجد هذا في وثائق مدينتك."
 GREETING = (
     "Hello, I am RoadNa Assistant. I answer from your city's own rules and policies, for example response times, "
     "report priorities, how a report moves from photo to fix, budget rules and the volunteer rules. What would you like to know?"
+)
+GREETING_LIVE = (
+    "Hello, I am RoadNa Assistant. I answer from two places: your city's own rules, for example response times and priorities, "
+    "and today's live records, for example {lists}. What would you like to know?"
 )
 THANKS = "You are welcome. Ask me anything else about your city's rules and policies."
 
@@ -74,6 +82,20 @@ def _not_found(question: str) -> ChatReply:
     return ChatReply(text=NOT_FOUND_AR if re.search(r"[\u0600-\u06ff]", question) else NOT_FOUND)
 
 
+def _busy(question: str) -> ChatReply:
+    if re.search(r"[\u0600-\u06ff]", question):
+        return ChatReply(text="لم أستطع قراءة السجلات المباشرة الآن. اسأل مرة أخرى بعد قليل.")
+    return ChatReply(text="I could not look at the live records just now. Please ask again in a moment.")
+
+
+def _no_list(request: ChatRequest) -> ChatReply:
+    """It asked for records of now that this person has no list for: say so, and what there is, instead of "not in the documents"."""
+    if re.search(r"[\u0600-\u06ff]", request.question):
+        return ChatReply(text="ليست لدي قائمة مباشرة لهذا السؤال.")
+    names = [l.name for l in request.lists]
+    return ChatReply(text="I have no live list for this. You can ask me about: " + ", ".join(names) + ".")
+
+
 def _sources(text: str, hits: list) -> list[ChatSource]:
     """The parts the answer cites, numbered as in the answer."""
     cited = {int(n) for n in _CITATION.findall(text) if 1 <= int(n) <= len(hits)}
@@ -88,10 +110,11 @@ def _conversation(history: list[ChatTurn]) -> str:
 
 
 class ChatService:
-    def __init__(self, llm: LlmProvider, retriever: Retriever, settings: Settings):
+    def __init__(self, llm: LlmProvider, retriever: Retriever, settings: Settings, live: LiveChat | None = None):
         self._llm = llm
         self._retriever = retriever
         self._settings = settings
+        self._live = live
 
     async def _full_question(self, request: ChatRequest) -> str:
         if not request.history:
@@ -106,17 +129,24 @@ class ChatService:
     async def answer(self, request: ChatRequest) -> ChatReply:
         s = self._settings
         if _GREETING.match(request.question):
-            return ChatReply(text=GREETING)
+            return ChatReply(text=GREETING_LIVE.format(lists=" and ".join(l.name for l in request.lists[:2])) if request.lists else GREETING)
         if _THANKS.match(request.question):
             return ChatReply(text=THANKS)
         # Retrieval runs the embedding model and the reranker on the CPU: off the event loop, so other requests keep flowing.
+        if self._live and request.records is not None:      # the web app read the list: this is the second half of a live answer
+            return ChatReply(text=await self._live.write(request.question, request.records))
+        choice = await self._live.choose(request, _conversation(request.history)) if self._live and request.lists else None
+        if choice and choice.use:
+            return ChatReply(text="", use=choice.use)
         question = await self._full_question(request)
         hits = await asyncio.to_thread(self._retriever.search, request.municipality_id, request.role, question)
         if not hits and question != request.question:   # the rewriting went wrong: the person's own words still count
             question = request.question
             hits = await asyncio.to_thread(self._retriever.search, request.municipality_id, request.role, question)
+        # Never "not in your documents" for a question nobody could look at: it may well have been about the live records.
+        nothing = _not_found(request.question) if not (self._live and request.lists) or choice and choice.pick != NO_LIST else _no_list(request) if choice else _busy(request.question)
         if not hits:
-            return _not_found(request.question)   # nothing readable matches: no need to call the model at all
+            return nothing   # nothing readable matches: no need to call the model at all
 
         sources = "\n\n".join(f"[{n}] {h.passage.heading}\n{h.passage.text}" for n, h in enumerate(hits, start=1))
         prompt = f"Sources:\n{sources}\n\nQuestion:\n{question}"
@@ -124,7 +154,7 @@ class ChatService:
         if answer:
             text = re.sub(r"[\u00a0\u202f]", " ", answer).strip()   # some models write "1 hour" with a special space
             if _has_no_answer(text):
-                return _not_found(request.question)
+                return nothing
             text = re.sub(r"\s*\bNO[_ ]ANSWER\b\.?", "", text).strip()   # beside a real answer the word means nothing to a reader
         else:
             best = await asyncio.to_thread(self._retriever.best_sentences, question, hits[0].passage)

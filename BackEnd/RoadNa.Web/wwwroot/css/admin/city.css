@@ -192,6 +192,8 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 .cw-pin.is-off { visibility: hidden; }
 .city-label { top: var(--dy, 0px); display: flex; align-items: center; height: 36px; translate: -50% -100%; padding: 0 3px; border: 1px solid rgb(255 255 255 / 16%); border-radius: 999px; background: #14201f; color: #f1f5f4; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 16px -8px rgb(0 0 0 / 60%); }
 .city-label::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: calc(6px - var(--dy, 0px)); translate: -50% 0; background: rgb(8 52 56 / 45%); pointer-events: none; }
+/* While the camera moves, a label that steps aside glides there instead of snapping. */
+@media (prefers-reduced-motion: no-preference) { .city-label { transition: top .16s ease-out; } .city-label::after { transition: height .16s ease-out; } }
 .city-label__icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; }
 /* The name: closed until you point at it, unless the building has something to say. It opens at once and only fades in, so nothing slides under the pointer. */
 .city-label__text { display: none; padding: 0 11px 0 3px; font-size: 13.5px; line-height: 1; }
@@ -205,6 +207,10 @@ button.d-row__main:hover strong { color: var(--accent-ink); text-decoration: und
 .city-label:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .city-label.is-active { background: #f1f5f4; color: #0b1718; }
 .city-label.is-active em { color: inherit; }
+/* No room for the name here: only the round icon, with a dot when the building has something to say. Pointing at it still shows the name. */
+.city-label.is-tight:not(:hover, :focus-visible, .is-active) .city-label__text { display: none; }
+.city-label.is-tight:is([data-tone="bad"], [data-tone="warn"]):not(:hover, :focus-visible, .is-active)::before { content: ""; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border: 2px solid #14201f; border-radius: 50%; background: var(--amber); }
+.city-label.is-tight[data-tone="bad"]::before { background: var(--pin-waiting); }
 .no-labels .city-label { display: none; }
 
 /* A report stands on its spot (css/map-pins.css draws it); a crew is a square label over its van. */

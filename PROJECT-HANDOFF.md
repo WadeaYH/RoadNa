@@ -1562,3 +1562,27 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** a real phone, Firefox, Safari.
 - Pictures: `RoadNa-before/phase-44-home-edges` (with the old code) and `RoadNa-after/phase-44-home-edges` (`before-after-computer.jpg`, `before-after-phone.jpg`).
 - **Approved by him** 2026-12-29. Next: the volunteer linked to a report, after his yes to the plan.
+
+### Session 2026-12-29 - Live answers in the staff chat, and the labels of the City view
+- **His wish:** "how many reports now late?" must get a real answer, for the main roles, depending on the role. His yes: "Yes, build it".
+- **How it works:** the website offers the lists of the person's role; the local model only names one; the website reads it with the account's own role and city; the model writes the sentence; the website checks it; the answer names its source ("Live records: late jobs, 29 December, 12:08 pm") and one press opens the list. It only reads. No new table, address or package.
+- **Lists:** reviewer: today in numbers, to review, waiting for a crew, crews now, one report. Supervisor: today, late, close to the deadline, work to check, crews now, shifts, one report (only the crews they check; for the others only a number). Manager and super admin (the chosen city): all of that, and decisions, budget, votes, volunteers, trends. Leader and member: own crew's jobs and shifts. Residents: AI part 6.
+- **Where:** `Services/LiveRecords` (`LiveLists.cs` who may ask what, `LiveRecordService.cs` what stands in a list, `LiveNumbers.cs` the check), `ChatService.AnswerLiveAsync`, `AIService/app/services/live_chat.py`, `js/ai-chat.js` (starter questions for each role).
+- **The check:** every number and report number must stand in the list; "none" or "one" is refused when there are more; at most five rows, and never without the full count. If it fails, the person gets the list itself.
+- **What the real model got wrong first, and is right now:** the oldest report (the list now says it in words), "one item waits" when there were four, ten rows without saying 48, a follow-up "which crews?", a job due today called late, "not in your documents" when the model was busy.
+- **It cannot see** a right number beside the wrong thing. That is why the list is one press away.
+- **City labels:** they jumped because two parts of the code kept their own move in the same field (`it.dy`), so a label was moved twice, back and forth, every frame. Now each has its own (`it.lift`). Then two more faults could be seen and were fixed: labels over each other, and labels pushed behind the top bars. A name without room folds to its round icon; pointing at it shows the name.
+- **Tests:** 1,148 .NET tests passed, 4 live AI skipped; 328 Python passed, 2 skipped. 35 real questions in English and Arabic as five roles with qwen3.5:9B: all right (`part45-ask.mjs`). Chat in the browser in three looks and on a phone (`part45-look.mjs`). Labels: before, up to 9 jumped in 9 of 10 states; now none (`part45-labels.mjs`).
+- **Not checked:** the super admin with the real model (only in the tests), the NVIDIA provider, a real phone, Firefox, Safari, a screen reader. With several questions in the same second an answer takes 10 to 20 seconds; alone 2 to 8.
+- Pictures: `RoadNa-after/phase-45-live-answers`, `RoadNa-before` and `RoadNa-after/phase-45-city-labels`. Old code: `RoadNa-before/phase-45-*/code`.
+
+### Session 2026-12-29 - "Good questions" on the home page: a person answers
+- **Approved by him:** 11.3. His choice: idea A, from his drawing `19-01` to `19-04`, `19-good-questions.html` and `.css` (they lie in `Master Piece` itself, not in a folder `RoadNa-good-questions`).
+- **From 1000 px:** the six questions on the left, one teal stage on the right; the open answer stands in a speech bubble and a person of ours says it. **Below 1000 px:** the list as before, without the people. The words did not change.
+- **How:** still `<details name="faq">`, so one is open and no script is needed. The old `.faq` rules in `css/public/landing.css` were changed in place, so his extra name `faq--ask` was not needed. In `js/scroll-in.js` the whole `.faq__list` comes in as one piece: the answer is placed from the list.
+- **Small differences from his CSS:** colours come from the tokens (the light circle is mixed from `--hero` and `--teal-soft`, a little bluer than his); the sizes for 1000 to 1240 px are values at the top of the section, not a second set of rules.
+- **With the mouse** the open question cannot be closed, only another one opened (his design). With the keyboard it can, and the stage says "Choose a question."
+- **Checked** (`part46-check.mjs`): 320, 390, 820, 1000, 1240, 1536 and 2560 px by day and by night, all six answers; Tab, Enter and Space; reduced motion; scrolling down with motion on, frame by frame: the answer never left the stage. The film and the last part of the home page still pass (`part44-check.mjs`).
+- **Not checked:** a real phone, Firefox, Safari, a screen reader.
+- Pictures: `RoadNa-before` and `RoadNa-after/phase-46-good-questions` (`compare-computer.jpg`, `compare-phone.jpg`, `all-answers.jpg`). Old code: `RoadNa-before/phase-46-good-questions/code`.
+- **Next:** his look. Then the volunteer linked to a report, after his yes to the plan.

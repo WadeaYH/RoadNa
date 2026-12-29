@@ -8,6 +8,7 @@ using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Finance;
 using RoadNa.Web.Services.Fleet;
 using RoadNa.Web.Services.ForYou;
+using RoadNa.Web.Services.LiveRecords;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Reports;
 using RoadNa.Web.Services.Uploads;
@@ -38,6 +39,7 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<KeywordReportAnalyzer>();
         services.AddScoped<IReportAnalyzer, AiReportAnalyzer>();
         services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<ILiveRecordService, LiveRecordService>();
         services.AddSingleton<ChatQueue>();
         services.AddSingleton<IChatQueue>(s => s.GetRequiredService<ChatQueue>());
         services.AddHostedService<ChatWorker>();

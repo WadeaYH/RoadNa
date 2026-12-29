@@ -1,3 +1,4 @@
+using System.Globalization;
 using RoadNa.Web.Data.Configurations;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
@@ -5,6 +6,7 @@ using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.ForYou;
+using RoadNa.Web.Services.LiveRecords;
 
 namespace RoadNa.Web.Services.Ai;
 
@@ -14,7 +16,8 @@ public sealed record ChatRow(int Id, string Title, string Group);
 /// <param name="More">There are older chats to load.</param>
 public sealed record ChatList(IReadOnlyList<ChatRow> Chats, bool More);
 
-public sealed record ChatSourceName(int Number, string Title);
+/// <param name="Live">Records of the city at the time of the answer, not a document.</param>
+public sealed record ChatSourceName(int Number, string Title, bool Live = false);
 
 /// <param name="State">writing, done, stopped or failed.</param>
 public sealed record ChatEntry(int Id, string Question, string State, string? Answer, IReadOnlyList<ChatSourceName> Sources);
@@ -56,7 +59,7 @@ public interface IChatService
 
 public sealed class ChatService(
     IAiClient ai, IAiChatRepository chats, IRepository<AppUser> users, IAiDocumentRepository documents, ICurrentUser current,
-    IChatQueue queue, IActivityCounter counter, IUnitOfWork unitOfWork, TimeProvider clock) : IChatService
+    ILiveRecordService live, IChatQueue queue, IActivityCounter counter, IUnitOfWork unitOfWork, TimeProvider clock) : IChatService
 {
     public const int MaxQuestionLength = 500, PageSize = 20;
     /// <summary>The page shows Undo for 8 seconds; the server gives a slow connection some more.</summary>
@@ -64,6 +67,8 @@ public sealed class ChatService(
     /// <summary>Longer than the slowest answer: a question still waiting after this was lost.</summary>
     public static readonly TimeSpan LostAfter = TimeSpan.FromMinutes(3);
     private const int EarlierTurns = 3;
+    /// <summary>In <see cref="AiChatSource.FileName"/>, before the name of a live list. No file of the AI service can be called this.</summary>
+    private const string LiveFile = "live:";
     /// <summary>The same words for a chat that is deleted and for one of somebody else: nobody learns that it exists.</summary>
     public const string Gone = "This chat is no longer here.";
 
@@ -87,7 +92,7 @@ public sealed class ChatService(
         if (await WhoAsync(userId) is not { } who || await chats.ReadMineAsync(chatId, userId, who.CityId) is not { } chat) return null;
         return new ChatView(chat.Id, chat.Title, chat.Messages.Select(m => new ChatEntry(m.Id, m.Question,
             m.State == Statuses.AiChatMessageState.Writing && m.AskedAt < Now - LostAfter ? Statuses.AiChatMessageState.Failed : m.State,
-            m.Answer, m.Sources.Select(s => new ChatSourceName(s.Number, s.Title)).ToList())).ToList());
+            m.Answer, m.Sources.Select(s => new ChatSourceName(s.Number, s.Title, IsLive(s))).ToList())).ToList());
     }
 
     public async Task<Result<ChatAsked>> AskAsync(int userId, int? chatId, string? question)
@@ -158,8 +163,11 @@ public sealed class ChatService(
         AiChatReply? reply;
         try
         {
-            reply = await ai.ChatAsync(new AiChatRequest(job.MunicipalityId, job.Role, job.Question,
-                job.Earlier.Select(t => new AiChatTurn(t.Question, t.Answer.Length > 4000 ? t.Answer[..4000] : t.Answer)).ToList()), stopped);
+            var ask = new AiChatRequest(job.MunicipalityId, job.Role, job.Question,
+                job.Earlier.Select(t => new AiChatTurn(t.Question, t.Answer.Length > 4000 ? t.Answer[..4000] : t.Answer)).ToList(),
+                LiveLists.For(job.Role).Select(l => new AiChatList(l.Key, l.Name, l.About)).ToList());
+            reply = await ai.ChatAsync(ask, stopped);
+            if (reply?.Use is { } use) reply = await AnswerLiveAsync(ask, use, new LiveAsker(job.UserId, job.Role, job.MunicipalityId), stopped);
         }
         catch (OperationCanceledException)
         {
@@ -188,6 +196,27 @@ public sealed class ChatService(
             return true;
         });
     }
+
+    // The model only named a list. Who may have it, and what stands in it, is decided by the website; the model then writes the sentence.
+    private async Task<AiChatReply?> AnswerLiveAsync(AiChatRequest ask, AiChatUse use, LiveAsker asker, CancellationToken stopped)
+    {
+        if (await live.ReadAsync(use.List, use.Report, asker) is not { } records) return null;
+        var day = AmmanTime.ToLocal(records.At).ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture);
+        var text = $"Now it is {day}, {AmmanTime.Clock(records.At)}.\n{records.Text}";
+        var question = string.IsNullOrWhiteSpace(use.Question) || use.Question.Length > 1000 ? ask.Question : use.Question;
+        var written = (await ai.ChatAsync(ask with { Question = question, History = [], Lists = [], Records = text }, stopped))?.Text.Trim();
+        // No sentence, or a number that is not in the records: the person gets the records themselves.
+        var answer = string.IsNullOrEmpty(written) || !LiveNumbers.Fit(written, text, records.Count) ? records.Text : LiveNumbers.Complete(written, FirstSentence(records.Text), records.Mixed ? null : records.Count);
+        return new AiChatReply(answer, [new AiChatPart(1, $"Live records: {records.Name}, {AmmanTime.Day(records.At)}, {AmmanTime.Clock(records.At)}", "", records.Text, null, LiveFile + use.List)]);
+    }
+
+    private static string FirstSentence(string records)
+    {
+        var line = records.Split('\n')[0];
+        return line.IndexOf(". ", StringComparison.Ordinal) is var end and > 0 ? line[..(end + 1)] : line;
+    }
+
+    private static bool IsLive(AiChatSource source) => source.DocumentId is null && source.FileName?.StartsWith(LiveFile, StringComparison.Ordinal) == true;
 
     public async Task<Result> StopAsync(int userId, int messageId)
     {
@@ -251,8 +280,8 @@ public sealed class ChatService(
                 || (document.Cities.Count > 0 && document.Cities.All(c => c.MunicipalityId != who.CityId))) return Result<ChatSourceText>.Fail(closed);
         }
         else if (string.IsNullOrEmpty(source.FileName)) return Result<ChatSourceText>.Fail("This document was removed.");
-        // A file of the AI service: it was read with the role of that day, so it stays open for that role only.
-        else if (source.Message.Role != who.Role) return Result<ChatSourceText>.Fail(closed);
+        // A file of the AI service, or live records: read with the role of that day, so it stays open for that role only.
+        else if (source.Message.Role != who.Role) return Result<ChatSourceText>.Fail(IsLive(source) ? "You can no longer open these records." : closed);
         return Result<ChatSourceText>.Ok(new ChatSourceText(source.Title, source.Section, source.Passage));
     }
 

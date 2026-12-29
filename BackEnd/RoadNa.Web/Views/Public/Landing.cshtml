@@ -480,20 +480,18 @@
   </section>
   }
 
+  @* On a wide screen the open answer stands on the stage beside the questions, and a person says it (css: "Questions"). On a phone it is a plain list. *@
   <section class="wrap faq" id="faq">
-    <div>
-      <h2>Good questions</h2>
-      <a class="more" href="/public/help">All help<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
-      <div class="faq__more"><p>Your question is not here?</p><a class="btn-teal" href="/public/contact">Write to us</a></div>
+    <div class="faq__top"><h2>Good questions</h2><a class="more" href="/public/help">All help<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a></div>
+    <div class="faq__list">
+      <details name="faq"><summary>Is it free?<span class="plus" aria-hidden="true"></span></summary><div class="faq__answer"><p>Yes, for every resident.</p><img class="faq__who" src="/images/people/resident.webp" width="159" height="420" alt="" loading="lazy"></div></details>
+      <details name="faq" open><summary>Do I need an account?<span class="plus" aria-hidden="true"></span></summary><div class="faq__answer"><p>Yes. Reports are never anonymous, so the city can follow up and you always get an answer.</p><img class="faq__who" src="/images/people/reviewer.webp" width="182" height="420" alt="" loading="lazy"></div></details>
+      <details name="faq"><summary>Who can see my name?<span class="plus" aria-hidden="true"></span></summary><div class="faq__answer"><p>Only the city sees who sent a report. Your first name can show next to a rating, and you can turn that off in your profile.</p><img class="faq__who" src="/images/people/manager.webp" width="166" height="420" alt="" loading="lazy"></div></details>
+      <details name="faq"><summary>How long does a repair take?<span class="plus" aria-hidden="true"></span></summary><div class="faq__answer"><p>It depends on how urgent it is. You see each step on your report, and we tell you when it is fixed.</p><img class="faq__who" src="/images/people/supervisor.webp" width="149" height="420" alt="" loading="lazy"></div></details>
+      <details name="faq"><summary>What if it breaks again?<span class="plus" aria-hidden="true"></span></summary><div class="faq__answer"><p>Open the same report again within 30 days. The city checks it and can send a crew back.</p><img class="faq__who" src="/images/people/member.webp" width="180" height="420" alt="" loading="lazy"></div></details>
+      <details name="faq"><summary>Can I report for another city?<span class="plus" aria-hidden="true"></span></summary><div class="faq__answer"><p>Yes, if that city is open on RoadNa. Put the place on the map, and the report goes to that city.</p><img class="faq__who" src="/images/people/leader.webp" width="192" height="420" alt="" loading="lazy"></div></details>
     </div>
-    <div>
-      <details><summary>Is it free?<span class="plus" aria-hidden="true"></span></summary><p>Yes, for every resident.</p></details>
-      <details open><summary>Do I need an account?<span class="plus" aria-hidden="true"></span></summary><p>Yes. Reports are never anonymous, so the city can follow up and you always get an answer.</p></details>
-      <details><summary>Who can see my name?<span class="plus" aria-hidden="true"></span></summary><p>Only the city sees who sent a report. Your first name can show next to a rating, and you can turn that off in your profile.</p></details>
-      <details><summary>How long does a repair take?<span class="plus" aria-hidden="true"></span></summary><p>It depends on how urgent it is. You see each step on your report, and we tell you when it is fixed.</p></details>
-      <details><summary>What if it breaks again?<span class="plus" aria-hidden="true"></span></summary><p>Open the same report again within 30 days. The city checks it and can send a crew back.</p></details>
-      <details><summary>Can I report for another city?<span class="plus" aria-hidden="true"></span></summary><p>Yes, if that city is open on RoadNa. Put the place on the map, and the report goes to that city.</p></details>
-    </div>
+    <div class="faq__more"><p>Your question is not here?</p><a class="btn-teal" href="/public/contact">Write to us</a></div>
   </section>
 
   @if (canReport)

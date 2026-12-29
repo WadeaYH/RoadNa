@@ -18,6 +18,7 @@ from .services.briefing import BriefingWriter
 from .services.chat import ChatService
 from .services.fit_judge import FitJudge, JudgeFailed
 from .services.for_you import ForYouWriter
+from .services.live_chat import LiveChat
 from .services.name_checker import NameChecker, NameCheckFailed
 from .services.report_analyzer import ReportAnalyzer
 from .services.report_checker import ReportChecker
@@ -34,7 +35,7 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     The embedding model and the reranker are loaded once here and shared by every request and every reload."""
     settings = settings or load_settings()
     llm = llm or make_provider(settings)
-    # The daily analysis reads budgets and open problems, so it only ever goes to the model on this computer.
+    # The daily analysis and the live answers of the chat read budgets and open problems, so they only ever go to the model on this computer.
     local_llm = local_llm or (llm if isinstance(llm, OllamaProvider) else make_provider(replace(settings, provider="ollama")))
     reranker = reranker or build_reranker(settings)
     managed_folder = settings.data_dir / "managed"
@@ -68,7 +69,7 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     names = NameChecker(local_llm)
     vehicles = VehicleReader(local_llm)
     retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
-    chat = ChatService(llm, retriever, settings)
+    chat = ChatService(llm, retriever, settings, LiveChat(local_llm, settings))
     protected = [Depends(require_api_key)]
 
     @app.get("/health")

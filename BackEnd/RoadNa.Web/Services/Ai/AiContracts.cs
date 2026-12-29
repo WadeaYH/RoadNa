@@ -21,12 +21,24 @@ public sealed record AiBriefingReply(bool ByModel, string Model, Dictionary<stri
 
 /// <summary>Staff chat (RAG). The city and role come from the signed-in account on the server, never from the browser.</summary>
 /// <param name="History">The earlier questions of this chat with their answers, oldest first.</param>
-public sealed record AiChatRequest(int MunicipalityId, string Role, string Question, IReadOnlyList<AiChatTurn> History);
+/// <param name="Lists">The live lists this person may ask about. The model can only choose one of them; the website reads it.</param>
+/// <param name="Records">The list the website read, for the second half of a live answer: the model writes from it and nothing else.</param>
+public sealed record AiChatRequest(int MunicipalityId, string Role, string Question, IReadOnlyList<AiChatTurn> History,
+    IReadOnlyList<AiChatList>? Lists = null, string? Records = null)
+{
+    public IReadOnlyList<AiChatList> Lists { get; init; } = Lists ?? [];
+}
+
+public sealed record AiChatList(string Key, string Name, string About);
 
 public sealed record AiChatTurn(string Question, string Answer);
 
-/// <summary>The answer, and the parts of the documents it used.</summary>
-public sealed record AiChatReply(string Text, List<AiChatPart>? Sources);
+/// <summary>The answer, and the parts of the documents it used. With <paramref name="Use"/> there is no answer yet: the model asks for that list first.</summary>
+public sealed record AiChatReply(string Text, List<AiChatPart>? Sources, AiChatUse? Use = null);
+
+/// <param name="Report">The number of a report, only for the list about one report.</param>
+/// <param name="Question">The question in full, also when it was a follow-up.</param>
+public sealed record AiChatUse(string List, string? Report, string? Question);
 
 /// <param name="Number">The [n] in the answer.</param>
 /// <param name="DocumentId">A document of the super admin, or null for a file of the AI service (<paramref name="FileName"/>).</param>

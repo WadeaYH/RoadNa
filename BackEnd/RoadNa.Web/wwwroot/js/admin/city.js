@@ -901,14 +901,39 @@ async function start() {
       refresh?.();
     }
   });
-  // Labels never cover each other: nearer ones keep their place, the others step up.
-  const boxes = [], ROUND = 36;
+  // Labels never cover each other: nearer ones keep their place, the others step up a little. A name that finds no room
+  // folds to its round icon; it never goes behind the bars over the map, where nobody could read it.
+  const boxes = [], ROUND = 36, FARTHEST = 260;
+  let walls = [], wallsAt = -1e9;
+  function readWalls() {
+    if (performance.now() - wallsAt < 1000) return;
+    wallsAt = performance.now();
+    const at = layer.getBoundingClientRect();
+    walls = [...app.querySelectorAll('.city-top, .city-hud')].map((el) => el.getBoundingClientRect()).filter((r) => r.width)
+      .map((r) => ({ x0: r.left - at.left, x1: r.right - at.left, y0: r.top - at.top, y1: r.bottom - at.top }));
+  }
+  // How far up (or down, below zero) a label of this width must go to stand free; null when that is too far or behind a bar.
+  function liftOf(it, w, { down = false, farther = false } = {}) {
+    const x0 = it.x - w / 2, x1 = it.x + w / 2;
+    let dy = 0;
+    for (let tries = 0; tries <= boxes.length + walls.length; tries++) {      // each step clears at least one box, so a free place is always found
+      const y1 = it.y - dy, y0 = y1 - ROUND;
+      const wall = dy ? walls.find((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0) : null;
+      if (!farther && Math.abs(dy) > FARTHEST || wall && !down) return null;
+      if (wall) { dy = it.y - ROUND - wall.y1 - 4; continue; }
+      const hit = boxes.find((b) => x0 < b.x1 + 4 && x1 > b.x0 - 4 && y0 < b.y1 + 3 && y1 > b.y0 - 3);
+      if (!hit) return dy;
+      dy = down ? it.y - ROUND - hit.y1 - 4 : it.y - hit.y0 + 4;      // one more than the gap above: exactly on it, a rounding error decided every frame anew
+    }
+    return dy;
+  }
   let wasCompact = null;
   function declutter() {
     const compact = isPhone() || rig.cur.dist > 72;
     if (compact !== wasCompact) { wasCompact = compact; app.classList.toggle('is-compact', compact); }
     const shown = [...labels.values()].filter((it) => it.vis && !it.hidden).sort((a, b) => a.depth - b.depth);
     boxes.length = 0;
+    readWalls();
     // The ringed pin stays clear: names step aside for it.
     const ringed = pins.get(selected());
     if (ringed?.vis && !ringed.hidden && !isPhone()) boxes.push({ x0: ringed.x - 20, x1: ringed.x + 20, y0: ringed.y - 58, y1: ringed.y });
@@ -917,16 +942,13 @@ async function start() {
     for (const it of shown) {
       // A name that is open only for the pointer never pushes the others: every label keeps its place while you point at it.
       const open = !isPhone() && (it.open || state.layers.names);
-      if (open && !it.w) it.w = it.el.offsetWidth;
-      const w = open ? it.w : ROUND, h = ROUND;
-      let dy = 0;
-      for (let tries = 0; tries < 6; tries++) {
-        const x0 = it.x - w / 2, x1 = it.x + w / 2, y1 = it.y - dy, y0 = y1 - h;
-        const hit = boxes.find((b) => x0 < b.x1 + 4 && x1 > b.x0 - 4 && y0 < b.y1 + 3 && y1 > b.y0 - 3);
-        if (!hit) { boxes.push({ x0, x1, y0, y1 }); break; }
-        dy = it.y - hit.y0 + 3;
-      }
-      if (it.dy !== dy) { it.dy = dy; it.el.style.setProperty('--dy', `${-dy}px`); it.el.classList.toggle('is-lifted', dy > 0); }
+      if (open && !it.w) { it.el.classList.remove('is-tight'); it.tight = false; it.w = it.el.offsetWidth; }
+      let w = open ? it.w : ROUND, dy = liftOf(it, w), tight = false;
+      if (dy === null) { tight = open; w = ROUND; dy = liftOf(it, w) ?? liftOf(it, w, { down: true }) ?? liftOf(it, w, { down: true, farther: true }); }
+      boxes.push({ x0: it.x - w / 2, x1: it.x + w / 2, y0: it.y - dy - ROUND, y1: it.y - dy });
+      if (it.tight !== tight) { it.tight = tight; it.el.classList.toggle('is-tight', tight); }
+      // Its own name: overlay.js adds it.dx and it.dy to the place itself (the marks use them), so a lift kept there would move the label twice.
+      if (it.lift !== dy) { it.lift = dy; it.el.style.setProperty('--dy', `${-dy}px`); it.el.classList.toggle('is-lifted', dy > 0); }
     }
   }
   engine.afterFrame(() => { regroup(); overlay.update(); declutter(); });

@@ -324,17 +324,42 @@ details[open] > summary .plus::after { transform: none; }
 .cities__stop.is-live .cities__state { fill: var(--green-ink); font-weight: 600; }
 
 /* ---- Questions, last call ---- */
-.faq { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: var(--s56); }
-.faq details { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
-.faq details[open] { border-color: var(--accent); }
-.faq > div:first-child { align-self: start; }
-/* A way out for the questions that are not here */
-.faq__more { margin-top: var(--s28); padding: var(--s24); border-radius: 24px; background: var(--teal-tint); }
-.faq__more p { margin: 0 0 var(--s14); font-size: var(--f18); line-height: 1.45; }
-.faq__more .btn-teal { min-height: var(--h52); padding-inline: var(--s22); }
-.faq details + details { margin-top: var(--s10); }
+.faq__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s20); margin-bottom: var(--s28); }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s20); min-height: 72px; padding: var(--s14) var(--s24); border-radius: 24px; font-size: var(--f20); font-weight: 600; cursor: pointer; list-style: none; }
-.faq details p { max-width: 38em; margin: 0; padding: 0 var(--s24) var(--s24); color: var(--muted); font-size: 17.5px; line-height: 1.5; }
+/* A way out for the questions that are not here */
+.faq__more { display: flex; align-items: center; gap: var(--s20); margin-top: var(--s20); }
+.faq__more p { margin: 0; font-size: var(--f18); line-height: 1.45; }
+.faq__more .btn-teal { min-height: var(--h52); padding-inline: var(--s22); }
+/* Wide: the questions on the left, one stage on the right. The open answer stands on it, and a person of the city says it.
+   The answer is placed from the list, so nothing between the two may be moved or positioned (js/scroll-in.js moves the list as one piece). */
+@media (min-width: 1000px) {
+  .faq { --say: 27px; --say-pad: var(--s28) var(--s32); --say-up: -56px; --beside: 290px; --who: 450px; --who-right: 56px; }
+  .faq__list { position: relative; min-height: 480px; padding-right: calc(60% + 28px); }
+  .faq__list::before { content: ""; position: absolute; inset: 0 0 0 40%; border-radius: 34px; background: var(--hero); }
+  .faq__list:not(:has(details[open]))::before { content: "Choose a question."; display: grid; place-items: center; color: var(--on-brand); font-size: 27px; font-weight: 500; }
+  .faq details + details { margin-top: 6px; }
+  .faq summary { min-height: 75px; border-radius: 20px; transition: background-color .16s; }
+  .faq summary:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+  .faq details[open] summary { background: light-dark(var(--surface), var(--teal-tint)); color: var(--accent-ink); pointer-events: none; }
+  .faq .plus { display: none; }
+  .faq__answer { position: absolute; inset: 0 0 0 40%; display: flex; align-items: center; overflow: hidden; padding-left: var(--s28); border-radius: 34px; animation: faq-in .3s ease both; }
+  .faq__answer::before { content: ""; position: absolute; right: -20px; bottom: -70px; width: 330px; height: 330px; border-radius: 50%; background: color-mix(in srgb, var(--hero) 48%, var(--teal-soft)); }
+  .faq__answer p { position: relative; max-width: 400px; margin: var(--say-up) var(--beside) 0 auto; padding: var(--say-pad); border-radius: 30px; color-scheme: light; background: var(--surface); color: var(--text); font-size: var(--say); font-weight: 500; line-height: 1.36; letter-spacing: -.015em; }
+  .faq__answer p::after { content: ""; position: absolute; bottom: min(34px, 50% - 12px); left: 100%; width: 26px; height: 24px; margin-left: -1px; background: var(--surface); clip-path: polygon(0 0, 100% 60%, 0 100%); }
+  .faq__who { position: absolute; right: var(--who-right); bottom: -44px; width: auto; height: var(--who); }
+  .faq__more { padding-left: var(--s24); }
+}
+@media (min-width: 1000px) and (max-width: 1240px) { .faq { --say: 22px; --say-pad: var(--s24); --say-up: -40px; --beside: 236px; --who: 400px; --who-right: 22px; } }
+@keyframes faq-in { from { opacity: 0; } }
+/* Smaller: a plain list, without the people. */
+@media (max-width: 999px) {
+  .faq details { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+  .faq details[open] { border-color: var(--accent); }
+  .faq details + details { margin-top: var(--s10); }
+  .faq__answer p { max-width: 38em; margin: 0; padding: 0 var(--s24) var(--s24); color: var(--muted); font-size: 17.5px; line-height: 1.5; }
+  .faq__who { display: none; }
+  .faq__more { justify-content: space-between; padding: var(--s14) var(--s14) var(--s14) var(--s24); border-radius: 24px; background: var(--teal-tint); }
+}
 /* The page ends on the same street, and its road goes on into the footer. */
 .last { --street: url("/images/public/land/street-day.webp"); position: relative; margin-top: 88px; padding-block: 72px 416px; overflow: hidden; background: linear-gradient(180deg, var(--page), light-dark(#c3dfe9, #1b2c3b) 70%); }
 :root[data-theme="dark"] .last { --street: url("/images/public/land/street-night.webp"); }
@@ -363,16 +388,13 @@ details[open] > summary .plus::after { transform: none; }
   .team__screen figcaption { padding-inline-start: clamp(130px, 20vw, 200px); }
 }
 @media (max-width: 980px) {
-  .broken__grid, .near__grid, .band__grid, .faq { grid-template-columns: minmax(0, 1fr); }
+  .broken__grid, .near__grid, .band__grid { grid-template-columns: minmax(0, 1fr); }
   .broken__kinds { grid-template-columns: 1fr 1fr; }
   .broken__stage { min-height: 480px; }
   .how { grid-template-columns: minmax(0, 1fr); }
   .how__card { min-height: 420px; }
   .how__card--teal { min-height: 0; }
   .how__card--teal > img { max-width: 420px; margin-inline: auto; }
-  .faq { gap: var(--s24); }
-  .faq > div:first-child { display: contents; }
-  .faq__more { order: 3; margin-top: 0; }
   .film__places a { display: none; }
 }
 
@@ -467,7 +489,10 @@ details[open] > summary .plus::after { transform: none; }
   .last__who { bottom: 34px; height: 190px; } .last__who:nth-child(2) { left: 70px; }
   .btn-teal, .last .btn-now, .team .btn-white { width: 100%; }
   .faq summary { padding-inline: var(--s20); font-size: var(--f18); }
-  .faq details p { padding-inline: var(--s20); }
+  .faq__answer p { padding-inline: var(--s20); }
+  .faq__top { display: block; margin-bottom: var(--s20); }
+  .faq__more { display: block; padding: var(--s24); }
+  .faq__more p { margin-bottom: var(--s14); }
 }
 /* A short, wide screen: a phone on its side, or a small laptop window. */
 @media (max-height: 700px) and (min-aspect-ratio: 4/5) {
@@ -494,4 +519,5 @@ details[open] > summary .plus::after { transform: none; }
 @media (max-width: 359px) { .cloud--3 { display: none; } .last__art { width: 322px; } .last__truck { height: 180px; } }
 @media (prefers-reduced-motion: reduce) {
   .page-landing *, .page-landing *::before, .page-landing *::after { transition: none !important; }
+  .faq__answer { animation: none; }
 }

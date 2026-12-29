@@ -19,28 +19,38 @@
   const PAGE = crew ? "/team/ai" : "/admin/ai";
   // On a phone or tablet the chat opens from a button in the top bar, not from the floating one: it must never lie over the work.
   const opener = full ? null : document.querySelector("[data-ai-open]");
-  // Starter questions: [question, what it is about]. Crews do not get the volunteer policy, so they are not offered it.
+  // Starter questions: [question, what it is about]. What is true now comes from the live records of the city, the rules from its documents.
+  // Every role is offered only what it may ask (Services/LiveRecords/LiveLists.cs decides); crews do not get the volunteer policy.
+  const NOW = "From the live records";
+  const manager = ["manager", "admin"].includes(role), reviewer = role === "reviewer";
   const STARTERS = crew ? [
+    ["Which job is next for our crew?", NOW],
+    ["When do we work this week?", "The shift plan of your crew"],
     ["What do we need before we start work?", "Arriving, photos and the start"],
-    ["Who checks our work when it is finished?", "What happens after you send it"],
-    ["How fast must a critical job be fixed?", "Response times in your city"],
   ] : [
-    ["How does a report move through RoadNa?", "From the resident's photo to the closed job"],
+    reviewer ? ["How many reports wait for a review?", NOW] : ["How many jobs are late now?", NOW],
+    role === "supervisor" ? ["Which jobs wait for my check?", NOW] : ["Which crews are free now?", NOW],
     ["How are priorities decided?", "Critical, high, medium and low"],
-    ["What are the volunteer rules?", "Who can help and how offers are handled"],
   ];
-  // Questions about what this person asks and opens most (/ai/chats/starters answers with names of subjects). Every one has its answer in the documents.
-  const ABOUT = {
-    late: ["How fast must a critical job be fixed?", "Response times in your city"],
-    check: ["What happens when work is sent back?", "And who hears about it the second time"],
-    review: ["When is a report critical?", "The guide for priorities"],
-    crews: ["What if no crew is free?", "How a report waits for a crew"],
-    fixed: ["Can a closed report be opened again?", "What a resident can still do"],
-    areas: ["Can I see the reports of another city?", "What stays inside each city"],
-    ...(crew ? {} : { offers: ["How do we answer an offer to help?", "Accepting it, or declining it with a reason"], votes: ["Who can publish a proposal?", "What each role does"] }),
-    ...(["manager", "admin"].includes(role) ? { money: ["When can money move between departments?", "The budget rules of your city"] } : {}),
+  // Questions about what this person asks and opens most (/ai/chats/starters answers with names of subjects)
+  const ABOUT = crew ? {
+    late: ["Which of our jobs are late?", NOW],
+    check: ["Which of our jobs wait for a check?", NOW],
+    fixed: ["How many jobs did we hand in today?", NOW],
+  } : {
+    late: reviewer ? ["How fast must a critical job be fixed?", "Response times in your city"] : ["How many jobs are late now?", NOW],
+    check: reviewer ? ["What happens when work is sent back?", "And who hears about it the second time"] : ["Which jobs wait for a check?", NOW],
+    review: ["How many reports wait for a review?", NOW],
+    crews: ["Which crews are free now?", NOW],
+    fixed: ["How many reports were closed today?", NOW],
+    areas: manager ? ["Which area has the most reports?", NOW] : ["Can I see the reports of another city?", "What stays inside each city"],
+    offers: manager ? ["Which volunteer offers wait for an answer?", NOW] : ["How do we answer an offer to help?", "Accepting it, or declining it with a reason"],
+    ...(manager ? { votes: ["Which votes wait for a decision?", NOW], money: ["How much of the budget is left?", NOW] } : {}),
   };
-  const FOLLOW = crew ? ["What happens when a job is sent back?", "When is a job overdue?", "What if we cannot finish a job?", "Who checks our work when it is finished?"] : ["When is a job overdue?", "Who approves finished work?", "How are priorities decided?", "What are the volunteer rules?", "How does a report move through RoadNa?"];
+  const FOLLOW = crew ? ["Which of our jobs are late?", "What happens when a job is sent back?", "What if we cannot finish a job?", "Who checks our work when it is finished?"]
+    : reviewer ? ["Which reports wait for a crew?", "Which crews are free now?", "How are priorities decided?", "What are the volunteer rules?"]
+    : manager ? ["Which jobs are close to the deadline?", "What waits for my decision?", "How much of the budget is left?", "Who works today?", "Who approves finished work?"]
+    : ["Which jobs are close to the deadline?", "Which crews are free now?", "Who works today?", "When is a job overdue?"];
 
   // ---------- What this tab remembers ----------
   const KEY = "roadna-ai";
@@ -65,6 +75,7 @@
     check: icon('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
     retry: icon('<path d="M4.500 12a7.500 7.500 0 1 0 2.200-5.300M4.500 4v4.500H9"/>'),
     doc: icon('<path d="M7 3.500h7l4 4V20.500H7zM13.500 3.500V8H18M9.500 12.500h5M9.500 16h5"/>'),
+    live: icon('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>'),
     arrow: icon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
     chats: shared("history"), back: shared("arrow-back"), find: shared("search"), edit: shared("edit"), bin: shared("delete"),
   };
@@ -92,7 +103,7 @@
           <textarea id="ai-q" rows="1" dir="auto" maxlength="${MAX}" placeholder="Ask in English or Arabic" autocomplete="off"></textarea>
           <button type="submit" class="rai-send" aria-label="Send" disabled>${ICON.send}</button>
         </div>
-        <p class="rai-note"><span>AI can make mistakes. Open the document when it matters.</span><span class="rai-count" aria-live="polite"></span></p>
+        <p class="rai-note"><span>AI can make mistakes. Open the source when it matters.</span><span class="rai-count" aria-live="polite"></span></p>
       </form>`;
   const listButton = `<button class="rai-icon-btn" type="button" data-act="list" aria-label="Your chats" title="Your chats">${ICON.chats}</button>`;
   const freshButton = `<button class="rai-icon-btn" type="button" data-act="fresh" aria-label="New chat" title="New chat">${ICON.fresh}</button>`;
@@ -140,7 +151,7 @@
   };
 
   // ---------- The open chat ----------
-  // A message: { id, question, state: writing | done | stopped | failed, answer, sources: [{ number, title }] }
+  // A message: { id, question, state: writing | done | stopped | failed, answer, sources: [{ number, title, live }] }
   let chat = { id: null, title: "", messages: [] };
   let writing = remembered.writing ?? null;    // { chatId, messageId }: the one answer that is on its way
   let sending = false, drawn = "";             // drawn: what the log shows, so the same chat is not drawn twice
@@ -176,7 +187,7 @@
       <div class="rai-welcome">
         <span class="rai-r" aria-hidden="true">${LOGO}</span>
         <${full ? "h2" : "h3"}>How can I help today?</${full ? "h2" : "h3"}>
-        <p>I answer from your city's own rules: response times, priorities, how a report moves, ${crew ? "and who does what" : "budgets and the volunteer rules"}. I do not know today's reports or numbers.</p>
+        <p>Ask me what is true now, ${crew ? "like your next job or your shift" : reviewer ? "like what waits for a review" : "like which jobs are late"}, or what the rules of your city say. I only read: I never change anything.</p>
         <div class="rai-starters">${starters()}</div>
       </div>`;
     setChips([]);
@@ -222,14 +233,14 @@
     row.className = `rai-row rai-row--ai${wait ? " is-thinking" : done ? "" : " rai-row--error"}`;
     row.innerHTML = `<div class="rai-body"><span class="rai-r rai-av" aria-hidden="true">${LOGO}</span><div class="rai-bubble" dir="auto"></div></div>`;
     const bubble = row.querySelector(".rai-bubble");
-    if (wait) { bubble.innerHTML = '<span role="status">Looking it up in your documents</span>'; return; }
+    if (wait) { bubble.innerHTML = '<span role="status">Looking it up</span>'; return; }
     if (done && live) await stream(bubble, m.answer);
     else if (done) bubble.innerHTML = rich(m.answer);
     else bubble.textContent = m.state === "stopped" ? "You stopped this answer." : "RoadNa AI did not answer. It may be off right now.";
     const bar = document.createElement("div");
     bar.className = "rai-meta";
     bar.innerHTML = done
-      ? (m.sources.length ? `<ul class="rai-sources" aria-label="Sources">${m.sources.map((s) => `<li><button type="button" class="rai-source" data-n="${s.number}" aria-expanded="false">${ICON.doc}<span dir="auto">${s.number}. ${esc(s.title)}</span></button></li>`).join("")}</ul>` : "")
+      ? (m.sources.length ? `<ul class="rai-sources" aria-label="Sources">${m.sources.map((s) => `<li><button type="button" class="rai-source" data-n="${s.number}" aria-expanded="false">${s.live ? ICON.live : ICON.doc}<span dir="auto">${s.number}. ${esc(s.title)}</span></button></li>`).join("")}</ul>` : "")
         + `<button type="button" class="rai-tool" data-tool="copy" aria-label="Copy the answer">${ICON.copy}<span>Copy</span></button>`
       : m === chat.messages.at(-1) ? `<button type="button" class="rai-tool" data-tool="again">${ICON.retry}<span>Try again</span></button>` : "";
     row.querySelector(".rai-body").append(bar);
@@ -260,7 +271,7 @@
     part.className = "rai-part";
     part.setAttribute("role", "status");
     part.dir = "auto";
-    part.textContent = "Opening the document";
+    part.textContent = "Opening it";
     button.parentElement.append(part);
     const source = await get(`/ai/chats/source?messageId=${m.id}&number=${button.dataset.n}`);
     part.innerHTML = source.ok ? `${source.section ? `<strong>${esc(source.section)}</strong>` : ""}<p>${rich(source.text)}</p>` : `<p>${esc(source.error)}</p>`;
@@ -273,7 +284,7 @@
     root.classList.toggle("is-offline", offline);
     root.classList.toggle("is-busy", sending || writing !== null);
     if (full) $(".rai-title h1").textContent = chat.title || "New chat";
-    else state.textContent = offline ? "No connection" : root.classList.contains("is-list") ? "Open one, or ask something new" : busy() ? "Looking it up" : chat.title || (opener?.dataset.aiFor ? `For ${opener.dataset.aiFor}` : "City rules and policies");
+    else state.textContent = offline ? "No connection" : root.classList.contains("is-list") ? "Open one, or ask something new" : busy() ? "Looking it up" : chat.title || (opener?.dataset.aiFor ? `For ${opener.dataset.aiFor}` : "Records and rules");
     if (!full) $('[data-act="wide"]').href = chat.id ? `${PAGE}?chat=${chat.id}` : PAGE;
     if (full) history.replaceState(null, "", chat.id ? `${PAGE}?chat=${chat.id}` : PAGE);
     rowsBox.querySelectorAll(".rai-item").forEach((li) => li.classList.toggle("is-here", Number(li.dataset.id) === chat.id));

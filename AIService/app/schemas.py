@@ -145,11 +145,20 @@ class ChatTurn(Camel):
     answer: str = Field(max_length=4000)
 
 
+class ChatList(Camel):
+    """A list of today's records the web app can read. It decides which ones a role gets; the model only chooses one by its key."""
+    key: str = Field(pattern=r"^[a-z_]{1,40}$")
+    name: str = Field(max_length=80)
+    about: str = Field(max_length=300)
+
+
 class ChatRequest(Camel):
     municipality_id: int = Field(ge=0)
     role: str = Field(min_length=1, max_length=40)
     question: str = Field(min_length=1, max_length=1000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)   # oldest first; empty for the first question
+    lists: list[ChatList] = Field(default_factory=list, max_length=30)    # the live lists this person may ask the web app for
+    records: str | None = Field(default=None, max_length=4000)            # the list the web app read after `use`: write the answer from it
 
 
 class ChatSource(Camel):
@@ -162,9 +171,17 @@ class ChatSource(Camel):
     file_name: str | None     # or a hand-made file of this service
 
 
+class ChatUse(Camel):
+    """No answer yet: the web app must read this list and ask again with `records`."""
+    list: str
+    report: str      # the number of a report, only for a list about one report
+    question: str    # the words of the person; after a follow-up also the question it goes on from
+
+
 class ChatReply(Camel):
     text: str
     sources: list[ChatSource] = []
+    use: ChatUse | None = None
 
 
 # ---------- /for-you (one sentence for each card on one person's dashboard) ----------

@@ -22,6 +22,8 @@ public interface IReportRepository : IRepository<Report>
     /// </summary>
     Task<Paged<Report>> PageQueueAsync(string stage, bool? returned, string? words, int page, int size);
     Task<int> CountQueueAsync(string stage, bool? returned, string? words);
+    /// <summary>The report that waits longest at this step, whatever its priority.</summary>
+    Task<Report?> OldestAsync(string stage);
     /// <summary>The first critical report nobody has reviewed yet.</summary>
     Task<Report?> FirstEmergencyAsync();
     /// <summary>The first waiting report of these kinds of problem in a city, in the order of the queue.</summary>
@@ -68,6 +70,8 @@ public sealed class ReportRepository(ApplicationDbContext db) : Repository<Repor
         Urgent(Queue(stage, returned, words)).ToPagedAsync(page, size);
 
     public Task<int> CountQueueAsync(string stage, bool? returned, string? words) => Queue(stage, returned, words).CountAsync();
+
+    public Task<Report?> OldestAsync(string stage) => Set.Where(r => r.Stage == stage).OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).FirstOrDefaultAsync();
 
     public Task<Report?> FirstEmergencyAsync() =>
         Urgent(Set.Where(r => r.Stage == Statuses.ReportStage.Review && r.Priority == Statuses.ReportPriority.Critical)).FirstOrDefaultAsync();

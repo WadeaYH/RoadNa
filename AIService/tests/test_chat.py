@@ -12,7 +12,7 @@ def ask(client, role="manager", city=1, question="How fast must a critical repor
 def test_shape(client):
     reply = ask(client)
     assert reply.status_code == 200
-    assert set(reply.json()) == {"text", "sources"}
+    assert set(reply.json()) == {"text", "sources", "use"}
     assert "Sources: [" not in reply.json()["text"]   # a list now, not a line in the text
     assert set(reply.json()["sources"][0]) == {"number", "title", "section", "passage", "documentId", "fileName"}
 
@@ -185,7 +185,7 @@ def test_thanks_gets_a_short_answer(client, llm):
 
 
 def test_an_unrelated_question_gets_one_plain_sentence_and_no_source(client):
-    assert ask(client, question="zzzzqqqq").json() == {"text": "I could not find this in your city's documents.", "sources": []}
+    assert ask(client, question="zzzzqqqq").json() == {"text": "I could not find this in your city's documents.", "sources": [], "use": None}
 
 
 @pytest.mark.parametrize("answer", [
@@ -199,12 +199,12 @@ def test_an_unrelated_question_gets_one_plain_sentence_and_no_source(client):
     "المصادر لا تذكر ذلك [1].",
 ])
 def test_no_answer_in_the_documents_shows_no_source(make_client, answer):
-    assert ask(make_client(FakeLlmProvider({"chat": answer}))).json() == {"text": NOT_FOUND, "sources": []}
+    assert ask(make_client(FakeLlmProvider({"chat": answer}))).json() == {"text": NOT_FOUND, "sources": [], "use": None}
 
 
 def test_no_answer_to_an_arabic_question_is_in_arabic(make_client):
     reply = ask(make_client(FakeLlmProvider({"chat": "NO_ANSWER"})), question="How fast critical report crew site? كم ساعة").json()
-    assert reply == {"text": NOT_FOUND_AR, "sources": []}
+    assert reply == {"text": NOT_FOUND_AR, "sources": [], "use": None}
 
 
 @pytest.mark.parametrize("answer", [

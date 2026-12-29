@@ -10,6 +10,11 @@ public sealed class FakeAiClient : IAiClient
     /// <summary>Runs while the answer is being written (a person pressing Stop, for example).</summary>
     public Func<CancellationToken, Task>? WhileChatting { get; set; }
     public AiChatRequest? LastChat { get; private set; }
+    /// <summary>The live list the model asks for instead of answering.</summary>
+    public AiChatUse? Use { get; set; }
+    /// <summary>What the model writes from the records; null for a service that is off by then.</summary>
+    public Func<string, string>? Written { get; set; }
+    public string? LastRecords { get; private set; }
     public AiBriefingReply? Briefing { get; set; }
     public AiBriefingRequest? LastBriefing { get; private set; }
 
@@ -79,6 +84,8 @@ public sealed class FakeAiClient : IAiClient
         LastChat = request;
         if (WhileChatting is not null) await WhileChatting(cancel);
         cancel.ThrowIfCancellationRequested();
-        return Chat;
+        if (request.Records is null) return Use is null ? Chat : new AiChatReply("", [], Use);
+        LastRecords = request.Records;
+        return Written is null ? null : new AiChatReply(Written(request.Records), []);
     }
 }

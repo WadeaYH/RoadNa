@@ -4,7 +4,7 @@
 (() => {
   const PARTS = [
     // the home page; parts with a movement of their own (the tangle, the neighbors, the road of cities, the truck, the photo that wipes) are left out
-    ".page-landing main :is(h2, .lead, .figures > div, .broken__kinds, .broken__stage, .how__card:not(:has([data-ba])), .near__map, .near__list, .quotes > li, .vote, .help__rules, .help__scene, .help__list > li, .team__copy, .team__screen, .faq details)",
+    ".page-landing main :is(h2, .lead, .figures > div, .broken__kinds, .broken__stage, .how__card:not(:has([data-ba])), .near__map, .near__list, .quotes > li, .vote, .help__rules, .help__scene, .help__list > li, .team__copy, .team__screen, .faq__list)",
     // about us (the truck has its own drive: js/public/about.js)
     ".page-about main :is(h2, .silence__text, .sign, .note, .maker__by)",
     // the resident pages (.home-fixed goes sideways on a phone, so it moves as one piece)

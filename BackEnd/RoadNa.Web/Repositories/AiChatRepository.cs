@@ -9,7 +9,7 @@ namespace RoadNa.Web.Repositories;
 public sealed record ChatLine(int Id, string Title, DateTime LastMessageAt);
 
 /// <summary>Everything the AI needs to answer one saved question.</summary>
-public sealed record ChatJob(int MessageId, DateTime AskedAt, int MunicipalityId, string Role, string Question, List<ChatJobTurn> Earlier);
+public sealed record ChatJob(int MessageId, DateTime AskedAt, int UserId, int MunicipalityId, string Role, string Question, List<ChatJobTurn> Earlier);
 
 public sealed record ChatJobTurn(string Question, string Answer);
 
@@ -89,7 +89,7 @@ public sealed class AiChatRepository(ApplicationDbContext db) : Repository<AiCha
             .Where(m => m.ChatId == asked.ChatId && m.Id < messageId && m.State == Statuses.AiChatMessageState.Done && m.Answer != null)
             .OrderByDescending(m => m.Id).Take(turns).Select(m => new ChatJobTurn(m.Question, m.Answer!)).ToListAsync();
         earlier.Reverse();
-        return new ChatJob(asked.Id, asked.AskedAt, asked.Chat.MunicipalityId, asked.Role, asked.Question, earlier);
+        return new ChatJob(asked.Id, asked.AskedAt, asked.Chat.UserId, asked.Chat.MunicipalityId, asked.Role, asked.Question, earlier);
     }
 
     public async Task<bool> FinishAsync(int messageId, DateTime askedAt, string state, string? answer, DateTime now) =>
