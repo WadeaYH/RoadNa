@@ -9,7 +9,7 @@ namespace RoadNa.Web.Services.Work;
 /// <summary>The maintenance crew's side (steps 5 to 10 of the main flow). Each action checks that the person is in the crew of the job.</summary>
 public interface IWorkOrderService
 {
-    /// <summary>The open jobs of the person's crew in route order.</summary>
+    /// <summary>The open jobs of the person's crew, as they were given. The order to do them in is <see cref="CrewOrder"/>.</summary>
     Task<List<WorkOrder>> ListMyTasksAsync(int userId);
     Task<Result> OnMyWayAsync(int orderId, int userId);
     Task<Result> ArrivedAsync(int orderId, int userId);

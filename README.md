@@ -60,11 +60,11 @@ Real roads have detours. So do reports:
 | Who | Their superpower |
 |---|---|
 | **Resident** | Reports, follows, rates, votes and volunteers |
-| **Reviewer** | Reads new reports and picks a free crew |
+| **Reviewer** | Reads new reports, asks for a better photo and picks a free crew |
 | **Team member** | Sees the crew's jobs, adds photos and notes |
 | **Team leader** | Moves the job forward: on my way, arrived, start work |
 | **Supervisor** | Compares before and after, then approves or sends back |
-| **Manager** | Sees the dashboard, decides late jobs, runs votes and the budget |
+| **Manager** | Sees the dashboard, plans the shifts, decides late jobs, runs votes and the budget |
 | **Super admin** | Opens cities, looks after staff accounts and the AI documents |
 
 There is also a public map, open to everyone, with no account and no names.
@@ -103,7 +103,9 @@ And these are the screens behind it:
 </p>
 
 - 🏷️ **Reads a new report** and suggests its kind and priority. If it is slow, plain keyword rules make the suggestion instead.
-- 💬 **Answers staff questions** from the city's own documents, and names its source.
+- 📷 **Looks at the photos** and tells the reviewer what they show, how sure it is, and what it would do. It never sends a crew.
+- 💬 **Answers staff questions** from the city's own documents, and names its source. For "Which jobs are late now?" the program reads the live records.
+- 👷 **Tells the crew what is there** in one short sentence. The order of the jobs comes from fixed rules, not from the AI.
 - ☀️ **Writes a daily card** at 6:00 am. The program works out the numbers, the model writes the words.
 
 By default the models run on the computer that hosts the AI service (`qwen3.5:9B` through Ollama). If the AI service is off, the website keeps working with plain rules.
@@ -162,8 +164,8 @@ No. The map shows **problems, not people**.
 
 | Folder | What it holds |
 |---|---|
-| 🏛️ [BackEnd](BackEnd/) | The website and its tests: ASP.NET Core MVC (.NET 10) on SQL Server, with Leaflet, MapLibre and Three.js in the browser |
-| 🧠 [AIService](AIService/) | Python and FastAPI: report suggestions, staff chat (RAG) and the daily cards |
+| 🏛️ [BackEnd](BackEnd/) | The website and its tests: ASP.NET Core MVC (.NET 10) on SQL Server, with SignalR for live messages, and Leaflet, MapLibre and Three.js in the browser |
+| 🧠 [AIService](AIService/) | Python and FastAPI: report suggestions, a look at the photos, staff chat (RAG and live records) and the daily cards |
 | 🗄️ [DataBase](DataBase/) | The database design site: ER diagram, schema diagram, table list, SQL script |
 | 🎨 [FrontEnd](FrontEnd/) | The first clickable preview (HTML, CSS and JavaScript, sample data) |
 | 📚 [docs](docs/) | The documentation and the presentation |
@@ -178,7 +180,7 @@ Two programs run together, each in its own terminal: the AI service and the webs
 <summary><b>🧰 First time only</b></summary>
 <br>
 
-1. Copy `BackEnd/RoadNa.Web/.env.example` to `BackEnd/RoadNa.Web/.env` and fill it in (database connection, AI settings, test password). More in [BackEnd/README.md](BackEnd/README.md).
+1. Copy `BackEnd/RoadNa.Web/.env.example` to `BackEnd/RoadNa.Web/.env` and fill it in (database connection, AI settings, test password). A new resident gets a 6-digit code by email, so sign up works only when the email settings and `SIGN_UP_CODE_KEY` are filled in. The test accounts work without email. More in [BackEnd/README.md](BackEnd/README.md).
 2. Copy `AIService/.env.example` to `AIService/.env` and set the API key. The AI model runs on this computer: install Ollama and run `ollama pull qwen3.5:9B` once. More in [AIService/README.md](AIService/README.md).
 3. Use the same `AI_SERVICE_API_KEY` in both `.env` files, and set `AI_SERVICE_BASE_URL=http://localhost:8000` in the website's file.
 4. Install the AI service:

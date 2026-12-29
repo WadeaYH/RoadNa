@@ -11,7 +11,7 @@ public sealed record MapEscalation(int Id, string Order, string By, string Quote
 
 /// <summary>
 /// A crew on the map. <see cref="Kind"/> picks the colour and the van model (roads, lighting, sanitation, parks, drainage);
-/// <see cref="Plan"/> is its open jobs as report numbers, in route order. <see cref="Emergency"/> is the critical
+/// <see cref="Plan"/> is its open jobs as report numbers, in the order of <see cref="CrewOrder"/>. <see cref="Emergency"/> is the critical
 /// report it has not set out for yet: such a crew takes no other job.
 /// </summary>
 public sealed record MapCrew(

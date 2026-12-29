@@ -1717,3 +1717,116 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** a real phone, Firefox, Safari, a screen reader, a real vehicle that sends its place.
 - Pictures: `RoadNa-after/phase-52-crew-cards`.
 - **Before he uses it:** start the AI service on 8000 again, or there is no sentence. No migration.
+
+### Session 2026-12-29 - Phase 53: a job paused for an emergency keeps its place
+
+- **His words:** the crew cards (phase 52) are approved and pushed as 12.1. "The paused job should come after emergencies, sent-back jobs, late jobs and jobs with under 3 hours left, but before all the others. Its reason is "Paused for an emergency"."
+- **The fault was real:** a new test with the real steps (on my way, then an emergency) put the paused job last, 5 of 5. After the change it is 4 of 5.
+- **How we know that a job is paused, without a new column:** it is "assigned" again and its own steps (`work_order_event`) already have "on my way". Only the pause in `ReviewService` puts a job back to "assigned". The code asks for the step, not for the words of the note. When the crew sets out again it is an ordinary job.
+- **Do not break:** if another action ever puts a job back to "assigned" after "on my way", this rule must be looked at again (`CrewOrderRepository.ListJobsAsync`).
+- **The rule** stands in `CrewOrder.cs` (group `Paused`). Late and "2 h left" win over "Paused". Two paused jobs: the earlier deadline first. A close job does not pass it.
+- **The reason is read** on Today, My tasks, Team tasks, the crew pages for staff and in the chat (also in Arabic).
+- **Old comments corrected** in `WorkOrder.cs`, `ReviewService.cs`, `WorkOrderService.cs`, `LiveMapService.cs`, and the same sentence in both copies of `database-data.js` and `database.html`. `queue_position` is still written, also the 1 at a pause, but it decides nothing.
+- **Tests:** website 1,298 passed (3 new), 4 live AI skipped; AI service 376 passed, 2 skipped (not changed). Browser on the copy `RoadNa_Job1` (`part53-paused.mjs`): one line at 320 and 375 px, same order for the crew, staff read it too. In the browser the steps of a pause were put in by hand; the real pause is in the tests.
+- **Not checked:** the chat's answer with the real model, a real phone, Firefox, Safari, a screen reader. No migration.
+- Pictures: `RoadNa-after/phase-53-paused-job`.
+
+### Plan 2026-12-29 - AI plan part 4, the repair card (only the plan, no code)
+
+- **His rules:** the AI never approves and never sends back, the supervisor decides. It says "looks fixed", "not sure" or "does not look fixed", with a short reason. A wrong "looks fixed" is the worst mistake. Only the local model. The page works the same when the AI is off. The resident and the crew never see it.
+- **What is there:** `repair_checker.py` asks the model for facts (same place? problem in photo 1? gone in photo 2? photos good?), and code makes the answer. "Looks fixed" needs all of them clear, anything unclear is "Not sure". No address calls it. The second answer stays "Look closer": those are his words on the cards.
+- **How it would work:** when the crew sends the job, the worker of the report card asks in the background, after the chat and the reviewer's cards and before the crew's sentences. Nobody waits. The answer belongs to exactly those photos: sent again = asked again. Decided first = not asked any more. 3 tries, then "No AI advice for this job".
+- **No table, column or migration:** `ai_card` has the kind `repair` already, and `advice` has `accept`, `look`, `send_back` for the three answers. The numbers of the job photos say which job it is. **No new page address.** One new address in the AI service: `POST /check-repair`. One switch in `.env`, `AI_CHECKS_REPAIRS`, off until his test passes. The address and the switch need his yes.
+- **More guards against a wrong "Looks fixed":** it never fills a tick, never says "approve", shows no percent, and "Looks fixed" is not green. The sentence for the crew (`send_back`) is only a suggestion: it goes into "What is still wrong?" when the supervisor presses "Use it", and they can change it.
+- **Who sees it:** the supervisor of the crew and the manager (his earlier rule), only on Check work and only while the job waits for a check.
+- **How the photo test decides (his rules, they replace the 8 of 10 in my plan):** 20 jobs, 8 fixed and 12 not (6 nothing done, 3 partly done, 3 another place), at least 6 with road damage. He writes the right answers before the test. 3 runs each. One wrong "Looks fixed" in any run = the card stays off. At least 5 of the 8 fixed jobs must say "Looks fixed" in all 3 runs.
+- **What a small test cannot say:** only the pairs that are NOT fixed can show this mistake, and 3 runs of one pair are not 3 pairs. 0 wrong in 6 such pairs still allows a real rate up to about 39%, in 12 up to about 22%, in 20 up to about 14% (95% sure).
+- **After it is switched on:** a job with "Looks fixed" that the supervisor sent back, or that was opened again, can be counted from the saved cards and checks. No new column.
+- **Not known yet:** if the model is good enough with real photos. His folder `repairs` is empty.
+- Drawings, with invented words: `RoadNa-after/phase-53-repair-card-plan` (A: under the photos, B: press to see it).
+- **His answers came the same day:** the look is B (closed, one button), and the photos follow his own rules. Word for word in `.claude/HANDOFF.md`. What was built after that is in the next entry.
+
+### Session 2026-12-29 - AI plan part 4, only the small part that the photo test needs
+
+- **Built:** his photo rules in `AIService/app/services/repair_checker.py`, the test tool `.verification/tools/photo-test.py` that uses exactly these rules, and `HOW-TO.txt` and `repairs.csv` for 20 jobs in `../RoadNa-photo-test`. The old two files are in its `archive`. The question to the model is not changed.
+- **The rules:** at most 3 before and 3 after photos, the newest; after photos only from this round; first the pair of the page, then other before photos when the place is not the same; at most 6 looks. "Look closer" when one matching pair still shows the problem. "Looks fixed" only when every before photo has a matching after photo and all look fixed. Everything else is "Not sure".
+- **My choices, for him to check:** it stops as soon as "Look closer" is sure; an after photo that fits no before photo is fine only when no problem is seen in it; a photo that cannot be opened counts as not looked at.
+- **The tool:** `photo-test.py repairs --check` says what is missing, without the model. The test writes a page with his photos, his answer and every run (`result-repairs-<time>.html`), and refuses photos that were counted with another question or other rules.
+- **Tried once with 6 jobs from our own drawings, real model, 3 runs. This is not a result.** The tool works from start to end. "Looks fixed" was never said when it was wrong. One fixed job said "Look closer" in 1 of 3 runs, because the cracks around the patch were still there.
+- **Seconds on his computer:** one look about 3 when the model is warm, 4 to 5 on average in the first run, 9 for the very first one. A job with one pair 3 to 5, with two sides 6 to 8. A job with 6 looks was not measured, by the same speed about 20 to 25. Small drawings; real photos may take longer.
+- **Tests:** AI service 388 passed (12 new), 2 skipped. The website was not changed after its 1,298.
+- **Not built, only planned (after his test passes and his yes):** the card on Check work (look B), `POST /check-repair`, and the switch `AI_CHECKS_REPAIRS`, off by default. The worker asks in the background when the crew sends the job; new reports of the reviewer go first; a new or removed photo throws the old answer away; no table and no migration (`ai_card` has the kind `repair`). The column `advice` already allows the three answers: `accept` = Looks fixed, `look` = Not sure, `send_back` = Look closer.
+- **Not checked:** real photos.
+
+### List 2026-12-29 - the documentation and the slides (letter e): only a list, nothing is changed
+
+Counted 2026-12-29 from the code and a copy of the database: website tests 1,298 passed (4 skipped), AI service tests 388 passed (2 skipped), together 1,686. 71 tables, 7 views, 35 migrations, 62 pages, 7 roles, 12 cities (Irbid open, 11 getting ready), 17 addresses of the AI service. Count again at the very end.
+
+**Wrong numbers**
+
+| Where | It says | Now |
+|---|---|---|
+| Report 5.1 | 747 website, 237 AI service | 1,298 and 388 |
+| Report 6.3, 8.2 and slide "It works today" | 984 tests | 1,686 |
+| Report 3.4 | 67 tables, 26 migrations | 71 and 35 |
+| Report figure 3.1 (architecture) | 53 tables | 71 |
+| Slide "It works today" | 67 tables | 71 |
+| `BackEnd/README.md` | 67 tables, 26 migrations, the last is `VolunteerFits` | 71, 35, `AiChatCard` |
+| `AIService/README.md` | 237 tests, "the 4 routes" | 388, 17 |
+| `DataBase/database-data.js` | 68 tables | 71 (the copy in `wwwroot/database` is right) |
+
+Right already: 7 views, 7 roles, 12 cities, 16 tables in the ERD picture. The number of pages stands nowhere.
+
+**Old in the report**
+
+- 2.3 FR-10: a vote can be changed at most once every 24 hours. A vote can also be ended early or cancelled.
+- 3.6: four addresses are missing: `/check-report`, `/check-name`, `/job-line`, `/read-vehicle` (built, switched off). Also the switch for NVIDIA photos, off.
+- 3.7: "only signed-in people can open a photo" is not true for the two repair photos that a supervisor puts on the home page. The email code at sign up is missing.
+- 4.1: SignalR (live messages) and MailKit are missing.
+- 4.4: the pictures are from 25 December. Figures 4.2, 4.3, 4.4, 4.6 and the home page must be looked at beside the pages of today.
+- 4.5 and 5.1: commit bed7605 of 26 December.
+- 5.5: email is off = "Low". Nobody can sign up without it, so it is High.
+- 6.2 and 6.3: the work after 26 December. 7.2: the email settings and `SIGN_UP_CODE_KEY`. 7.3: Register has the email code now.
+- 8.3: all four rows are still not built, so none moves to the features. New rows: the AI on Check work, reading a plate, a true check of who a person is.
+- Pictures: the use case picture misses the new work; the workflow and the sequence picture miss the AI card that looks at the photos after sending.
+
+**Missing in the report (4.2, 2.3, 5.2 and the pictures)**
+
+- Residents and visitors: email code and city by location, real names check, own photo, "Good questions", About us and Contact us, choosing a city, the home page sky and street, the new emails.
+- Reviewer and maps: the AI card that looks at the photos, "Ask for a photo", reports in one place as one mark, the menu around a pin.
+- Crews: the order of jobs with its reason, the care words, the sentence "what is there", the paused job, answers in the job's messages, live messages.
+- Supervisor and manager: Work board, Shifts, How the day ended, numbers on the crew page, the two charts and open jobs by department, vehicle photos, correcting costs, Budget with its next step, budget to Excel, asking one volunteer for one report, ending or cancelling a vote.
+- AI chat: live answers from the records, with a card.
+- New test cases: votes once in 24 hours, the email code, the order of the crew's jobs, the photo card.
+- Honest limits: the AI on photos was only tried on drawings and a few reports, a real email in Gmail or Outlook was not checked, the volunteer rules in Irbid are temporary.
+
+**Slides**
+
+- "It works today": the two numbers. "Staff ask": the AI also looks at the photos, and it answers from live records. About 10 pictures show older pages (from the list of 2026-12-28, they were not compared again). Shifts, the Work board and the crew order have no slide: his choice if one is needed.
+- The film on the first slides is from 25 December. The copy in `../RoadNa-docs` is older than the one in `docs`.
+
+**READMEs**
+
+- Main README: its numbers are right. "The robot helper" misses the photo card, live answers and the crew's sentence. The setup misses the email settings. The film of screens may show old pages.
+- `BackEnd/README.md`: the services `AiCards`, `Contact`, `Live`, `LiveRecords`, and three settings (`SIGN_UP_CODE_KEY`, `CONTACT_EMAIL_TO`, `AI_READS_VEHICLE_PHOTOS`). `AIService/README.md`: `/check-name` and `/job-line`, and the list of services at the end.
+- `DataBase`: `vehicle_photo`, `proposal_end`, `ai_card` and the state `asked`. Make it the same as the copy in `wwwroot/database`.
+
+**Only he can fill in (yellow in the report):** trainer's name, cohort, submission date, feedback from people, the planned dates and the planning dates, what he did himself and which help or tools he used, what he learned, the day he last opened the links.
+
+**Next:** his yes to the list. Nothing is written before that.
+
+### Session 2026-12-30 - Letter e: the documentation and the slides are written, after his "Yes, start writing"
+
+**Numbers, counted again at the end and the same everywhere:** website 1,298 passed, 4 live AI skipped; AI service 388 passed, 2 skipped; together 1,686. 71 tables, 7 views, 35 migrations, 7 roles, 17 addresses in the AI service. Commit in the report: 3f3304f.
+
+- **Report** (`docs/RoadNa-documentation.docx` and `.pdf`, 30 pages, was 29): the features since 25 December, new requirements and test cases TC-13 to TC-15, honest limits, future work (the AI on Check work, reading a plate), new pictures, four new diagrams. The 16 yellow places are still yellow; nothing is invented.
+- **Slides:** 1,686 and 71 on "It works today", new pictures, the note of "Staff ask". No new slide. The film is still from 25 December.
+- **READMEs:** the main one (photo card, live answers, crew sentence, email settings), `BackEnd`, `AIService`. The moving pictures `peek` and `pocket` show the pages of today: the pictures inside the SVG files were swapped, because `build.py` needs the package `uharfbuzz`, which is not installed. A new `build.py` run gives the same with `docs/readme/source/art`.
+- **Database:** `DataBase/database-data.js` is the same as the copy in `wwwroot/database`. The site opens without errors and says 71.
+- **Old versions:** `../RoadNa-docs/archive/2026-12-30-old-numbers` (from `docs`) and `2026-12-30-old-copies` (the old copies of `../RoadNa-docs`).
+- **Tools** in `.verification/tools`: `doc-letter-e.py <old docx> <new docx>` (all edits; start from the archived docx, not from the new one), `doc-diagrams.py`, `part55-docs.mjs` (pictures), `slides-all.mjs`, `slides-look.mjs` (corrected: it counted boxes as slides), `db-look.mjs`, `svg-look.mjs`.
+- **Sample data:** pictures come from the copy `RoadNa_Docs2` (his account row is renamed "Sample resident" there). `RoadNa` was not touched. Not deleted: that copy and the file `RoadNa_Docs_copy.bak` in the SQL Server backup folder.
+- **Not in step:** `docs/source/report_text.py` holds the old text of the first Word file. Do not run `report.py`.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader, a real email, the report in another program than Word. Two checks of `part55-docs.mjs` failed on the script's side ("Cones placed" button not on that page, an empty toast read as "not approved"; the database shows the job approved and the report closed), and one chat question gave no "answered" mark though its answer is in the picture.
+
+**Next:** his OK, his answers for the yellow places, then the video (letter f) last.

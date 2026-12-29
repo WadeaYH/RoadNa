@@ -1,7 +1,7 @@
 namespace RoadNa.Web.Data.Entities;
 
 /// <summary>
-/// The job for a team. A report can have several over time (rework, reopening), only one open at once. Queue position is the order of stops on the crew's route.
+/// The job for a team. A report can have several over time (rework, reopening), only one open at once.
 /// Mirrors the <c>work_order</c> table in DataBase/database-data.js.
 /// </summary>
 public class WorkOrder
@@ -14,7 +14,7 @@ public class WorkOrder
     public int? ReworkOfId { get; set; }
     /// <summary>One of: assigned, on_way, arrived, in_progress, checking, sent_back, returned, approved (see Infrastructure/Statuses.Values.cs).</summary>
     public string Status { get; set; } = "";
-    /// <summary>The place the job got when it was given. The order a crew works in comes from Services/Work/CrewOrder.cs, not from here.</summary>
+    /// <summary>The place the job got when it was given, or 1 when it was paused for an emergency. It does not decide what a crew does next: that is Services/Work/CrewOrder.cs.</summary>
     public short QueuePosition { get; set; }
     public DateTime DueAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

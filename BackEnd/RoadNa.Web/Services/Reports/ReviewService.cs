@@ -128,7 +128,8 @@ public sealed class ReviewService(
         notifications.Send(team.LeaderId, report, NotificationKinds.NewTask, $"New task {order.Code}: {report.Title}.");
         if (paused is not null)
         {
-            // The stopped job goes back to "assigned" (the crew has not started the work) and waits behind the emergency.
+            // The stopped job goes back to "assigned" (the crew has not started the work).
+            // CrewOrder knows it by its "on my way" step and puts it behind what is urgent and before the rest; the queue position does not decide that.
             paused.Status = Statuses.WorkOrderStatus.Assigned;
             paused.QueuePosition = 1;
             history.RecordWork(paused, reviewerId, Statuses.WorkOrderEventStep.Reassigned, $"Paused for the emergency {report.Reference}.");

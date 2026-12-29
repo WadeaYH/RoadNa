@@ -39,7 +39,7 @@ def svg(w, h, *parts):
 
 
 def architecture():
-    return svg(1000, 470,
+    return svg(1000, 540,
                box(20, 60, 190, 120, "Browser", "Phone or computer\nHTML, CSS, JavaScript", SOFT),
                box(20, 300, 190, 110, "Map services", "OpenStreetMap\nOpenFreeMap", "#fff", GREY),
                f'<rect x="300" y="20" width="330" height="390" rx="10" fill="{SOFT}" stroke="{NAVY}" stroke-width="1.6"/>',
@@ -48,18 +48,19 @@ def architecture():
                box(330, 186, 270, 74, "Services", "Hold the rules"),
                box(330, 300, 270, 80, "Repositories", "The only part that\nreads and writes data"),
                arrow([(465, 146), (465, 184)]), arrow([(465, 260), (465, 298)]),
-               box(740, 290, 240, 100, "SQL Server", "53 tables, 7 views\nEntity Framework Core", NAVY, NAVY, "#fff"),
+               box(740, 290, 240, 100, "SQL Server", "71 tables, 7 views\nEntity Framework Core", NAVY, NAVY, "#fff"),
                box(740, 160, 240, 84, "AI service", "Python, FastAPI", TEAL, TEAL, "#fff"),
                box(740, 30, 240, 84, "Ollama", "Local language model\nqwen3.5:9B", "#fff", TEAL),
-               arrow([(210, 108), (328, 108)], "HTTP", (255, 94)), arrow([(115, 180), (115, 298)], "map tiles", (126, 240), anchor="start"),
+               arrow([(210, 108), (328, 108)], "HTTP, live", (255, 94)), arrow([(115, 180), (115, 298)], "map tiles", (126, 240), anchor="start"),
                arrow([(600, 340), (738, 340)], "SQL", (685, 326)), arrow([(600, 214), (738, 214)], "HTTP and key", (685, 200)), arrow([(860, 160), (860, 116)]),
-               words(860, 420, "Not connected to the AI service", 13, GREY), words(465, 440, "Photos are kept in a folder on this server", 13, GREY))
+               words(860, 412, "Not connected to the AI service", 13, GREY), words(520, 432, "Photos are kept in a folder on this server", 13, GREY),
+               box(20, 446, 190, 76, "Email server", "Codes and messages", "#fff", GREY), arrow([(350, 410), (350, 484), (212, 484)], "SMTP", (285, 472)))
 
 
 def workflow():
     return svg(1000, 640,
                box(30, 30, 200, 66, "Resident sends", "photo, place, details", SOFT), arrow([(230, 63), (298, 63)]),
-               box(300, 30, 200, 66, "AI suggests", "kind and priority", "#fff", TEAL), arrow([(500, 63), (568, 63)]),
+               box(300, 22, 200, 82, "AI suggests", "kind and priority,\nthen looks at the photos", "#fff", TEAL), arrow([(500, 63), (568, 63)]),
                box(570, 30, 180, 66, "Reviewer reads it", "", SOFT), arrow([(660, 96), (660, 142)]),
                diamond(660, 190, 190, 92, "Accept it?"), arrow([(755, 190), (818, 190)], "no", (785, 178)), box(820, 157, 160, 66, "Rejected", "with a reason", "#fff", ORANGE),
                arrow([(565, 190), (497, 190)], "yes", (532, 178)), diamond(400, 190, 190, 92, "Crew free?"),
@@ -78,13 +79,15 @@ def use_case():
     def person(x, y, name, colour=NAVY):
         return (f'<g fill="none" stroke="{colour}" stroke-width="2.2"><circle cx="{x}" cy="{y}" r="11"/><path d="M{x} {y + 11}V{y + 42}M{x - 18} {y + 22}H{x + 18}M{x} {y + 42}L{x - 14} {y + 64}M{x} {y + 42}L{x + 14} {y + 64}"/></g>'
                 + words(x, y + 82, name, 16, INK, 600))
-    left = [(70, 130, "Resident"), (70, 345, "Visitor"), (70, 500, "Reviewer")]
-    right = [(930, 28, "Team member"), (930, 168, "Team leader"), (930, 296, "Supervisor"), (930, 428, "Manager"), (930, 566, "Super admin")]
-    mid = [("Report a problem and follow it", 330, 84, 0, None), ("Rate or reopen a repair", 330, 150, 0, None), ("Vote on a city question", 330, 216, 0, None), ("Offer volunteer help", 330, 282, 0, None),
-           ("See the public map", 330, 372, 1, None), ("Review, merge or reject", 330, 470, 2, None), ("Give a report to a crew", 330, 536, 2, None), ("Watch the city maps", 330, 602, 2, None),
-           ("Add photos and notes", 670, 84, None, 0), ("Move a job, send or return it", 670, 190, None, 1), ("Check and approve work", 670, 290, None, 2), ("Send a late job to the manager", 670, 352, None, 2),
-           ("Decide late jobs", 670, 426, None, 3), ("See the dashboard and maps", 670, 484, None, 3), ("Run votes, budget and help", 670, 542, None, 3), ("Manage cities and accounts", 670, 612, None, 4), ("Manage the AI documents", 670, 670, None, 4)]
-    out = [f'<rect x="160" y="10" width="680" height="700" rx="12" fill="{SOFT}" stroke="{NAVY}" stroke-width="1.6"/>', words(500, 34, "RoadNa JO", 16, NAVY, 700)]
+    left = [(70, 130, "Resident"), (70, 345, "Visitor"), (70, 530, "Reviewer")]
+    right = [(930, 28, "Team member"), (930, 168, "Team leader"), (930, 284, "Supervisor"), (930, 430, "Manager"), (930, 590, "Super admin")]
+    mid = [("Report a problem and follow it", 330, 84, 0, None), ("Rate or reopen a repair", 330, 146, 0, None), ("Vote on a city question", 330, 208, 0, None), ("Offer volunteer help", 330, 270, 0, None),
+           ("See the public map", 330, 348, 1, None), ("Write to the RoadNa team", 330, 410, 1, None), ("Review, merge or reject", 330, 488, 2, None), ("Ask the resident for a photo", 330, 550, 2, None),
+           ("Give a report to a crew", 330, 612, 2, None), ("Watch the board and the maps", 330, 674, 2, None),
+           ("Add photos and notes", 670, 84, None, 0), ("Move a job, send or return it", 670, 180, None, 1), ("Check and approve work", 670, 262, None, 2), ("Send a late job to the manager", 670, 322, None, 2),
+           ("Decide late jobs", 670, 390, None, 3), ("See the dashboard and maps", 670, 448, None, 3), ("Plan the shifts of the crews", 670, 506, None, 3), ("Run votes, budget and help", 670, 564, None, 3),
+           ("Manage cities and accounts", 670, 626, None, 4), ("Manage the AI documents", 670, 684, None, 4)]
+    out = [f'<rect x="160" y="10" width="680" height="716" rx="12" fill="{SOFT}" stroke="{NAVY}" stroke-width="1.6"/>', words(500, 34, "RoadNa JO", 16, NAVY, 700)]
     lines, ovals = [], []
     for text, x, y, l, r in mid:
         ovals.append(f'<ellipse cx="{x}" cy="{y}" rx="142" ry="27" fill="#fff" stroke="{TEAL}" stroke-width="1.7"/>' + words(x, y, text, 16.2))
@@ -94,7 +97,7 @@ def use_case():
             lines.append(f'<path d="M{right[r][0] - 22} {right[r][1] + 26}L{x + 142} {y}" stroke="{NAVY}" stroke-width="1.3"/>')
     # The team leader can do everything a member can.
     lines.append(f'<path d="M930 153V122" stroke="{NAVY}" stroke-width="1.6" marker-end="url(#a)"/>')
-    return svg(1000, 725, *out, *lines, *ovals, *[person(*p) for p in left + right])
+    return svg(1000, 738, *out, *lines, *ovals, *[person(*p) for p in left + right])
 
 
 def activity():
@@ -118,19 +121,24 @@ def sequence():
     lanes = [("Browser", 90), ("Controller", 290), ("Report service", 500), ("AI service", 710), ("Database", 910)]
     out = []
     for name, x in lanes:
-        out.append(f'<path d="M{x} 62V560" stroke="{GREY}" stroke-width="1.3" stroke-dasharray="5 5"/>' + box(x - 78, 18, 156, 44, name, "", NAVY, NAVY, "#fff"))
+        out.append(f'<path d="M{x} 62V670" stroke="{GREY}" stroke-width="1.3" stroke-dasharray="5 5"/>' + box(x - 78, 18, 156, 44, name, "", NAVY, NAVY, "#fff"))
     steps = [(90, 290, "photos, place, details", 0), (290, 500, "create the report", 0), (500, 500, "check every value", 0), (500, 710, "text and kinds", 0), (710, 500, "kind, priority, summary", 1),
-             (500, 910, "report, photos, history, message", 0), (910, 500, "saved", 1), (500, 290, "report number", 1), (290, 90, "Thank you page", 1)]
+             (500, 910, "report, photos, history, message", 0), (910, 500, "saved", 1), (500, 290, "report number", 1), (290, 90, "Thank you page", 1),
+             (500, 710, "photos and words", 0), (710, 500, "what the photos show", 1), (500, 910, "the card for the reviewer", 0)]
     y = 104
+    note = 0
     for a, b, text, back in steps:
         if a == b:
             out.append(f'<path d="M{a} {y}H{a + 44}V{y + 26}H{a + 4}" fill="none" stroke="{NAVY}" stroke-width="1.8" marker-end="url(#a)"/>' + words(a + 54, y + 13, text, 15, INK, 400, "start"))
-            y += 62
+            y += 57
             continue
+        if text == "photos and words":
+            y += 14; note = y
         out.append(arrow([(a, y), (b + (3 if b < a else -3), y)], dash=bool(back)) + f'<rect x="{(a + b) / 2 - len(text) * 3.5}" y="{y - 22}" width="{len(text) * 7}" height="17" fill="#fff"/>' + words((a + b) / 2, y - 13, text, 15))
-        y += 50
-    out.append(words(726, 262 + 62, "No answer in 4 seconds?\nKeyword rules decide.", 14.5, ORANGE, 600, "start"))
-    return svg(1000, 575, *out)
+        y += 45
+    out.append(f'<path d="M20 {note - 42}H980" stroke="{GREY}" stroke-width="1.2" stroke-dasharray="2 6"/>' + words(106, note + 30, "After that, in the\nbackground: the\nresident does not wait", 14.5, TEAL, 600, "start"))
+    out.append(words(726, 294, "No answer in 4 seconds?\nKeyword rules decide.", 14.5, ORANGE, 600, "start"))
+    return svg(1000, 684, *out)
 
 
 def erd():

@@ -61,7 +61,7 @@ public static class CrewWords
     }
 
     /// <summary>Why the job stands there, when the chip and the time beside it do not say it already.</summary>
-    public static string? Why(CrewTurn? turn) => turn?.Reason is CrewReason.Emergency or CrewReason.Close ? turn.Words(DateTime.UtcNow, forStaff: true) : null;
+    public static string? Why(CrewTurn? turn) => turn?.Reason is CrewReason.Emergency or CrewReason.Paused or CrewReason.Close ? turn.Words(DateTime.UtcNow, forStaff: true) : null;
 
     public static string Kind(string kind) => CrewText.Vehicle(kind).Name;
 

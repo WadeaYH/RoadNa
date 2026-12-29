@@ -12,6 +12,8 @@ The AI behind RoadNa JO: a small **FastAPI** app (Python) that the .NET web app 
 | `POST /check-report` | the AI card of the reviewer: looks at each photo alone, without the words of the resident, and then compares what it saw with the report. **The local model first**; NVIDIA only when `AI_SERVICE_PHOTO_FALLBACK` is on and the local one failed. No name, phone or address is sent. The model says what it sees, the rules in `report_checker.py` decide the advice, the urgency and the confidence. 503 when no model answers: the web app asks again later | the words, flags, chosen kind, kinds and photos of the report -> what the photos show, the match, danger, kind, urgency, advice, explanation and confidence (all fields: `CheckReportRequest` and `CheckReportReply` in `app/schemas.py`) |
 | `POST /fit-ad` | does a skill or a thing help with the work of a volunteer ad? **Always the local model.** It gets neutral labels and the words of the ad and of up to 8 skills or things; no name, place, day or hour. The order of the list and every sentence come from the web app. 503 when the model is off or unreadable: the list then works without it | `{kind, title, details, items[{key, type: "person"\|"thing", words}]}` -> `{fits{key: "helps"\|"anyone"\|"no"}, model}` |
 | `POST /read-vehicle` | looks at a photo of a vehicle and one of its plate, in two separate questions. **Always the local model.** It gets no typed plate, name or crew, so it cannot repeat what was typed; the web app compares. Only advice, nothing is changed by it. The website asks only with `AI_READS_VEHICLE_PHOTOS=true` (off until the owner has seen his photo test). 503 when the model is off | `{vehicle, plate}` as base64, one of them may be missing -> `{vehicle: "yes"\|"no"\|"unsure"\|"none", kind, plate, plateAsked, model}`. About 5 s for one photo |
+| `POST /check-name` | could this text be a person's name? **Always the local model**, because it holds a name. The web app only asks "Is this your full name?"; it never stops anybody. 503 when the model is off | `{name}` -> `{isName}` |
+| `POST /job-line` | one sentence for the crew: what is there. **Always the local model.** It gets the report and what the AI already saw in the photos. The care words and the order of the jobs come from fixed rules in the web app. 503 when the model is off: the page works without it | `{title, description, kind, shows}` -> `{line}` (empty = nothing that can be used) |
 | `POST /chat` | staff chatbot: the documents (RAG) and live records | `{municipalityId, role, question, history, lists?, records?, card?}` -> `{text, sources: [{number, title, section, passage, documentId, fileName}], use, looksAtLists}`. `looksAtLists` is true: a service started before the live lists cannot say it, and the web app then tells the person instead of showing a wrong answer. `history` = the earlier questions and answers of this chat (at most 6). **Live answers** take two calls: with `lists` (`[{key, name, about}]`, what this person may ask about) the model chooses one place, and for a list the answer is only `use: {list, report, question}`; the web app reads that list itself and asks again with `records`, and the model writes from them. With `card: true` the person already sees the rows in a card under the answer, so the model writes one or two short sentences and never lists the rows. An empty `text` means "show the list itself". Choosing and writing live answers is **always the local model**. Without `lists` everything works as before |
 | `GET /health` | check it is up (no key needed) | `{status, provider, passages}` |
 | `GET /documents` | which uploaded documents the service holds (the web app compares this with its database) | `[{id, version}]` |
@@ -22,7 +24,7 @@ The AI behind RoadNa JO: a small **FastAPI** app (Python) that the .NET web app 
 
 Every other endpoint needs the header `X-Api-Key` equal to `AI_SERVICE_API_KEY` (401 otherwise). `/chat` answers **staff roles only** (`reviewer, team_member, team_leader, supervisor, manager, admin`); `resident` and unknown roles get 403. Bad input gets 422. The role and the city must come from the .NET server (the signed-in account), never from the browser.
 
-Where the AI appears in the app: **review and assign** (suggested type and priority), **check work** (reassessment when a supervisor sends work back), the **daily analysis cards** (dashboard, SLA & orders, finance, heatmap, community, volunteer work), and the floating **RoadNa AI** chat for staff (never residents). The .NET side is in `BackEnd/RoadNa.Web/Services/Ai`.
+Where the AI appears in the app: **review and assign** (suggested type and priority, and the card about the photos), **check work** (reassessment when a supervisor sends work back), the **daily analysis cards** (dashboard, SLA & orders, finance, heatmap, community, volunteer work), the sentence on a **crew's job**, and the floating **RoadNa AI** chat for staff (never residents). The .NET side is in `BackEnd/RoadNa.Web/Services/Ai`.
 
 ## Run it
 
@@ -73,7 +75,7 @@ On an RTX 3070 laptop one city takes 20 to 50 seconds. Tests: `tests/test_briefi
 ## Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest -q          # 237 tests, no network, no API key, no model download
+.\.venv\Scripts\python -m pytest -q          # 388 tests, no network, no API key, no model download
 .\.venv\Scripts\python -m app.rag.evaluate    # retrieval scores with the real models (add --show to see every question)
 $env:RUN_MODEL_TESTS = "1"; .\.venv\Scripts\python -m pytest tests/test_rag_models.py   # the same as a test (about 1 minute)
 ```
@@ -84,7 +86,7 @@ The RAG tests (`tests/test_rag_pipeline.py`) cover chunking and overlap, Arabic 
 
 ```
 app/
-  main.py            create_app(): wires everything, the 4 routes
+  main.py            create_app(): wires everything, the 17 routes
   config.py          Settings from environment variables
   security.py        X-Api-Key check
   roles.py           the staff roles
@@ -102,7 +104,14 @@ app/
     factory.py         builds the embedder and reranker from the settings, falls back if a model cannot load
     evaluate.py        retrieval scores on eval/retrieval.jsonl
     managed.py         ManagedDocuments (uploaded copies on disk)
-  services/          ReportAnalyzer, Summarizer, ChatService (one job each)
+  services/          one job each
+    report_analyzer.py report_checker.py            a new report: its kind and priority, and its photos
+    chat.py  live_chat.py                           the staff chat: the documents and the live records
+    briefing.py  for_you.py  summarizer.py          the daily cards
+    job_liner.py                                    one sentence for the crew
+    thing_checker.py  fit_judge.py                  volunteer help
+    name_checker.py  vehicle_reader.py              a name at sign up, a vehicle and its plate
+    repair_checker.py                               the rules for looking at a repair. Not used yet: it has no address and waits for a test with real photos
 data/<municipalityId>/   documents of one city      data/shared/   documents of every city
 data/managed/<id>.json   uploaded documents pushed by the web app (one file each, written by the service)
 eval/retrieval.jsonl     34 test questions (English and Arabic, off-topic, wrong role) for the retrieval scores

@@ -118,7 +118,7 @@
       c("work_order_id", "INT", "fk null uq"), c("created_at", NOW, "now")),
 
     // --- Field work ---------------------------------------------------------------------------------------
-    t("work_order", "work", "The job for a team. A report can have several over time (rework, reopening), only one open at once. Queue position is the order of stops on the crew's route.",
+    t("work_order", "work", "The job for a team. A report can have several over time (rework, reopening), only one open at once. Queue position is the place it got when it was given; what a crew does next is worked out from the deadlines.",
       c("id", "INT", "pk"), c("code", "NVARCHAR(20)", "uq"), c("report_id", "INT", "fk"), c("team_id", "INT", "fk"),
       c("assigned_by_id", "INT", "fk"), c("rework_of_id", "INT", "fk null"),
       c("status", "NVARCHAR(12)", "", "assigned,on_way,arrived,in_progress,checking,sent_back,returned,approved"),

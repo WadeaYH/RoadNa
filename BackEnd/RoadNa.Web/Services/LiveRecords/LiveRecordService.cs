@@ -562,9 +562,9 @@ public sealed partial class LiveRecordService(
         var w = ask.Words;
         // The number and the reason are those of the page. What the row says already (late, how long is left, sent back) is not said twice.
         Item Row(TaskCard t, int place) => new(
-            $"{t.Report.Reference} {Say.Title(t.Report.Title)}{In(t.AreaName)}, {(t.Turn is { } turn ? $"number {turn.Number}, " : "")}{t.Report.Priority}, {(t.DueAt < Now ? "" : "not late, ")}{Due(t.DueAt)}, {WorkStatusText.Label(t.Order.Status).ToLowerInvariant()}{(t.Turn?.Reason == CrewReason.Close ? ", close to the crew" : "")}",
+            $"{t.Report.Reference} {Say.Title(t.Report.Title)}{In(t.AreaName)}, {(t.Turn is { } turn ? $"number {turn.Number}, " : "")}{t.Report.Priority}, {(t.DueAt < Now ? "" : "not late, ")}{Due(t.DueAt)}, {WorkStatusText.Label(t.Order.Status).ToLowerInvariant()}{t.Turn?.Reason switch { CrewReason.Close => ", close to the crew", CrewReason.Paused => ", paused for an emergency", _ => "" }}",
             new(CategoryLook.Icon(t.Category), t.Turn is null ? t.Report.Title : $"{t.Turn.Number}. {t.Report.Title}",
-                w.Join(t.Turn?.Reason switch { CrewReason.Emergency => w.Say("emergency", "حالة طارئة"), CrewReason.Close => w.Say("close to you", "قريب منك"), _ => null },
+                w.Join(t.Turn?.Reason switch { CrewReason.Emergency => w.Say("emergency", "حالة طارئة"), CrewReason.Paused => w.Say("paused for an emergency", "متوقف بسبب حالة طارئة"), CrewReason.Close => w.Say("close to you", "قريب منك"), _ => null },
                     t.AreaName, t.Turn?.Reason == CrewReason.Emergency ? null : w.Priority(t.Report.Priority), w.Step(t.Order.Status)), w.Against(t.DueAt), Tone(t.Order.CreatedAt, t.DueAt), t.Report.Reference, $"/team/task/{t.Order.Id}"),
             [LivePick.Priority(t.Report.Priority), .. LivePick.Area(t.AreaName), LivePick.Step(t.Order.Status), .. t.DueAt < Now ? (LiveMark[])[LivePick.IsLate] : []], -place);
         var (toDo, checking) = (todo.Select(Row).ToList(), list.Checking.Select(Row).ToList());

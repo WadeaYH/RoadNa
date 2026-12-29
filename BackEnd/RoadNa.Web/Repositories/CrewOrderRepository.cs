@@ -4,8 +4,9 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
-/// <summary>What the order of a crew's jobs is worked out from. <see cref="DueAt"/> is the deadline now, with any extra time.</summary>
-public sealed record CrewJobPoint(int OrderId, int TeamId, string Status, string Priority, DateTime DueAt, decimal Lat, decimal Lng);
+/// <summary>What the order of a crew's jobs is worked out from. <see cref="DueAt"/> is the deadline now, with any extra time.
+/// <see cref="Paused"/>: the crew was going there and was called to an emergency.</summary>
+public sealed record CrewJobPoint(int OrderId, int TeamId, string Status, string Priority, DateTime DueAt, decimal Lat, decimal Lng, bool Paused = false);
 
 public sealed record CrewPlace(decimal Lat, decimal Lng);
 
@@ -29,8 +30,13 @@ public sealed class CrewOrderRepository(ApplicationDbContext db) : ICrewOrderRep
                 join due in db.WorkOrderDue on w.Id equals due.WorkOrderId
                 join r in db.Reports on w.ReportId equals r.Id   // the city filter is on the report
                 where Statuses.TodoWorkOrderStatuses.Contains(w.Status) && (teamIds == null || teamIds.Contains(w.TeamId))
-                select new { w.Id, w.TeamId, w.Status, r.Priority, due.DueAt, r.Lat, r.Lng }).ToListAsync())
-        .Select(x => new CrewJobPoint(x.Id, x.TeamId, x.Status, x.Priority, x.DueAt, x.Lat, x.Lng)).ToList();
+                select new
+                {
+                    w.Id, w.TeamId, w.Status, r.Priority, due.DueAt, r.Lat, r.Lng,
+                    // Only an emergency puts a job back to "assigned" after the crew set out (ReviewService.AssignAsync), so its own steps tell it.
+                    Paused = w.Status == Statuses.WorkOrderStatus.Assigned && db.WorkOrderEvents.Any(e => e.WorkOrderId == w.Id && e.Step == Statuses.WorkOrderEventStep.OnWay),
+                }).ToListAsync())
+        .Select(x => new CrewJobPoint(x.Id, x.TeamId, x.Status, x.Priority, x.DueAt, x.Lat, x.Lng, x.Paused)).ToList();
 
     public Task<List<int>> ListTrackedAsync(IReadOnlyCollection<int> teamIds) =>
         db.Teams.Where(t => teamIds.Contains(t.Id) && db.VehiclePositions.Any(p => p.VehicleId == t.VehicleId)).Select(t => t.Id).ToListAsync();

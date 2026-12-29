@@ -5,18 +5,19 @@ using RoadNa.Web.Repositories;
 namespace RoadNa.Web.Services.Work;
 
 /// <summary>Why a job stands where it stands. One reason for a job, never two. Null: only its deadline, which every page shows anyway.</summary>
-public enum CrewReason { Emergency, SentBack, Late, Soon, Close }
+public enum CrewReason { Emergency, SentBack, Late, Soon, Paused, Close }
 
 /// <summary>The place of one job in its crew's order. <see cref="Number"/> starts at 1. <see cref="Group"/> (see <see cref="CrewOrder"/>) only sorts the jobs of several crews beside each other.</summary>
 public sealed record CrewTurn(int OrderId, int TeamId, int Number, int Group, CrewReason? Reason, DateTime DueAt)
 {
-    /// <summary>"Emergency", "Sent back", "Late", "2 h left" or "Close to you". On a staff page, where "you" is somebody else: "Close to the crew".</summary>
+    /// <summary>"Emergency", "Sent back", "Late", "2 h left", "Paused for an emergency" or "Close to you". On a staff page, where "you" is somebody else: "Close to the crew".</summary>
     public string? Words(DateTime now, bool forStaff = false) => Reason switch
     {
         CrewReason.Emergency => "Emergency",
         CrewReason.SentBack => "Sent back",
         CrewReason.Late => "Late",
         CrewReason.Soon => Left(DueAt - now),
+        CrewReason.Paused => "Paused for an emergency",
         CrewReason.Close => forStaff ? "Close to the crew" : "Close to you",
         _ => null,
     };
@@ -30,7 +31,7 @@ public sealed record CrewTurn(int OrderId, int TeamId, int Number, int Group, Cr
 /// The order in which a crew does its jobs. This is the only place where it is decided: Today, My tasks, the chat, the maps and the staff pages all ask here,
 /// and no AI has a say in it.
 /// <para>The job they are on, an emergency, a job that was sent back. Then what is late or has less than <see cref="SoonHours"/> hours left, the nearest deadline first.
-/// Then day by day: on the same day a job within <see cref="CloseMeters"/> metres goes before the others.</para>
+/// Then a job that was stopped for an emergency. Then day by day: on the same day a job within <see cref="CloseMeters"/> metres goes before the others.</para>
 /// </summary>
 public static class CrewOrder
 {
@@ -40,7 +41,7 @@ public static class CrewOrder
     /// <summary>An older place of the vehicle says nothing about where the crew is.</summary>
     public static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10);
 
-    internal const int OnIt = 0, Emergency = 1, SentBack = 2, Soon = 3, Later = 4;
+    internal const int OnIt = 0, Emergency = 1, SentBack = 2, Soon = 3, Paused = 4, Later = 5;
     private static readonly string[] Active = [Statuses.WorkOrderStatus.InProgress, Statuses.WorkOrderStatus.Arrived, Statuses.WorkOrderStatus.OnWay];
 
     public static IReadOnlyList<CrewTurn> Sort(IReadOnlyCollection<CrewJobPoint> jobs, CrewPlace? vehicle, DateTime now)
@@ -61,6 +62,7 @@ public static class CrewOrder
                 Emergency => CrewReason.Emergency,
                 SentBack => CrewReason.SentBack,
                 Soon => j.DueAt < now ? CrewReason.Late : CrewReason.Soon,
+                Paused => CrewReason.Paused,
                 _ => Close(j) && Moved(j) ? CrewReason.Close : null,
             }, j.DueAt)).ToList();
     }
@@ -80,7 +82,8 @@ public static class CrewOrder
         Active.Contains(j.Status) ? OnIt
         : j.Priority == Statuses.ReportPriority.Critical ? Emergency
         : j.Status == Statuses.WorkOrderStatus.SentBack ? SentBack
-        : j.DueAt < now.AddHours(SoonHours) ? Soon : Later;
+        : j.DueAt < now.AddHours(SoonHours) ? Soon
+        : j.Paused ? Paused : Later;
 
     private static CrewPlace? PlaceOfJob(IEnumerable<CrewJobPoint> jobs) =>
         jobs.Where(j => Active.Contains(j.Status)).OrderBy(j => Array.IndexOf(Active, j.Status)).Select(j => new CrewPlace(j.Lat, j.Lng)).FirstOrDefault();

@@ -17,8 +17,8 @@ public sealed class CrewOrderTests
     private static readonly DateTime Now = new(2098, 3, 10, 8, 0, 0, DateTimeKind.Utc);
     private const decimal Here = 32.5500m, Near = 32.5550m, Far = 32.6000m;   // 0, about 560 and about 5,600 metres
 
-    private static CrewJobPoint Job(int id, double hoursLeft, string status = Order.Assigned, string priority = Urgency.Medium, decimal lat = Far) =>
-        new(id, 1, status, priority, Now.AddHours(hoursLeft), lat, 35.85m);
+    private static CrewJobPoint Job(int id, double hoursLeft, string status = Order.Assigned, string priority = Urgency.Medium, decimal lat = Far, bool paused = false) =>
+        new(id, 1, status, priority, Now.AddHours(hoursLeft), lat, 35.85m, paused);
 
     private static string Say(IReadOnlyCollection<CrewJobPoint> jobs, CrewPlace? place = null) =>
         string.Join(" | ", CrewOrder.Sort(jobs, place, Now).Select(t => $"{t.Number}:{t.OrderId} {t.Words(Now)}".TrimEnd()));
@@ -26,6 +26,7 @@ public sealed class CrewOrderTests
     [Theory]
     [InlineData(CrewReason.Close, "Close to you", "Number 2 in their order, close to the crew")]
     [InlineData(CrewReason.Soon, "2 h left", "Number 2 in their order, 2 h left")]
+    [InlineData(CrewReason.Paused, "Paused for an emergency", "Number 2 in their order, paused for an emergency")]
     [InlineData(CrewReason.Late, "Late", "Number 2 in their order")]
     [InlineData(CrewReason.Emergency, "Emergency", "Number 2 in their order")]
     [InlineData(null, null, "Number 2 in their order")]
@@ -41,6 +42,17 @@ public sealed class CrewOrderTests
     public void The_job_they_are_on_then_an_emergency_then_a_job_that_came_back_then_late_then_the_deadline() =>
         Assert.Equal("1:6 | 2:5 Emergency | 3:4 Sent back | 4:3 Late | 5:2 Late | 6:7 1 h left | 7:1",
             Say([Job(1, 30), Job(2, -1), Job(3, -5), Job(4, 40, Order.SentBack), Job(5, 50, priority: Urgency.Critical), Job(6, 60, Order.OnWay), Job(7, 1)]));
+
+    [Fact]
+    public void A_paused_job_stands_after_what_is_urgent_and_before_all_the_others()
+    {
+        Assert.Equal("1:4 Emergency | 2:5 Sent back | 3:3 Late | 4:2 2 h left | 5:6 Paused for an emergency | 6:1",
+            Say([Job(1, 5), Job(2, 2.5), Job(3, -1), Job(4, 50, priority: Urgency.Critical), Job(5, 40, Order.SentBack), Job(6, 90, paused: true)]));
+        // Late or short of time says more than paused, and a close job of today does not pass it.
+        Assert.Equal("1:1 Late | 2:2 2 h left", Say([Job(1, -1, paused: true), Job(2, 2.5, paused: true)]));
+        Assert.Equal("1:3 Paused for an emergency | 2:2 Close to you | 3:1", Say([Job(1, 5), Job(2, 8, lat: Near), Job(3, 90, paused: true)], new(Here, 35.85m)));
+        Assert.Equal("1:2 Paused for an emergency | 2:1 Paused for an emergency", Say([Job(1, 60, paused: true), Job(2, 50, paused: true)]));
+    }
 
     [Fact]
     public void A_job_with_one_hour_left_goes_first_even_when_it_was_given_last() =>
@@ -175,6 +187,32 @@ public class CrewOrderServiceTests : ServiceTest
         Assert.Equal("1 Second job", await MineAsync(w));
         Assert.True((await Get<IWorkCheckService>().SendBackAsync(first, w.Supervisor.Id, "Edges still broken.")).Succeeded);
         Assert.Equal("1 First job Sent back | 2 Second job", await MineAsync(w));
+    }
+
+    [Fact]
+    public async Task A_job_paused_for_an_emergency_waits_behind_what_is_urgent_and_before_the_rest()
+    {
+        var w = await SetUpWorldAsync();
+        await ChangeAsync(db => db.SlaTargets.Add(new() { MunicipalityId = w.City.Id, Priority = Urgency.Critical, FixHours = 8, RespondHours = 1 }));
+        await JobAsync(w, "Later job", 30, 32.51m);
+        await JobAsync(w, "Late job", -2, 32.52m);
+        await JobAsync(w, "Soon job", 1, 32.53m);
+        var stopped = await JobAsync(w, "Stopped job", 60, 32.54m);                              // the last deadline of all
+        Assert.Equal("1 Late job Late | 2 Soon job 1 h left | 3 Later job | 4 Stopped job", await MineAsync(w));
+        var work = Get<IWorkOrderService>();
+        Assert.True((await work.OnMyWayAsync(stopped, w.Leader.Id)).Succeeded);
+
+        var report = (await Get<IReportService>().CreateAsync(w.Resident.Id, Spot("Traffic light fell", "It needs a crew.", 32.61m, 35.8469m, w.Category.Id))).Value.Id;
+        var pulled = (await Get<IReviewService>().AssignAsync(report, w.Reviewer.Id, priority: Urgency.Critical)).Value;
+        Assert.Equal(stopped, pulled.PausedOrder!.Id);
+        Assert.Equal("1 Traffic light fell Emergency | 2 Late job Late | 3 Soon job 1 h left | 4 Stopped job Paused for an emergency | 5 Later job", await MineAsync(w));
+
+        // It stays there while they drive to the emergency, and is an ordinary job again when they set out for it.
+        Assert.True((await work.OnMyWayAsync(pulled.Order!.Id, w.Leader.Id)).Succeeded);
+        Assert.Equal("1 Traffic light fell | 2 Late job Late | 3 Soon job 1 h left | 4 Stopped job Paused for an emergency | 5 Later job", await MineAsync(w));
+        await ChangeAsync(db => db.WorkOrders.Single(o => o.Id == pulled.Order.Id).Status = Order.Approved);
+        Assert.True((await work.OnMyWayAsync(stopped, w.Leader.Id)).Succeeded);
+        Assert.Equal("1 Stopped job | 2 Late job Late | 3 Soon job 1 h left | 4 Later job", await MineAsync(w));
     }
 
     [Fact]

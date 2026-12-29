@@ -12,7 +12,7 @@ public sealed record StaffTasksPage(StaffTaskList List, DateTime Now)
 {
     /// <summary>"Number 2 in their order, 2 h left". Late, sent back and an emergency stand in the row already.</summary>
     public static string Place(CrewTurn turn, DateTime now) =>
-        $"Number {turn.Number} in their order{(turn.Reason is CrewReason.Soon or CrewReason.Close ? $", {turn.Words(now, forStaff: true)!.ToLowerInvariant()}" : "")}";
+        $"Number {turn.Number} in their order{(turn.Reason is CrewReason.Soon or CrewReason.Paused or CrewReason.Close ? $", {turn.Words(now, forStaff: true)!.ToLowerInvariant()}" : "")}";
 }
 
 /// <summary>One job. <see cref="IsLeader"/> decides who may submit the work or give the job back. <see cref="Talk"/>: the messages, only for the crew itself.</summary>
