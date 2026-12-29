@@ -94,11 +94,11 @@
     el.classList.toggle("is-on", on);
     if (on) { el.style.setProperty("--x", x.toFixed(2)); el.style.setProperty("--y", y.toFixed(2)); }
   }
-  // A tag never lies over the words, the top bar or the road at the bottom. x and y are percent of the picture; the tag is about 160 x 40, above that point.
+  // A tag never lies over the words, the top bar or the controls at the bottom. x and y are percent of the picture; the tag is about 160 x 40, above that point.
   function isFree(x, y) {
     const picture = scene.getBoundingClientRect(), top = stage.getBoundingClientRect().top, words = chapters[stage.dataset.chapter].getBoundingClientRect();
     const left = picture.left + picture.width * x / 100 - 84, foot = picture.top + picture.height * y / 100 - 30;
-    if (foot - 44 < top + 78 || foot > road.getBoundingClientRect().top - 14) return false;
+    if (foot - 44 < top + 78 || foot > road.getBoundingClientRect().top - 32) return false;
     return left > words.right || foot < words.top - 6 || foot - 44 > words.bottom;
   }
   // A still is fetched when it is needed, and takes over only when it can be drawn.

@@ -9,7 +9,11 @@
 :is(.vote__go, .film__play):active { transform: scale(.98); }
 
 /* ---- The story ---- */
-.film { position: relative; background: #0b1420; color: #fff; }
+.film, .land { --sky-top: light-dark(#a3cfe0, #0b1420); }   /* the film ends in the colour the sky begins with */
+.film { --row-a: url("/images/public/land/cloud-3-day.webp"); --row-b: url("/images/public/land/cloud-1-day.webp"); position: relative; z-index: 1; background: #0b1420; color: #fff; }
+:root[data-theme="dark"] .film { --row-a: url("/images/public/land/cloud-3-night.webp"); --row-b: url("/images/public/land/cloud-1-night.webp"); }
+/* One row of clouds covers the edge between the film and the sky. It reaches 38 px into the film, so the controls stay above that. */
+.film::after { content: ""; position: absolute; right: 0; bottom: -112px; left: 0; height: 150px; background: var(--row-a) -70px 0 / 330px auto repeat-x, var(--row-b) 96px 34px / 262px auto repeat-x, var(--row-a) 150px 22px / 290px auto repeat-x; pointer-events: none; }
 .film__stage { position: relative; height: 100vh; height: 100svh; min-height: 560px; overflow: hidden; isolation: isolate; }
 /* The film at its own shape, filling the screen. It is placed by margins, not by a transform: a transform can land between two
    pixels of the screen, and that alone makes the whole film soft. */
@@ -18,8 +22,8 @@
 .film__still:not(.is-on) { display: none; }
 .film__video { opacity: 0; transition: opacity .3s ease; }
 .film__video.is-on { opacity: 1; }
-/* The dark layer is only behind words: a strip for the top bar, a strip for the road and its names, and a soft shape behind the text. */
-.film__veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(8 16 18 / 82%), rgb(8 16 18 / 62%) 60px, transparent 118px), linear-gradient(0deg, rgb(8 16 18 / 86%), rgb(8 16 18 / 72%) 84px, transparent 168px); }
+/* The dark layer is only behind words: a strip for the top bar and a soft shape behind the text. The bottom of the film fades into the sky. */
+.film__veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(8 16 18 / 82%), rgb(8 16 18 / 62%) 60px, transparent 118px), linear-gradient(0deg, var(--sky-top), color-mix(in srgb, var(--sky-top) 72%, transparent) 56px, transparent 210px); }
 
 .film__scene--tags { pointer-events: none; }
 .film__tag { position: absolute; top: 0; left: 0; transform: translate(calc(var(--x, 0) * 1cqw), calc(var(--y, 0) * 1cqh)); opacity: 0; transition: opacity .25s ease; }
@@ -66,18 +70,20 @@
 .film__card:not([data-step="sent"]) .film__crew { display: flex; }
 
 .film__places { pointer-events: none; }
-.film__places a { position: absolute; display: inline-flex; align-items: center; gap: 9px; min-height: var(--h46); padding: 0 17px; border-radius: 16px; background: #fff; color: #12201f; font-size: var(--f16); font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; transform: translate(-50%, 10px); transition: opacity .3s ease, transform .4s ease, visibility 0s .3s; }
+/* Each stands at its place in the picture (--y), but never lower than just above the controls. */
+.film__places a { position: absolute; top: min(var(--y), 50% + 50vh - 206px); top: min(var(--y), 50% + 50svh - 206px); display: inline-flex; align-items: center; gap: 9px; min-height: var(--h46); padding: 0 17px; border-radius: 16px; background: #fff; color: #12201f; font-size: var(--f16); font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; transform: translate(-50%, 10px); transition: opacity .3s ease, transform .4s ease, visibility 0s .3s; }
 [data-chapter="4"] .film__places a { opacity: 1; visibility: visible; transform: translate(-50%, 0); pointer-events: auto; transition-delay: 0s; }
-.film__places a:nth-child(1) { left: 58%; top: 60%; }
-.film__places a:nth-child(2) { left: 70%; top: 69%; }
-.film__places a:nth-child(3) { left: 86%; top: 65%; }
-.film__places a:nth-child(4) { left: 88%; top: 33%; }
+.film__places a:nth-child(1) { left: 58%; --y: 60%; }
+.film__places a:nth-child(2) { left: 70%; --y: 69%; }
+.film__places a:nth-child(3) { left: 86%; --y: 65%; }
+.film__places a:nth-child(4) { left: 88%; --y: 33%; }
 @media (max-width: 1180px) {   /* the sides of the picture are cut off */
-  .film__places a:nth-child(2) { left: 62%; top: 72%; }
+  .film__places a:nth-child(2) { left: 62%; --y: 72%; }
   .film__places a:nth-child(3), .film__places a:nth-child(4) { left: 78%; }
 }
 
-.film__bar { position: absolute; right: 0; bottom: 56px; left: 0; display: flex; align-items: center; gap: var(--s22); width: 100%; max-width: 1440px; margin-inline: auto; padding-inline: var(--s40); }
+/* The controls stand on their own dark plate, so they can be read on any picture. */
+.film__bar { position: absolute; right: 0; bottom: 54px; left: 0; display: flex; align-items: center; gap: var(--s22); box-sizing: border-box; width: calc(100% - 56px); max-width: 1384px; margin-inline: auto; padding: 14px 20px 36px; border-radius: 28px; background: rgb(11 20 32 / 90%); }
 .film__play { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 15px; background: #fff; color: #12201f; cursor: pointer; }
 .film__play path, .film__again { display: none; }
 .film__play:not(.is-playing, .is-over) .film__play-go, .film__play.is-playing .film__play-stop, .film__play.is-over .film__play-over { display: block; }
@@ -104,7 +110,7 @@
 .plus::before, .plus::after { content: ""; position: absolute; top: 8px; left: 0; width: 18px; height: 2.4px; border-radius: 2px; background: var(--accent-ink); transition: transform .25s ease; }
 .plus::after { transform: rotate(90deg); }
 details[open] > summary .plus::after { transform: none; }
-.words { padding-top: var(--s22); }
+.words { padding-top: 124px; }   /* below the row of clouds */
 .words summary { display: inline-flex; align-items: center; gap: var(--s12); min-height: var(--h44); color: var(--accent-ink); font-size: var(--f17); font-weight: 600; cursor: pointer; list-style: none; }
 .words summary::-webkit-details-marker, .faq summary::-webkit-details-marker { display: none; }
 .words ol { display: grid; gap: var(--s10); max-width: 46em; margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--f17); line-height: 1.5; }
@@ -121,7 +127,7 @@ details[open] > summary .plus::after { transform: none; }
    One picture. The numbers and the words stand in the sky; the lost messages hang above the town, and their line comes down and becomes the road.
    The pictures are photos of our own 3D town. They meet at their edges, so any screen width is filled. By day and by night. */
 .land {
-  --sky-top: light-dark(#a3cfe0, #0b1420); --sky-low: light-dark(#e3eff0, #24394a); --sky-muted: light-dark(#2d474c, #c3d0d6);
+  --sky-low: light-dark(#e3eff0, #24394a); --sky-muted: light-dark(#2d474c, #c3d0d6);
   --near: light-dark(#ecdfca, #2a3136); --grass: light-dark(#c3d5ad, #2c3f3c);
   position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--sky-top), var(--sky-low) calc(100% - 420px));
 }
@@ -129,13 +135,12 @@ details[open] > summary .plus::after { transform: none; }
 .land :is(.figures dt, .lead) { color: var(--sky-muted); }
 .land__sky { position: absolute; inset: 0; z-index: -1; }
 .cloud { position: absolute; aspect-ratio: 943 / 372; background: url("/images/public/land/cloud-3-day.webp") center / contain no-repeat; transition: transform 2.4s cubic-bezier(.16, 1, .3, 1); }
-/* The first cloud hangs from the top; the others are measured from the ground, so they stay beside the words and never behind them. */
-.cloud--1 { top: 26px; right: -70px; width: 310px; }
+/* They are measured from the ground, so they stay beside the words and never behind them. */
 .cloud--2 { bottom: 850px; left: 52%; width: 190px; aspect-ratio: 705 / 281; background-image: url("/images/public/land/cloud-2-day.webp"); }
 .cloud--3 { bottom: 710px; right: 6%; width: 340px; aspect-ratio: 811 / 355; background-image: url("/images/public/land/cloud-1-day.webp"); }
 .cloud--4 { bottom: 830px; left: -190px; width: 250px; }
-.cloud.is-waiting { transform: translateX(-36px); } .cloud:is(.cloud--1, .cloud--3).is-waiting { transform: translateX(36px); }
-@media (max-width: 1400px) { .cloud--1 { right: -140px; } .cloud--4 { display: none; } }
+.cloud.is-waiting { transform: translateX(-36px); } .cloud--3.is-waiting { transform: translateX(36px); }
+@media (max-width: 1400px) { .cloud--4 { display: none; } }
 :root[data-theme="dark"] .cloud { background-image: url("/images/public/land/cloud-3-night.webp"); }
 :root[data-theme="dark"] .cloud--2 { background-image: url("/images/public/land/cloud-2-night.webp"); }
 :root[data-theme="dark"] .cloud--3 { background-image: url("/images/public/land/cloud-1-night.webp"); }
@@ -330,16 +335,17 @@ details[open] > summary .plus::after { transform: none; }
 .faq details + details { margin-top: var(--s10); }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s20); min-height: 72px; padding: var(--s14) var(--s24); border-radius: 24px; font-size: var(--f20); font-weight: 600; cursor: pointer; list-style: none; }
 .faq details p { max-width: 38em; margin: 0; padding: 0 var(--s24) var(--s24); color: var(--muted); font-size: 17.5px; line-height: 1.5; }
-.last { position: relative; margin-top: 112px; padding-block: 84px 92px; background: var(--hero); color: #fff; }
-.last { overflow: hidden; }
-.last .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 630px; justify-items: start; gap: var(--s28) var(--s40); }
-/* The band ends at the footer, and the dark footer is their road. */
-.last__art { grid-area: 1 / 2 / 3 / 3; position: relative; align-self: end; width: 100%; height: 250px; }
-.last__art img { position: absolute; bottom: -96px; width: auto; }
-.last__truck { left: 116px; height: 312px; bottom: -124px !important; transition: transform 1.5s cubic-bezier(.16, .9, .3, 1); }
-.last__who { height: 232px; } .last__who:nth-child(2) { left: 74px; } .last__who:last-child { left: -30px; }
-.last__art.is-waiting .last__truck { transform: translateX(620px); }
-.last h2 { font-size: 60px !important; }
+/* The page ends on the same street, and its road goes on into the footer. */
+.last { --street: url("/images/public/land/street-day.webp"); position: relative; margin-top: 88px; padding-block: 72px 416px; overflow: hidden; background: linear-gradient(180deg, var(--page), light-dark(#c3dfe9, #1b2c3b) 70%); }
+:root[data-theme="dark"] .last { --street: url("/images/public/land/street-night.webp"); }
+.last::after { content: ""; position: absolute; inset: auto 0 0; height: 416px; background: var(--street) 50% 0 / 1539px 472px repeat-x; }
+.last .wrap { display: grid; justify-items: start; gap: var(--s28); }
+.page-landing .last h2 { max-width: 12em; font-size: 60px; }
+.last__art { position: absolute; z-index: 1; right: max(40px, 50% - 620px); bottom: 0; width: 700px; height: 330px; }
+.last__art img { position: absolute; width: auto; }
+.last__truck { right: 0; bottom: -34px; height: 330px; transition: transform 1.5s cubic-bezier(.16, .9, .3, 1); }
+.last__who { bottom: 48px; left: 0; height: 270px; } .last__who:nth-child(2) { left: 104px; }
+.last__art.is-waiting .last__truck { transform: translateX(calc(100% + max(40px, 50vw - 620px))); }   /* off the screen, at any width */
 .page-landing main:not(:has(.last)) { padding-bottom: 112px; }
 
 /* ---- Smaller screens ---- */
@@ -348,11 +354,7 @@ details[open] > summary .plus::after { transform: none; }
   .why__scene::before { background-position-x: -340px; }
   .why__stops { right: 20px; left: 286px; gap: var(--s12); }
   .cloud--2 { display: none; }
-  .cloud--1 { right: -120px; width: 280px; }
   .cloud--3 { right: -120px; width: 250px; bottom: 730px; }
-  .last .wrap { grid-template-columns: minmax(0, 1fr) 440px; }
-  .last__truck { left: 96px; height: 280px; bottom: -118px !important; }
-  .last__who { height: 196px; } .last__who:nth-child(2) { left: 52px; }
   .band__grid { gap: var(--s40); }
   .team .wrap { grid-template-columns: minmax(0, 1fr); gap: var(--s48); }
   .team__copy { max-width: 560px; }
@@ -372,10 +374,6 @@ details[open] > summary .plus::after { transform: none; }
   .faq > div:first-child { display: contents; }
   .faq__more { order: 3; margin-top: 0; }
   .film__places a { display: none; }
-  .last { padding-bottom: 0; }
-  .last .wrap { grid-template-columns: minmax(0, 1fr); }
-  .last__art { grid-area: auto; max-width: 440px; height: 210px; margin: var(--s20) auto 0; }
-  .last__art img { bottom: -4px; } .last__truck { bottom: -26px !important; }
 }
 
 /* The phone film: the picture on top, the words under it, the road without names. */
@@ -383,11 +381,13 @@ details[open] > summary .plus::after { transform: none; }
   .film__scene { --w: max(100vw, 46.21vh); --w: max(100vw, 46.21svh); height: calc(var(--w) * 844 / 390); margin-top: calc(var(--w) * -422 / 390); }
   .film__veil { background: linear-gradient(180deg, rgb(8 16 18 / 82%), rgb(8 16 18 / 62%) 56px, transparent 108px); }
   .film__card { display: none; }
-  .film__copy { top: auto; bottom: 156px; max-width: none; }
-  .film__copy::before { inset: -80px 0 -156px; width: auto; background: linear-gradient(180deg, transparent, rgb(8 16 18 / 74%) 90px, rgb(8 16 18 / 90%)); }
+  /* The clouds are lower here, and the buttons stand above them. */
+  .film::after { bottom: -88px; height: 124px; background-position: -60px 0, 70px 24px, 118px 16px; background-size: 250px auto, 200px auto, 226px auto; }
+  .film__copy { top: auto; bottom: 184px; max-width: none; }
+  .film__copy::before { inset: -80px 0 -184px; width: auto; background: linear-gradient(0deg, var(--sky-top), transparent 60px), linear-gradient(180deg, transparent, rgb(8 16 18 / 74%) 90px, rgb(8 16 18 / 90%)); }
   .film__chapter { align-self: end; max-width: 620px; }
   .film__clock { position: absolute; bottom: -122px; left: 40px; display: flex; align-items: center; min-height: var(--h44); margin: 0; font-size: var(--f18); }
-  .film__bar { bottom: 34px; display: grid; grid-template-columns: auto 1fr; gap: var(--s12) var(--s34); }
+  .film__bar { bottom: 62px; display: grid; grid-template-columns: auto 1fr; gap: var(--s12) var(--s34); width: 100%; max-width: none; padding: 0 var(--s40); background: none; }
   .film__road { margin: 0 var(--s22) 0 0; }
   .film__stop { height: 44px; padding-top: var(--s16); width: 44px; margin-inline-start: calc(-1 * var(--s22)); }
   .film__stop span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -395,9 +395,10 @@ details[open] > summary .plus::after { transform: none; }
 }
 @media (max-width: 700px) {
   .page-landing main h2 { font-size: var(--f36); }
-  .why h2, .last h2 { font-size: var(--f40) !important; }
-  .film__copy { bottom: 148px; padding-inline: var(--s20); }
-  .film__copy::before { bottom: -148px; }
+  .why h2 { font-size: var(--f40) !important; }
+  .page-landing .last h2 { font-size: var(--f40); }
+  .film__copy { bottom: 190px; padding-inline: var(--s20); }
+  .film__copy::before { bottom: -190px; }
   .film__chapter h1 { font-size: clamp(42px, 12.8vw, 50px); }
   .film__chapter h2 { font-size: var(--f34); }
   .film__chapter p { margin-top: var(--s12); font-size: var(--f17); }
@@ -405,14 +406,15 @@ details[open] > summary .plus::after { transform: none; }
   .film__actions .btn-now { flex: 1; }
   .film__actions .btn-clear { display: none; }
   .film__clock { bottom: -128px; left: 20px; }
-  .film__bar { bottom: 20px; padding-inline: var(--s20); }
+  .film__bar { padding-inline: var(--s20); }
+  .words { padding-top: 96px; }
   .figures { grid-template-columns: 1fr 1fr; gap: var(--s28) var(--s20); padding-top: var(--s40); }
   .figures dd { font-size: var(--f42); }
   .figures dt { font-size: var(--f16); }
   .why { padding-top: var(--s48); }
   .broken, #how-it-works, .near, .help, .cities, .faq { padding-top: 80px; }
   /* The tangle ends in a road that goes down, with the four people beside it. The rows are as high as the drawing expects. */
-  .cloud--1 { top: 12px; right: -110px; width: 220px; } .cloud--3 { bottom: 1160px; right: -125px; width: 215px; }
+  .cloud--3 { bottom: 1160px; right: -125px; width: 215px; }
   .land { background: linear-gradient(180deg, var(--sky-top), var(--sky-low) calc(100% - 700px)); }
   .why__scene { --street: url("/images/public/land/town-day.webp"); height: 1000px; margin-top: var(--s28); padding-top: 402px; }
   :root[data-theme="dark"] .why__scene { --street: url("/images/public/land/town-night.webp"); }
@@ -451,16 +453,18 @@ details[open] > summary .plus::after { transform: none; }
   .near__list a { gap: var(--s12); padding: var(--s12) 0; }
   .near__list a:hover { background: none; }
   .near .more { margin-inline: 0; }
-  .band, .team, .last { margin-top: 80px; padding-block: var(--s64); }
+  .band, .team { margin-top: 80px; padding-block: var(--s64); }
   .page-landing .vote h3 { font-size: var(--f25); }
   .help__scene { aspect-ratio: 1.25; border-radius: 28px; object-position: 46% 58%; }
   .help__list { grid-template-columns: minmax(0, 1fr); gap: var(--s24); }
   .voters { height: 128px; } .voters img { height: 236px; }
   .team__who { bottom: 62px; } .team__who img { height: 132px; }
   .team__screen figcaption { padding-inline-start: 0; }
-  .last__art { height: 168px; } .last__truck { left: 84px; height: 208px; bottom: -20px !important; }
-  .last__who { height: 156px; } .last__who:nth-child(2) { left: 46px; } .last__who:last-child { left: -14px; }
-  .last { padding-bottom: 0; }
+  .last { margin-top: 56px; padding-block: 40px 330px; }
+  .last::after { height: 290px; background-size: 1076px 330px; background-position-x: 38%; }
+  .last__art { right: -6px; width: 350px; height: 210px; }
+  .last__truck { bottom: -18px; height: 196px; }
+  .last__who { bottom: 34px; height: 190px; } .last__who:nth-child(2) { left: 70px; }
   .btn-teal, .last .btn-now, .team .btn-white { width: 100%; }
   .faq summary { padding-inline: var(--s20); font-size: var(--f18); }
   .faq details p { padding-inline: var(--s20); }
@@ -474,9 +478,10 @@ details[open] > summary .plus::after { transform: none; }
   .film__chapter h2 { font-size: var(--f38); }
   .film__chapter p { margin-top: var(--s12); font-size: var(--f18); }
   .film__actions { margin-top: var(--s18); }
-  .film__bar { bottom: 44px; }
+  .film__bar { bottom: 42px; }
 }
 @media (max-height: 640px) { .film__card { display: none; } }
+@media (max-height: 640px) and (max-width: 1180px) { .film__places a { display: none; } }
 /* A phone on its side: only the headline and the buttons fit above the road. */
 @media (max-height: 480px) and (min-aspect-ratio: 4/5) {
   .film__copy { top: 70px; }
@@ -484,10 +489,9 @@ details[open] > summary .plus::after { transform: none; }
   .film__chapter h1 { font-size: var(--f42); }
   .film__chapter h2 { max-width: 15em; font-size: var(--f34); }
   .film__actions a { min-height: var(--h46); border-radius: 15px; font-size: var(--f16); }
-  .film__bar { bottom: 34px; }
   .film__places a { display: none; }
 }
-@media (max-width: 359px) { .cloud--3 { display: none; } }
+@media (max-width: 359px) { .cloud--3 { display: none; } .last__art { width: 322px; } .last__truck { height: 180px; } }
 @media (prefers-reduced-motion: reduce) {
   .page-landing *, .page-landing *::before, .page-landing *::after { transition: none !important; }
 }

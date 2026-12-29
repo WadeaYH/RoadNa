@@ -1550,3 +1550,15 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** a letter that is really sent and arrives (tests never send real email; "Received" was seen with an answer made up in the browser), a real phone, Firefox, Safari, a screen reader.
 - Pictures: `RoadNa-after/phase-43-about-contact`. Old code: `RoadNa-before/phase-43-about-contact/code`.
 - **Next:** his look, his four answers, then the volunteer linked to a report.
+
+### Session 2026-12-29 - The home page: the film ends in the sky, the last part stands on the street
+- **Approved by him:** 11.2 (About us, Contact us, the FAQ, the road footer, the AI card and Refresh).
+- **The film:** its bottom fades into the colour of the sky, one row of clouds covers the edge, and on a computer the controls stand on their own dark plate. On phones and upright tablets the buttons stand 42 px higher, 28 px on the tablets.
+- **The last part** ("What is broken on your street?"): the teal box is gone. It stands on the same street picture, by day and by night, and its road goes on into the footer. The truck drives in once, now from outside the screen at every width.
+- **How:** the old rules in `css/public/landing.css` were changed in place (from 9 `!important` to 4). The old cloud 1 is out of `Landing.cshtml`, because the row stands there. No new picture, package, table or address.
+- **Beyond his CSS:** on phones the fade is there too; at 320 px the group is a little smaller, so nobody is cut off; the place buttons of the last scene ("Votes", "Public map") never go below the plate, and are left out in a window that is both low and narrow (at most 1180 x 640); the labels in the film keep a little more distance from the controls (`js/public/story.js`).
+- **The drawing** `home-edges-missing.png` was not on the computer. Used: his CSS and `18-01-now-and-new.png` to `18-03-phone-dark.png`.
+- **Tests:** 1,110 .NET tests passed, 4 live AI skipped. Browser on `RoadNa_Job1`: 320, 390, 820, 1100, 1536 and 2560 px by day and by night, all five scenes, low and wide windows, and reduced motion: no sideways scroll, no cloud over a button or a word, no script errors.
+- **Not checked:** a real phone, Firefox, Safari.
+- Pictures: `RoadNa-before/phase-44-home-edges` (with the old code) and `RoadNa-after/phase-44-home-edges` (`before-after-computer.jpg`, `before-after-phone.jpg`).
+- **Approved by him** 2026-12-29. Next: the volunteer linked to a report, after his yes to the plan.
