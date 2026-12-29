@@ -2,6 +2,7 @@ using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Cities;
+using RoadNa.Web.Services.AiCards;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Work;
@@ -69,6 +70,8 @@ public sealed class ReportService(
     IRepository<Rating> ratings,
     IRepository<ReopenRequest> reopenRequests,
     IReportAnalyzer analyzer,
+    IReportCardService cards,
+    IReportCardQueue cardQueue,
     ISlaService sla,
     IHistory history,
     INotificationService notifications,
@@ -137,6 +140,7 @@ public sealed class ReportService(
         reports.Add(report);
         flagRows.AddRange(flags.Select(f => new ReportFlag { Report = report, Flag = f }));
         photoRows.AddRange(photos.Select(url => new ReportPhoto { Report = report, Url = url, CreatedAt = now }));
+        cards.Start(report);
         history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Received);
         await SaveWithFreeReferenceAsync(report, now.Year);
 
@@ -146,6 +150,7 @@ public sealed class ReportService(
             notifications.Send(reviewerId, report, NotificationKinds.NewReport, $"New report {report.Reference} to review: {title}");
 
         await unitOfWork.SaveChangesAsync();
+        cardQueue.Wake();
         return Result<Report>.Ok(report);
     }
 
@@ -181,6 +186,7 @@ public sealed class ReportService(
         if (title.Length < 5 || title.Length > 160) return Result.Fail("The title must be 5 to 160 characters.");
         if (description.Length == 0 || description.Length > 2000) return Result.Fail("Describe the problem in up to 2000 characters.");
 
+        if (report.Title != title || report.Description != description) await cards.ChangedAsync(report);
         report.Title = title;
         report.Description = description;
         history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Edited);
@@ -194,6 +200,7 @@ public sealed class ReportService(
         if (problem is not null) return Result.Fail(problem);
         if (taken.Count >= MaxPhotos) return Result.Fail($"A report has up to {MaxPhotos} photos. Remove one first.");
         photoRows.Add(new ReportPhoto { ReportId = reportId, Url = url, CreatedAt = clock.GetUtcNow().UtcDateTime });
+        await cards.ChangedAsync((await reports.FindAsync(reportId))!);
         await TellAboutPhotoAsync(reportId);
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
@@ -215,6 +222,7 @@ public sealed class ReportService(
         if (taken.FirstOrDefault(p => p.Id == photoId) is not { } photo) return Result<string?>.Fail("This photo was already removed.");
         if (taken.Count == 1) return Result<string?>.Fail("A report needs a photo. Add the new one first, then remove this one.");
         photoRows.Remove(photo);
+        await cards.ChangedAsync((await reports.FindAsync(reportId))!);
         await unitOfWork.SaveChangesAsync();
         return Result<string?>.Ok(photo.Url);
     }, Result<string?>.Fail);

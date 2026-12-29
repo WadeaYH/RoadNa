@@ -8,10 +8,10 @@ namespace RoadNa.Web.Services.Briefings;
 
 /// <summary>
 /// Writes every live city's daily analysis at 6:00 am in Jordan, before the shift, or when the site starts if it was off at that time.
-/// It also looks every five minutes, to try again when the model was not available. One city after the other,
+/// It also looks every five minutes, to try again when the model was not available, and at once when somebody presses "Refresh". One city after the other,
 /// so the local model never has two jobs from here. Pages only read what is saved: they never wait for the model.
 /// </summary>
-public sealed class BriefingWorker(IServiceScopeFactory scopes, TimeProvider clock, ILogger<BriefingWorker> logger) : BackgroundService
+public sealed class BriefingWorker(BriefingRefresh refresh, IServiceScopeFactory scopes, TimeProvider clock, ILogger<BriefingWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan Wait = TimeSpan.FromMinutes(5);
 
@@ -21,12 +21,13 @@ public sealed class BriefingWorker(IServiceScopeFactory scopes, TimeProvider clo
         await Task.Delay(TimeSpan.FromSeconds(5), stop);
         while (!stop.IsCancellationRequested)
         {
+            await RefreshAsync(stop);
             foreach (var cityId in await ListCitiesAsync())
             {
                 await TryWriteAsync(cityId, stop);
                 await TryForYouAsync(cityId, stop);
             }
-            await Task.Delay(NextLook(clock.GetUtcNow().UtcDateTime), stop);
+            await refresh.WaitAsync(NextLook(clock.GetUtcNow().UtcDateTime), stop);
         }
     }
 
@@ -49,6 +50,26 @@ public sealed class BriefingWorker(IServiceScopeFactory scopes, TimeProvider clo
         {
             logger.LogWarning(ex, "Could not read the cities for the daily analysis; will try again.");
             return [];
+        }
+    }
+
+    /// <summary>The cities whose manager pressed "Refresh". Without an answer from the model the old analysis stays, and the press does not count.</summary>
+    private async Task RefreshAsync(CancellationToken stop)
+    {
+        while (refresh.Next() is int cityId)
+        {
+            var written = false;
+            try
+            {
+                using var scope = scopes.CreateScope();
+                scope.ServiceProvider.GetRequiredService<ActingCity>().Id = cityId;
+                written = await scope.ServiceProvider.GetRequiredService<IBriefingService>().WriteAsync(cityId, stop, onlyByModel: true);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Could not refresh the daily analysis of city {CityId}.", cityId);
+            }
+            finally { refresh.Done(cityId, written); }
         }
     }
 

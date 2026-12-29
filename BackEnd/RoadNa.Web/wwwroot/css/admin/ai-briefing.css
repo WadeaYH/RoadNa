@@ -98,7 +98,11 @@
 .brief__bar--urgent > span { background: var(--red); }
 .brief__bar--watch > span { background: var(--amber); }
 
-.brief__note { margin-top: var(--s18); font-size: 13px; line-height: 18px; color: var(--muted); text-wrap: pretty; }
+.brief__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s10) var(--s16); margin-top: var(--s18); }
+.brief__note { flex: 1 1 260px; font-size: 13px; line-height: 18px; color: var(--muted); text-wrap: pretty; }
+/* "Refresh", for the manager: two times a day */
+.brief__again { display: flex; align-items: center; gap: var(--s12); font-size: 13px; line-height: 18px; color: var(--muted); }
+.brief__again .btn { flex: none; min-height: 44px; }
 
 /* The first analysis is on its way: the places of the steps, standing still */
 .brief__wait { display: grid; gap: 8px; }
@@ -108,7 +112,7 @@
 @media (min-width: 1100px) {
   .brief:has(.brief__side) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s36); align-items: start; }
   .brief__side { margin-top: 0; }
-  .brief__later, .brief__note { grid-column: 1 / -1; }
+  .brief__later, .brief__foot { grid-column: 1 / -1; }
 }
 @container (min-width: 860px) { .brief__later .brief__steps:not(:has(> :only-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 560px) {

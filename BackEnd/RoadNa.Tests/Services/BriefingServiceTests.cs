@@ -381,4 +381,78 @@ public class BriefingServiceTests : ServiceTest
     [InlineData(12, 0, 5)]
     public void The_worker_wakes_up_at_six(int hour, int minute, int waits) =>
         Assert.Equal(TimeSpan.FromMinutes(waits), BriefingWorker.NextLook(new DateTime(2098, 3, 10, hour, minute, 0, DateTimeKind.Utc)));
+
+    // ---------- "Refresh": two times from one 6:00 am to the next ----------
+    private BriefingRefresh Refresh => Get<BriefingRefresh>();
+
+    /// <summary>What the worker does with one press.</summary>
+    private async Task WorkAsync()
+    {
+        var city = Refresh.Next()!.Value;
+        Refresh.Done(city, await Briefings.WriteAsync(city, onlyByModel: true));
+    }
+
+    private Task<int> RowsAsync() => Fresh().AiBriefings.CountAsync();
+
+    [Fact]
+    public async Task The_manager_can_refresh_two_times_until_the_next_morning()
+    {
+        var w = await WorldAsync();
+        await AssignedJobAsync(w);
+        Assert.Contains("first", (await Briefings.RefreshAsync()).Error);        // nothing to refresh yet
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);                                   // the daily one does not count
+        Assert.Equal(2, (await CardAsync(BriefingSections.Operations)).Again!.Left);
+
+        for (var left = 1; left >= 0; left--)
+        {
+            Clock.Advance(TimeSpan.FromMinutes(5));
+            Assert.True((await Briefings.RefreshAsync()).Succeeded);
+            Assert.Equal("writing", (await Briefings.GetAgainAsync())!.State);
+            Assert.Contains("already", (await Briefings.RefreshAsync()).Error);  // two managers, or pressed twice
+            await WorkAsync();
+            Assert.Equal((left, "ready"), ((await Briefings.GetAgainAsync())!.Left, (await Briefings.GetAgainAsync())!.State));
+        }
+        Assert.Contains("2 times today", (await Briefings.RefreshAsync()).Error);
+        Assert.Null(Refresh.Next());
+        Assert.Equal(3, await RowsAsync());
+
+        Clock.Advance(TimeSpan.FromDays(1));
+        await Briefings.WriteAsync(w.City.Id);
+        Assert.Equal(2, (await Briefings.GetAgainAsync())!.Left);
+    }
+
+    [Fact]
+    public async Task Without_an_answer_the_old_text_stays_and_the_press_does_not_count()
+    {
+        var w = await WorldAsync();
+        await AssignedJobAsync(w);
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);
+        var before = await CardAsync(BriefingSections.Operations);
+
+        Clock.Advance(TimeSpan.FromMinutes(5));
+        Ai.Briefing = null;
+        Assert.True((await Briefings.RefreshAsync()).Succeeded);
+        await WorkAsync();
+
+        var after = await CardAsync(BriefingSections.Operations);
+        Assert.Equal((before.WrittenAt, before.Part!.Headline, true), (after.WrittenAt, after.Part!.Headline, after.ByModel));
+        Assert.Equal((2, "failed"), (after.Again!.Left, after.Again.State));
+        Assert.True((await Briefings.RefreshAsync()).Succeeded);                 // and it can be pressed again
+    }
+
+    [Theory]
+    [InlineData(Statuses.AppUserRole.Supervisor, false)]
+    [InlineData(Statuses.AppUserRole.Reviewer, false)]
+    [InlineData(Statuses.AppUserRole.Admin, true)]
+    public async Task Only_the_manager_and_the_super_admin_can_refresh(string role, bool may)
+    {
+        var w = await WorldAsync(role);
+        await AssignedJobAsync(w);
+        Ai.Briefing = Reply();
+        await Briefings.WriteAsync(w.City.Id);
+        Assert.Equal(may, await Briefings.GetAgainAsync() is not null);
+        Assert.Equal(may, (await Briefings.RefreshAsync()).Succeeded);
+    }
 }

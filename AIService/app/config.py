@@ -22,6 +22,9 @@ class Settings:
     anthropic_api_key: str = ""            # ANTHROPIC_API_KEY
     nvidia_api_key: str = ""               # NVIDIA_API_KEY
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"   # NVIDIA_BASE_URL
+    # When the local model cannot look at the photos of a report: "" = off (nothing leaves this computer), "nvidia" = ask NVIDIA instead.
+    photo_fallback: str = ""               # AI_SERVICE_PHOTO_FALLBACK
+    nvidia_photo_model: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"   # NVIDIA_PHOTO_MODEL: must be able to see
     model: str = "claude-haiku-5-5"        # AI_SERVICE_MODEL (small and fast: reports wait for the answer)
     # ---- The local model (Ollama). The daily analysis always uses it, whatever the provider above is. ----
     ollama_url: str = "http://127.0.0.1:11434"   # OLLAMA_URL ("localhost" is slower on Windows: it tries ::1 first)
@@ -57,6 +60,8 @@ def load_settings() -> Settings:
         anthropic_api_key=env("ANTHROPIC_API_KEY", "").strip(),
         nvidia_api_key=env("NVIDIA_API_KEY", "").strip(),
         nvidia_base_url=env("NVIDIA_BASE_URL", "").strip() or Settings.nvidia_base_url,
+        photo_fallback=env("AI_SERVICE_PHOTO_FALLBACK", "").strip().lower(),
+        nvidia_photo_model=env("NVIDIA_PHOTO_MODEL", "").strip() or Settings.nvidia_photo_model,
         model=env("AI_SERVICE_MODEL", "").strip() or Settings.model,
         ollama_url=env("OLLAMA_URL", "").strip() or Settings.ollama_url,
         local_model=env("AI_SERVICE_LOCAL_MODEL", "").strip() or Settings.local_model,

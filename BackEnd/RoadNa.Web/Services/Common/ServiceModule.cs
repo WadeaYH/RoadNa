@@ -1,5 +1,6 @@
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Ai;
+using RoadNa.Web.Services.AiCards;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Cities;
 using RoadNa.Web.Services.Community;
@@ -44,6 +45,10 @@ public sealed class ServiceModule : IFeatureModule
         services.AddSingleton<ThingCheckQueue>();
         services.AddSingleton<IThingCheckQueue>(s => s.GetRequiredService<ThingCheckQueue>());
         services.AddHostedService<ThingCheckWorker>();
+        services.AddScoped<IReportCardService, ReportCardService>();
+        services.AddSingleton<ReportCardQueue>();
+        services.AddSingleton<IReportCardQueue>(s => s.GetRequiredService<ReportCardQueue>());
+        services.AddHostedService<ReportCardWorker>();
         services.AddHostedService<AdFitWorker>();
         services.AddScoped<IActivityCounter, ActivityCounter>();
         services.AddScoped<IForYouNumbers, ForYouNumbers>();

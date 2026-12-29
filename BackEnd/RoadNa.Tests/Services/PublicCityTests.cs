@@ -44,6 +44,23 @@ public class PublicCityTests : ServiceTest
 
     private static CityWish Asked(string city) => new(city);
 
+    // About us counts the cities each time: one open city is named, more are counted, and the ones that are not open yet are "prepared".
+    [Fact]
+    public async Task About_us_counts_the_cities_of_the_database()
+    {
+        await ChangeAsync(db => { foreach (var m in db.Municipalities) m.Status = Statuses.MunicipalityStatus.Setup; });
+        var before = Fresh().Municipalities.Count();
+        var irbid = await SetUpWorldAsync("TA");
+        await ChangeAsync(db => db.Municipalities.Single(m => m.Id == irbid.City.Id).Name = "Greater Testirbid Municipality");
+        string Soon(int n) => n switch { 0 => "", 1 => " One more city is prepared.", _ => $" {PublicText.Word(n)} more cities are prepared." };
+        Assert.Equal("Testirbid is the first city on RoadNa." + Soon(before), (await Get<IPublicPageService>().GetAboutAsync()).Today);
+
+        var zarqa = await SetUpWorldAsync("TB");
+        Assert.Equal("Two cities are open on RoadNa." + Soon(before), (await Get<IPublicPageService>().GetAboutAsync()).Today);
+        await ChangeAsync(db => db.Municipalities.Single(m => m.Id == zarqa.City.Id).Status = Statuses.MunicipalityStatus.Setup);
+        Assert.Equal("Testirbid is the first city on RoadNa." + Soon(before + 1), (await Get<IPublicPageService>().GetAboutAsync()).Today);
+    }
+
     // A guest, a resident of Irbid and Irbid's manager pick Zarqa: everything on both pages is Zarqa's.
     [Theory]
     [InlineData("guest")]

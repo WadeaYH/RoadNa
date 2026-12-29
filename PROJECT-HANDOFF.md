@@ -1513,3 +1513,40 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** a real phone, Firefox, Safari, a screen reader.
 - Pictures: `RoadNa-before/phase-40-home-sky` (with the old code) and `RoadNa-after/phase-40-home-sky`.
 - **Next:** his look, then part 2, the report card.
+
+### Session 2026-12-29 - AI plan part 2: the reviewer's AI card, and the old name in the bar
+- **What it is:** on Review and assign every open report has a RoadNa AI card. After a resident sends a report with photos, the local model looks at each photo alone (first 3), without the words. Then it compares what it saw with the report. Code, not the model, decides the advice (Looks right, Check the kind of work, Look closer, Ask for another photo), the urgency and the confidence.
+- **The person decides:** "Use this" only fills in the form. A suggestion shows only when the photos fit the words. New photos or new words make a new card. Old reports get "Ask RoadNa AI". When the AI does not answer the card says so, it is asked again by itself (after 1, 2, 3 and up to 10 minutes), and the reviewer can press "Try now" (added after his first try, when his AI service was not running yet).
+- **Migration `AiCards`:** one new table, `ai_card`, also meant for parts 3 and 4. It runs by itself when the site starts.
+- **Addresses:** `GET /admin/review-assign/ai-card/{id}` (reviewer; supervisor, manager and super admin only read), `POST /admin/review-assign/ai-again/{id}` (reviewer). AI service: `POST /check-report`.
+- **NVIDIA:** a second try when the local model fails, behind `AI_SERVICE_PHOTO_FALLBACK`, off. Never tried live.
+- **Help page:** one sentence says that RoadNa AI looks at report photos.
+- **The old name in the bar (his find):** the bar reads the name from the sign-in cookie, and saving the profile did not renew it, so the old name and the old initials stayed for up to a minute and on the open page. Now a new name renews the sign-in and the page draws itself again: staff, crews and residents.
+- **Email:** he filled in the Gmail settings himself. A code asked for before the site was restarted is not sent.
+- **Tests:** 1,077 .NET tests passed, 4 live AI skipped; Python 304 passed, 2 skipped. Seven cases with the real model, four reports sent the whole way (cards after 4 to 16 seconds), AI off and on again, every role at both addresses, 390, 1024 and 1536 px in three looks, reduced motion.
+- **Not checked:** real photos of real problems (only our own 3D pictures), NVIDIA, a real phone, Firefox, Safari, a screen reader.
+- Pictures: `RoadNa-after/phase-41-report-card`. Old code of the page: `RoadNa-before/phase-41-report-card/code`; there are no "before" pictures.
+- **Approved by him** 2026-12-29. Next: part 3, the crew cards, plan first.
+
+### Session 2026-12-29 - "Refresh" on the daily AI cards
+- **His wish:** refresh the daily AI cards by hand, "like two times only during the day".
+- **What it is:** a "Refresh" button at the foot of the card on all six pages, for the manager and the super admin. One press writes a new analysis for the whole city in the background (34 seconds in the test), and the page shows it by itself. Two presses for each city from one 6:00 am to the next. When the AI does not answer, the old text stays and the press does not count.
+- **No table:** the count comes from the analyses already saved since 6:00 am (`BriefingService.GetAgainAsync`). Who waits is only in memory (`BriefingRefresh`).
+- **Address:** `POST /admin/dashboard/refresh-ai`, and the same address with GET only to see how it goes.
+- **Also:** the black box inside the question field of the RoadNa AI page is gone (`ai-chat.css`).
+- **Tests:** 1,082 .NET tests passed, 4 live AI skipped. Browser on `RoadNa_Job1` with the real model: both presses, AI off, no third one, six pages in three looks (1440, 1024, 390), every role.
+- **Not checked:** the super admin's button in the browser (only in a test), a real phone, Firefox, Safari, a screen reader.
+- Pictures: `RoadNa-after/phase-42-refresh`. Old code: `RoadNa-before/phase-42-refresh/code`.
+- **Next:** his look, and his answer about live answers in the chat (tool calling).
+
+### Session 2026-12-29 - About us and Contact us
+- **What it is:** two new public pages from the drawings in `../RoadNa-about-contact`, and one road footer (`Views/Shared/_PublicFooter.cshtml`) on home, help, about and contact, with the new column "RoadNa". The full-screen map has no footer. Shared look: `css/public/public-parts.css`.
+- **Addresses:** `GET /public/about`, `GET /public/contact`, `POST /public/contact`. No table, no package, no migration.
+- **About us:** the sentence under "Today" counts the open and the prepared cities in the database. First line of code: October 2026 (the first commit is from 2026-10-14; the drawing said November).
+- **Contact us:** `Services/Contact`. The letter goes by email to `CONTACT_EMAIL_TO` (new line in `.env`), our own address is the sender, the visitor is only in Reply-To. "Received" shows only after the mail server took the letter; if not, the text stays and the page says so. A report number is passed on as "not checked", and the answer is always the same. Limits: 5 letters an hour for each visitor, 100 a day for the site, 30 tries in 10 minutes; they are in memory, so a restart clears them. The log says only that a letter could not be sent and the kind of error.
+- **Also:** "Your question is not here? Write to us" in the FAQ of the home page and on the help page; the help page says what happens to a letter.
+- **Empty until he sends them** (values at the top of `About.cshtml` and `Contact.cshtml`, hidden while empty): his story, his photo, the link to the code, the public email address.
+- **Tests:** 1,110 .NET tests passed, 4 live AI skipped. Browser on `RoadNa_Job1`: home, help, about and contact by day or by night from 320 to 1920 px, contrast, no sideways scroll, reduced motion, every state of the form, resident, leader and manager signed in, a mail server that does not answer.
+- **Not checked:** a letter that is really sent and arrives (tests never send real email; "Received" was seen with an answer made up in the browser), a real phone, Firefox, Safari, a screen reader.
+- Pictures: `RoadNa-after/phase-43-about-contact`. Old code: `RoadNa-before/phase-43-about-contact/code`.
+- **Next:** his look, his four answers, then the volunteer linked to a report.

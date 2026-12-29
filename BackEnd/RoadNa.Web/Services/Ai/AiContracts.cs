@@ -43,6 +43,13 @@ public sealed record AiThingRequest(string Name, string Type, int Quantity, bool
 /// <summary>Not trusted as it is: ThingChecks.Read says whether it can be used.</summary>
 public sealed record AiThingReply(string? Result, List<string>? Problems, string? Unit, string? OtherUnit, string? Shows, string? Model);
 
+// ---------- /check-report (the photos and the words of a new report; it gets no name, phone number, address or place on the map) ----------
+/// <param name="CategoryId">The kind of work on the report now.</param>
+/// <param name="Pictures">The photos as files; JSON carries them as base64.</param>
+public sealed record AiReportCheckRequest(string Title, string Description, IReadOnlyCollection<string> Flags, int CategoryId, IReadOnlyList<AiCategory> Categories, IReadOnlyList<byte[]> Pictures);
+/// <summary>Not trusted as it is: ReportCards.Read says whether it can be used.</summary>
+public sealed record AiReportCheckReply(string? Shows, string? Match, string? Words, string? Quality, string? Danger, int? CategoryId, string? Priority, string? Advice, string? Explanation, int? Confidence, string? Model, bool Outside);
+
 // ---------- /read-vehicle (photos of the city's own vehicle) ----------
 /// <summary>A photo of the vehicle, one of its plate, or both. JSON carries them as base64.</summary>
 public sealed record AiVehicleRequest(byte[]? Vehicle, byte[]? Plate);

@@ -29,6 +29,28 @@ class AnalyzeReportReply(Camel):
     summary: str = Field(max_length=200)
 
 
+# ---------- /check-report (the photos and words of a new report, for the card of the reviewer; no name, phone number or place) ----------
+class CheckReportRequest(AnalyzeReportRequest):
+    category_id: int                                                 # what the resident chose, or what the words said at sending
+    categories: list[Category] = Field(min_length=1, max_length=100)
+    pictures: list[str] = Field(min_length=1, max_length=3)          # base64, up to 10 MB each before that
+
+
+class CheckReportReply(Camel):
+    shows: str
+    match: Literal["agree", "partly", "different", "cannot_tell"]
+    words: Literal["clear", "partly", "unclear"]
+    quality: Literal["good", "too_dark", "too_blurred", "too_far"]
+    danger: Literal["none", "small", "real", "life"]
+    category_id: int
+    priority: Literal["low", "medium", "high", "critical"]
+    advice: Literal["accept", "photo", "look"]
+    explanation: str
+    confidence: int = Field(ge=0, le=100)
+    model: str
+    outside: bool                                                    # true when a model on the internet answered
+
+
 # ---------- /summarize ----------
 class DashboardFigures(Camel):
     to_review: int = 0

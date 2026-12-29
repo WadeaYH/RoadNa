@@ -132,7 +132,9 @@ const showPlace = (lat, lng) => {
 };
 
 const checkOverride = () => {
-  overrideNote.hidden = !current || (catSelect.value === current.dataset.cat && currentPriority() === current.dataset.prio);
+  const d = current?.dataset, is = (cat, prio) => catSelect.value === cat && currentPriority() === prio;
+  overrideNote.hidden = !current || is(d.cat, d.prio) || is(d.cardCat, d.cardPrio);
+  document.dispatchEvent(new CustomEvent("review:form"));   // for the AI card (review-card.js)
 };
 const showDepartment = () => { deptName.textContent = catSelect.selectedOptions[0]?.dataset.deptName || ""; };
 
@@ -192,7 +194,7 @@ const select = (item) => {
   const none = !item;
   el("#detail").hidden = none;
   el("#decision-act").hidden = none;
-  if (none) { renderTeams(); return; }
+  if (none) { renderTeams(); document.dispatchEvent(new CustomEvent("review:open", { detail: { id: null } })); return; }
   const d = item.dataset;
   showPhotos(JSON.parse(d.photos || "[]"));
   showAsk(false);
@@ -225,6 +227,7 @@ const select = (item) => {
   detail.state.textContent = d.status === "review" ? "New" : returned ? "Back from a crew" : "Waiting for a crew";
   checkOverride();
   renderTeams();
+  document.dispatchEvent(new CustomEvent("review:open", { detail: { id: d.id } }));
 };
 
 const showReject = (open) => { rejectBox.hidden = !open; el("#reject-btn").setAttribute("aria-expanded", String(open)); };
@@ -236,6 +239,13 @@ queue.addEventListener("click", (event) => {
 });
 catSelect.addEventListener("change", () => { showDepartment(); renderTeams(); checkOverride(); });
 prioGroup.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { setPriority(b.dataset.prio); renderTeams(); checkOverride(); }));
+
+// "Use this" on the AI card: the same as choosing both by hand.
+document.addEventListener("review:use", ({ detail: { categoryId, priority } }) => {
+  catSelect.value = categoryId;
+  setPriority(priority);
+  showDepartment(); renderTeams(); checkOverride();
+});
 
 // ----- Decisions -----
 form.addEventListener("submit", (event) => {

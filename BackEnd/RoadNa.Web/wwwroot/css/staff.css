@@ -379,12 +379,8 @@ a.find__option:hover, .find__option[aria-selected="true"] { background: var(--su
 .notice--green { --ink: var(--green-ink); --edge: var(--green-line); --fill: var(--green-wash); }
 .notice .btn .icon { color: inherit; }
 /* What the AI said, with the road lane that belongs to the AI only. It rests: the moving lane is on the daily card. */
-.ai-strip { position: relative; display: flex; align-items: center; gap: var(--s14); padding: var(--s18) var(--s16) var(--s14); overflow: hidden; border-radius: var(--radius-md); background: var(--surface-2); }
-.ai-strip::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
 .ai-strip__mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--teal); color: var(--on-brand); }
 .ai-strip__mark svg { width: 22px; height: 26px; margin: 0; }
-.ai-strip p { min-width: 0; font-size: 14px; line-height: 20px; color: var(--muted); }
-.ai-strip strong { display: block; font-size: var(--f15); font-weight: 600; color: var(--text); }
 
 /* ---------- Team tasks, as staff see it (Areas/Team/Views/Tasks/_StaffTasks.cshtml) ---------- */
 .crew-staff:has(.team-jobs) { gap: var(--s14); }

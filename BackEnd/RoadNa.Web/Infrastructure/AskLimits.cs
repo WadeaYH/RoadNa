@@ -9,7 +9,7 @@ namespace RoadNa.Web.Infrastructure;
 /// </summary>
 public static class AskLimits
 {
-    public const string FindCity = "find-city", SendCode = "send-code", CheckCode = "check-code", CheckName = "check-name";
+    public const string FindCity = "find-city", SendCode = "send-code", CheckCode = "check-code", CheckName = "check-name", Letter = "letter";
     public const int FindCityPerMinute = 20;
 
     private static readonly Dictionary<string, (int Times, TimeSpan In, string Error)> Limits = new()
@@ -17,6 +17,7 @@ public static class AskLimits
         [FindCity] = (FindCityPerMinute, TimeSpan.FromMinutes(1), "Too many tries. Wait a minute, or choose your city from the list."),
         [SendCode] = (20, TimeSpan.FromMinutes(10), "Too many codes from here. Wait ten minutes, then try again."),
         [CheckCode] = (40, TimeSpan.FromMinutes(10), "Too many tries from here. Wait ten minutes, then try again."),
+        [Letter] = (30, TimeSpan.FromMinutes(10), "Too many tries from here. Your text is still here. Wait ten minutes, then try again."),   // tries; the letters themselves: LetterLimits
         [CheckName] = (15, TimeSpan.FromMinutes(1), "Too many tries. Wait a minute."),
     };
 

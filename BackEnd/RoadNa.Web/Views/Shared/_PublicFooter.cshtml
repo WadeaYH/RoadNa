@@ -1,0 +1,19 @@
+@* The footer of the public pages that scroll (home, help, about, contact). The map fills the screen and has none.
+   The model is the page it stands on, so its own link is marked. css/public/public-parts.css draws it as the end of the road. *@
+@model string
+@using RoadNa.Web.Services.Auth
+@inject ICurrentUser Me
+@{
+    var guest = !Me.IsSignedIn;
+    string? On(string page) => Model == page ? "page" : null;
+}
+<footer class="foot">
+  <div class="wrap foot__grid">
+    <div><p class="foot__logo">@await Html.PartialAsync("_Logo")</p><p>One place to report, follow and decide, for every city in Jordan.</p></div>
+    <nav aria-label="RoadNa"><h2>RoadNa</h2><a href="/public/about" aria-current="@On("about")">About us</a><a href="/public/contact" aria-current="@On("contact")">Contact us</a></nav>
+    <nav aria-label="Residents"><h2>Residents</h2><a href="/resident/create-report">Report an issue</a><a href="/public/public-map">City map</a><a href="/resident/community">Votes</a><a href="/resident/volunteer">Volunteer</a>@if (guest) {<a href="/account/register">Create an account</a>}</nav>
+    <nav aria-label="City teams"><h2>City teams</h2><a href="@(guest ? "/account/login" : RoleHome.For(Me.Role))">@(guest ? "Staff log in" : "My home")</a></nav>
+    <nav aria-label="Help"><h2>Help</h2><a href="/public/help" aria-current="@On("help")">All help</a><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav>
+  </div>
+  <p class="wrap foot__end">© @AmmanTime.ToLocal(DateTime.UtcNow).Year RoadNa JO</p>
+</footer>

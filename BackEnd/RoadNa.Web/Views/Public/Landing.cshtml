@@ -37,8 +37,7 @@
     }
     string Coord(decimal v) => v.ToString(CultureInfo.InvariantCulture);
     string Short(string text, int max) => text.Length <= max ? text : text[..text.LastIndexOf(' ', max)].TrimEnd(',', '.') + "...";
-    string[] words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
-    string Word(int n) => n < words.Length ? words[n] : n.ToString(CultureInfo.InvariantCulture);
+    string Word(int n) => PublicText.Word(n);
 
     const string Film = "/images/public/home-film-5";   // a new film needs a new folder name: browsers keep a film for a year (Program.cs)
 
@@ -60,6 +59,7 @@
     <link rel="stylesheet" href="/css/map-groups.css">
     <link rel="stylesheet" href="/css/public/public-top.css">
     <link rel="stylesheet" href="/css/public/city-menu.css">
+    <link rel="stylesheet" href="/css/public/public-parts.css">
     <link rel="stylesheet" href="/css/public/landing.css">
 }
 @section Scripts {
@@ -484,6 +484,7 @@
     <div>
       <h2>Good questions</h2>
       <a class="more" href="/public/help">All help<svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a>
+      <div class="faq__more"><p>Your question is not here?</p><a class="btn-teal" href="/public/contact">Write to us</a></div>
     </div>
     <div>
       <details><summary>Is it free?<span class="plus" aria-hidden="true"></span></summary><p>Yes, for every resident.</p></details>
@@ -505,12 +506,4 @@
   }
 </main>
 
-<footer class="foot">
-  <div class="wrap foot__grid">
-    <div><p class="foot__logo">@await Html.PartialAsync("_Logo")</p><p>One place to report, follow and decide, for every city in Jordan.</p></div>
-    <nav aria-label="Residents"><h2>Residents</h2><a href="/resident/create-report">Report an issue</a><a href="/public/public-map">City map</a><a href="/resident/community">Votes</a><a href="/resident/volunteer">Volunteer</a>@if (guest) {<a href="/account/register">Create an account</a>}</nav>
-    <nav aria-label="City teams"><h2>City teams</h2><a href="@(home ?? "/account/login")">@(guest ? "Staff log in" : "My home")</a></nav>
-    <nav aria-label="Help"><h2>Help</h2><a href="/public/help">All help</a><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a></nav>
-  </div>
-  <p class="wrap foot__end">© @Model.Year RoadNa JO</p>
-</footer>
+@await Html.PartialAsync("_PublicFooter", "home")

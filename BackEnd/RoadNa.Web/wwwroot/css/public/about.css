@@ -1,0 +1,99 @@
+/* About us: six people on the street, the four rules as road signs, the road so far, and who made it. The sky, buttons and footer: public-parts.css. */
+.page-about { background: var(--page); color: var(--text); font-size: var(--f17); line-height: 1.5; }
+.page-about main:focus { outline: none; }
+.page-about main h2 { font-size: var(--f46); font-weight: 600; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
+.page-about main { --road: light-dark(#2b363b, #24323b); }
+
+/* ---- Six people ---- */
+.six { padding-top: 122px; }
+.six h1 { max-width: 12.5em; }
+.six__cloud { top: 96px; right: 5%; width: 300px; }
+.six__cloud--far { top: 250px; right: 27%; width: 170px; }
+.six__street { position: relative; height: 472px; margin-top: -14px; background: var(--street) 50% 0 / 1539px 472px repeat-x; }
+.crowd, .say { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1320px; margin-inline: auto; padding-inline: var(--s40); }
+.crowd li { display: flex; justify-content: center; align-items: flex-end; height: 368px; }
+.crowd img { width: auto; max-width: none; height: min(392px, 36vw); }
+/* The names are painted on the road, the words stand on the pavement in front of it. */
+.six__ground { background: linear-gradient(180deg, transparent 101px, light-dark(#ecdfca, #2a3136) 101px, var(--page)); position: relative; margin-top: -101px; }
+.say { padding-bottom: var(--s44); text-align: center; }
+.say dt { display: grid; place-items: center; height: 89px; margin-bottom: 28px; color: #f7f1e3; font-size: var(--f19); font-weight: 600; }
+.say dd { margin: 0; padding: 0 var(--s14); line-height: 1.4; }
+
+.silence { display: grid; grid-template-columns: 5fr 6fr; gap: 72px; padding-top: 92px; }
+.silence__text p { color: var(--muted); font-size: var(--f19); line-height: 1.55; }
+.silence__text p + p { margin-top: var(--s18); }
+.silence__text b { color: var(--text); font-weight: 600; }
+
+/* ---- Four rules: signs beside the road ---- */
+.rules { padding-top: 120px; }
+.signs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; align-items: end; margin-top: var(--s44); }
+.sign { display: flex; flex-direction: column; align-items: center; }
+.sign::after { content: ""; width: 12px; height: var(--post); background: linear-gradient(90deg, #8d9a9d, #c9d2d3 45%, #7c898c); }
+.sign--teal { --post: 118px; --plate: #0e7c86; } .sign--blue { --post: 58px; --plate: #1d4f91; } .sign--green { --post: 142px; --plate: #17693a; } .sign--amber { --post: 84px; --plate: #ffc95c; --on: #241400; }
+.sign__plate { position: relative; box-sizing: border-box; width: 100%; min-height: 204px; padding: 30px 28px; border-radius: 22px; background: var(--plate); color: var(--on, #fff); }
+.sign__plate::after { content: ""; position: absolute; inset: 8px; border: 2.5px solid; border-radius: 15px; opacity: .85; pointer-events: none; }
+.sign h3 { font-size: var(--f25); font-weight: 600; line-height: 1.18; letter-spacing: -.02em; }
+.sign p { margin-top: var(--s10); font-size: 16.5px; line-height: 1.42; }
+.rules__road { position: relative; height: 84px; background: linear-gradient(90deg, var(--lane) 57%, transparent 0) 0 50% / 60px 5px repeat-x var(--road); }
+
+/* ---- The road so far: built up to today, planned after it ---- */
+.far { padding-top: 112px; }
+.way { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin-top: 230px; }
+.way::before, .way::after { content: ""; position: absolute; top: -92px; box-sizing: border-box; width: 50%; height: 64px; }
+.way::before { left: 0; border-radius: 20px 0 0 20px; background: linear-gradient(90deg, var(--lane) 57%, transparent 0) 14px 50% / 60px 5px repeat-x var(--road); }
+.way::after { right: 0; border: 2.5px dashed var(--line-strong); border-left: 0; border-radius: 0 20px 20px 0; }
+.way__truck { position: absolute; z-index: 1; top: -216px; left: calc(50% - 186px); width: 300px; height: auto; }
+.way h3 { font-size: var(--f22); font-weight: 600; letter-spacing: -.02em; }
+.way p { margin-top: 6px; color: var(--muted); }
+.way li:nth-child(2) { text-align: center; } .way li:nth-child(2) p { max-width: 19em; margin-inline: auto; }
+.way li:nth-child(3) { text-align: right; }
+.note { display: flex; gap: var(--s14); box-sizing: border-box; max-width: 760px; margin: 52px auto 0; padding: var(--s20) var(--s24); border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.note .icon { flex: none; margin-top: 2px; color: var(--accent-ink); }
+
+.maker { padding-block: 120px; }
+.maker--photo { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--s56); align-items: center; }
+.maker__photo { width: 300px; height: 360px; border-radius: 28px; object-fit: cover; }
+.maker__story { max-width: 32em; margin-top: var(--s20); font-size: var(--f22); line-height: 1.55; }
+.maker__by { margin-top: var(--s18); color: var(--muted); }
+.maker__by b { display: block; color: var(--text); font-size: var(--f19); font-weight: 600; }
+.maker .more { margin-top: var(--s10); }
+
+.tell { background: var(--hero); color: #fff; }
+.tell .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s28); box-sizing: border-box; padding-block: 72px; }
+.tell__do { display: flex; flex-wrap: wrap; gap: var(--s14); }
+.tell .btn-clear { border: 2px solid rgb(255 255 255 / 65%); background: none; }
+.tell .btn-clear:hover { background: rgb(255 255 255 / 12%); }
+.tell a:focus-visible { outline: 3px solid #ffc95c; outline-offset: 3px; box-shadow: none; }
+
+@media (max-width: 1180px) {
+  .say dt { font-size: var(--f17); } .say dd { padding-inline: 6px; font-size: var(--f16); }
+  .signs { grid-template-columns: 1fr 1fr; row-gap: 0; }
+  .sign--blue { --post: 116px; margin-bottom: -58px; }   /* two rows: the blue post goes down to the lower yellow sign */
+  .silence { gap: var(--s44); }
+}
+@media (max-width: 700px) {
+  .page-about main h2 { font-size: var(--f34); }
+  .six { padding-top: 92px; }
+  .six__street { height: 330px; margin-top: var(--s10); background-size: 1076px 330px; background-position: 38% 0; }
+  .six__street::after { content: ""; position: absolute; inset: 287px 0 auto; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 34px, transparent 34px 60px); }
+  .crowd { padding: 0 14px 0 8px; } .crowd li { height: 257px; } .crowd img { height: min(194px, 50vw); }
+  .six__ground { margin-top: -10px; background: linear-gradient(180deg, light-dark(#ecdfca, #2a3136), var(--page)); }
+  .say { display: block; padding: 26px 20px 0; text-align: left; }
+  .say div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: var(--s12); padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .say dt { display: block; height: auto; margin: 0; color: var(--text); } .say dd { padding: 0; }
+  .silence { grid-template-columns: minmax(0, 1fr); gap: var(--s18); padding-top: 64px; } .silence__text p { font-size: var(--f18); }
+  .rules { padding-top: 76px; }
+  .signs { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 26px; }
+  .sign { --post: 34px !important; margin-bottom: 0; } .sign__plate { min-height: 0; padding: 26px 26px 24px; }
+  .far { padding-top: 76px; }
+  /* The road goes down the left side */
+  .way { display: block; margin-top: 26px; padding-left: 64px; }
+  .way::before { top: 0; width: 40px; height: 62%; border-radius: 16px 16px 0 0; background: linear-gradient(180deg, var(--lane) 55%, transparent 0) 50% 10px / 4px 40px repeat-y var(--road); }
+  .way::after { top: 62%; right: auto; left: 0; width: 40px; height: 38%; border: 2.5px dashed var(--line-strong); border-top: 0; border-radius: 0 0 16px 16px; }
+  .way li, .way li:nth-child(n) { padding-bottom: 30px; text-align: left; } .way li:nth-child(2) p { margin-inline: 0; }
+  .way__truck { position: static; width: 190px; margin: 0 0 4px -14px; }
+  .note { margin-top: var(--s20); padding: var(--s18); }
+  .maker { padding-block: 76px; } .maker--photo { grid-template-columns: minmax(0, 1fr); gap: var(--s28); }
+  .maker__photo { width: 100%; height: 300px; } .maker__story { font-size: var(--f19); }
+  .tell .wrap { padding-block: 52px; } .tell__do, .tell__do a { width: 100%; box-sizing: border-box; }
+}

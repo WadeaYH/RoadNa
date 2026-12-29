@@ -109,7 +109,7 @@ public sealed class ThingCheckService(
     {
         if (await checks.ReadOpenAsync(checkId) is not { Thing: { } thing } asked) return;
         var pictures = new List<byte[]>();
-        foreach (var photo in thing.Photos) if (await PictureAsync(photo.PhotoUrl, cancel) is { } bytes) pictures.Add(bytes);
+        foreach (var photo in thing.Photos) if (await storage.ReadAsync(photo.PhotoUrl, cancel) is { } bytes) pictures.Add(bytes);
         // A picture that is gone from the disk will not come back by waiting, so the resident is asked for a new one.
         var answer = pictures.Count < thing.Photos.Count || pictures.Count == 0
             ? new ThingAnswer(Statuses.ThingCheckResult.Fix, [Statuses.ThingProblem.PictureUnclear], null, null, null, "")
@@ -160,15 +160,6 @@ public sealed class ThingCheckService(
 
     public async Task<string?> TooManyAsync(int userId) =>
         await checks.CountSinceAsync(userId, Now.AddHours(-1)) >= ThingChecks.PerHour ? $"RoadNa can check {ThingChecks.PerHour} things an hour for you. Please try again later. What you wrote stays here." : null;
-
-    private async Task<byte[]?> PictureAsync(string url, CancellationToken cancel)
-    {
-        if (storage.Open(url[(url.LastIndexOf('/') + 1)..]) is not { } file) return null;
-        await using var content = file.Content;
-        using var copy = new MemoryStream();
-        await content.CopyToAsync(copy, cancel);
-        return copy.ToArray();
-    }
 
     private async Task<Result> LockedAsync(int userId, Func<Task<Result>> work)
     {

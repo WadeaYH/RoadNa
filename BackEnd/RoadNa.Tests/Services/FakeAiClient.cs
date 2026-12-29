@@ -25,6 +25,15 @@ public sealed class FakeAiClient : IAiClient
         return Thing;
     }
 
+    public AiReportCheckReply? ReportCheck { get; set; }
+    public AiReportCheckRequest? LastReportCheck { get; private set; }
+    public async Task<AiReportCheckReply?> CheckReportAsync(AiReportCheckRequest request, CancellationToken cancel = default)
+    {
+        LastReportCheck = request;
+        if (WhileChecking is not null) await WhileChecking(cancel);
+        return ReportCheck;
+    }
+
     public AiVehicleReply? Vehicle { get; set; }
     public AiVehicleRequest? LastVehicle { get; private set; }
     public Task<AiVehicleReply?> ReadVehicleAsync(AiVehicleRequest request, CancellationToken cancel = default)

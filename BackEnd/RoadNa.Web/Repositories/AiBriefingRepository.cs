@@ -10,6 +10,8 @@ public interface IAiBriefingRepository : IRepository<AiBriefing>
     Task<AiBriefing?> LatestAsync(int municipalityId);
     /// <summary>The newest analysis the model wrote before a moment, or null.</summary>
     Task<AiBriefing?> LatestByModelBeforeAsync(int municipalityId, DateTime before);
+    /// <summary>How many analyses of a city the model wrote since a moment.</summary>
+    Task<int> CountByModelSinceAsync(int municipalityId, DateTime since);
 }
 
 public sealed class AiBriefingRepository(ApplicationDbContext db) : Repository<AiBriefing>(db), IAiBriefingRepository
@@ -19,4 +21,7 @@ public sealed class AiBriefingRepository(ApplicationDbContext db) : Repository<A
 
     public Task<AiBriefing?> LatestByModelBeforeAsync(int municipalityId, DateTime before) =>
         Set.Where(b => b.MunicipalityId == municipalityId && b.ByModel && b.GeneratedAt < before).OrderByDescending(b => b.GeneratedAt).FirstOrDefaultAsync();
+
+    public Task<int> CountByModelSinceAsync(int municipalityId, DateTime since) =>
+        Set.CountAsync(b => b.MunicipalityId == municipalityId && b.ByModel && b.GeneratedAt >= since);
 }

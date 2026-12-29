@@ -18,6 +18,7 @@ public class SignUpTests : ServiceTest
     /// <summary>Keeps what would be sent. <see cref="Fails"/>: the mail server does not answer.</summary>
     private sealed class Outbox : IEmailService
     {
+        public Task<bool> SendLetterAsync(string to, string replyTo, string subject, string body) => throw new NotSupportedException();
         public List<(string To, string Subject, string Body)> Sent { get; } = [];
         public bool Fails { get; set; }
         public Task SendAsync(string to, string subject, string body) => Task.CompletedTask;
@@ -46,7 +47,7 @@ public class SignUpTests : ServiceTest
     {
         services.AddLogging();
         services.AddHttpContextAccessor();
-        services.AddAuthentication();
+        services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         services.AddIdentityCore<AppUser>(o => o.User.RequireUniqueEmail = true).AddEntityFrameworkStores<ApplicationDbContext>().AddSignInManager();
         services.AddOptions<AppOptions>();
         services.AddSingleton(Microsoft.Extensions.Options.Options.Create(secret));
@@ -401,6 +402,8 @@ public class SignUpTests : ServiceTest
         Assert.True((await Fresh().Users.SingleAsync(u => u.Id == row.UserId)).IsActive);
 
         // The person changes the name: an odd one is asked about first, then saved and marked again. A usual one leaves the list.
+        // A saved name also renews the sign-in, and that needs a request.
+        Get<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = Get<IServiceProvider>() };
         var profile = Get<IProfileService>();
         Ai.IsName = name => name == "Lina Omari";
         Assert.True((await profile.UpdateDetailsAsync(row.UserId, "Hello World", null, area.Id)).Value);

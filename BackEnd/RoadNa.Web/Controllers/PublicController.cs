@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Contact;
 using RoadNa.Web.Services.Reports;
 
 namespace RoadNa.Web.Controllers;
 
-// Public screens: landing, public map, help. Anyone may open them; a signed-in person starts with their own city, and ?city=zarqa shows another open one.
-public class PublicController(IPublicPageService pages, ICurrentUser user, ILogger<PublicController> log) : Controller
+// Public screens: landing, public map, help, about us, contact us. Anyone may open them; a signed-in person starts with their own city, and ?city=zarqa shows another open one.
+public class PublicController(IPublicPageService pages, IContactService letters, ICurrentUser user, ILogger<PublicController> log) : Controller
 {
     // The last city a visitor chose on this device (js/public/city-menu.js writes it after a press). It is checked like the one in the address.
     private const string LastCity = "roadna_visit";
@@ -16,6 +17,20 @@ public class PublicController(IPublicPageService pages, ICurrentUser user, ILogg
 
     // /public/help
     public IActionResult Help() => View();
+
+    // /public/about
+    public async Task<IActionResult> About() => View(await pages.GetAboutAsync());
+
+    // /public/contact. The letter goes out as an email and is kept nowhere. { ok, error, field }: field is the one to correct.
+    [HttpGet]
+    public IActionResult Contact() => View();
+
+    [HttpPost, EnableRateLimiting(AskLimits.Letter)]
+    public async Task<IActionResult> Contact(string? kind, string? name, string? email, string? extra, string? message, string? website)
+    {
+        var answer = await letters.SendAsync(new Letter(kind, name, email, extra, message, website), HttpContext.Connection.RemoteIpAddress?.ToString() ?? "");
+        return Json(new { ok = answer.Sent, error = answer.Error, field = answer.Field });
+    }
 
     // /public/landing   (?city=zarqa shows another open city)
     public async Task<IActionResult> Landing(string? city) => View(await pages.GetLandingAsync(user.MunicipalityId, user.ResidentId, Wish(city)));

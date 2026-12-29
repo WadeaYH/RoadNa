@@ -131,9 +131,18 @@
 
   @if (ready)
   {
-    <p class="brief__note">@(Model.ByModel
+    <div class="brief__foot">
+      <p class="brief__note">@(Model.ByModel
         ? $"AI wrote the text. The numbers and steps come from your records. You decide. The next analysis comes {When(Model.NextAt)}."
         : "The AI model was not available, so this text is made from your records. You decide. It tries again every ten minutes.")</p>
+    @if (Model.Again is { } again)
+    {
+      <div class="brief__again" data-again="@again.State" data-left="@again.Left">
+        <p role="status">@again.Text</p>
+        <button class="btn btn--outline btn--sm" type="button" hidden="@(again.Writing || again.Left == 0)">@Ui.Icon("i-refresh", 18)<span>Refresh</span></button>
+      </div>
+    }
+    </div>
   }
 </section>
 @* Not deferred: it runs before the card is painted, so a step that was just finished starts from its number. *@

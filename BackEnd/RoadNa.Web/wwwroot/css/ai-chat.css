@@ -160,7 +160,7 @@
 .rai-box { display: flex; align-items: flex-end; gap: 8px; min-height: var(--h58); padding: 6px 6px 6px var(--s16); border: 1px solid var(--chat-field-edge); border-radius: 20px; background: var(--chat-field); }
 .rai-box:focus-within { outline: 3px solid var(--chat-text); outline-offset: 2px; }
 .rai-box textarea { flex: 1; align-self: center; min-width: 0; max-height: 128px; padding: var(--s10) 0; border: 0; resize: none; background: none; color: var(--chat-field-text); font-size: var(--f16); line-height: var(--l24); }
-.ai-panel .rai-box textarea:focus-visible { outline: none; box-shadow: none; }
+.ai-chat :is(.ai-panel, .rai-main) .rai-box textarea:focus-visible { outline: none; box-shadow: none; }
 .rai-box textarea::placeholder { color: var(--chat-field-muted); opacity: 1; }
 .rai-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 15px; background: var(--chat-send); color: var(--chat-send-icon); cursor: pointer; }
 .rai-send:active:not(:disabled) { transform: scale(.94); }

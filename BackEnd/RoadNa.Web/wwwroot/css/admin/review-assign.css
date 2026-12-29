@@ -76,6 +76,44 @@
 .prio [aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .prio [aria-pressed="true"] span { color: var(--text); }
 
+/* ---------- The AI card ---------- */
+.ai-card { position: relative; display: grid; gap: var(--s14); padding: var(--s18) var(--s16) var(--s14); overflow: hidden; border-radius: var(--radius-md); background: var(--surface-2); }
+.ai-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
+.ai-card [hidden] { display: none; }
+.ai-card p { font-size: 14px; line-height: 20px; }
+.ai-card__head { display: flex; align-items: flex-start; gap: var(--s14); }
+.ai-card__say { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ai-card__say h3 { font: 600 var(--f18)/24px var(--font-head); letter-spacing: -.01em; }
+.ai-card__say h3:focus { outline: none; }
+.ai-card__say p, .ai-card__words { color: var(--muted); }
+.ai-card__words strong { font-weight: 600; color: var(--text); }
+.ai-card[data-tone="good"] h3 { color: var(--green-ink); }
+.ai-card[data-tone="mind"] h3 { color: var(--amber-ink); }
+.ai-card[data-tone="bad"] h3 { color: var(--red-ink); }
+.ai-card__sure { flex: none; text-align: end; color: var(--muted); }
+.ai-card__sure strong { display: block; font: 600 var(--f22)/26px var(--font-head); font-variant-numeric: tabular-nums; color: var(--text); }
+.ai-card__body { display: grid; gap: var(--s14); }
+.ai-card__text { display: grid; gap: 6px; max-width: 68ch; }
+.ai-card__text h4 { font-size: 14px; line-height: 20px; font-weight: 600; }
+.ai-card__text p { font-size: var(--f15); line-height: var(--l23); overflow-wrap: anywhere; }
+.ai-card__text .ai-card__why { color: var(--muted); }
+.ai-card__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px var(--s14); margin: 0; padding: 0; list-style: none; }
+.ai-card__facts li { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 20px; }
+.ai-card__facts svg { flex: none; margin-top: 2px; fill: currentColor; color: var(--green-ink); }
+.ai-card__facts [data-tone="mind"] svg { color: var(--amber-ink); }
+.ai-card__facts [data-tone="bad"] svg { color: var(--red-ink); }
+.ai-card__use { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px var(--s14); padding: var(--s10) var(--s14); border-radius: 15px; background: var(--surface); }
+.ai-card__use p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ai-card__use p > span:first-child, .ai-card__use .ai-card__same { color: var(--muted); }
+.ai-card__use .btn, .ai-card__end .btn { min-height: 44px; }
+.ai-card__end { display: flex; align-items: center; justify-content: space-between; gap: 4px var(--s14); }
+.ai-card__end .btn { flex: none; margin-inline-start: auto; }
+.ai-card__end p { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .ai-card.is-new .ai-card__body { animation: ai-card-in .5s cubic-bezier(.16, 1, .3, 1); }   /* it arrives while the page is open */
+  @keyframes ai-card-in { from { opacity: 0; transform: translateY(8px); } }
+}
+
 /* ---------- The crews ---------- */
 .crew-list { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .crew-list:empty { display: none; }

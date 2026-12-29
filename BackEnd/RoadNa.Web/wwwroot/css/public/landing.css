@@ -1,24 +1,12 @@
-/* The home page: the story film, then the parts below it. Colours come from base.css; the film keeps its own night colours in both looks. */
+/* The home page: the story film, then the parts below it. Colours come from base.css; the film keeps its own night colours in both looks.
+   The page width, the big buttons and the footer are in public-parts.css. */
 .page-landing { background: var(--page); }
 .page-landing main:focus { outline: none; }
-.wrap { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: var(--s40); }
 .page-landing main section { scroll-margin-top: 24px; }
 .page-landing main h2 { margin: 0; font-size: var(--f46); font-weight: 600; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
 .page-landing main h3 { margin: 0; font-size: var(--f25); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
-.lead { max-width: 34em; margin: var(--s14) 0 0; color: var(--muted); font-size: var(--f19); line-height: 1.5; }
 
-/* One radius rule: big pictures and cards 34, rows and options 18 to 26, buttons 18. */
-.btn-now, .btn-clear, .btn-teal, .btn-white { display: inline-flex; align-items: center; justify-content: center; min-height: var(--h60); padding: 0 var(--s28); border-radius: 18px; font-size: var(--f18); font-weight: 600; white-space: nowrap; text-decoration: none; transition: background-color .16s, transform .16s; }
-.btn-now { background: var(--now); color: var(--on-now); }
-.btn-now:hover { background: #ffd683; text-decoration: none; }
-.btn-clear { background: rgb(255 255 255 / 16%); color: #fff; }
-.btn-clear:hover { background: rgb(255 255 255 / 24%); text-decoration: none; }
-.btn-teal { background: var(--teal); color: #fff; }
-.btn-teal:hover { background: var(--teal-deep); text-decoration: none; }
-.btn-white { background: #fff; color: #12201f; }
-.btn-white:hover { background: #dcefef; text-decoration: none; }
-:is(.btn-now, .btn-clear, .btn-teal, .btn-white, .vote__go, .film__play):active { transform: scale(.98); }
-.more { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h44); color: var(--accent-ink); font-size: var(--f17); font-weight: 600; }
+:is(.vote__go, .film__play):active { transform: scale(.98); }
 
 /* ---- The story ---- */
 .film { position: relative; background: #0b1420; color: #fff; }
@@ -330,9 +318,15 @@ details[open] > summary .plus::after { transform: none; }
 .cities__stop .cities__name { fill: var(--text); font-size: var(--f19); font-weight: 600; }
 .cities__stop.is-live .cities__state { fill: var(--green-ink); font-weight: 600; }
 
-/* ---- Questions, last call, footer ---- */
+/* ---- Questions, last call ---- */
 .faq { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: var(--s56); }
-.faq details { border-radius: 24px; background: var(--surface); }
+.faq details { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+.faq details[open] { border-color: var(--accent); }
+.faq > div:first-child { align-self: start; }
+/* A way out for the questions that are not here */
+.faq__more { margin-top: var(--s28); padding: var(--s24); border-radius: 24px; background: var(--teal-tint); }
+.faq__more p { margin: 0 0 var(--s14); font-size: var(--f18); line-height: 1.45; }
+.faq__more .btn-teal { min-height: var(--h52); padding-inline: var(--s22); }
 .faq details + details { margin-top: var(--s10); }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s20); min-height: 72px; padding: var(--s14) var(--s24); border-radius: 24px; font-size: var(--f20); font-weight: 600; cursor: pointer; list-style: none; }
 .faq details p { max-width: 38em; margin: 0; padding: 0 var(--s24) var(--s24); color: var(--muted); font-size: 17.5px; line-height: 1.5; }
@@ -347,15 +341,6 @@ details[open] > summary .plus::after { transform: none; }
 .last__art.is-waiting .last__truck { transform: translateX(620px); }
 .last h2 { font-size: 60px !important; }
 .page-landing main:not(:has(.last)) { padding-bottom: 112px; }
-.foot { padding-block: var(--s64) var(--s32); background: #0b0e0f; color: #b5c4c3; }
-.foot__grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: var(--s40); }
-.foot p { max-width: 22em; margin: var(--s10) 0 0; font-size: 16.5px; line-height: 1.5; }
-.foot .foot__logo { margin: 0; color: #fff; font-size: var(--f32); font-weight: 700; letter-spacing: -.04em; line-height: 1; }
-.foot h2 { margin: 0 0 8px; color: #fff; font-size: var(--f17); font-weight: 600; letter-spacing: 0; }
-.foot nav a { display: flex; align-items: center; width: max-content; min-height: var(--h44); color: #b5c4c3; font-size: 16.5px; }
-.foot nav a:hover { color: #fff; }
-.foot .foot__end { max-width: 1320px; margin: var(--s36) auto 0; font-size: var(--f15); }
-.foot .logo-jo { color: #f2a541; }
 
 /* ---- Smaller screens ---- */
 @media (max-width: 1180px) {
@@ -374,8 +359,6 @@ details[open] > summary .plus::after { transform: none; }
   .team__screen { width: 100%; }
   .team__who { left: -14px; } .team__who img { height: clamp(150px, 24vw, 240px); }
   .team__screen figcaption { padding-inline-start: clamp(130px, 20vw, 200px); }
-  .foot__grid { grid-template-columns: repeat(3, 1fr); }
-  .foot__grid > div { grid-column: 1 / -1; }
 }
 @media (max-width: 980px) {
   .broken__grid, .near__grid, .band__grid, .faq { grid-template-columns: minmax(0, 1fr); }
@@ -386,6 +369,8 @@ details[open] > summary .plus::after { transform: none; }
   .how__card--teal { min-height: 0; }
   .how__card--teal > img { max-width: 420px; margin-inline: auto; }
   .faq { gap: var(--s24); }
+  .faq > div:first-child { display: contents; }
+  .faq__more { order: 3; margin-top: 0; }
   .film__places a { display: none; }
   .last { padding-bottom: 0; }
   .last .wrap { grid-template-columns: minmax(0, 1fr); }
@@ -409,10 +394,8 @@ details[open] > summary .plus::after { transform: none; }
   .film__skip { grid-column: 1 / -1; justify-self: end; }
 }
 @media (max-width: 700px) {
-  .wrap { padding-inline: var(--s20); }
   .page-landing main h2 { font-size: var(--f36); }
   .why h2, .last h2 { font-size: var(--f40) !important; }
-  .lead { font-size: var(--f18); }
   .film__copy { bottom: 148px; padding-inline: var(--s20); }
   .film__copy::before { bottom: -148px; }
   .film__chapter h1 { font-size: clamp(42px, 12.8vw, 50px); }
@@ -481,7 +464,6 @@ details[open] > summary .plus::after { transform: none; }
   .btn-teal, .last .btn-now, .team .btn-white { width: 100%; }
   .faq summary { padding-inline: var(--s20); font-size: var(--f18); }
   .faq details p { padding-inline: var(--s20); }
-  .foot__grid { grid-template-columns: 1fr 1fr; }
 }
 /* A short, wide screen: a phone on its side, or a small laptop window. */
 @media (max-height: 700px) and (min-aspect-ratio: 4/5) {

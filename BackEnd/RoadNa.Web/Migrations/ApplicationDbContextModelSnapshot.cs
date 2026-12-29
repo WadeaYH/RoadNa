@@ -80,6 +80,150 @@ namespace RoadNa.Web.Migrations
                     b.ToTable("ai_briefing", (string)null);
                 });
 
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiCard", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Advice")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("advice");
+
+                    b.Property<DateTime>("AskedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("asked_at");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int")
+                        .HasColumnName("category_id");
+
+                    b.Property<byte?>("Confidence")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("confidence");
+
+                    b.Property<string>("Danger")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("danger");
+
+                    b.Property<string>("Explanation")
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)")
+                        .HasColumnName("explanation");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("finished_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("model");
+
+                    b.Property<int>("MunicipalityId")
+                        .HasColumnType("int")
+                        .HasColumnName("municipality_id");
+
+                    b.Property<DateTime?>("NextTryAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("next_try_at");
+
+                    b.Property<bool>("Outside")
+                        .HasColumnType("bit")
+                        .HasColumnName("outside");
+
+                    b.Property<string>("PhotoIds")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("photo_ids");
+
+                    b.Property<string>("PhotoMatch")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("photo_match");
+
+                    b.Property<string>("PhotoQuality")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("photo_quality");
+
+                    b.Property<string>("Priority")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("priority");
+
+                    b.Property<int?>("ReportId")
+                        .HasColumnType("int")
+                        .HasColumnName("report_id");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Shows")
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)")
+                        .HasColumnName("shows");
+
+                    b.Property<int?>("TeamId")
+                        .HasColumnType("int")
+                        .HasColumnName("team_id");
+
+                    b.Property<short>("Tries")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tries");
+
+                    b.Property<string>("WordsClear")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)")
+                        .HasColumnName("words_clear");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AskedAt")
+                        .HasDatabaseName("IX_ai_card_waiting")
+                        .HasFilter("[finished_at] IS NULL");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("MunicipalityId");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("IX_ai_card_team_id");
+
+                    b.HasIndex("ReportId", "Kind")
+                        .HasDatabaseName("IX_ai_card_report_id");
+
+                    b.ToTable("ai_card", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ai_card_about", "[report_id] IS NOT NULL OR [team_id] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ai_card_advice", "[advice] IN ('accept','photo','look','send_back')");
+
+                            t.HasCheckConstraint("CK_ai_card_confidence", "[confidence] <= 100");
+
+                            t.HasCheckConstraint("CK_ai_card_finished", "([finished_at] IS NULL AND [result] IS NULL) OR ([finished_at] IS NOT NULL AND [result] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ai_card_kind", "[kind] IN ('report','repair','crew')");
+
+                            t.HasCheckConstraint("CK_ai_card_priority", "[priority] IN ('low','medium','high','critical')");
+
+                            t.HasCheckConstraint("CK_ai_card_result", "[result] IN ('done','failed','stopped')");
+                        });
+                });
+
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChat", b =>
                 {
                     b.Property<int>("Id")
@@ -3539,6 +3683,42 @@ namespace RoadNa.Web.Migrations
                         .HasConstraintName("FK_ai_briefing_municipality_id");
 
                     b.Navigation("Municipality");
+                });
+
+            modelBuilder.Entity("RoadNa.Web.Data.Entities.AiCard", b =>
+                {
+                    b.HasOne("RoadNa.Web.Data.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_ai_card_category_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Municipality", "Municipality")
+                        .WithMany()
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ai_card_municipality_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Report", "Report")
+                        .WithMany()
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_ai_card_report_id");
+
+                    b.HasOne("RoadNa.Web.Data.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_ai_card_team_id");
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Municipality");
+
+                    b.Navigation("Report");
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("RoadNa.Web.Data.Entities.AiChat", b =>

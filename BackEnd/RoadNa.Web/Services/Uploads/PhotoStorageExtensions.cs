@@ -28,6 +28,16 @@ public static class PhotoStorageExtensions
         return done;
     }
 
+    /// <summary>The whole file of a saved photo, for the AI. Null when it is gone.</summary>
+    public static async Task<byte[]?> ReadAsync(this IPhotoStorage storage, string url, CancellationToken cancel = default)
+    {
+        if (storage.Open(url[(url.LastIndexOf('/') + 1)..]) is not { } file) return null;
+        await using var content = file.Content;
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, cancel);
+        return copy.ToArray();
+    }
+
     /// <summary>Puts another photo in the place of the old one, or none. The work answers with the old address.</summary>
     public static async Task<Result> ReplaceAsync(this IPhotoStorage storage, IFormFile? photo, Func<string?, Task<Result<string?>>> work, CancellationToken cancel) =>
         await storage.AttachAsync(photo, async url => storage.PutAway(await work(url)), cancel);

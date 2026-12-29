@@ -342,6 +342,32 @@ public static partial class Statuses
         public const string Stopped = "stopped";
     }
 
+    /// <summary>What an AI card is about: a new report for the reviewer, a repair for the supervisor, the jobs of a crew.</summary>
+    public static class AiCardKind
+    {
+        public const string Report = "report";
+        public const string Repair = "repair";
+        public const string Crew = "crew";
+    }
+
+    public static class AiCardResult
+    {
+        public const string Done = "done";
+        /// <summary>The AI could not answer, or the photos are gone.</summary>
+        public const string Failed = "failed";
+        /// <summary>The report changed before the AI answered.</summary>
+        public const string Stopped = "stopped";
+    }
+
+    /// <summary>What the AI advises. The sentences are in Services/AiCards/ReportCards.cs. A person always decides.</summary>
+    public static class AiCardAdvice
+    {
+        public const string Accept = "accept";
+        public const string Photo = "photo";
+        public const string Look = "look";
+        public const string SendBack = "send_back";
+    }
+
     /// <summary>What a check can find. The sentences are in Services/Volunteers/ThingChecks.cs.</summary>
     public static class ThingProblem
     {

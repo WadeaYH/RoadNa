@@ -65,6 +65,8 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         // The messages about a job are for the staff of its city: a resident who reported it there never gets them (Services/Work/JobMessageService says who of the staff does).
         modelBuilder.Entity<JobMessage>().HasQueryFilter(x => CurrentMunicipalityId == null || x.WorkOrder.Report.MunicipalityId == CurrentMunicipalityId);
         modelBuilder.Entity<JobMessageRead>().HasQueryFilter(x => CurrentMunicipalityId == null || x.WorkOrder.Report.MunicipalityId == CurrentMunicipalityId);
+        // A resident who changes their own report in another city stops its card (the second half); only the review page of the city shows a card.
+        modelBuilder.Entity<AiCard>().HasQueryFilter(x => CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId || x.Report!.ReporterId == CurrentResidentId);
         // A chat with the AI, and what "For you" counts, belong to one person: nobody else reads them, not the manager and not the super admin.
         // Only code without a signed-in person (the workers) gets past the first half.
         modelBuilder.Entity<AiChat>().HasQueryFilter(x => (CurrentUserId == null || x.UserId == CurrentUserId) && (CurrentMunicipalityId == null || x.MunicipalityId == CurrentMunicipalityId));

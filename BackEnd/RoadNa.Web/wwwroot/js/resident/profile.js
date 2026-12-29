@@ -2,7 +2,7 @@
 
 // Profile (resident). The page is drawn by the server. Each form is a small POST (details, password), and the two privacy
 // switches save as soon as they are flipped (/resident/profile/<action>).
-const { post, toast, ask, findPlace } = window.RoadNa;
+const { post, toast, ask, reload, findPlace } = window.RoadNa;
 
 document.querySelectorAll("form[data-post]").forEach((form) => {
   form.addEventListener("submit", async (event) => {
@@ -18,6 +18,7 @@ document.querySelectorAll("form[data-post]").forEach((form) => {
       result = await ask({ title: "Is this your full name?", text: `${data.fullName.trim()}. The city uses it when it answers you.`, yes: "Yes, it is", work: () => post(form.dataset.post, { ...data, nameIsRight: true }) });
       if (!result) { form.elements.fullName.focus(); return; }
     }
+    if (data.fullName !== undefined) { reload(form.dataset.done); return; }   // the name also stands at the top of the page
     toast(form.dataset.done);
     if (form.querySelector('[type="password"]')) form.reset();
   });

@@ -1,0 +1,55 @@
+/* What the public pages share (home, help, about, contact): the page width, the big buttons, the sky with its street, and the footer.
+   The top bar has its own file: public-top.css. */
+.wrap { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: var(--s40); }
+.lead { max-width: 34em; margin: var(--s14) 0 0; color: var(--muted); font-size: var(--f19); line-height: 1.5; }
+
+/* One radius rule: big pictures and cards 34, rows and options 18 to 26, buttons 18. */
+.btn-now, .btn-clear, .btn-teal, .btn-white { display: inline-flex; align-items: center; justify-content: center; min-height: var(--h60); padding: 0 var(--s28); border-radius: 18px; font-size: var(--f18); font-weight: 600; white-space: nowrap; text-decoration: none; transition: background-color .16s, transform .16s; }
+.btn-now { background: var(--now); color: var(--on-now); }
+.btn-now:hover { background: #ffd683; text-decoration: none; }
+.btn-clear { background: rgb(255 255 255 / 16%); color: #fff; }
+.btn-clear:hover { background: rgb(255 255 255 / 24%); text-decoration: none; }
+.btn-teal { background: var(--teal); color: #fff; }
+.btn-teal:hover { background: var(--teal-deep); text-decoration: none; }
+.btn-white { background: #fff; color: #12201f; }
+.btn-white:hover { background: #dcefef; text-decoration: none; }
+:is(.btn-now, .btn-clear, .btn-teal, .btn-white):active { transform: scale(.98); }
+.more { display: inline-flex; align-items: center; gap: 8px; min-height: var(--h44); color: var(--accent-ink); font-size: var(--f17); font-weight: 600; }
+
+/* ---- The sky and the street, on About us and Contact us ----
+   The pictures are photos of our own 3D town. They meet at their edges, so any screen width is filled. */
+.sky { --sky-top: light-dark(#a3cfe0, #0b1420); --sky-low: light-dark(#e3eff0, #24394a); --sky-muted: light-dark(#2d474c, #c3d0d6); --street: url("/images/public/land/street-day.webp");
+  position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(180deg, var(--sky-top), var(--sky-low) 640px); }
+:root[data-theme="dark"] .sky { --street: url("/images/public/land/street-night.webp"); }
+.sky .lead { color: var(--sky-muted); }
+.sky h1 { margin: 0; font-size: 68px; font-weight: 600; line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; }
+.sky__cloud { position: absolute; z-index: -1; aspect-ratio: 811 / 355; background: url("/images/public/land/cloud-1-day.webp") center / contain no-repeat; }
+.sky__cloud--long { aspect-ratio: 943 / 372; background-image: url("/images/public/land/cloud-3-day.webp"); }
+:root[data-theme="dark"] .sky__cloud { background-image: url("/images/public/land/cloud-1-night.webp"); }
+:root[data-theme="dark"] .sky__cloud--long { background-image: url("/images/public/land/cloud-3-night.webp"); }
+@media (max-width: 1180px) { .sky__cloud { display: none; } }
+@media (max-width: 700px) { .sky h1 { font-size: 43px; } }
+@media (max-width: 359px) { .sky h1 { font-size: 38px; } }
+
+/* The footer is the road the page ends on: grey tarmac and its amber line, by day and by night. */
+.foot { padding-block: var(--s64) var(--s32); background: linear-gradient(90deg, var(--lane) 57%, transparent 0) 0 0 / 60px 5px repeat-x light-dark(#2a3536, #061527); color: #c3d0cf; }
+.foot__grid { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: var(--s40); }
+.foot p { max-width: 22em; margin: var(--s10) 0 0; font-size: 16.5px; line-height: 1.5; }
+.foot .foot__logo { margin: 0; color: #fff; font-size: var(--f32); font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.foot h2 { margin: 0 0 8px; color: #fff; font-size: var(--f17); font-weight: 600; letter-spacing: 0; }
+.foot nav a { display: flex; align-items: center; width: max-content; min-height: var(--h44); color: #c3d0cf; font-size: 16.5px; }
+.foot nav a:hover { color: #fff; }
+.foot .foot__end { max-width: 1320px; margin: var(--s36) auto 0; font-size: var(--f15); }
+.foot .logo-jo { color: #f2a541; }
+.foot nav a[aria-current] { color: #fff; font-weight: 600; }
+.foot a:focus-visible { outline: 3px solid #ffc95c; outline-offset: 3px; border-radius: 10px; box-shadow: none; }
+
+@media (max-width: 1180px) {
+  .foot__grid { grid-template-columns: repeat(4, 1fr); }
+  .foot__grid > div { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .wrap { padding-inline: var(--s20); }
+  .lead { font-size: var(--f18); }
+  .foot__grid { grid-template-columns: 1fr 1fr; }
+}

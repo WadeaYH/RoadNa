@@ -1,0 +1,99 @@
+@model RoadNa.Web.Services.Reports.AboutPage
+@{
+    // About us: who does what, the four rules, how far the project is, and who made it. The number of cities comes from the database.
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "About us | RoadNa JO";
+    ViewData["Description"] = "RoadNa JO is one website for Jordan's cities. A resident reports a street problem, the city fixes it, and everyone can follow it.";
+    ViewData["BodyClass"] = "page-about";
+
+    // The owner's own words and picture. An empty one is left out of the page: never fill it with invented text.
+    string story = "";      // two or three sentences: which street gave the idea, and why RoadNa
+    string photo = "";      // for example /images/public/maker.webp, 600 x 720
+    string code = "";       // the address of the code on GitHub, once it is open for everyone
+
+    (string Who, string Picture, int Width, string Says)[] people =
+    [
+        ("Resident", "resident", 159, "I take the photo and follow every step."),
+        ("Reviewer", "reviewer", 182, "I read each report and find the right crew."),
+        ("Crew leader", "leader", 192, "I lead the job and take the photos."),
+        ("Crew", "member", 180, "I fix it."),
+        ("Supervisor", "supervisor", 149, "I compare before and after."),
+        ("City manager", "manager", 166, "I see what is late, and I decide."),
+    ];
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/public/public-top.css">
+    <link rel="stylesheet" href="/css/public/public-parts.css">
+    <link rel="stylesheet" href="/css/public/about.css">
+}
+@section Scripts {
+    <script src="/js/scroll-in.js" defer></script>
+    <script src="/js/public/about.js" defer></script>
+}
+
+@await Html.PartialAsync("Sidebars/_PublicTopBar", "about")
+<main id="main" tabindex="-1">
+  <div class="sky six">
+    <i class="sky__cloud six__cloud" aria-hidden="true"></i><i class="sky__cloud sky__cloud--long six__cloud six__cloud--far" aria-hidden="true"></i>
+    <div class="wrap">
+      <h1>Six people stand behind every fixed street.</h1>
+      <p class="lead">RoadNa JO is one website for Jordan's cities. A resident reports a street problem, the city fixes it, and everyone can follow it.</p>
+    </div>
+    <div class="six__street" aria-hidden="true">
+      <ul class="crowd">@foreach (var p in people) {<li><img src="/images/people/@(p.Picture).webp" width="@p.Width" height="420" alt=""></li>}</ul>
+    </div>
+  </div>
+
+  <div class="six__ground">
+    <dl class="say">@foreach (var p in people) {<div><dt>@p.Who</dt><dd>@p.Says</dd></div>}</dl>
+  </div>
+
+  <section class="wrap silence">
+    <h2>A broken street should not end in silence.</h2>
+    <div class="silence__text">
+      <p>When a road is damaged or a street is dark, people often do not know which office to tell. A phone call has no exact place, and nobody hears what happened after it.</p>
+      <p><b>RoadNa gives every report one path:</b> a photo, a place, a crew, a deadline and a check. The resident reads three simple words: Received, In progress, Fixed.</p>
+    </div>
+  </section>
+
+  <section class="rules">
+    <div class="wrap">
+      <h2>Four rules we do not break.</h2>
+      <ul class="signs">
+        <li class="sign sign--teal"><div class="sign__plate"><h3>Every report gets an answer</h3><p>Fixed, or a clear reason why not. Never silence.</p></div></li>
+        <li class="sign sign--blue"><div class="sign__plate"><h3>Proof comes before “Fixed”</h3><p>A supervisor compares the photo before with the photo after.</p></div></li>
+        <li class="sign sign--green"><div class="sign__plate"><h3>People decide</h3><p>The AI (artificial intelligence) suggests. It never sends a crew and never closes a report.</p></div></li>
+        <li class="sign sign--amber"><div class="sign__plate"><h3>Your name stays with the city</h3><p>Your neighbors see the problem on the map, not who sent it.</p></div></li>
+      </ul>
+    </div>
+    <div class="rules__road" aria-hidden="true"></div>
+  </section>
+
+  <section class="wrap far">
+    <h2>How far we are.</h2>
+    <ol class="way">
+      <li><h3>October 2026</h3><p>The first line of code.</p></li>
+      <li><img class="way__truck" src="/images/vehicles/patch.webp" width="1000" height="600" alt="" loading="lazy"><h3>Today</h3><p>@Model.Today</p></li>
+      <li><h3>Next</h3><p>A free test with one real municipality.</p></li>
+    </ol>
+    <p class="note">@Ui.Icon("i-apartment", 22)<span>RoadNa is a student project. It is not an official service of any municipality yet, and no city has signed.</span></p>
+  </section>
+
+  <section class="wrap maker@(photo.Length > 0 ? " maker--photo" : "")">
+    @if (photo.Length > 0) {<img class="maker__photo" src="@photo" width="300" height="360" alt="Wadea Yawanseh" loading="lazy">}
+    <div>
+      <h2>Made in Irbid, by one developer.</h2>
+      @if (story.Length > 0) {<p class="maker__story">@story</p>}
+      <p class="maker__by"><b>Wadea Yawanseh</b>Final project at Orange Coding Academy</p>
+      @if (code.Length > 0) {<a class="more" href="@code">See the code on GitHub@(Ui.Icon("i-arrow-forward", 16))</a>}
+    </div>
+  </section>
+
+  <section class="tell">
+    <div class="wrap">
+      <h2>Something to tell us?</h2>
+      <div class="tell__do"><a class="btn-now" href="/public/contact">Contact us</a><a class="btn-clear" href="/resident/create-report">Report an issue</a></div>
+    </div>
+  </section>
+</main>
+@await Html.PartialAsync("_PublicFooter", "about")

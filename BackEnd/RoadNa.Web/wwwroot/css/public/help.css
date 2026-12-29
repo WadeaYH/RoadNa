@@ -38,6 +38,7 @@
 .hp-911 a:hover { text-decoration: none; }
 .hp-card { background: light-dark(#fff, #14191a); }
 .hp-card p { margin-top: 8px; }
+.hp-card .btn-teal { min-height: var(--h52); margin-top: var(--s16); }
 .hp-rules { display: grid; padding-block: var(--s14); }
 .hp-rules a { display: flex; align-items: center; justify-content: space-between; min-height: var(--h56); color: inherit; }
 .hp-rules a + a { border-top: 1px solid light-dark(#dce5e5, #283031); }

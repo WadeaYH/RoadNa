@@ -1,5 +1,5 @@
-/* The public top bar (Views/Shared/Sidebars/_PublicTopBar.cshtml). One bar, the same parts, on three grounds:
-   over the home page film (clear, then solid once the film is passed), on the help page's teal, and floating on the map. */
+/* The public top bar (Views/Shared/Sidebars/_PublicTopBar.cshtml). One bar, the same parts, on four grounds:
+   over the home page film (clear, then solid once the film is passed), on the help page's teal, in the sky of about and contact, and floating on the map. */
 .pub-top { --ink: #fff; --edge: max(40px, (100% - 1440px) / 2 + 40px); box-sizing: border-box; display: flex; align-items: center; gap: var(--s28); z-index: var(--z-header); padding: var(--s12) var(--edge); color: var(--ink); }
 .pub-top a { color: var(--ink); }
 .pub-top__logo { display: inline-flex; align-items: center; min-height: var(--h44); font: 700 var(--f32)/1 var(--font-head); letter-spacing: -.04em; white-space: nowrap; }
@@ -49,3 +49,10 @@
   .pub-top__link { font-size: var(--f15); }
   .page-map .pub-top--map { padding-inline-start: var(--s12); }
 }
+
+/* About us and Contact us: the bar stands in the sky of the page, dark letters by day and white ones by night. */
+:is(.pub-top--about, .pub-top--contact) { --ink: light-dark(#12201f, #f1f5f4); position: absolute; inset: 0 0 auto; }
+:is(.pub-top--about, .pub-top--contact) .pub-top__join { color: #fff; }
+:is(.pub-top--about, .pub-top--contact) .pub-top__look { border-color: light-dark(rgb(18 32 31 / 45%), rgb(255 255 255 / 35%)); color: var(--ink); }
+:is(.pub-top--about, .pub-top--contact) .pub-top__look:hover { border-color: var(--ink); }
+:is(.pub-top--about, .pub-top--contact) :is(a, .theme-btn):focus-visible { outline-color: light-dark(#00626a, #ffc95c); }

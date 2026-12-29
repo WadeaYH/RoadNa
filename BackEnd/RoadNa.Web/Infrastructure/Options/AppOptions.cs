@@ -61,6 +61,12 @@ public sealed class SmtpOptions
     public string FromName { get; set; } = "RoadNa JO";
 }
 
+/// <summary>Where the letters of the Contact us page go (CONTACT_EMAIL_TO). Without it the page says that a letter could not be sent.</summary>
+public sealed class ContactOptions
+{
+    public string To { get; set; } = "";
+}
+
 /// <summary>The secret behind the email codes of sign up. It is not in the database, so a copy of the database does not give the codes away.</summary>
 public sealed class SignUpOptions
 {

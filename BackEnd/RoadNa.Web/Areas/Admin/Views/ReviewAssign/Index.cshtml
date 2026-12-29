@@ -36,6 +36,7 @@
     <script src="/lib/leaflet/leaflet.js" defer></script>
     <script src="/js/map.js" defer></script>
     <script src="/js/admin/report-help.js" defer></script>
+    <script src="/js/admin/review-card.js" defer></script>
     <script src="/js/admin/review-assign.js" defer></script>
     <script src="/js/ai-chat.js" defer></script>
 }
@@ -143,10 +144,35 @@
           <p class="detail__flags" id="d-flags-row" hidden>@Ui.Icon("i-warning", 16)<span id="d-flags"></span></p>
         </div>
 
-        <div class="ai-strip" id="d-ai">
-          <span class="ai-strip__mark">@await Html.PartialAsync("_LogoMark")</span>
-          <p><strong><span id="d-ai-cat"></span>, <span id="d-ai-prio"></span> priority</strong><span id="d-ai-summary"></span></p>
-        </div>
+        @* What RoadNa AI says about the photos and the words (js/admin/review-card.js). Until it has looked, only its first reading of the words. *@
+        <section class="ai-card" id="d-ai" data-card data-state="loading" aria-labelledby="d-ai-title">
+          <div class="ai-card__head">
+            <span class="ai-strip__mark">@await Html.PartialAsync("_LogoMark")</span>
+            <div class="ai-card__say" role="status">
+              <h3 id="d-ai-title" data-ai="title" tabindex="-1">RoadNa AI</h3>
+              <p data-ai="say" hidden></p>
+            </div>
+            <p class="ai-card__sure" data-ai="sure" hidden><strong data-ai="percent"></strong> <span>confidence</span></p>
+          </div>
+          <p class="ai-card__words" data-ai="words"><strong>From the words: <span id="d-ai-cat"></span>, <span id="d-ai-prio"></span> priority.</strong> <span id="d-ai-summary"></span></p>
+          <div class="ai-card__body" data-ai="body" hidden>
+            <div class="ai-card__text">
+              <h4>In the photos</h4>
+              <p data-ai="shows"></p>
+              <p class="ai-card__why" data-ai="why"></p>
+            </div>
+            <ul class="ai-card__facts" data-ai="facts" role="list" aria-label="What it found"></ul>
+            <div class="ai-card__use" data-ai="suggests">
+              <p><span>It suggests</span> <strong data-ai="kind"></strong> <span class="urgency" data-ai="urgency"></span></p>
+              <button class="btn btn--outline btn--sm" type="button" data-ai="use" hidden>Use this</button>
+              <p class="ai-card__same" data-ai="same" hidden>@Ui.Icon("i-check", 16)Same as the form</p>
+            </div>
+          </div>
+          <div class="ai-card__end" data-ai="end" hidden>
+            <p data-ai="foot"></p>
+            <button class="btn btn--ghost btn--sm" type="button" data-ai="ask" hidden>Ask again</button>
+          </div>
+        </section>
         <div class="notice notice--amber" id="d-dup-row" hidden>@Ui.Icon("i-copy", 18)<p id="d-dup"></p><button class="btn btn--outline btn--sm" type="button" id="merge-btn">Merge into it</button></div>
         <p class="notice notice--amber" id="d-result" hidden></p>
         <div id="d-help" hidden></div>

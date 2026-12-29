@@ -14,6 +14,8 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
 
     // Up to three pictures, by a model that may first have to load into memory.
     private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(90);
+    // Every photo alone (up to half a minute each) and then the comparison, in the background.
+    private static readonly TimeSpan ReportCheckLimit = TimeSpan.FromMinutes(4);
 
     public Task<AiReportReply?> AnalyzeReportAsync(AiReportRequest request, CancellationToken cancel = default) =>
         PostAsync<AiReportRequest, AiReportReply>("analyze-report", request, AnalyzeLimit, cancel);
@@ -26,6 +28,9 @@ public sealed class HttpAiClient(HttpClient http, IOptions<AiServiceOptions> opt
 
     public Task<AiThingReply?> CheckThingAsync(AiThingRequest request, CancellationToken cancel = default) =>
         PostAsync<AiThingRequest, AiThingReply>("check-thing", request, CheckLimit, cancel);
+
+    public Task<AiReportCheckReply?> CheckReportAsync(AiReportCheckRequest request, CancellationToken cancel = default) =>
+        PostAsync<AiReportCheckRequest, AiReportCheckReply>("check-report", request, ReportCheckLimit, cancel);
 
     public Task<AiVehicleReply?> ReadVehicleAsync(AiVehicleRequest request, CancellationToken cancel = default) =>
         PostAsync<AiVehicleRequest, AiVehicleReply>("read-vehicle", request, CheckLimit, cancel);

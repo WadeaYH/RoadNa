@@ -24,6 +24,11 @@ public static class PublicText
         _ => ("A pothole on a quiet street", "roads"),
     };
 
+    private static readonly string[] Words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+
+    /// <summary>A small number as a word that starts a sentence: "Eleven". Above twelve it stays a number.</summary>
+    public static string Word(int n) => n < Words.Length ? Words[n] : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>"Yesterday", "3 days ago", "2 hrs ago": how long ago, the way residents say it.</summary>
     public static string Ago(DateTime then, DateTime now)
     {

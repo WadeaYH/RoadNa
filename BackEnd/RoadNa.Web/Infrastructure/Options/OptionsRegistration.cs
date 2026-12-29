@@ -48,6 +48,8 @@ public static class OptionsRegistration
             o.FromName = Env.GetString("SMTP_FROM_NAME", o.FromName);
         });
 
+        services.Configure<ContactOptions>(o => o.To = Env.GetString("CONTACT_EMAIL_TO", o.To));
+
         services.Configure<SignUpOptions>(o => o.CodeKey = Env.GetString("SIGN_UP_CODE_KEY", o.CodeKey).Trim());
 
         services.Configure<SeedOptions>(o =>

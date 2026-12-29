@@ -15,6 +15,8 @@ public sealed class BriefingModule : IFeatureModule
         services.AddScoped<IBriefingSource, CommunitySource>();
         services.AddScoped<IBriefingSource, VolunteersSource>();
         services.AddScoped<IBriefingService, BriefingService>();
+        services.AddSingleton<BriefingRefresh>();
+        services.AddSingleton<IBriefingRefresh>(p => p.GetRequiredService<BriefingRefresh>());
         services.AddHostedService<BriefingWorker>();
     }
 }

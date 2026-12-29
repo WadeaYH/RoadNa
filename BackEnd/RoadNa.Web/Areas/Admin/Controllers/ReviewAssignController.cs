@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.AiCards;
 using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Figures;
@@ -9,10 +10,10 @@ using RoadNa.Web.Services.Reports;
 namespace RoadNa.Web.Areas.Admin.Controllers;
 
 // Address: /admin/review-assign. The page, and the small actions on it (each answers with JSON the page script reads):
-// /admin/review-assign/assign/12, /reject/12, /merge/12, /ask-photo/12. Only the reviewer acts; the others (and the super admin) only look.
+// /admin/review-assign/assign/12, /reject/12, /merge/12, /ask-photo/12, /ai-again/12, and /ai-card/12 to read. Only the reviewer acts; the others (and the super admin) only look.
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Reviewer, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
-public class ReviewAssignController(IReviewBoardService board, IReviewService review, IPhotoAskService photoAsks, ISlaTargetService targets, ICurrentUser user, TimeProvider clock) : JsonReplyController
+public class ReviewAssignController(IReviewBoardService board, IReviewService review, IPhotoAskService photoAsks, IReportCardService cards, ISlaTargetService targets, ICurrentUser user, TimeProvider clock) : JsonReplyController
 {
     private bool CanAct => user.Role == Statuses.AppUserRole.Reviewer;
     private int Me => user.UserId ?? 0;
@@ -54,6 +55,13 @@ public class ReviewAssignController(IReviewBoardService board, IReviewService re
         var asked = await photoAsks.AskAsync(id, Me, reason);
         return Reply(asked, asked.Succeeded ? asked.Value : null);
     }
+
+    /// <summary>What RoadNa AI says about this report. Everyone on this page may read it.</summary>
+    [HttpGet]
+    public async Task<IActionResult> AiCard(int id) => await cards.GetAsync(id) is { } card ? Json(card with { MayAsk = card.MayAsk && CanAct }) : NotFound();
+
+    [HttpPost]
+    public async Task<IActionResult> AiAgain(int id) => CanAct ? Reply(await cards.AgainAsync(id)) : ViewOnly();
 
     // The photos the page showed. The maps show none and do not send the field, so there is nothing to compare for them.
     private string? Seen(string? photos) => Request.Form.ContainsKey("photos") ? photos ?? "" : null;

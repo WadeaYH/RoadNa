@@ -48,8 +48,12 @@ public sealed record LandingPage(
     PublicCity? City, PublicFigures Figures, int Year, IReadOnlyList<StatusGroup> Near,
     IReadOnlyList<PublicQuote> Quotes, PublicProposal? Proposal, PublicFixPhotos? Photos, IReadOnlyList<ProblemKind> Kinds, IReadOnlyList<CityStop> Cities, DateTime Now);
 
+/// <summary>About us. <see cref="Today"/>: how many cities are open and how many are prepared, counted now.</summary>
+public sealed record AboutPage(string Today);
+
 public interface IPublicPageService
 {
+    Task<AboutPage> GetAboutAsync();
     /// <summary>The city's open reports and its newest repairs. With a viewer, also which of them that resident sent or already said "Me too" to.</summary>
     Task<PublicMapPage> GetMapAsync(int? municipalityId, int? viewerId = null, MapQuery? query = null, CityWish? wish = null);
     Task<LandingPage> GetLandingAsync(int? municipalityId, int? viewerId = null, CityWish? wish = null);
@@ -84,6 +88,21 @@ public sealed class PublicPageService(IPublicRepository pages, IMunicipalityRepo
         return new PublicMapPage(city, pins, rows,
             await pages.ListMapKindsAsync(city.Id, since),
             viewerId is int viewer ? await pages.GetViewerMarksAsync(city.Id, viewer) : ViewerMarks.None, now, note);
+    }
+
+    public async Task<AboutPage> GetAboutAsync()
+    {
+        var all = await cities.ListAsync();
+        var open = all.Where(c => c.Status == Statuses.MunicipalityLive).ToList();
+        var soon = all.Count - open.Count;
+        var first = open.Count switch
+        {
+            0 => "No city is open yet.",
+            1 => $"{CityName.Short(open[0].Name)} is the first city on RoadNa.",
+            _ => $"{PublicText.Word(open.Count)} cities are open on RoadNa.",
+        };
+        var next = soon switch { 0 => "", 1 => " One more city is prepared.", _ => $" {PublicText.Word(soon)} more cities are prepared." };
+        return new AboutPage(first + next);
     }
 
     private static readonly string[] Stages = [.. Statuses.OpenReportStages, Statuses.ReportStage.Closed];

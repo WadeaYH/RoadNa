@@ -13,6 +13,7 @@
 }
 @section Styles {
     <link rel="stylesheet" href="/css/public/public-top.css">
+    <link rel="stylesheet" href="/css/public/public-parts.css">
     <link rel="stylesheet" href="/css/public/help.css">
 }
 @section Scripts {
@@ -46,8 +47,9 @@
       <section id="privacy">
         <h2>Privacy</h2>
         <details><summary>Who can see my name?@(Html.Raw(arrow))</summary><p>On a report, the city sees your first name and the first letter of your family name. Crews do not see who sent it. Neighbors see that short name only next to a comment you write. Your first name also shows next to a good rating, unless you turn that off in your profile. If you offer to volunteer, the city sees your full name.</p></details>
-        <details><summary>What happens to my photos?@(Html.Raw(arrow))</summary><p>Your neighbors can see them with the report. Nothing on the site hides faces or car plates, so please do not show them.</p></details>
-        <details><summary>What does RoadNa keep about me?@(Html.Raw(arrow))</summary><p>Your name, email, phone number and area, your reports with their photos and places, and your votes, comments and ratings. You can change your name, phone number and area in your profile. Under Jordan's Personal Data Protection Law you can also ask to see or delete your data. The contact for that comes before launch.</p></details>
+        <details><summary>What happens to my photos?@(Html.Raw(arrow))</summary><p>Your neighbors can see them with the report. RoadNa AI looks at them too and compares them with your words, to help the person at the city who reads your report. That person decides, not the AI. Nothing on the site hides faces or car plates, so please do not show them.</p></details>
+        <details><summary>What does RoadNa keep about me?@(Html.Raw(arrow))</summary><p>Your name, email, phone number and area, your reports with their photos and places, and your votes, comments and ratings. You can change your name, phone number and area in your profile. Under Jordan's Personal Data Protection Law you can also ask to see or delete your data: <a href="/public/contact">write to us</a>.</p></details>
+        <details><summary>What happens to a letter from Contact us?@(Html.Raw(arrow))</summary><p>It goes to us as an email with your name and email address. The website does not keep a copy, and we use your email only to answer you.</p></details>
       </section>
 
       <section>
@@ -78,8 +80,9 @@
       <p>Call first. Then report it here, so a crew makes the place safe.</p>
     </section>
     <section class="hp-card" id="support" aria-labelledby="support-title">
-      <h2 id="support-title">Talk to the city</h2>
-      <p>Phone and email come before launch.</p>
+      <h2 id="support-title">Your question is not here?</h2>
+      <p>A person reads every letter.</p>
+      <a class="btn-teal" href="/public/contact">Write to us</a>
     </section>
     <nav class="hp-card hp-rules" aria-label="Rules">
       <a href="#privacy">Privacy@(Html.Raw(arrow))</a>
@@ -89,3 +92,4 @@
     </nav>
   </aside>
 </div>
+@await Html.PartialAsync("_PublicFooter", "help")

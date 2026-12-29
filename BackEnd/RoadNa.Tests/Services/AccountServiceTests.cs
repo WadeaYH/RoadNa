@@ -129,7 +129,11 @@ public class AccountServiceTests : ServiceTest
         var profile = Get<IProfileService>();
 
         Assert.False((await profile.UpdateStaffDetailsAsync(w.Member.Id, "Kh", null)).Succeeded);
+        Assert.Empty(auth.KeptIn);
         Assert.True((await profile.UpdateStaffDetailsAsync(w.Member.Id, "Khaled Al-Momani", "0791234567")).Succeeded);
+        Assert.Equal([w.Member.Id], auth.KeptIn);   // the bar shows the new name at once
+        Assert.True((await profile.UpdateStaffDetailsAsync(w.Member.Id, "Khaled Al-Momani", "0791234567")).Succeeded);
+        Assert.Single(auth.KeptIn);                 // the same name again: nothing to renew
 
         var saved = await Fresh().Users.SingleAsync(u => u.Id == w.Member.Id);
         Assert.Equal("Khaled Al-Momani", saved.FullName);

@@ -2,7 +2,7 @@
 
 // Staff and crew profile (/team/profile, /admin/profile). The page is drawn by the server; each form is a small POST
 // (data-post) answered with { ok, error }. ui.js gives RoadNa.post, RoadNa.toast and the show-password buttons.
-const { post, toast } = window.RoadNa;
+const { post, toast, reload } = window.RoadNa;
 
 document.querySelectorAll("form[data-post]").forEach((form) => {
   form.addEventListener("submit", async (event) => {
@@ -16,9 +16,10 @@ document.querySelectorAll("form[data-post]").forEach((form) => {
     const result = await post(form.dataset.post, data);
     button.disabled = false;
     if (!result.ok) return;
+    if (data.fullName !== undefined) { reload(form.dataset.done); return; }   // the name also stands in the top bar and in the menu
     toast(form.dataset.done);
-    if (form.querySelector('[type="password"]')) { form.reset(); showPassword(false); }
-    else form.querySelectorAll("input").forEach((input) => { input.defaultValue = input.value; }); // Cancel now goes back to the saved values
+    form.reset();
+    showPassword(false);
   });
 });
 

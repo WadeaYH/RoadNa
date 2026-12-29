@@ -1,0 +1,75 @@
+@using RoadNa.Web.Services.Contact
+@{
+    // Contact us: one letter, sent as an email and kept nowhere (Services/Contact). js/public/contact.js sends it and says how it went.
+    ViewData["ThemeColor"] = "#e6ecec";
+    ViewData["Title"] = "Contact us | RoadNa JO";
+    ViewData["Description"] = "Write to RoadNa JO: a question, an idea, or a city that wants to join. A person reads every letter.";
+    ViewData["BodyClass"] = "page-contact";
+    ViewData["Csrf"] = true;
+
+    string address = "";   // the owner's public email address. Empty: the line is left out.
+}
+@section Styles {
+    <link rel="stylesheet" href="/css/public/public-top.css">
+    <link rel="stylesheet" href="/css/public/public-parts.css">
+    <link rel="stylesheet" href="/css/public/contact.css">
+}
+@section Scripts {
+    <script src="/js/public/contact.js" defer></script>
+}
+
+@await Html.PartialAsync("Sidebars/_PublicTopBar", "contact")
+<main id="main" tabindex="-1" class="sky talk">
+  <i class="sky__cloud talk__cloud" aria-hidden="true"></i><i class="sky__cloud sky__cloud--long talk__cloud talk__cloud--left" aria-hidden="true"></i>
+  <div class="wrap talk__grid">
+    <div>
+      <h1>Write to us.</h1>
+      <p class="lead">A question, an idea, or your city wants to join? A person reads every letter.</p>
+      <ul class="talk__how">
+        @if (address.Length > 0) {<li>@Ui.Icon("i-mail", 24)<a href="mailto:@address">@address</a></li>}
+        <li>@Ui.Icon("i-warning", 24)<span>Someone is in danger? <a href="tel:911">Call 911</a></span></li>
+      </ul>
+    </div>
+
+    <div class="envelope"><div class="letter">
+      <div class="stamp" aria-hidden="true"><div><img src="/images/public/land/stamp.webp" width="282" height="276" alt=""><small><span>JO</span><span>RoadNa</span></small></div></div>
+
+      <div class="letter__sent" id="letter-sent" hidden>
+        <svg class="postmark" viewBox="0 0 128 128" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.5"><circle cx="64" cy="64" r="58"/><circle cx="64" cy="64" r="41" stroke-width="2"/></g><text x="64" y="70" text-anchor="middle" fill="currentColor" font-size="16.5" font-weight="700">Received</text></svg>
+        <h2 tabindex="-1">Your letter is with us.</h2>
+        <p>We answer to the email you wrote. Look in the spam folder too, if you do not see it.</p>
+        <button class="btn-teal" type="button" id="letter-again">Write another one</button>
+      </div>
+
+      <form id="letter-form" method="post" action="/public/contact" data-server novalidate>
+        <fieldset>
+          <legend>What is it about?</legend>
+          <div class="kinds">
+            @foreach (var (key, label) in LetterKinds.All) {<label class="kind"><input type="radio" name="kind" value="@key"><span>@label</span></label>}
+          </div>
+          <p class="letter__error" id="kind-error" hidden></p>
+        </fieldset>
+
+        <div class="letter__street" id="letter-street" hidden>
+          <p>Send a report instead of a letter. It goes straight to the city with a photo and a place, and you can follow it until it is fixed.</p>
+          <a class="btn-now" href="/resident/create-report">Report an issue</a>
+        </div>
+
+        <div class="letter__fields" id="letter-fields">
+          <div class="letter__two">
+            <div><label for="l-name">Your name</label><input id="l-name" name="name" type="text" autocomplete="name" maxlength="@ContactService.MostName" dir="auto" aria-describedby="name-error"><p class="letter__error" id="name-error" hidden></p></div>
+            <div><label for="l-email">Your email</label><input id="l-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="@ContactService.MostEmail" placeholder="name@@example.com" aria-describedby="email-error"><p class="letter__error" id="email-error" hidden></p></div>
+          </div>
+          <div id="letter-extra" hidden><label for="l-extra">Report number</label><input id="l-extra" name="extra" type="text" maxlength="@ContactService.MostExtra" autocomplete="off" dir="auto" aria-describedby="extra-error"><p class="letter__error" id="extra-error" hidden></p></div>
+          <div><label for="l-message">Your message</label><textarea id="l-message" name="message" rows="5" maxlength="@ContactService.MostMessage" data-least="@ContactService.LeastMessage" dir="auto" aria-describedby="message-error"></textarea><p class="letter__error" id="message-error" hidden></p></div>
+          @* A trap for programs that fill in every field. People do not see it and cannot reach it. *@
+          <div class="letter__trap" aria-hidden="true"><label for="l-website">Leave this empty</label><input id="l-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+          <p class="form-error" id="letter-error" role="alert" hidden></p>
+          <div class="letter__go"><button class="btn-now" type="submit">Send the letter</button><p>We use your email only to answer you. <a href="/public/help#privacy">Privacy</a></p></div>
+        </div>
+      </form>
+    </div></div>
+  </div>
+  <div class="talk__street" aria-hidden="true"><div class="talk__who"><img src="/images/people/resident.webp" width="159" height="420" alt=""><img src="/images/people/reviewer.webp" width="182" height="420" alt=""></div></div>
+</main>
+@await Html.PartialAsync("_PublicFooter", "contact")

@@ -8,6 +8,7 @@ public partial class ApplicationDbContext
 {
     public DbSet<AiDocument> AiDocuments => Set<AiDocument>();
     public DbSet<AiDocumentRole> AiDocumentRoles => Set<AiDocumentRole>();
+    public DbSet<AiCard> AiCards => Set<AiCard>();
     public DbSet<AiBriefing> AiBriefings => Set<AiBriefing>();
     public DbSet<AiDocumentCity> AiDocumentCities => Set<AiDocumentCity>();
     public DbSet<AiChat> AiChats => Set<AiChat>();

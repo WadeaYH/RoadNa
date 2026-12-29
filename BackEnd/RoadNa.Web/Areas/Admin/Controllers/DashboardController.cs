@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using RoadNa.Web.Areas.Admin.ViewModels;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Services.Auth;
+using RoadNa.Web.Services.Briefings;
 using RoadNa.Web.Services.Common;
 using RoadNa.Web.Services.Figures;
 using RoadNa.Web.Services.Fleet;
@@ -14,7 +15,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [Area("Admin")]
 [AllowRoles(Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Manager)]
 public class DashboardController(
-    IOverviewService overview, ITrendService trends, IVehicleBoardService vehicles, ILiveMapService map, IWorkingCityService cities, IEscalationService escalations, IForYouService forYou, ICurrentUser user, TimeProvider clock) : Controller
+    IOverviewService overview, ITrendService trends, IVehicleBoardService vehicles, ILiveMapService map, IWorkingCityService cities, IEscalationService escalations, IForYouService forYou, IBriefingService briefings, ICurrentUser user, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index(int days = 7)
     {
@@ -49,6 +50,20 @@ public class DashboardController(
         if (!result.Succeeded) Response.StatusCode = StatusCodes.Status400BadRequest;
         return Json(new { ok = result.Succeeded, error = result.Error });
     }
+
+    /// <summary>"Refresh" on a daily AI card: a new analysis for the whole city, in the background. It is not only for the dashboard: all six pages read the same one.</summary>
+    [HttpPost, AllowRoles(Statuses.AppUserRole.Manager)]
+    public async Task<IActionResult> RefreshAi()
+    {
+        var result = await briefings.RefreshAsync();
+        if (!result.Succeeded) Response.StatusCode = StatusCodes.Status400BadRequest;
+        return Json(new { ok = result.Succeeded, error = result.Error });
+    }
+
+    /// <summary>The same address, only to look how it goes.</summary>
+    [HttpGet, ActionName("RefreshAi"), AllowRoles(Statuses.AppUserRole.Manager)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> RefreshState() => await briefings.GetAgainAsync() is { } again ? Json(new { state = again.State, text = again.Text, left = again.Left }) : NotFound();
 
     [HttpPost]
     public async Task<IActionResult> Decide(int id, string choice, string message, DateTime? newDueAt)

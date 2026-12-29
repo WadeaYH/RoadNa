@@ -10,6 +10,21 @@ from .ollama_provider import OllamaProvider
 log = logging.getLogger("roadna-ai.llm")
 
 
+def make_photo_fallback(settings: Settings) -> LlmProvider | None:
+    """The second model for the photos of a report, or None. Off unless AI_SERVICE_PHOTO_FALLBACK=nvidia: it sends photos of residents to the internet."""
+    if settings.photo_fallback in ("", "off", "none"):
+        return None
+    if settings.photo_fallback != "nvidia":
+        raise ValueError(f"Unknown AI_SERVICE_PHOTO_FALLBACK '{settings.photo_fallback}'. Use 'nvidia' or leave it empty.")
+    try:
+        provider = NvidiaProvider(settings.nvidia_api_key, settings.nvidia_photo_model, settings.nvidia_base_url, 60.0)
+    except LlmError as ex:
+        log.warning("%s The photos of reports have no second model.", ex)
+        return None
+    log.warning("AI_SERVICE_PHOTO_FALLBACK is on: when the local model fails, photos and words of reports are sent to NVIDIA.")
+    return provider
+
+
 def make_provider(settings: Settings) -> LlmProvider:
     """Pick the model provider from settings. With no key the service still starts, on the fake provider."""
     if settings.provider == "fake":

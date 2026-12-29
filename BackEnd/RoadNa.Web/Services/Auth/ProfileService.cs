@@ -118,10 +118,13 @@ public sealed class ProfileService(
             user.NameStateAt = odd ? clock.GetUtcNow().UtcDateTime : null;
         }
 
+        var renamed = fullName != user.FullName;
         user.FullName = fullName;
         user.PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : JordanPhone.Normalize(phone);
         user.HomeAreaId = homeAreaId;
         await unitOfWork.SaveChangesAsync();
+        // The bar at the top reads the name from the sign-in cookie, so the cookie gets the new one now.
+        if (renamed) await auth.KeepSignedInAsync(user);
         return Result<bool>.Ok(false);
     }
 
