@@ -1586,3 +1586,49 @@ He approved letter c (10.8) and said yes to the proposal. One migration (`ShiftP
 - **Not checked:** a real phone, Firefox, Safari, a screen reader.
 - Pictures: `RoadNa-before` and `RoadNa-after/phase-46-good-questions` (`compare-computer.jpg`, `compare-phone.jpg`, `all-answers.jpg`). Old code: `RoadNa-before/phase-46-good-questions/code`.
 - **Next:** his look. Then the volunteer linked to a report, after his yes to the plan.
+
+### Session 2026-12-29 - The chat keeps earlier answers here, and the six emails have the new look
+- **Approved by him:** 11.5 (live answers in the chat, the City labels, "Good questions").
+- **Privacy fix (`AIService/app/services/chat.py`):** to understand a follow-up, the last answers were sent to the main model. With `AI_SERVICE_PROVIDER` on nvidia or anthropic, live records (budget, late jobs) left this computer. Now only the local model rewrites the question, and when it is off the plain question is used. One step more than he asked: the rewritten question can repeat a number from an answer, so an online model does not get it either. It gets only what the person wrote. The new test has two models and fails on the old code.
+- **Emails, new look:** sign up code, already have an account, reset password, staff messages. **Two new ones:** "Your RoadNa account is ready" for new staff (from the accounts page and from the setup of a city, also "Send link again" for somebody who has not signed in yet), and "Your RoadNa password was changed" after a reset and after a change in the profile (staff, crews, residents). If that email cannot be sent, the new password still counts.
+- **His choice:** the first link of new staff works 3 days, one time. The reset link stays 30 minutes. Both stand in `Services/Auth/LinkTimes.cs`. The first link stops when a password is chosen or the account is turned off.
+- **How:** one layout (`Services/Email/Layout/layout.html`), one small text for each email (`Emails.cs`), HTML and plain text made from the same words (`EmailPage.cs`), logo and person inside the email. Every value is encoded. No new package, table or address. The Contact us letter stays plain text.
+- **Changed on the way:** with real email on, an email to a .test address was written into the log with its link; now only its subject. A very long work address no longer makes the email wider than a phone. Staff messages say the full name, as in the drawing.
+- **To know:** a new person who chooses the first password also gets "Your password was changed". It is on purpose: the first link lives 3 days, and this tells them if somebody else used it.
+- **Tests:** 1,183 .NET tests passed, 4 live AI skipped; 330 Python passed, 2 skipped. A reset link of 29 minutes works and one of 31 minutes does not; a first link works just before 3 days and not after. The whole path on the test site with email off: account, first link, used link refused, sign in, change in the profile. The words are the same as in his six text files (only "3 days" in email 4). Pictures by day and by night at 600, 390 and 320 px.
+- **Not checked:** a real email in Gmail, Outlook, Apple Mail or on a phone (no real email is ever sent from a test). Outlook on Windows shows square corners.
+- Pictures: `RoadNa-after/phase-47-emails` (`all-six-day.jpg`, `all-six-night.jpg`, `all-six-phone-320.jpg`, `all-six-phone-390.jpg`). Old code: `RoadNa-before/phase-47-emails/code`.
+
+### Plan 2026-12-29 - Ask one volunteer for one report (only the plan, no code)
+- **His wish:** the manager links a volunteer to one report, so the crew gets help.
+- **There already:** an ad or an offer can be for a report, and the crew sees the accepted names on the job page. Missing: asking one person straight.
+- **1. The manager asks.** On Volunteers, beside each available volunteer, a button "Ask for a report" next to "Invite". A small box: which report (the search we have, only open reports of this city), what help, and when (a day, from, to).
+- **2. The volunteer answers.** The bell tells them. On their Volunteer page a card "The city asks for your help": the report's title and area, what and when, and "Yes, I will help" or "No, not this time". A no needs no reason. They never see the name of the person who reported, a crew name, or when the repair will be done.
+- **3. After a yes** the crew sees the name and the help on the job page, by the list that is there now. After a no or no answer the crew sees nothing. The manager gets the answer in the bell, and records the hours as today.
+- **Rules:** only the city's manager (and the super admin, as with "Invite"); only a volunteer who signed the rules and is available; one question for each person and report; after a no they are not asked again for that report; when the report is finished or the time is over, the question closes by itself.
+- **Database:** one small migration: the word `asked` in the check of `volunteer_offer.status`. No new table or column: `what`, `report_id` and the free times are there.
+- **Addresses:** `POST /admin/volunteers/ask-for-report`, `POST /resident/volunteer/answer-ask`.
+- **He decides:** (1) only volunteers of the own city first (recommended), or also of other cities; (2) only work first (recommended), or also things to lend; (3) the manager can take a question back while there is no answer (recommended, one more address: `POST /admin/volunteers/take-back-ask`); (4) only the bell (recommended), or also an email.
+- **Tests:** who may ask, twice the same question, yes and no, a finished report, another city, two answers at the same time, and what the crew and the resident see.
+
+### Session 2026-12-29 - Ask one volunteer for one report (phase 48)
+- **His yes:** the plan above, with the four recommended choices: only volunteers of the same city, only work, the manager can take a question back before the answer, only the bell.
+- **Built:** on Volunteers a button "Ask for a report" and a box (which report, what help, when). On the volunteer's page the card "The city asks for your help" with yes or no. After a yes the crew sees the name on its job page (`/team/task/{id}`).
+- **Migration `VolunteerAsk`:** the word `asked` in the check of `volunteer_offer.status`. No new table or column. It runs by itself when the site starts: first a backup of `RoadNa`.
+- **Addresses:** `POST /admin/volunteers/ask-for-report`, `/admin/volunteers/take-back-ask`, `/resident/volunteer/answer-ask`.
+- **To know:** a volunteer cannot take back a yes. "Late" is worked out, not saved.
+- **Checked:** `VolunteerAskTests.cs`, and the whole path in the browser (`part48-ask.mjs`). Looked at in dark (manager) and light (resident), at 390 and 1440 px only.
+- Pictures: `RoadNa-after/phase-48-volunteer-for-a-report`.
+
+### Session 2026-12-29 - Budget and costs: the next step first, and the missing departments (phase 49)
+- **The bug:** the list of departments started from the budgets (`vw_department_money`), so a department without a budget was lost, and its costs too. Now `FigureRepository.ListMoneyAsync` starts from the departments. The view is not changed, no migration.
+- **One rule everywhere** (page, chart, repairs, City view, AI card, live answers, Excel): budget empty = "No budget yet", 0 = a real budget of 0. "Spent" counts all departments, "Left" only those with a budget, and one line says what the others spent.
+- **The next step** (`Services/Finance/BudgetPlanService.cs`, the lines in `BudgetRules.cs`, no AI): a budget is missing, a department is over (move money, or change its budget when nobody has enough), spends too fast (more than 10 points ahead, the same as the AI card), December and next year is empty, all is well. A finished year and a planned next year have their own words.
+- **Two windows:** "Set the budgets" (all or none, `POST /admin/finance/set-budgets`, the only new address) and "Move money" (both departments before and after, "Only what is missing").
+- **Changed on the way:** a year of money is now the year in Jordan everywhere (it was UTC, three hours late). The amount in "Set the budgets" is the budget as the page shows it, with the moved money in it; before, moved money was counted twice. An emptied budget is refused: write an amount, or 0. The old address `set-budget` still works, but no page uses it.
+- **Removed:** "Each department against its budget", "Left for the rest of the year", the old two windows. Old code: `RoadNa-before/phase-49-budget/code`.
+- **Found by the browser check and fixed:** "12,5" in an empty field was left out in silence while the others were saved; at 320 px the name and the amounts lay on each other in "Move money".
+- **Tests:** 1,219 .NET tests passed, 4 live AI skipped (`BudgetPlanTests.cs` is new). The AI service was not changed, its tests were not run again. In the browser on the copy: the whole path with a mouse (`part49-flow.mjs`, 31 checks), only the keyboard and the City view (`part49-keys.mjs`, 16 checks), 320, 390, 768, 1000, 1230 and 1536 px in three looks with both windows, also with amounts of 98 million (`part49-sizes.mjs`). `part49-state.mjs missing|over|tight|big|back` sets the copy.
+- **Not checked:** "Spends too fast" on a real page (at the end of December nobody can be 10 points ahead; the rule is tested, its colour was tried by hand), the new AI card with the real model, a real phone, Firefox, Safari, a screen reader.
+- **To know:** the text on the AI card is written in the morning, so it can be older than the next step above it. "Refresh" writes it again.
+- Pictures: `RoadNa-before/phase-49-budget`, `RoadNa-after/phase-49-budget` (`before-after-light-1440.jpg`, 01 to 12).

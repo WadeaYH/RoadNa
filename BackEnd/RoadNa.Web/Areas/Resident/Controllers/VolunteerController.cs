@@ -14,7 +14,7 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [AllowRoles(Statuses.AppUserRole.Resident, Statuses.AppUserRole.Manager)]
 public class VolunteerController(
     IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
-    IVolunteerProfileService profiles, IThingCheckService checks, IPhotoStorage storage, ICurrentUser user) : Controller
+    IVolunteerProfileService profiles, IVolunteerAskService asks, IThingCheckService checks, IPhotoStorage storage, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -82,6 +82,8 @@ public class VolunteerController(
     [HttpPost] public async Task<IActionResult> StopCheck(int offerId) => Reply(await checks.StopAsync(offerId, Me));
 
     [HttpPost] public async Task<IActionResult> WithdrawOffer(int offerId) => Reply(await offers.WithdrawAsync(offerId, Me));
+    /// <summary>Yes or no to a question of the city for one report.</summary>
+    [HttpPost] public async Task<IActionResult> AnswerAsk(int offerId, bool yes) => Reply(await asks.AnswerAsync(offerId, Me, yes));
     [HttpPost] public async Task<IActionResult> Available(bool on) => Reply(await policy.SetAvailableAsync(Me, on));
 
     [HttpPost]

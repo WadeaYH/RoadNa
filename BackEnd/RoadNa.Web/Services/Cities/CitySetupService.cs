@@ -261,7 +261,9 @@ public sealed class CitySetupService(
         var person = await users.FindAsync(userId);
         if (person is null || person.MunicipalityId != cityId || !person.IsActive || person.Role is Statuses.AppUserRole.Resident or Statuses.AppUserRole.Admin)
             return Result.Fail("This person does not work for this city.");
-        await auth.SendPasswordResetAsync(person.Email!);
+        // Somebody who has signed in has a password already: for them it is a normal reset.
+        if (person.LastLoginAt is null) await auth.SendFirstLinkAsync(person);
+        else await auth.SendPasswordResetAsync(person.Email!);
         return Result.Ok();
     }
 

@@ -13,8 +13,8 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     public string Icon => Category is not null ? CategoryLook.Icon(Category) : Kind switch
     {
         NotificationKinds.ProposalDecided or NotificationKinds.VoteEndedEarly or NotificationKinds.VoteCancelled => "i-report-vote",
-        NotificationKinds.VolunteerInvite or NotificationKinds.ThingChecked => "i-report-hand",
-        NotificationKinds.VolunteerAnswer => "i-report-talk",
+        NotificationKinds.VolunteerInvite or NotificationKinds.VolunteerAsked or NotificationKinds.ThingChecked => "i-report-hand",
+        NotificationKinds.VolunteerAnswer or NotificationKinds.VolunteerAskEnded => "i-report-talk",
         NotificationKinds.PolicyChanged => "i-report-paper",
         NotificationKinds.NameAsked => "i-account-circle",
         _ => "i-bell",
@@ -39,7 +39,7 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
     {
         NotificationKinds.ProposalDecided or NotificationKinds.VoteEndedEarly or NotificationKinds.VoteCancelled => "/resident/community",
         NotificationKinds.NameAsked => "/resident/profile#details",
-        NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite => "/resident/volunteer",
+        NotificationKinds.PolicyChanged or NotificationKinds.VolunteerInvite or NotificationKinds.VolunteerAsked or NotificationKinds.VolunteerAskEnded => "/resident/volunteer",
         NotificationKinds.VolunteerAnswer or NotificationKinds.ThingChecked => "/resident/volunteer?tab=mine",
         _ => null,
     };
@@ -68,7 +68,8 @@ public sealed record NoteRow(string Kind, string Title, string Body, DateTime At
         NotificationKinds.PolicyChanged => "The volunteer rules changed",
         NotificationKinds.VolunteerAnswer => "The city answered you",
         NotificationKinds.ThingChecked => "RoadNa checked your offer",
-        NotificationKinds.VolunteerInvite => "The city asks for your help",
+        NotificationKinds.VolunteerInvite or NotificationKinds.VolunteerAsked => "The city asks for your help",
+        NotificationKinds.VolunteerAskEnded => "The city does not need this help now",
         NotificationKinds.NameAsked => "What is your full name?",
         _ => "Update on your report",
     };

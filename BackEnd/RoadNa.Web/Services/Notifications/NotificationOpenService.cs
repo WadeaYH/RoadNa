@@ -36,6 +36,11 @@ public sealed class NotificationOpenService(
             await MarkReadAsync(note);
             return crew ? "/team/crew" : "/admin/crews";   // about the crew itself, no report
         }
+        if (note.Kind == NotificationKinds.VolunteerAnswered)
+        {
+            await MarkReadAsync(note);
+            return "/admin/volunteers?tab=offers";   // the answer stands there, with the report
+        }
         if (note.ReportId is not int reportId) return null;
 
         // The report carries the city filter, so one of another city is not found.

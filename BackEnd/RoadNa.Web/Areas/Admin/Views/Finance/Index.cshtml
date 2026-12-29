@@ -1,23 +1,25 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Finance
 @model FinancePage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
     ViewData["Title"] = "Budget and costs | RoadNa JO Admin";
-    ViewData["Description"] = "Where the money went, what each repair cost, budget risks and AI suggestions for the manager.";
+    ViewData["Description"] = "The next step for the money, each department with its budget, and what every repair cost.";
     ViewData["BodyClass"] = "page-finance";
     ViewData["Active"] = "/admin/finance";
     var overview = Model.Overview;
-    var hasBudget = overview.Departments.Count > 0;
-    var budget = overview.Departments.Sum(d => d.Budget);
-    var spent = overview.Departments.Sum(d => d.Spent);
+    var plan = Model.Plan;
+    var next = plan.Next;
+    var started = overview.MonthsSoFar > 0;   // a year that did not start has no costs to show
+    var hasBefore = plan.Rows.Any(r => r.BudgetBefore is not null);
 }
 @section Styles {
     <link rel="stylesheet" href="/css/admin/ai-briefing.css">
     <link rel="stylesheet" href="/css/admin/finance.css">
 }
 @section Scripts {
-    @if (hasBudget)
+    @if (started)
     {
         <script src="/js/data/finance-live.js" defer></script>
         <script src="/js/admin/finance.js" defer></script>
@@ -30,47 +32,116 @@
 }
 
 <main class="app-content app-content--wide" id="main">
-  <header class="page-head">
-    <div class="page-head__text">
-      <h1>Budget and costs</h1>
-      <p>Where the money went in @overview.Year. The figures come from the costs the supervisors wrote down. JOD means Jordanian dinar.</p>
-      @if (hasBudget)
-      {
-        <ul class="figs" aria-label="This year's money">
-          <li class="fig">Budget <strong>@budget.ToString("N0") JOD</strong></li>
-          <li class="fig">Spent <strong>@spent.ToString("N0") JOD</strong></li>
-          <li class="fig">@(spent > budget ? "Over" : "Left") <strong>@Math.Abs(budget - spent).ToString("N0") JOD</strong></li>
-        </ul>
-      }
+  <header class="bud-head">
+    <h1>Budget and costs</h1>
+    <nav class="bud-years" aria-label="Year">
+      @foreach (var y in plan.Years) { <a href="/admin/finance?year=@y" aria-current="@(y == plan.Year ? "page" : null)">@y</a> }
+    </nav>
+    <div class="bud-head__file">
+      <a class="btn btn--outline" href="/admin/finance/export?year=@plan.Year" download aria-describedby="export-note">@Ui.Icon("i-download", 18)Export to Excel</a>
+      <p id="export-note">The file has the names of staff who wrote the costs.</p>
     </div>
-    @if (Model.CanChange)
-    {
-      <div class="page-head__actions fin-actions">
-        <a class="btn btn--outline" href="/admin/finance/export?year=@overview.Year" download aria-describedby="export-note">@Ui.Icon("i-download", 18)Export to Excel</a>
-        <button class="btn btn--outline" type="button" data-opens="move-dialog">Move money</button>
-        <button class="btn @(hasBudget ? "btn--outline" : "btn--primary")" type="button" data-opens="budget-dialog">Set a budget</button>
-        <p class="fin-actions__note" id="export-note">The file has the names of staff who wrote the costs.</p>
-      </div>
-    }
   </header>
 
-  @await Component.InvokeAsync("AiBriefing", new { section = "money" })
+  <section class="next" aria-labelledby="next-title">
+    <div>
+      <h2 id="next-title">@next.Title</h2>
+      <p>@next.Text</p>
+      <div class="next__acts">
+        @if (Model.CanChange && next.Kind == NextKind.SetBudgets) { <button class="btn btn--now" type="button" data-budgets>Set the budgets</button> }
+        @if (Model.CanChange && next.Kind == NextKind.MoveMoney) { <button class="btn btn--now" type="button" data-money-to="@next.About!.Id" data-money-from="@next.From!.Id">Move money to @next.About.Short</button> }
+        @if (Model.CanChange && next.Kind == NextKind.ChangeBudget) { <button class="btn btn--now" type="button" data-budgets="@next.About!.Id">Change its budget</button> }
+        @if (Model.CanChange && next.Kind == NextKind.PlanNextYear) { <a class="btn btn--now" href="/admin/finance?year=@(plan.Year + 1)#set-budgets">Plan @(plan.Year + 1)</a> }
+        @if (next.Kind is NextKind.MoveMoney or NextKind.ChangeBudget or NextKind.SeeSpending)
+        {
+          <button class="btn @(next.Kind == NextKind.SeeSpending ? "btn--now" : "is-second")" type="button" data-see="@next.About!.Short">See what @next.About.Short spent it on</button>
+        }
+        @if (started && next.Kind is NextKind.AllWell or NextKind.YearOver) { <button class="btn is-second" type="button" data-see="">See the repairs</button> }
+        @if (next.Kind == NextKind.YearPlanned) { <a class="btn is-second" href="/admin/finance?year=@plan.Today.Year">Back to @plan.Today.Year</a> }
+      </div>
+    </div>
+    <ol class="stops" aria-label="The three steps of the year">
+      @foreach (var (step, i) in next.Steps.Select((s, i) => (s, i + 1)))
+      {
+        <li class="@(step.Mark switch { StepMark.Done => "is-done", StepMark.Now => "is-now", _ => null })" aria-current="@(step.Mark == StepMark.Now ? "step" : null)">
+          <i aria-hidden="true">@if (step.Mark == StepMark.Done) { @Ui.Icon("i-check", 14) } else { @i }</i>
+          <strong>@step.Name@if (step.Mark == StepMark.Done) { <span class="sr-only">, done</span> }</strong><span>@step.Say</span>
+        </li>
+      }
+    </ol>
+  </section>
 
-  @if (!hasBudget)
+  @if (plan.Rows.Count > 0)
   {
-    <section class="tile" aria-labelledby="empty-title">
-      <div class="tile__head"><h2 id="empty-title">No budget for @overview.Year yet</h2></div>
-      <p class="tile__empty"><strong>Start with a yearly budget for each department</strong>The charts fill as the supervisors write down what repairs cost.</p>
+    <section class="tile board" aria-labelledby="board-title" data-draws>
+      <div class="board__head">
+        <div>
+          <h2 id="board-title">Departments</h2>
+          <p>
+            @if (plan.HasBudget)
+            {
+              <b>@BudgetRules.Amount(plan.Budget)</b><text> JOD budget, </text><b>@BudgetRules.Amount(plan.Spent)</b><text> spent, </text>
+              @if (plan.SpentWithoutBudget > 0) { <text>@BudgetRules.Amount(plan.SpentWithoutBudget) of it by departments without a budget, </text> }
+              <b>@BudgetRules.Amount(Math.Abs(plan.Left))</b><text> @(plan.Left < 0 ? "over" : "left")</text>
+            }
+            else { <text>No budget yet, </text><b>@BudgetRules.Amount(plan.Spent)</b><text> JOD spent</text> }
+          </p>
+        </div>
+        @if (Model.CanChange)
+        {
+          <div class="board__acts">
+            @if (plan.Rows.Count(r => r.Budget is not null) > 1) { <button class="btn btn--outline" type="button" data-money-to="">Move money</button> }
+            @if (next.Kind != NextKind.SetBudgets) { <button class="btn btn--outline" type="button" data-budgets>Set the budgets</button> }
+          </div>
+        }
+      </div>
+      <ul class="rows" role="list">
+        @foreach (var r in plan.Rows)
+        {
+          var giver = r.State == MoneyState.Over ? BudgetPlanService.Giver(plan.Rows, r) : null;
+          <li class="row">
+            <span class="sq" aria-hidden="true">@Ui.Icon(CategoryLook.Icon(r.Name), 28)</span>
+            <div><h3>@r.Short</h3><p class="row__say @FinancePage.Colour(r)">@FinancePage.Say(r, plan)</p></div>
+            <div class="row__bar">
+              @if (r.Budget is { } budget)
+              {
+                <span class="progress@(r.State switch { MoneyState.Over or MoneyState.NothingLeft => " progress--red", MoneyState.TooFast => " progress--amber", _ => "" })" aria-hidden="true"><span data-w="@(budget == 0 && r.Spent > 0 ? 100 : Math.Min(100, r.Used))"></span></span>
+                @if (plan.IsThisYear) { <i data-left="@plan.YearGone" aria-hidden="true"></i> }
+                <small>@BudgetRules.Amount(r.Spent) of @BudgetRules.Jod(budget) spent@(budget > 0 ? $", {r.Used}%" : "")</small>
+              }
+              else
+              {
+                <div class="is-none" aria-hidden="true"></div>
+                <small>@(r.Spent > 0 ? $"{BudgetRules.Jod(r.Spent)} spent already" : "Nothing spent yet")</small>
+              }
+            </div>
+            <div class="row__left">@if (r.Budget is not null) { <strong>@BudgetRules.Amount(Math.Abs(r.Left))</strong><span>JOD @(r.Left < 0 ? "over" : "left")</span> }</div>
+            @if (Model.CanChange)
+            {
+              @if (giver is not null) { <button class="btn btn--primary" type="button" data-money-to="@r.Id" data-money-from="@giver.Id">Give it money<span class="sr-only">: @r.Short</span></button> }
+              else { <button class="btn @(r.State == MoneyState.Over ? "btn--primary" : "btn--outline")" type="button" data-budgets="@r.Id">@(r.Budget is null ? "Set its budget" : "Change budget")<span class="sr-only">: @r.Short</span></button> }
+            }
+          </li>
+        }
+      </ul>
+      @if (plan.IsThisYear && plan.HasBudget) { <p class="board__foot">The line on each bar is today: @plan.YearGone% of the year is gone.</p> }
     </section>
   }
-  else
+
+  @if (plan.IsThisYear)
   {
-    <div class="cols"><div class="cols__grid">
-      <section class="spent span-8" aria-labelledby="spent-title" data-draws>
+    <div class="bud-ai">@await Component.InvokeAsync("AiBriefing", new { section = "money" })</div>
+  }
+
+  @if (started)
+  {
+    <div class="cols"><div class="cols__grid money-parts">
+      <div class="cols__stack span-8">
+      <section class="spent" aria-labelledby="spent-title" data-draws>
         <div class="spent__top">
-          <div><h2 id="spent-title">Spent this year</h2><p class="spent__number"><strong id="k-spent"></strong> JOD</p></div>
+          <div><h2 id="spent-title">Spent in @plan.Year</h2><p class="spent__number"><strong id="k-spent"></strong> JOD</p></div>
           <div class="spent__range" role="group" aria-label="Which months">
-            <button type="button" data-range="12" aria-pressed="true">This year</button>
+            <button type="button" data-range="12" aria-pressed="true">@(plan.IsThisYear ? "This year" : "Whole year")</button>
             <button type="button" data-range="6" aria-pressed="false">6 months</button>
             <button type="button" data-range="3" aria-pressed="false">3 months</button>
           </div>
@@ -81,23 +152,8 @@
         <details class="numbers"><summary>Show the numbers@(Ui.Icon("i-expand-more", 12))</summary><div class="table-wrap" id="trend-table"></div></details>
       </section>
 
-      <div class="cols__stack span-4">
-        <section class="tile" aria-labelledby="left-title"><div class="tile__head"><h2 id="left-title">Left for the rest of the year</h2></div>
-          <p class="figure"><strong id="k-left"></strong>JOD</p><p class="tile__line" id="k-left-note"></p></section>
-        <section class="tile" aria-labelledby="cost-title" data-draws><div class="tile__head"><h2 id="cost-title">What one repair costs</h2></div>
-          <p class="tile__line" id="k-avg-note"></p>
-          <ul class="bars" id="cost-chart" role="list"></ul></section>
-      </div>
-
-      <section class="tile" aria-labelledby="dept-title" data-draws>
-        <div class="tile__head"><h2 id="dept-title">Each department against its budget</h2></div>
-        <p class="tile__line">The mark shows where even spending would be at the end of this month.</p>
-        <ul class="depts" id="dept-chart" role="list"></ul>
-        <details class="numbers"><summary>Show the numbers@(Ui.Icon("i-expand-more", 12))</summary><div class="table-wrap" id="dept-table"></div></details>
-      </section>
-
-      <section class="tile span-7" aria-labelledby="ledger-title">
-        <div class="tile__head ledger__head"><div><h2 id="ledger-title">What each repair cost</h2><p class="tile__line">The most expensive first.</p></div>
+      <section class="tile part-ledger" aria-labelledby="ledger-title">
+        <div class="tile__head ledger__head"><div><h2 id="ledger-title" tabindex="-1">What each repair cost</h2><p class="tile__line">The most expensive first.@(overview.Repairs.Count == FinanceOverview.MostRepairs ? $" The first {FinanceOverview.MostRepairs} are here, the Excel file has them all." : "")</p></div>
           <label class="search-field"><span class="sr-only">Search report, department or area</span>@Ui.Icon("i-find", 18)<input type="search" id="ledger-q" placeholder="Report, department or area" autocomplete="off"></label></div>
         <table class="ledger">
           <thead><tr><th scope="col">Repair</th><th scope="col">Department</th><th scope="col">Area</th><th scope="col" class="num">Days</th><th scope="col" class="num">Cost</th></tr></thead>
@@ -106,46 +162,57 @@
         <p class="tile__empty" id="ledger-empty" hidden></p>
         <button class="btn btn--ghost ledger__more" type="button" id="ledger-more" hidden></button>
       </section>
+      </div>
+      <div class="cols__stack span-4">
+      <section class="tile one-cost" aria-labelledby="cost-title" data-draws><div class="tile__head"><h2 id="cost-title">What one repair costs</h2></div>
+        <p class="tile__line" id="k-avg-note"></p>
+        <ul class="bars" id="cost-chart" role="list"></ul></section>
 
-      <section class="tile span-5 help" aria-labelledby="help-title" data-draws>
+      <section class="tile help" aria-labelledby="help-title" data-draws>
         <div class="tile__head"><h2 id="help-title">Free help from volunteers</h2></div>
         <p class="figure"><strong id="k-help"></strong><span id="k-help-unit"></span></p>
         <p class="tile__line" id="k-help-note"></p>
         <ul class="bars" id="help-chart" role="list"></ul>
       </section>
+      </div>
     </div></div>
-    <script type="application/json" id="finance-data">@Ui.Json(new { overview.Year, MonthsSoFar = overview.MonthsSoFar, overview.Monthly, overview.Departments, overview.Repairs, overview.Help, overview.NewOffers, Model.CanChange })</script>
+    <script type="application/json" id="finance-data">@Ui.Json(new { overview.Year, MonthsSoFar = overview.MonthsSoFar, overview.Monthly, overview.Departments, overview.Repairs, overview.Help, overview.NewOffers })</script>
   }
 </main>
 
 @section AfterShell {
-  @if (Model.CanChange)
+  @if (Model.CanChange && plan.Rows.Count > 0)
   {
-    <dialog class="preview-dialog sheet" id="budget-dialog" aria-labelledby="budget-title">
-      <form data-money-form="set-budget" data-server novalidate>
-        <h2 id="budget-title">Set a budget</h2>
-        <p>The budget of one department for the whole of @overview.Year. It replaces the amount set before.</p>
-        <input type="hidden" name="year" value="@overview.Year">
-        <div class="field"><label class="field__label" for="b-dept">Department</label><select class="select" id="b-dept" name="departmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></div>
-        <div class="field"><label class="field__label" for="b-amount">Yearly budget in JOD</label><input class="input" id="b-amount" type="number" inputmode="decimal" name="amount" min="0" step="0.01" required></div>
+    <dialog class="preview-dialog sheet sheet--wide" id="budgets-dialog" aria-labelledby="budgets-title">
+      <form id="budgets-form" data-server data-help="@MoneyText.Help" novalidate>
+        <h2 id="budgets-title">Set the budgets for @plan.Year</h2>
+        <p>One amount for the whole year, for each department. An empty field stays "No budget yet".</p>
+        @if (hasBefore) { <div><button class="btn btn--outline" type="button" id="budgets-before">@Ui.Icon("i-history", 18)Start from the @(plan.Year - 1) budgets</button></div> }
+        <ul class="plan" role="list">
+          @foreach (var r in plan.Rows.OrderBy(r => r.Name))
+          {
+            <li><label for="budget-@r.Id">@r.Short<span class="sr-only">, in JOD</span><small>Spent @BudgetRules.Jod(r.SpentBefore) in @(plan.Year - 1)@(r.Spent > 0 ? $", and {BudgetRules.Jod(r.Spent)} in {plan.Year}" : "")</small></label>
+              <span class="money-in"><input class="input" id="budget-@r.Id" type="text" inputmode="decimal" autocomplete="off" value="@(r.Budget is { } b ? BudgetRules.Amount(b) : "")" data-budget="@r.Id" data-name="@r.Short" data-before="@(r.BudgetBefore is { } was ? BudgetRules.Amount(was) : "")"></span></li>
+          }
+        </ul>
+        <div class="plan__sum" aria-live="polite"><span>All together</span><strong id="budgets-sum"></strong></div>
         <p class="form-error" role="alert" hidden></p>
-        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Save the budget</button></div>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit"><span id="budgets-send">Save the budgets</span></button></div>
       </form>
     </dialog>
     <dialog class="preview-dialog sheet" id="move-dialog" aria-labelledby="move-title">
-      <form data-money-form="transfer" data-server novalidate>
+      <form id="move-form" data-server data-help="@MoneyText.Help" novalidate>
         <h2 id="move-title">Move money</h2>
-        <p>Both departments need a budget, and the first one needs enough left.</p>
-        <input type="hidden" name="year" value="@overview.Year">
-        <div class="sheet__two">
-          <div class="field"><label class="field__label" for="m-from">From</label><select class="select" id="m-from" name="fromDepartmentId" required>@foreach (var d in overview.AllDepartments) { <option value="@d.Id">@d.Name</option> }</select></div>
-          <div class="field"><label class="field__label" for="m-to">To</label><select class="select" id="m-to" name="toDepartmentId" required>@foreach (var (d, i) in overview.AllDepartments.Select((d, i) => (d, i))) { <option value="@d.Id" selected="@(i == 1)">@d.Name</option> }</select></div>
-        </div>
-        <div class="field"><label class="field__label" for="m-amount">Amount in JOD</label><input class="input" id="m-amount" type="number" inputmode="decimal" name="amount" min="1" step="0.01" required></div>
-        <div class="field"><label class="field__label" for="m-reason">Why?</label><input class="input" id="m-reason" type="text" name="reason" minlength="5" maxlength="300" autocomplete="off" required></div>
+        <div class="field" id="move-to-field"><label class="field__label" for="m-to">Give it to</label><select class="select" id="m-to"></select></div>
+        <div class="field"><label class="field__label" for="m-from">Take it from</label><select class="select" id="m-from"></select></div>
+        <div class="field"><label class="field__label" for="m-amount">How much?</label><span class="money-in"><input class="input" id="m-amount" type="text" inputmode="decimal" autocomplete="off" required></span>
+          <div class="quick"><button type="button" id="m-missing" aria-pressed="false" hidden></button></div></div>
+        <div class="swap" id="m-swap" aria-live="polite"></div>
+        <div class="field"><label class="field__label" for="m-reason">Why?</label><input class="input" id="m-reason" type="text" minlength="5" maxlength="300" autocomplete="off" required></div>
         <p class="form-error" role="alert" hidden></p>
-        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Move the money</button></div>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit"><span id="m-send">Move the money</span></button></div>
       </form>
     </dialog>
+    <script type="application/json" id="budget-data">@Ui.Json(new { plan.Year, Rows = plan.Rows.Where(r => r.Budget is not null).Select(r => new { r.Id, Name = r.Short, r.Budget, r.Spent }) })</script>
   }
 }

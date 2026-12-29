@@ -444,12 +444,14 @@ async function start() {
         <p class="d-lede">Volunteering is free. Nobody pays or is paid, and it never moves a report up the queue.</p>`;
     },
     vault: () => {
-      const D = state.departments, spent = D.reduce((s, d) => s + d.spent, 0), budget = D.reduce((s, d) => s + d.budget, 0);
+      // Spent is of every department. The budget and what is left are only of those that have one.
+      const D = state.departments, sum = (list, f) => list.reduce((s, d) => s + f(d), 0), planned = D.filter((d) => d.budget !== null), none = D.filter((d) => d.budget === null);
+      const spent = sum(D, (d) => d.spent), without = sum(none, (d) => d.spent), budget = sum(planned, (d) => d.budget), left = budget - spent + without;
       const pct = (a, b) => (b > 0 ? Math.round((100 * a) / b) : 0);
-      const rows = D.map((d) => { const used = pct(d.spent, d.budget); return `<li class="d-row"><span class="d-row__main"><strong>${esc(d.name)}</strong><span>${JOD(d.budget - d.spent)} left of ${JOD(d.budget)} · ${used}% used</span><span class="meter ${used >= 90 ? 'meter--bad' : used >= 80 ? 'meter--warn' : ''}"><i data-p="${Math.min(100, Math.round(used / 10) * 10)}"></i></span></span>${canAct ? `<button class="btn btn--outline btn--sm" type="button" data-act="budget" data-id="${d.id}">Move</button>` : ''}</li>`; }).join('');
+      const rows = D.map((d) => { if (d.budget === null) return `<li class="d-row"><span class="d-row__main"><strong>${esc(d.name)}</strong><span>No budget yet · ${JOD(d.spent)} spent already</span></span></li>`; const used = pct(d.spent, d.budget), over = d.spent > d.budget; return `<li class="d-row"><span class="d-row__main"><strong>${esc(d.name)}</strong><span>${over ? `${JOD(d.spent - d.budget)} over its budget of ${JOD(d.budget)}` : `${JOD(d.budget - d.spent)} left of ${JOD(d.budget)}`} · ${used}% used</span><span class="meter ${used >= 90 ? 'meter--bad' : used >= 80 ? 'meter--warn' : ''}"><i data-p="${Math.min(100, Math.round(used / 10) * 10)}"></i></span></span>${canAct ? `<button class="btn btn--outline btn--sm" type="button" data-act="budget" data-id="${d.id}">Move</button>` : ''}</li>`; }).join('');
       const log = state.budgetLog.map((b) => `<li class="d-row"><span class="d-row__main"><strong>${JOD(b.amount)} from ${esc(b.from)} to ${esc(b.to)}</strong><span>${esc(b.reason)} · ${esc(b.at)}</span></span><span class="chip chip--resolved">Moved</span></li>`).join('');
-      return `<div class="d-stats">${stat(`Spent in ${DB.finance.year}`, JOD(spent), `${pct(spent, budget)}% of the budget`)}${stat('Budget left', JOD(budget - spent))}</div>
-        <section class="d-section"><h3 class="d-h">Departments</h3>${rows ? `<ul class="d-list">${rows}</ul>` : `<p class="d-empty">No department has a budget for ${DB.finance.year} yet.</p>`}</section>
+      return `<div class="d-stats">${stat(`Spent in ${DB.finance.year}`, JOD(spent), without ? `${JOD(without)} by departments without a budget` : planned.length ? `${pct(spent, budget)}% of the budget` : 'No budget yet')}${planned.length ? stat(left < 0 ? 'Over the budget' : 'Budget left', JOD(Math.abs(left)), none.length ? 'Only of departments with a budget' : '') : ''}</div>
+        <section class="d-section"><h3 class="d-h">Departments</h3>${rows ? `<ul class="d-list">${rows}</ul>` : '<p class="d-empty">This city has no departments yet.</p>'}</section>
         ${log ? `<section class="d-section"><h3 class="d-h">Moved now</h3><ul class="d-list">${log}</ul></section>` : ''}`;
     },
     archive: () => {
@@ -733,7 +735,7 @@ async function start() {
     },
     // Move budget between departments: POST /admin/finance/transfer.
     budget(fromId) {
-      const D = state.departments; if (!canAct) return;
+      const D = state.departments.filter((d) => d.budget !== null); if (!canAct) return;
       if (D.length < 2) { openModal({ eyebrow: 'Treasury', title: 'Move budget', iconId: 'finance', submit: 'Close', body: note(`Two departments need a budget for ${DB.finance.year} before money can move. Set budgets on the full Finance page.`), onSubmit() {} }); return; }
       const opts = D.map((d) => [d.id, `${d.name} · ${JOD(d.budget - d.spent)} left`]);
       const from0 = Number(fromId) || D[0].id, to0 = D.find((d) => d.id !== from0).id;

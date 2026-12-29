@@ -162,6 +162,9 @@
 .vk-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Volunteers and policy ---------- */
+.vk-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s14); }
+.vk-asked { padding: var(--s12) var(--s14); border-radius: 14px; background: var(--surface-2); color: var(--muted); font-size: 14px; line-height: 20px; }
+.vk-asked :is(.vk-free, p) { margin: 0; }
 .vk-find { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: var(--s14); }
 .vk-find .input { height: 44px; }
 .vk-free { display: flex; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 20px; }

@@ -28,25 +28,19 @@ public static class BudgetWorkbook
         new("State", 14), new("Does not count (JOD)", 20), new("Corrected or cancelled by", 28), new("On (Jordan time)", 22), new("Why", 46),
     ];
 
-    /// <param name="money">The departments as the page shows them. A department without a budget is not on the page, but its costs are in the file.</param>
+    /// <param name="money">Every department, as the page shows them. One without a budget has its costs here, and no "left".</param>
     public static byte[] Build(BudgetFileAbout about, IReadOnlyList<DepartmentMoneyItem> money, IReadOnlyList<CostLine> lines, int monthsSoFar)
     {
         var costs = lines.Where(c => c.Counts).ToList();   // every sum below; the others are only shown in "Each cost"
-        var spentOnPage = money.ToDictionary(m => m.DepartmentId, m => m.Spent);
-        var names = money.Select(m => (m.DepartmentId, m.Name)).Concat(costs.Select(c => (c.DepartmentId, Name: c.Department))).DistinctBy(d => d.DepartmentId).OrderBy(d => d.Name).ToList();
         var written = costs.GroupBy(c => c.DepartmentId).ToDictionary(g => g.Key, g => g.Sum(c => c.Amount));
         // What the page counts for a department and no repair explains.
-        var loose = names.Select(d => (d.Name, Amount: spentOnPage.GetValueOrDefault(d.DepartmentId) - written.GetValueOrDefault(d.DepartmentId))).Where(d => d.Amount > 0).ToList();
+        var loose = money.Select(d => (d.Name, Amount: d.Spent - written.GetValueOrDefault(d.DepartmentId))).Where(d => d.Amount > 0).ToList();
 
-        var departments = names.Select(d =>
-        {
-            var spent = Math.Max(spentOnPage.GetValueOrDefault(d.DepartmentId), written.GetValueOrDefault(d.DepartmentId));
-            return (IReadOnlyList<object?>)(money.FirstOrDefault(m => m.DepartmentId == d.DepartmentId) is { } m
-                ? [d.Name, m.Budget, spent, m.Budget - spent, m.Budget > 0 ? Math.Round((double)(spent / m.Budget) * 100, 1) : null]
-                : [d.Name, "No budget yet", spent, null, null]);
-        });
+        var departments = money.Select(d => (IReadOnlyList<object?>)(d.Budget is { } budget
+            ? [d.Name, budget, d.Spent, d.Remaining, budget > 0 ? Math.Round((double)(d.Spent / budget) * 100, 1) : null]
+            : [d.Name, "No budget yet", d.Spent, null, null]));
         var months = costs.Count == 0 && loose.Count == 0 ? [] : Enumerable.Range(1, monthsSoFar)
-            .Select(n => (IReadOnlyList<object?>)[MonthName(n), costs.Where(c => c.WrittenAt.Month == n).Sum(c => c.Amount)])
+            .Select(n => (IReadOnlyList<object?>)[MonthName(n), costs.Where(c => AmmanTime.ToLocal(c.WrittenAt).Month == n).Sum(c => c.Amount)])
             .Concat(loose.Count == 0 ? [] : [[NoRepair, loose.Sum(d => d.Amount)]]);
         var repairs = costs.GroupBy(c => c.WorkOrderId).Select(g => (First: g.First(), Cost: g.Sum(c => c.Amount))).OrderByDescending(r => r.Cost).ThenBy(r => r.First.Reference)
             .Select(r => (IReadOnlyList<object?>)
@@ -73,8 +67,8 @@ public static class BudgetWorkbook
             [
                 ["City", about.City], ["Year", about.Year], ["Made on (Jordan time)", Local(about.MadeAtUtc)], ["Made by", about.MadeBy],
                 ["Spent in this file (JOD)", costs.Sum(c => c.Amount) + loose.Sum(d => d.Amount)],
-                // The database counts in UTC, so a cost written in the first three hours of a month belongs to the month before, here and on the page.
-                ["A month starts at", "3:00 am Jordan time, the same as on the page"],
+                ["By departments without a budget (JOD)", money.Where(d => d.Budget is null).Sum(d => d.Spent)],
+                ["A month starts at", "Midnight in Jordan, the same as on the page"],
             ]));
     }
 

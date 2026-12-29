@@ -10,7 +10,7 @@ public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, 
     public static StaffNote From(Notification n, bool asks)
     {
         var (icon, tone) = LookOf(n.Kind);
-        return new(n.Id, n.ReportId is not null || n.Kind == NotificationKinds.CrewChanged, NotificationText.Title(n.Kind), n.Body, n.CreatedAt, !n.IsRead, asks, icon, tone);
+        return new(n.Id, n.ReportId is not null || n.Kind is NotificationKinds.CrewChanged or NotificationKinds.VolunteerAnswered, NotificationText.Title(n.Kind), n.Body, n.CreatedAt, !n.IsRead, asks, icon, tone);
     }
 
     private static (string Icon, string Tone) LookOf(string kind) => kind switch
@@ -27,7 +27,7 @@ public sealed record StaffNote(int Id, bool CanOpen, string Title, string Body, 
         NotificationKinds.NewTask => ("i-truck", "teal"),
         NotificationKinds.NewReport => ("i-spot", "teal"),
         NotificationKinds.PhotoAdded => ("i-photo-camera", "teal"),
-        NotificationKinds.CrewChanged => ("i-groups", "teal"),
+        NotificationKinds.CrewChanged or NotificationKinds.VolunteerAnswered => ("i-groups", "teal"),
         NotificationKinds.JobMessage => ("i-chat", "teal"),
         _ => ("i-bell", "teal"),
     };

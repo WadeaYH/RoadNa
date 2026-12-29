@@ -33,9 +33,9 @@ public sealed class ForYouNumbers(
                 return (Number(toReview), toReview > 0 && (await work.GetReviewQueueAsync()).OldestAt is { } oldest ? $"The oldest has waited {StaffBadgeService.Waited(now - oldest)}." : "Nothing waits for a review.");
             case "money":
                 var year = AmmanTime.ToLocal(now).Year;
-                var money = await finance.ListMoneyAsync(year);
+                var money = (await finance.ListMoneyAsync(year)).Where(m => m.Budget is not null).Select(m => (m.Name, Remaining: m.Remaining ?? 0)).ToList();
                 if (money.Count == 0) return ("No budget", $"No department has a budget for {year} yet.");
-                var least = money.MinBy(m => m.Remaining)!;
+                var least = money.MinBy(m => m.Remaining);
                 return ($"{Number(money.Sum(m => m.Remaining))} JOD", least.Remaining < 0 ? $"{least.Name} spent {Number(-least.Remaining)} JOD too much." : $"{least.Name} has the least left: {Number(least.Remaining)} JOD.");
             case "votes":
                 var closed = (await proposals.ListUndecidedAsync()).Where(p => p.ClosesAt <= now).OrderBy(p => p.ClosesAt).ToList();

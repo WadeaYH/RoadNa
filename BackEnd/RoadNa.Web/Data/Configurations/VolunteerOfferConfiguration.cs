@@ -12,9 +12,10 @@ public class VolunteerOfferConfiguration : IEntityTypeConfiguration<VolunteerOff
         b.ToTable("volunteer_offer", t =>
         {
             t.HasCheckConstraint("CK_volunteer_offer_kind", "[kind] IN ('work','resources')");
-            t.HasCheckConstraint("CK_volunteer_offer_status", "[status] IN ('checking','new','accepted','declined','withdrawn')");
+            t.HasCheckConstraint("CK_volunteer_offer_status", "[status] IN ('checking','new','asked','accepted','declined','withdrawn')");
         });
         b.HasKey(x => x.Id);
+        b.Ignore(x => x.FromCity);
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.UserId).HasColumnName("user_id");
         b.Property(x => x.MunicipalityId).HasColumnName("municipality_id");

@@ -5,15 +5,17 @@ using RoadNa.Web.Infrastructure;
 
 namespace RoadNa.Web.Repositories;
 
-public sealed record DepartmentMoneyItem(int DepartmentId, string Name, int Year, decimal Budget, decimal Spent)
+/// <summary>The money of one department in one year. <paramref name="Budget"/> is null while nobody set one, which is not the same as a budget of 0.</summary>
+public sealed record DepartmentMoneyItem(int DepartmentId, string Name, int Year, decimal? Budget, decimal Spent)
 {
-    public decimal Remaining => Budget - Spent;
+    /// <summary>What is left of the budget; null without one.</summary>
+    public decimal? Remaining => Budget - Spent;
 }
 public sealed record OverdueItem(int WorkOrderId, string Code, int ReportId, int TeamId, DateTime DueAt, int ReworkCount);
 public sealed record TeamStatusItem(int TeamId, string Name, string Status);
 public sealed record AreaCount(int? AreaId, string? AreaName, decimal? Lat, decimal? Lng, int Reports);
 /// <summary>What one repair (work order) cost in total, with the names the Finance page shows.</summary>
-public sealed record RepairCostItem(int WorkOrderId, string Reference, string Title, int DepartmentId, string? Area, decimal Cost, DateTime? ClosedAt, int Days);
+public sealed record RepairCostItem(int WorkOrderId, string Reference, string Title, int DepartmentId, string Department, string? Area, decimal Cost, DateTime? ClosedAt, int Days);
 /// <summary>One cost as it was written down, with the job it belongs to. <paramref name="WrittenBy"/> is null for a person who left the city.</summary>
 public sealed record CostLine(int Id, int WorkOrderId, string Job, string Reference, string Report, string? Area, int DepartmentId, string Department, string Kind, decimal Amount,
     string? Note, string? WrittenBy, DateTime WrittenAt, DateTime ReportedAt, DateTime? ClosedAt,
@@ -46,8 +48,12 @@ public sealed record CityWork(int MunicipalityId, int Open, int Approved, int On
 /// </summary>
 public interface IFigureRepository
 {
+    // A year here is a year in Jordan: it starts at midnight there, three hours before the UTC year.
     Task<DepartmentMoneyItem?> GetDepartmentMoneyAsync(int departmentId, int year);
+    /// <summary>Every department of the city, also the ones without a budget or without costs.</summary>
     Task<List<DepartmentMoneyItem>> ListDepartmentMoneyAsync(int year);
+    /// <summary>The years in which the city has a budget or a cost.</summary>
+    Task<List<int>> ListMoneyYearsAsync();
     /// <summary>Open jobs whose deadline (with extensions) has passed, most late first.</summary>
     Task<List<OverdueItem>> ListOverdueAsync(DateTime now);
     Task<List<TeamStatusItem>> ListTeamStatusAsync();
@@ -85,20 +91,42 @@ public interface IFigureRepository
 
 public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepository
 {
-    public Task<DepartmentMoneyItem?> GetDepartmentMoneyAsync(int departmentId, int year) =>
-        MoneyQuery(year, departmentId).FirstOrDefaultAsync();
+    public async Task<DepartmentMoneyItem?> GetDepartmentMoneyAsync(int departmentId, int year) =>
+        (await ListMoneyAsync(year, departmentId)).FirstOrDefault();
 
-    public Task<List<DepartmentMoneyItem>> ListDepartmentMoneyAsync(int year) =>
-        MoneyQuery(year, null).ToListAsync();
+    public Task<List<DepartmentMoneyItem>> ListDepartmentMoneyAsync(int year) => ListMoneyAsync(year, null);
 
-    // Filters first and builds the record last: EF cannot filter or sort on a property of a record it has not built yet.
-    private IQueryable<DepartmentMoneyItem> MoneyQuery(int year, int? departmentId) =>
-        (from m in db.DepartmentMoney
-         join d in db.Departments on m.DepartmentId equals d.Id // Departments carries the city filter
-         where m.Year == year && (departmentId == null || d.Id == departmentId)
-         orderby d.Name
-         select new { d.Id, d.Name, m.Year, m.Budget, m.Spent })
-        .Select(x => new DepartmentMoneyItem(x.Id, x.Name, x.Year, x.Budget, x.Spent));
+    // Starts from the departments, not from the budgets: the view has no row for a department without a budget, and its costs would be lost.
+    private async Task<List<DepartmentMoneyItem>> ListMoneyAsync(int year, int? departmentId)
+    {
+        var departments = await (from d in db.Departments // Departments carries the city filter
+                                 where departmentId == null || d.Id == departmentId
+                                 orderby d.Name
+                                 select new { d.Id, d.Name, Budget = db.DepartmentMoney.Where(m => m.DepartmentId == d.Id && m.Year == year).Select(m => (decimal?)m.Budget).FirstOrDefault() }).ToListAsync();
+        var ids = departments.Select(d => d.Id).ToList();
+        var (start, end) = YearOf(year);
+        // The filter on the city stands on the departments above, the same way the view was read. It is off here only because a cost stays
+        // with the department of its crew, also when the report itself went to another city.
+        var spent = await (from c in db.WorkCosts.Where(CostRules.Counts)
+                           join w in db.WorkOrders on c.WorkOrderId equals w.Id
+                           join t in db.Teams on w.TeamId equals t.Id
+                           where ids.Contains(t.DepartmentId) && c.RecordedAt >= start && c.RecordedAt < end
+                           group c.Amount by t.DepartmentId into g
+                           select new { g.Key, Sum = g.Sum() }).IgnoreQueryFilters().ToDictionaryAsync(g => g.Key, g => g.Sum);
+        return departments.Select(d => new DepartmentMoneyItem(d.Id, d.Name, year, d.Budget, spent.GetValueOrDefault(d.Id))).ToList();
+    }
+
+    public async Task<List<int>> ListMoneyYearsAsync()
+    {
+        var budgets = await db.Budgets.Where(b => db.Departments.Any(d => d.Id == b.DepartmentId)).Select(b => (int)b.Year).Distinct().ToListAsync();
+        var costs = await (from c in db.WorkCosts.Where(CostRules.Counts)
+                           join w in db.WorkOrders on c.WorkOrderId equals w.Id
+                           join t in db.Teams on w.TeamId equals t.Id
+                           select c.RecordedAt.AddHours(3).Year).Distinct().ToListAsync();
+        return budgets.Union(costs).Order().ToList();
+    }
+
+    private static (DateTime Start, DateTime End) YearOf(int year) => (AmmanTime.YearStart(year), AmmanTime.YearStart(year + 1));
 
     public Task<List<OverdueItem>> ListOverdueAsync(DateTime now) =>
         (from w in db.WorkOrders
@@ -261,23 +289,26 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
 
     public async Task<decimal[]> ListMonthlyCostsAsync(int year)
     {
+        var (start, end) = YearOf(year);
         var rows = await (from c in db.WorkCosts.Where(CostRules.Counts)
                           join w in db.WorkOrders on c.WorkOrderId equals w.Id // work orders carry the city filter
-                          where c.RecordedAt.Year == year
-                          select new { c.RecordedAt.Month, c.Amount }).ToListAsync();
+                          where c.RecordedAt >= start && c.RecordedAt < end
+                          select new { c.RecordedAt, c.Amount }).ToListAsync();
         var months = new decimal[12];
-        foreach (var row in rows) months[row.Month - 1] += row.Amount;
+        foreach (var row in rows) months[AmmanTime.ToLocal(row.RecordedAt).Month - 1] += row.Amount;
         return months;
     }
 
     public async Task<List<RepairCostItem>> ListRepairCostsAsync(int year, int take)
     {
+        var (start, end) = YearOf(year);
         var costs = await (from c in db.WorkCosts.Where(CostRules.Counts)
                            join w in db.WorkOrders on c.WorkOrderId equals w.Id
                            join t in db.Teams on w.TeamId equals t.Id
-                           where c.RecordedAt.Year == year
-                           select new { w.Id, w.ReportId, t.DepartmentId, c.Amount }).ToListAsync();
-        var top = costs.GroupBy(c => c.Id).Select(g => new { OrderId = g.Key, g.First().ReportId, g.First().DepartmentId, Cost = g.Sum(x => x.Amount) })
+                           join d in db.Departments on t.DepartmentId equals d.Id
+                           where c.RecordedAt >= start && c.RecordedAt < end
+                           select new { w.Id, w.ReportId, t.DepartmentId, Department = d.Name, c.Amount }).ToListAsync();
+        var top = costs.GroupBy(c => c.Id).Select(g => new { OrderId = g.Key, g.First().ReportId, g.First().DepartmentId, g.First().Department, Cost = g.Sum(x => x.Amount) })
             .OrderByDescending(x => x.Cost).Take(take).ToList();
         var reportIds = top.Select(x => x.ReportId).ToList();
         var reports = await (from r in db.Reports
@@ -292,18 +323,20 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
         {
             var r = reports[x.ReportId];
             var days = r.ClosedAt is null ? 0 : Math.Max(0, (int)Math.Round((r.ClosedAt.Value - r.CreatedAt).TotalDays));
-            return new RepairCostItem(x.OrderId, r.Reference, r.Title, x.DepartmentId, r.Area, x.Cost, r.ClosedAt, days);
+            return new RepairCostItem(x.OrderId, r.Reference, r.Title, x.DepartmentId, x.Department, r.Area, x.Cost, r.ClosedAt, days);
         }).ToList();
     }
 
     // Names the city itself, on top of the filter on the tables.
-    public Task<List<CostLine>> ListCostsAsync(int cityId, int year) =>
-        (from c in db.WorkCosts
+    public Task<List<CostLine>> ListCostsAsync(int cityId, int year)
+    {
+        var (start, end) = YearOf(year);
+        return (from c in db.WorkCosts
          join w in db.WorkOrders on c.WorkOrderId equals w.Id
          join t in db.Teams on w.TeamId equals t.Id
          join d in db.Departments on t.DepartmentId equals d.Id
          join r in db.Reports on w.ReportId equals r.Id
-         where c.RecordedAt.Year == year && d.MunicipalityId == cityId && r.MunicipalityId == cityId
+         where c.RecordedAt >= start && c.RecordedAt < end && d.MunicipalityId == cityId && r.MunicipalityId == cityId
          join a in db.Areas on r.AreaId equals a.Id into areas
          from a in areas.DefaultIfEmpty()
          join u in db.Users on c.RecordedById equals u.Id into people
@@ -314,11 +347,13 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
          from e in closed.DefaultIfEmpty()
          select new CostLine(c.Id, w.Id, w.Code, r.Reference, r.Title, a.Name, d.Id, d.Name, c.Kind, c.Amount, c.Note, u.FullName, c.RecordedAt, r.CreatedAt, (DateTime?)e.ClosedAt,
              c.VoidedAt, x.FullName, c.VoidReason, c.ReplacedById != null)).ToListAsync();
+    }
 
     public async Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year)
     {
+        var (start, end) = YearOf(year);
         var rows = await (from c in db.ReportClosed
-                          where c.ClosedAt.Year == year
+                          where c.ClosedAt >= start && c.ClosedAt < end
                           join r in db.Reports on c.ReportId equals r.Id
                           join w in db.WorkOrders on r.Id equals w.ReportId
                           join t in db.Teams on w.TeamId equals t.Id

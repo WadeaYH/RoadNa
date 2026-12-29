@@ -24,6 +24,10 @@ public class AccountServiceTests : ServiceTest
         public List<int> KeptIn { get; } = [];
         public Task KeepSignedInAsync(AppUser user) { KeptIn.Add(user.Id); return Task.CompletedTask; }
         public Task<string?> SendPasswordResetAsync(string email) { Reset.Add(email); return Task.FromResult<string?>("link"); }
+        public List<string> FirstLink { get; } = [];
+        public Task SendFirstLinkAsync(AppUser person) { FirstLink.Add(person.Email!); return Task.CompletedTask; }
+        public List<int> Told { get; } = [];
+        public Task TellPasswordChangedAsync(AppUser user) { Told.Add(user.Id); return Task.CompletedTask; }
         public Task<IdentityResult> ResetPasswordAsync(string email, string token, string newPassword) => throw new NotSupportedException();
     }
 
@@ -80,7 +84,8 @@ public class AccountServiceTests : ServiceTest
         var added = await service.AddAsync(admin.Id, Reviewer(w));
 
         Assert.True(added.Succeeded, added.Error);
-        Assert.Equal(["new.reviewer@roadna.test"], auth.Reset);
+        Assert.Equal(["new.reviewer@roadna.test"], auth.FirstLink);
+        Assert.Empty(auth.Reset);   // not the email of a forgotten password: that one says "ignore this message"
         var made = await Fresh().Users.SingleAsync(u => u.Id == added.Value);
         Assert.Equal(Statuses.AppUserRole.Reviewer, made.Role);
         Assert.Equal(w.City.Id, made.MunicipalityId);
@@ -258,8 +263,10 @@ public class AccountServiceTests : ServiceTest
         Assert.False((await service.ChangePasswordAsync(w.Resident.Id, "wrong", "New-password-2")).Succeeded);
         Assert.False((await service.ChangePasswordAsync(w.Resident.Id, "Old-password-1", "short")).Succeeded);
         Assert.Empty(auth.KeptIn);
+        Assert.Empty(auth.Told);
         Assert.True((await service.ChangePasswordAsync(w.Resident.Id, "Old-password-1", "New-password-2")).Succeeded);
         Assert.Equal([w.Resident.Id], auth.KeptIn);   // this browser stays signed in
+        Assert.Equal([w.Resident.Id], auth.Told);
         Assert.True(await users.CheckPasswordAsync((await users.FindByIdAsync(w.Resident.Id.ToString()))!, "New-password-2"));
     }
 

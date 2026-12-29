@@ -69,7 +69,7 @@ def create_app(settings: Settings | None = None, llm: LlmProvider | None = None,
     names = NameChecker(local_llm)
     vehicles = VehicleReader(local_llm)
     retriever = Retriever(store, reranker, RetrievalSettings(top_k=settings.chat_top_k, candidates=settings.chat_candidates, rerank_floor=settings.rerank_min_score, per_document=settings.chat_per_document))
-    chat = ChatService(llm, retriever, settings, LiveChat(local_llm, settings))
+    chat = ChatService(llm, local_llm, retriever, settings, LiveChat(local_llm, settings))
     protected = [Depends(require_api_key)]
 
     @app.get("/health")

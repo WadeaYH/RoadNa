@@ -35,7 +35,12 @@ public interface IAuthService
     Task KeepSignedInAsync(AppUser user);
     /// <summary>Emails a reset link. Returns the link (so development can show it), or null when the email is unknown.</summary>
     Task<string?> SendPasswordResetAsync(string email);
+    /// <summary>"Your RoadNa account is ready", with the link to choose the first password. For a staff member who has not signed in yet; it works longer than a reset link (LinkTimes).</summary>
+    Task SendFirstLinkAsync(AppUser person);
+    /// <summary>With the token of a reset link or of a first link. Afterwards the person gets the email that the password was changed.</summary>
     Task<IdentityResult> ResetPasswordAsync(string email, string token, string newPassword);
+    /// <summary>"Your RoadNa password was changed". Never fails: the new password counts, whether or not the email could be sent.</summary>
+    Task TellPasswordChangedAsync(AppUser user);
 }
 
 public sealed class AuthService(
@@ -51,7 +56,8 @@ public sealed class AuthService(
     ILiveSignals live,
     ICurrentUser current,
     TimeProvider clock,
-    IOptions<AppOptions> app) : IAuthService
+    IOptions<AppOptions> app,
+    ILogger<AuthService> logger) : IAuthService
 {
     private static readonly IdentityError LinkTooOld = new() { Code = nameof(IdentityErrorDescriber.InvalidToken), Description = "This link does not work any more. Ask for a new one." };
 
@@ -146,20 +152,39 @@ public sealed class AuthService(
         var user = await users.FindByEmailAsync(emailAddress.Trim());
         if (user is null) return null;
 
-        var token = await users.GeneratePasswordResetTokenAsync(user);
-        var link = $"{app.Value.PublicUrl}/account/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
-        await email.SendAsync(user.Email!, "Reset your RoadNa password",
-            $"Hello {user.FullName},\n\nOpen this link to choose a new password. It works for 30 minutes.\n{link}\n\nIf you did not ask for this, ignore this message.");
+        var link = PasswordLink(user, await users.GeneratePasswordResetTokenAsync(user));
+        await email.SendAsync(user.Email!, Emails.ResetPassword(user.FullName, link));
         return link;
     }
+
+    public async Task SendFirstLinkAsync(AppUser person)
+    {
+        var link = PasswordLink(person, await users.GenerateUserTokenAsync(person, FirstLinkTokenProvider.Provider, FirstLinkTokenProvider.Purpose));
+        var city = person.MunicipalityId is int id && await municipalities.FindAsync(id) is { } home ? CityName.Short(home.Name) : "All cities";
+        await email.SendAsync(person.Email!, Emails.StaffAccountReady(person.FullName, $"{CrewText.Role(person.Role)}, {city}", person.Email!, link, app.Value.PublicUrl));
+    }
+
+    // Both links open the same page.
+    private string PasswordLink(AppUser user, string token) =>
+        $"{app.Value.PublicUrl}/account/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
 
     public async Task<IdentityResult> ResetPasswordAsync(string emailAddress, string token, string newPassword)
     {
         var user = await users.FindByEmailAsync(emailAddress.Trim());
         if (user is null)
             return IdentityResult.Failed(LinkTooOld);
+        // A first link is checked with its own rules, then the password is set in the usual way. Both links stop working once it is set.
+        if (await users.VerifyUserTokenAsync(user, FirstLinkTokenProvider.Provider, FirstLinkTokenProvider.Purpose, token))
+            token = await users.GeneratePasswordResetTokenAsync(user);
         var result = await users.ResetPasswordAsync(user, token, newPassword);
+        if (result.Succeeded) await TellPasswordChangedAsync(user);
         // A used or old link: say what to do instead of Identity's "Invalid token."
         return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)) ? IdentityResult.Failed(LinkTooOld) : result;
+    }
+
+    public async Task TellPasswordChangedAsync(AppUser user)
+    {
+        try { await email.SendAsync(user.Email!, Emails.PasswordChanged(user.FullName, clock.GetUtcNow().UtcDateTime, app.Value.PublicUrl)); }
+        catch (Exception error) { logger.LogError("The email about a changed password could not be sent ({Error})", error.GetType().Name); }
     }
 }

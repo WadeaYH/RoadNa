@@ -4,6 +4,9 @@ answer from them only, citing them as [1], [2] ... The parts it used come back a
 A follow-up ("and if it is sent back?") means nothing to the search on its own. So when the chat has earlier questions, the model
 first writes it as a full question, and the documents are searched with that.
 
+An earlier answer can hold live records (a budget, late jobs), so it never leaves this computer: only the local model reads the conversation,
+and when an online model writes the answer it gets the person's own words, not the rewritten question.
+
 Questions about today's records ("how many jobs are late now?") are not in any document. When the web app offers live lists, live_chat.py
 chooses first: one of the lists, or the documents."""
 import asyncio
@@ -110,8 +113,9 @@ def _conversation(history: list[ChatTurn]) -> str:
 
 
 class ChatService:
-    def __init__(self, llm: LlmProvider, retriever: Retriever, settings: Settings, live: LiveChat | None = None):
-        self._llm = llm
+    def __init__(self, llm: LlmProvider, local: LlmProvider, retriever: Retriever, settings: Settings, live: LiveChat | None = None):
+        self._llm = llm       # writes the answer from the documents; it may be an online model
+        self._local = local   # always the model on this computer: the only one that sees earlier answers
         self._retriever = retriever
         self._settings = settings
         self._live = live
@@ -120,7 +124,7 @@ class ChatService:
         if not request.history:
             return request.question
         prompt = f"Conversation:\n{_conversation(request.history)}\n\nNew message:\n{request.question}"
-        full = await ask_model(self._llm, "rewrite", REWRITE, prompt, 120, min(REWRITE_SECONDS, self._settings.llm_timeout_seconds))
+        full = await ask_model(self._local, "rewrite", REWRITE, prompt, 120, min(REWRITE_SECONDS, self._settings.llm_timeout_seconds))
         full = " ".join((full or "").split()).strip('"')
         if full and len(full) <= 400:
             return full
@@ -149,7 +153,11 @@ class ChatService:
             return nothing   # nothing readable matches: no need to call the model at all
 
         sources = "\n\n".join(f"[{n}] {h.passage.heading}\n{h.passage.text}" for n, h in enumerate(hits, start=1))
-        prompt = f"Sources:\n{sources}\n\nQuestion:\n{question}"
+        asked = question
+        if self._llm is not self._local and question != request.question:
+            # The rewritten question can repeat a number or a name from an earlier answer, so it stays here too. An online model gets what the person wrote.
+            asked = f'{request.question} (it goes on from the question: "{request.history[-1].question}")'
+        prompt = f"Sources:\n{sources}\n\nQuestion:\n{asked}"
         answer = await ask_model(self._llm, "chat", SYSTEM, prompt, 600, s.llm_timeout_seconds)
         if answer:
             text = re.sub(r"[\u00a0\u202f]", " ", answer).strip()   # some models write "1 hour" with a special space

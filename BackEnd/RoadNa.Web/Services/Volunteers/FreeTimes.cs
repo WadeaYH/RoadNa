@@ -191,5 +191,6 @@ public static class FreeTimes
     public static string Date(DateOnly day, DateOnly today) =>
         day.ToString(Math.Abs(day.DayNumber - today.DayNumber) > 300 ? "d MMMM yyyy" : "d MMMM", CultureInfo.InvariantCulture);
 
-    private static string Clock(int minutes) => minutes is 0 or 1440 ? "midnight" : DateTime.MinValue.AddMinutes(minutes).ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
+    /// <summary>"9:30 am". Midnight has its own word.</summary>
+    public static string Clock(int minutes) => minutes is 0 or 1440 ? "midnight" : DateTime.MinValue.AddMinutes(minutes).ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
 }

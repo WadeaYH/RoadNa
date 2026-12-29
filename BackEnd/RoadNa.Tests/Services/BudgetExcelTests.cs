@@ -144,7 +144,8 @@ public class BudgetExcelTests : ServiceTest
         var w = await SetUpWorldAsync();
         var file = await FileAsync(w, 2097);
 
-        foreach (var sheet in new[] { Sheet.Departments, Sheet.Months, Sheet.Repairs, Sheet.Each })
+        Assert.Equal((w.Department.Name, "No budget yet"), (Read(file, Sheet.Departments)[1]["A"].Text, Read(file, Sheet.Departments)[1]["B"].Text));   // every department, always
+        foreach (var sheet in new[] { Sheet.Months, Sheet.Repairs, Sheet.Each })
         {
             var rows = Read(file, sheet);
             Assert.Equal(2, rows.Count);

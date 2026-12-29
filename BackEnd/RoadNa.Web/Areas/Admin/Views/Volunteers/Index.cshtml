@@ -1,5 +1,6 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Volunteers
 @model VolunteersPage
 @{
     ViewData["ThemeColor"] = "#e6ecec";
@@ -66,7 +67,7 @@
   </section>
 
   <section id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" class="cols" hidden>
-    <p class="vk-intro">People who signed your rules, and people from other cities who chose yours. After an invitation they apply, and you accept them.</p>
+    <p class="vk-intro">People who signed your rules, and people from other cities who chose yours. After an invitation they apply, and you accept them. You can also ask one person for one report.</p>
     <div class="tile">
       <div class="vk-find">
         <form method="get" action="/admin/volunteers" data-list-form data-server>
@@ -129,6 +130,24 @@
           <p class="field__hint" id="pol-what-hint">For example: adds rules for working at night</p></div>
         <p class="form-error" role="alert" hidden></p>
         <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Publish this version</button></div>
+      </form>
+    </dialog>
+    <dialog class="preview-dialog sheet" id="help-dialog" aria-labelledby="help-title">
+      <form id="help-form" novalidate>
+        <h2 id="help-title">Ask for a report</h2>
+        <p>They say yes or no. The crew sees their name only after a yes.</p>
+        <div class="vk-asked" id="help-free"></div>
+        <div class="field"><label class="field__label" for="help-report">Which report?</label><select class="select" id="help-report" data-pick-url="/admin/volunteers/reports" aria-describedby="help-report-hint"></select>
+          <p class="field__hint" id="help-report-hint">They see its title and area, never who reported it.</p></div>
+        <div class="field"><label class="field__label" for="help-what">What help do you need?</label><textarea class="textarea" id="help-what" rows="2" maxlength="400" aria-describedby="help-what-hint" required></textarea>
+          <p class="field__hint" id="help-what-hint">For example: hold the signs while the crew paints</p></div>
+        <div class="field"><label class="field__label" for="help-day">Which day?</label><input class="input" id="help-day" type="date" min="@Model.Today.ToString("yyyy-MM-dd")" max="@Model.Today.AddDays(FreeTimes.MaxDaysAhead).ToString("yyyy-MM-dd")" required></div>
+        <div class="vk-hours">
+          <div class="field"><label class="field__label" for="help-from">From</label><select class="select" id="help-from">@for (var m = 0; m < 1440; m += 30) {<option value="@m" selected="@(m == 9 * 60)">@FreeTimes.Clock(m)</option>}</select></div>
+          <div class="field"><label class="field__label" for="help-to">Until</label><select class="select" id="help-to">@for (var m = 30; m <= 1440; m += 30) {<option value="@m" selected="@(m == 12 * 60)">@FreeTimes.Clock(m)</option>}</select></div>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="preview-dialog__actions"><button class="btn btn--ghost" type="button" data-close>Cancel</button><button class="btn btn--primary" type="submit">Ask them</button></div>
       </form>
     </dialog>
     <dialog class="preview-dialog sheet" id="no-dialog" aria-labelledby="no-title">

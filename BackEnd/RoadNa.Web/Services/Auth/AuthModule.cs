@@ -31,10 +31,11 @@ public sealed class AuthModule : IFeatureModule
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<FirstLinkTokenProvider>(FirstLinkTokenProvider.Provider);   // the first link of new staff, which works longer
 
-        // The reset link works for 30 minutes (the "check your email" screen says so).
-        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromMinutes(30));
+        // The reset link (the "check your email" screen says 30 minutes).
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = LinkTimes.Reset);
         services.AddScoped<IUserClaimsPrincipalFactory<AppUser>, AppUserClaimsPrincipalFactory>();
         // How often an open session is checked against the account. A turned-off account or an old password ends within this time.
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));

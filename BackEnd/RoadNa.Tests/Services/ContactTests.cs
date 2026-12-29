@@ -14,8 +14,8 @@ public class ContactTests
     {
         public List<(string To, string ReplyTo, string Subject, string Body)> Sent { get; } = [];
         public bool Fails { get; set; }
-        public Task SendAsync(string to, string subject, string body) => throw new NotSupportedException();
-        public Task<bool> SendSecretAsync(string to, string subject, string body) => throw new NotSupportedException();
+        public Task SendAsync(string to, EmailMessage message) => throw new NotSupportedException();
+        public Task<bool> SendSecretAsync(string to, EmailMessage message) => throw new NotSupportedException();
         public Task<bool> SendLetterAsync(string to, string replyTo, string subject, string body)
         {
             if (!Fails) Sent.Add((to, replyTo, subject, body));
@@ -62,6 +62,7 @@ public class ContactTests
         using var email = SmtpEmailService.Write(new SmtpOptions { From = "site@example.com", FromName = "RoadNa JO" }, to, subject, body, replyTo);
         Assert.Equal(("site@example.com", Owner, "lina@example.com"), (email.From.Mailboxes.Single().Address, email.To.Mailboxes.Single().Address, email.ReplyTo.Mailboxes.Single().Address));
         Assert.Null(email.Sender);
+        Assert.Equal((body, (string?)null), (email.TextBody.ReplaceLineEndings("\n"), email.HtmlBody));   // a letter stays plain text
     }
 
     [Theory]
@@ -170,7 +171,7 @@ public class ContactTests
         var smtp = new Notebook<SmtpEmailService>();
         var off = new LogEmailService(plain, new Host());
         // Port 1 on this computer: nobody answers, so sending fails and the failure is written down.
-        var on = new SmtpEmailService(Options.Create(new SmtpOptions { Enabled = true, Host = "127.0.0.1", Port = 1, From = "site@example.com" }), off, new Host(), smtp);
+        var on = new SmtpEmailService(Options.Create(new SmtpOptions { Enabled = true, Host = "127.0.0.1", Port = 1, From = "site@example.com" }), new Host(), smtp);
 
         Assert.False(await (emailOn ? on : (IEmailService)off).SendLetterAsync(Owner, "lina@example.com", "RoadNa letter: The website", "My secret words"));
         var written = string.Join('\n', plain.Lines.Concat(smtp.Lines));

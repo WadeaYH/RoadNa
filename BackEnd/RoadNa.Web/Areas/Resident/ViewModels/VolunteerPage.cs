@@ -41,6 +41,7 @@ public sealed record VolunteerPage(ResidentBoard Board)
             },
             check = Check(o.Check),
         }),
+        asks = Board.Asks.Select(a => new { id = a.Id, title = a.Title, area = a.Area, what = a.What, times = a.Times, state = a.State, given = a.Given }),
         units = Statuses.ThingUnit.All.Select(u => new { value = u, words = ThingUnits.Name(u) }),
         cities = Board.Cities.Select(c => new { id = c.Id, name = c.Name }),
         today = Board.Today,

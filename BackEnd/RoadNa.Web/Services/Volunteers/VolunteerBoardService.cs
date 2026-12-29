@@ -18,7 +18,11 @@ public sealed record AdCard(int Id, string Code, string City, string CityCode, i
 public sealed record ApplicantCard(int Id, string Name, bool FromOtherCity, string? Note, string Status, decimal? Hours, string? Items);
 public sealed record ManagerAd(AdCard Ad, List<ApplicantCard> Applicants, string? Report);
 public sealed record OfferCard(int Id, string From, string Area, string Kind, string What, IReadOnlyList<string> Times, string Status, string? Reason, string? LinkedTo, DateTime SentAt,
-    bool Received, decimal? Hours, string? Items, IReadOnlyList<FreeTime> FreeTimes, VolunteerThing? Thing, string? Shows = null);
+    bool Received, decimal? Hours, string? Items, IReadOnlyList<FreeTime> FreeTimes, VolunteerThing? Thing, string? Shows = null)
+{
+    /// <summary>The city asked this person for a report: "waiting", "yes", "no" or "late" (no answer in time). Null for an offer the resident made.</summary>
+    public string? Ask { get; init; }
+}
 public sealed record PolicyCard(int Version, string Body, string? Changes, DateTime PublishedAt)
 {
     public string Published => AmmanTime.ToLocal(PublishedAt).ToString("MMMM yyyy", CultureInfo.InvariantCulture);
@@ -46,6 +50,8 @@ public sealed record MyApplication(int Id, int AdId, string Title, string Kind, 
 /// <summary><see cref="FreeTimes"/> are the saved times, to change the offer; <see cref="Times"/> are the words, also of offers from before the calendar.</summary>
 public sealed record MyOffer(int Id, string Kind, string What, IReadOnlyList<string> Times, string Status, string? Reason, string? Given, bool Received,
     IReadOnlyList<FreeTimeCard> FreeTimes, VolunteerThing? Thing, ThingCheckCard? Check = null);
+/// <summary>One question of the city for one report. <see cref="State"/>: "waiting", "yes", "no" or "late" (it ended without an answer).</summary>
+public sealed record MyAsk(int Id, string Title, string? Area, string What, IReadOnlyList<string> Times, string State, string? Given);
 public sealed record CityChoice(int Id, string Name);
 
 /// <summary>What a resident's volunteer screen shows.</summary>
@@ -53,6 +59,8 @@ public sealed record ResidentBoard(string Name, string CityName, int? CityId, Po
     List<AdCard> Ads, List<MyApplication> Applications, List<MyOffer> Offers,
     VolunteerProfile? Profile, List<CityChoice> Cities)
 {
+    /// <summary>What the city asked this person, the newest first. The ones that wait stand on top of the page.</summary>
+    public IReadOnlyList<MyAsk> Asks { get; init; } = [];
     /// <summary>"My days": every saved time, also one that is over, so it can be removed.</summary>
     public IReadOnlyList<FreeTimeCard> Times { get; init; } = [];
     /// <summary>Keeps the unfinished form of one person apart from that of another one on the same computer.</summary>
@@ -131,9 +139,10 @@ public sealed class VolunteerBoardService(
         var filled = await ads.ListFilledAsync(adIds);
         var applicants = (await ads.ListApplicantsAsync(adIds)).ToLookup(a => a.AdId);
 
-        var waiting = await ads.ListOpenOffersAsync();
-        var answered = await ads.PageAnsweredOffersAsync(pages.Answered, Paging.Rows);
+        var waiting = await ads.ListOpenOffersAsync(now);
+        var answered = await ads.PageAnsweredOffersAsync(now, pages.Answered, Paging.Rows);
         var offerRows = waiting.Concat(answered.Items).ToList();
+        var openAsks = waiting.Select(o => o.Id).ToHashSet();
         // An offer can be linked to an ad that is on another page.
         var otherAds = offerRows.Select(o => o.AdId).OfType<int>().Except(adIds).ToList();
         var linkAds = otherAds.Count == 0 ? shown : shown.Concat(await ads.ListAsync(a => otherAds.Contains(a.Id))).ToList();
@@ -152,7 +161,7 @@ public sealed class VolunteerBoardService(
         OfferCard Offer(VolunteerOffer o) => new(o.Id, offerUsers.GetValueOrDefault(o.UserId)?.FullName ?? "Resident", AreaOf(offerUsers.GetValueOrDefault(o.UserId), areaNames),
             o.Kind, o.What, OfferTimes(o, offerTimes, now), o.Status, o.DeclineReason, LinkText(o, linkAds, reportLabels), o.CreatedAt, o.ReceivedAt is not null, o.HoursGiven, o.ItemsGiven,
             offerTimes[o.Id].OrderBy(t => t.Id).ToList(), things.GetValueOrDefault(o.Id),
-            offerChecks.GetValueOrDefault(o.Id) is { Result: Statuses.ThingCheckResult.Approved } yes ? yes.Shows ?? "" : null);
+            offerChecks.GetValueOrDefault(o.Id) is { Result: Statuses.ThingCheckResult.Approved } yes ? yes.Shows ?? "" : null) { Ask = AskState(o, openAsks.Contains(o.Id)) };
 
         var policy = municipalityId is int cityId ? await CurrentPolicyAsync(cityId) : null;
         var kind = pages.Kind is "work" or "lend" ? pages.Kind : null;
@@ -183,7 +192,9 @@ public sealed class VolunteerBoardService(
 
         var applications2 = mine.OrderByDescending(a => a.AppliedAt).Where(a => cards.ContainsKey(a.AdId))
             .Select(a => new MyApplication(a.Id, a.AdId, cards[a.AdId].Title, cards[a.AdId].Kind, cards[a.AdId].City, cards[a.AdId].Place, cards[a.AdId].StartsAt, a.Status, HelpGiven.Text(a.HoursGiven, a.ItemsGiven))).ToList();
-        var offered = await offers.ListAsync(o => o.UserId == userId && o.Status != Statuses.VolunteerOfferStatus.Withdrawn);
+        var all = await offers.ListAsync(o => o.UserId == userId && o.Status != Statuses.VolunteerOfferStatus.Withdrawn);
+        var asked = all.Where(o => o.FromCity).OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToList();
+        var offered = all.Except(asked).ToList();
         var offerTimes = await ads.ListOfferTimesAsync(offered.Select(o => o.Id).ToList());
         var things = await ads.ListThingsAsync(offered.Select(o => o.Id).ToList());
         var today = AmmanTime.Today(now);
@@ -194,6 +205,13 @@ public sealed class VolunteerBoardService(
                 offerTimes[o.Id].OrderBy(t => t.Id).Select(t => FreeTimes.Card(t, today)).ToList(), things.GetValueOrDefault(o.Id),
                 openChecks.TryGetValue(o.Id, out var check) && things.TryGetValue(o.Id, out var thing) ? ThingChecks.Card(check, o.What, thing, now) : null)).ToList();
 
+        var askReports = (await ads.ListReportLabelsAsync(user.MunicipalityId, asked.Select(o => o.ReportId!.Value).Distinct().ToList())).ToDictionary(r => r.Id);
+        var askTimes = await ads.ListOfferTimesAsync(asked.Select(o => o.Id).ToList());
+        var asks = new List<MyAsk>();
+        foreach (var o in asked.Where(o => askReports.ContainsKey(o.ReportId!.Value)))   // a report of a city they moved away from is not theirs to see
+            asks.Add(new MyAsk(o.Id, askReports[o.ReportId!.Value].Title, askReports[o.ReportId!.Value].Area, o.What, OfferTimes(o, askTimes, now),
+                AskState(o, o.Status == Statuses.VolunteerOfferStatus.Asked && await ads.IsAskOpenAsync(o.Id, now))!, HelpGiven.Text(o.HoursGiven, o.ItemsGiven)));
+
         var policy = user.MunicipalityId is int cityId ? await CurrentPolicyAsync(cityId) : null;
         var (version, signedOn) = await LastSignatureAsync(userId);
         var profile = await profiles.GetAsync(userId);
@@ -202,7 +220,7 @@ public sealed class VolunteerBoardService(
             profile,
             cityList.Where(c => c.Status == Statuses.MunicipalityStatus.Live || c.Id == user.MunicipalityId).OrderByDescending(c => c.Id == user.MunicipalityId).ThenBy(c => c.Name)
                 .Select(c => new CityChoice(c.Id, c.Name)).ToList())
-        { Times = (profile?.FreeTimes ?? []).OrderBy(t => t.Id).Select(t => FreeTimes.Card(t, today)).ToList(), Today = today, UserId = userId,
+        { Times = (profile?.FreeTimes ?? []).OrderBy(t => t.Id).Select(t => FreeTimes.Card(t, today)).ToList(), Today = today, UserId = userId, Asks = asks,
             Fitting = await FittingAsync(user, profile, openAds.Where(a => !cards[a.Id].Full && !mine.Any(m => m.AdId == a.Id && m.Status != Statuses.VolunteerApplicationStatus.Withdrawn)).ToList(), now) };
     }
 
@@ -219,6 +237,13 @@ public sealed class VolunteerBoardService(
             .OrderBy(x => x.Fit.When).ThenByDescending(x => x.Fit.Helps).ThenByDescending(x => Chosen(x.Ad)).ThenBy(x => x.Ad.StartsAt).Take(3).Select(x => x.Fit).ToList();
         bool Chosen(VolunteerAd a) => profile.Cities.Any(c => c.MunicipalityId == a.MunicipalityId);
     }
+
+    private static string? AskState(VolunteerOffer o, bool open) => !o.FromCity ? null : o.Status switch
+    {
+        Statuses.VolunteerOfferStatus.Asked => open ? "waiting" : "late",
+        Statuses.VolunteerOfferStatus.Accepted => "yes",
+        _ => "no",
+    };
 
     // An offer keeps showing its times after they are over; an offer from before the calendar shows the words the resident wrote.
     private static IReadOnlyList<string> OfferTimes(VolunteerOffer o, ILookup<int, FreeTime> times, DateTime now) =>

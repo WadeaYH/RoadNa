@@ -21,10 +21,10 @@ public class SignUpTests : ServiceTest
         public Task<bool> SendLetterAsync(string to, string replyTo, string subject, string body) => throw new NotSupportedException();
         public List<(string To, string Subject, string Body)> Sent { get; } = [];
         public bool Fails { get; set; }
-        public Task SendAsync(string to, string subject, string body) => Task.CompletedTask;
-        public Task<bool> SendSecretAsync(string to, string subject, string body)
+        public Task SendAsync(string to, EmailMessage message) => Task.CompletedTask;
+        public Task<bool> SendSecretAsync(string to, EmailMessage message)
         {
-            if (!Fails) Sent.Add((to, subject, body));
+            if (!Fails) Sent.Add((to, message.Subject, message.Text));
             return Task.FromResult(!Fails);
         }
     }

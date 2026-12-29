@@ -43,7 +43,8 @@ def make_client(settings):
     """make_client(llm) -> TestClient that already sends the right X-Api-Key."""
     def build(llm=None, store=None, **setting_changes):
         from dataclasses import replace
-        app = create_app(replace(settings, **setting_changes), llm or FakeLlmProvider(), store or make_store())
+        model = llm or FakeLlmProvider()
+        app = create_app(replace(settings, **setting_changes), model, store or make_store(), local_llm=model)   # one model for both, as with Ollama
         return TestClient(app, headers=HEADERS)
     return build
 

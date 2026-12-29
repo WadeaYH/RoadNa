@@ -53,6 +53,7 @@ public sealed record VolunteersPage(ManagerBoard Board, bool CanChange, IReadOnl
         thing = o.Thing is null ? null : Thing(o.Thing),
         // Null when it was sent before the check existed.
         shows = o.Shows,
+        ask = o.Ask,
     };
 
     private object Thing(VolunteerThing t) => new

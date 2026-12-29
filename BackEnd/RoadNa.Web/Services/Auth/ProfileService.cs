@@ -146,6 +146,7 @@ public sealed class ProfileService(
         var changed = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
         if (!changed.Succeeded) return Result.Fail(string.Join(" ", changed.Errors.Select(e => e.Description)));
         await auth.KeepSignedInAsync(user);
+        await auth.TellPasswordChangedAsync(user);
         return Result.Ok();
     }
 }

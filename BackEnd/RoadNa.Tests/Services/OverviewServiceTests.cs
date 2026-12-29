@@ -143,7 +143,7 @@ public class OverviewServiceTests : ServiceTest
 
         Assert.Equal(Clock.GetUtcNow().Month, overview.MonthsSoFar);
         Assert.Equal(overview.MonthsSoFar, overview.Monthly.Count);
-        Assert.Contains(overview.AllDepartments, d => d.Id == w.Department.Id);
+        Assert.Contains(overview.Departments, d => d.Id == w.Department.Id && d.Budget is null);   // also without a budget
         Assert.Equal(0, overview.NewOffers);
     }
 

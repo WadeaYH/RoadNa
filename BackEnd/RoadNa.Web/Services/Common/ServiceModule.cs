@@ -88,11 +88,13 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IVolunteerPolicyService, VolunteerPolicyService>();
         services.AddScoped<IVolunteerAdService, VolunteerAdService>();
         services.AddScoped<IVolunteerOfferService, VolunteerOfferService>();
+        services.AddScoped<IVolunteerAskService, VolunteerAskService>();
         services.AddScoped<IVolunteerBoardService, VolunteerBoardService>();
         services.AddScoped<IVolunteerProfileService, VolunteerProfileService>();
         services.AddScoped<IAdMatchService, AdMatchService>();
         services.AddScoped<IReportHelpService, ReportHelpService>();
         services.AddScoped<IFinanceService, FinanceService>();
+        services.AddScoped<IBudgetPlanService, BudgetPlanService>();
         services.AddScoped<ISlaTargetService, SlaTargetService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IOverviewService, OverviewService>();

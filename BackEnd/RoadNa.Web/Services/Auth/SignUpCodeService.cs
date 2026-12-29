@@ -77,10 +77,7 @@ public sealed class SignUpCodeService(
         }
         finally { OneAtATime.Release(); }
 
-        var (subject, body) = known
-            ? ("You already have an account", $"Hello,\n\nSomebody wanted to create a RoadNa account with this email. You already have one.\nLog in here: {app.Value.PublicUrl}/account/login\n\nIf it was not you, ignore this message.")
-            : ("Your RoadNa code", $"Hello,\n\nYour code is {code}. Write it on the sign up page. It works for {Minutes} minutes.\n\nIf you did not ask for this, ignore this message.");
-        if (!await email.SendSecretAsync(to, subject, body))
+        if (!await email.SendSecretAsync(to, known ? Emails.AlreadyAnAccount(app.Value.PublicUrl) : Emails.SignUpCode(code)))
         {
             await codes.RemoveAsync(row.Id);   // it does not count, and the code from before works again
             return Result<CodeSent>.Fail("We could not send the email. Try again in a moment.");

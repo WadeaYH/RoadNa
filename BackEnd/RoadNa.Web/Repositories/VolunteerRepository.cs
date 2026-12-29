@@ -12,8 +12,8 @@ public sealed record AdHelp(string Title, string Kind, int People, decimal Hours
 /// <summary>One person who applied to an ad, with the city they live in (people of any city can apply).</summary>
 public sealed record ApplicantRow(int Id, int AdId, string Name, int? MunicipalityId, string? Note, string Status, decimal? HoursGiven, string? ItemsGiven);
 
-/// <summary>A person accepted to help with a report: through an ad for it, or with an offer used on it.</summary>
-public sealed record ReportHelperRow(int UserId, string Name, int? HomeCityId, string? HomeCity, string Kind, string What, decimal? Hours, string? Items);
+/// <summary>A person accepted to help with a report: through an ad for it, or with an offer used on it. <see cref="AskId"/>: the city asked them for it, with a day and hours.</summary>
+public sealed record ReportHelperRow(int UserId, string Name, int? HomeCityId, string? HomeCity, string Kind, string What, decimal? Hours, string? Items, int? AskId = null);
 
 /// <summary>A report an ad or an offer can be linked to. <see cref="Open"/> is false once it is finished.</summary>
 public sealed record ReportChoice(int Id, string Reference, string Title, bool Open, string? Area = null)
@@ -44,14 +44,18 @@ public interface IVolunteerRepository : IRepository<VolunteerAd>
     Task<Paged<VolunteerAd>> PagePastAsync(int? municipalityId, DateTime now, int page, int size);
     /// <summary>One offer with its times, and the thing with its pictures, to change it.</summary>
     Task<VolunteerOffer?> GetOfferAsync(int offerId);
-    /// <summary>The offers of the manager's city that still need something, newest first: new ones, accepted ones that did not arrive, and lent things to give back.</summary>
-    Task<List<VolunteerOffer>> ListOpenOffersAsync();
+    /// <summary>The offers of the manager's city that still need something, newest first: new ones, questions that wait for the person, accepted ones that did not arrive, and lent things to give back.</summary>
+    Task<List<VolunteerOffer>> ListOpenOffersAsync(DateTime now);
     /// <summary>These pictures, only when they belong to offers of this person.</summary>
     Task<List<VolunteerThingPhoto>> ListPhotosAsync(int userId, IReadOnlyCollection<int> photoIds);
     /// <summary>The facts and pictures of the things in these offers, by offer.</summary>
     Task<Dictionary<int, VolunteerThing>> ListThingsAsync(IReadOnlyCollection<int> offerIds);
-    /// <summary>One page of the offers that need nothing more: refused, or received (and given back, when it was lent).</summary>
-    Task<Paged<VolunteerOffer>> PageAnsweredOffersAsync(int page, int size);
+    /// <summary>One page of the offers that need nothing more: refused, asked but never answered, or received (and given back, when it was lent).</summary>
+    Task<Paged<VolunteerOffer>> PageAnsweredOffersAsync(DateTime now, int page, int size);
+    /// <summary>Is this question of the city still waiting for an answer?</summary>
+    Task<bool> IsAskOpenAsync(int offerId, DateTime now);
+    /// <summary>Did the city ask this person for this report before? Questions that ended without an answer do not count.</summary>
+    Task<string?> AskBeforeAsync(int userId, int reportId, DateTime now);
     /// <summary>When the people behind these offers are free, by offer. Offers from before the calendar have none.</summary>
     Task<ILookup<int, FreeTime>> ListOfferTimesAsync(IReadOnlyCollection<int> offerIds);
     /// <summary>These reports of the city, whatever their stage, to name what an ad or offer is linked to.</summary>
@@ -87,20 +91,20 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
 
     public async Task<decimal> SumHoursAsync(int municipalityId, int year) =>
         await Db.VolunteerApplications
-            .Where(a => a.HoursGiven != null && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt.Year == year)
+            .Where(a => a.HoursGiven != null && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt >= AmmanTime.YearStart(year) && a.Ad.StartsAt < AmmanTime.YearStart(year + 1))
             .SumAsync(a => a.HoursGiven ?? 0m)
         + await Db.VolunteerOffers
-            .Where(o => o.HoursGiven != null && o.MunicipalityId == municipalityId && o.ReceivedAt!.Value.Year == year)
+            .Where(o => o.HoursGiven != null && o.MunicipalityId == municipalityId && o.ReceivedAt >= AmmanTime.YearStart(year) && o.ReceivedAt < AmmanTime.YearStart(year + 1))
             .SumAsync(o => o.HoursGiven ?? 0m);
 
     public async Task<List<AdHelp>> ListHelpAsync(int municipalityId, int year)
     {
         var rows = await Db.VolunteerApplications
-            .Where(a => a.Status == Statuses.VolunteerApplicationStatus.Accepted && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt.Year == year)
-            .Select(a => new { a.AdId, a.Ad.Title, a.Ad.Kind, a.Ad.StartsAt.Month, Hours = a.HoursGiven ?? 0m }).ToListAsync();
+            .Where(a => a.Status == Statuses.VolunteerApplicationStatus.Accepted && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt >= AmmanTime.YearStart(year) && a.Ad.StartsAt < AmmanTime.YearStart(year + 1))
+            .Select(a => new { a.AdId, a.Ad.Title, a.Ad.Kind, a.Ad.StartsAt.AddHours(3).Month, Hours = a.HoursGiven ?? 0m }).ToListAsync();
         var received = await Db.VolunteerOffers
-            .Where(o => o.ReceivedAt != null && o.MunicipalityId == municipalityId && o.ReceivedAt.Value.Year == year)
-            .Select(o => new AdHelp(o.What, o.Kind, 1, o.HoursGiven ?? 0m, o.ReceivedAt!.Value.Month)).ToListAsync();
+            .Where(o => o.ReceivedAt != null && o.MunicipalityId == municipalityId && o.ReceivedAt >= AmmanTime.YearStart(year) && o.ReceivedAt < AmmanTime.YearStart(year + 1))
+            .Select(o => new AdHelp(o.What, o.Kind, 1, o.HoursGiven ?? 0m, o.ReceivedAt!.Value.AddHours(3).Month)).ToListAsync();
         return rows.GroupBy(r => r.AdId).Select(g => new AdHelp(g.First().Title, g.First().Kind, g.Count(), g.Sum(x => x.Hours), g.First().Month)).Concat(received).OrderByDescending(h => h.Hours).ToList();
     }
 
@@ -115,7 +119,7 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
         var offered = await Db.VolunteerOffers.IgnoreQueryFilters()
             .Where(o => (o.ReportId == reportId || o.Ad!.ReportId == reportId) && o.Status == Statuses.VolunteerOfferStatus.Accepted)
             .OrderBy(o => o.DecidedAt)
-            .Select(o => new ReportHelperRow(o.UserId, o.User.FullName, o.User.MunicipalityId, o.User.Municipality!.Name, o.Kind, o.What, o.HoursGiven, o.ItemsGiven))
+            .Select(o => new ReportHelperRow(o.UserId, o.User.FullName, o.User.MunicipalityId, o.User.Municipality!.Name, o.Kind, o.What, o.HoursGiven, o.ItemsGiven, o.DecidedById == o.UserId ? o.Id : null))
             .ToListAsync();
         return [.. applied, .. offered];
     }
@@ -138,8 +142,22 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
     public Task<VolunteerOffer?> GetOfferAsync(int offerId) =>
         Db.VolunteerOffers.Include(o => o.FreeTimes).ThenInclude(t => t.Dates).Include(o => o.Thing!.Photos).AsSplitQuery().FirstOrDefaultAsync(o => o.Id == offerId);
 
-    public Task<List<VolunteerOffer>> ListOpenOffersAsync() =>
-        Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.New
+    // A question of the city waits while the report is open and the time is not over. Nothing closes it: after that it only counts as not answered.
+    private IQueryable<VolunteerOffer> OpenAsks(DateTime now)
+    {
+        var (today, minute) = (AmmanTime.Today(now), (int)AmmanTime.ToLocal(now).TimeOfDay.TotalMinutes);
+        return Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.Asked && Statuses.OpenReportStages.Contains(o.Report!.Stage)
+            && o.FreeTimes.Any(t => t.EndsOn > today || (t.EndsOn == today && t.ToMinute > minute)));
+    }
+
+    public Task<bool> IsAskOpenAsync(int offerId, DateTime now) => OpenAsks(now).AnyAsync(o => o.Id == offerId);
+
+    public async Task<string?> AskBeforeAsync(int userId, int reportId, DateTime now) =>
+        await OpenAsks(now).AnyAsync(o => o.UserId == userId && o.ReportId == reportId) ? Statuses.VolunteerOfferStatus.Asked
+        : await Db.VolunteerOffers.AnyAsync(o => o.UserId == userId && o.ReportId == reportId && o.DecidedById == userId && o.Status == Statuses.VolunteerOfferStatus.Declined) ? Statuses.VolunteerOfferStatus.Declined : null;
+
+    public Task<List<VolunteerOffer>> ListOpenOffersAsync(DateTime now) =>
+        Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.New || OpenAsks(now).Any(a => a.Id == o.Id)
                 || (o.Status == Statuses.VolunteerOfferStatus.Accepted && (o.ReceivedAt == null || (o.Thing != null && !o.Thing.Give && o.Thing.ReturnedAt == null))))
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToListAsync();
 
@@ -149,8 +167,8 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
     public async Task<Dictionary<int, VolunteerThing>> ListThingsAsync(IReadOnlyCollection<int> offerIds) =>
         await Db.VolunteerThings.AsNoTracking().Include(t => t.Photos.OrderBy(p => p.SortOrder)).Where(t => offerIds.Contains(t.OfferId)).ToDictionaryAsync(t => t.OfferId);
 
-    public Task<Paged<VolunteerOffer>> PageAnsweredOffersAsync(int page, int size) =>
-        Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.Declined || (o.Status == Statuses.VolunteerOfferStatus.Accepted && o.ReceivedAt != null && (o.Thing == null || o.Thing.Give || o.Thing.ReturnedAt != null)))
+    public Task<Paged<VolunteerOffer>> PageAnsweredOffersAsync(DateTime now, int page, int size) =>
+        Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.Declined || (o.Status == Statuses.VolunteerOfferStatus.Asked && !OpenAsks(now).Any(a => a.Id == o.Id)) || (o.Status == Statuses.VolunteerOfferStatus.Accepted && o.ReceivedAt != null && (o.Thing == null || o.Thing.Give || o.Thing.ReturnedAt != null)))
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToPagedAsync(page, size);
 
     public async Task<ILookup<int, FreeTime>> ListOfferTimesAsync(IReadOnlyCollection<int> offerIds) =>

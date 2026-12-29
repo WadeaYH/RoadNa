@@ -24,7 +24,7 @@ public class CitySetupServiceTests : ServiceTest
         public Task<Result> SetActiveAsync(int adminId, int userId, bool active) => throw new NotSupportedException();
     }
 
-    private sealed class FakeAuth(List<string> sent) : IAuthService
+    private sealed class FakeAuth(List<string> sent, List<string> first) : IAuthService
     {
         public Task<SignUpPlaces> GetSignUpPlacesAsync() => throw new NotSupportedException();
         public Task<Microsoft.AspNetCore.Identity.IdentityResult> RegisterResidentAsync(RegisterRequest request) => throw new NotSupportedException();
@@ -32,16 +32,18 @@ public class CitySetupServiceTests : ServiceTest
         public Task SignOutAsync() => throw new NotSupportedException();
         public Task KeepSignedInAsync(AppUser user) => throw new NotSupportedException();
         public Task<string?> SendPasswordResetAsync(string email) { sent.Add(email); return Task.FromResult<string?>("link"); }
+        public Task SendFirstLinkAsync(AppUser person) { first.Add(person.Email!); return Task.CompletedTask; }
+        public Task TellPasswordChangedAsync(AppUser user) => throw new NotSupportedException();
         public Task<Microsoft.AspNetCore.Identity.IdentityResult> ResetPasswordAsync(string email, string token, string newPassword) => throw new NotSupportedException();
     }
 
     private readonly FakeAccounts accounts = new();
-    private readonly List<string> sent = [];
+    private readonly List<string> sent = [], first = [];
 
     protected override void AddMoreServices(IServiceCollection services)
     {
         services.AddSingleton<IStaffAccountService>(accounts);
-        services.AddSingleton<IAuthService>(new FakeAuth(sent));
+        services.AddSingleton<IAuthService>(new FakeAuth(sent, first));
     }
 
     private ICitySetupService Setup => Get<ICitySetupService>();
@@ -211,9 +213,15 @@ public class CitySetupServiceTests : ServiceTest
         var other = await AddCityAsync("QB");
         Assert.False((await Setup.ResendAsync(admin.Id, other.Id, manager.Id)).Succeeded);
         Assert.False((await Setup.ResendAsync(admin.Id, city, admin.Id)).Succeeded);
-        Assert.Empty(sent);
-        Assert.True((await Setup.ResendAsync(admin.Id, city, manager.Id)).Succeeded);
+        Assert.Empty(sent.Concat(first));
+        Assert.True((await Setup.ResendAsync(admin.Id, city, manager.Id)).Succeeded);   // has signed in before: a normal reset
         Assert.Equal([manager.Email!], sent);
+        Assert.Empty(first);
+
+        await ChangeAsync(db => db.Users.Single(u => u.Id == manager.Id).LastLoginAt = null);
+        Assert.True((await Setup.ResendAsync(admin.Id, city, manager.Id)).Succeeded);   // still new: the first link again
+        Assert.Equal([manager.Email!], first);
+        Assert.Single(sent);
     }
 
     [Theory]

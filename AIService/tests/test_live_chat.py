@@ -54,9 +54,26 @@ def test_a_follow_up_keeps_its_own_words_and_the_question_before_it(talk):
 
 
 def test_a_rule_asked_as_a_follow_up_is_searched_as_a_full_question(talk):
-    ask, here, away = talk({"choose": chosen("documents", goes_on=True)}, {"rewrite": "How fast must a critical report get a crew on site?", "chat": "Within 4 hours. [1]"})
-    assert ask("How fast must they be there?", history=EARLIER).json()["text"] == "Within 4 hours. [1]"
-    assert [c[0] for c in here.calls] == ["choose"] and "How fast must a critical report get a crew on site?" in away.calls[-1][2]
+    ask, here, away = talk({"choose": chosen("documents", goes_on=True), "rewrite": "How fast must a critical report get a crew on site?"}, {"chat": "Within 4 hours. [1]"})
+    reply = ask("How fast must they be there?", history=EARLIER).json()
+    assert reply["text"] == "Within 4 hours. [1]" and "Response times Irbid" in [s["title"] for s in reply["sources"]]
+    assert [c[0] for c in here.calls] == ["choose", "rewrite"] and [c[0] for c in away.calls] == ["chat"]
+    assert 'How fast must they be there? (it goes on from the question: "How many jobs are late?")' in away.calls[0][2]
+
+
+BUDGET = [{"question": "How much is left in the roads budget?", "answer": "41,250 JOD is left in the Roads Department."}]
+
+
+@pytest.mark.parametrize("rewrite", ["Does a transfer of 41,250 JOD need the approval of the city council?", LlmError("the local model is off")])
+def test_an_earlier_answer_never_reaches_the_online_model(talk, rewrite):
+    """The answer before holds a live number. Only the local model may read it, also when its rewritten question repeats the number, and also when it is off."""
+    ask, here, away = talk({"choose": chosen("documents", goes_on=True), "rewrite": rewrite}, {"chat": "Yes, the council approves it. [1]"})
+    reply = ask("Does a transfer of all of it need the approval of the city council?", history=BUDGET).json()
+    assert reply["text"].startswith("Yes") and "Budget rules Irbid" in [s["title"] for s in reply["sources"]]
+    assert "41,250" in here.calls[1][2] and here.calls[1][0] == "rewrite"
+    assert [c[0] for c in away.calls] == ["chat"]
+    assert "41,250" not in str(away.calls) and "Roads Department" not in str(away.calls)
+    assert "Does a transfer of all of it" in away.calls[0][2]
 
 
 def test_a_rule_is_still_answered_from_the_documents(talk):

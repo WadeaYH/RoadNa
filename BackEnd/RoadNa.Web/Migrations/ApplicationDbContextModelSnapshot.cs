@@ -2827,7 +2827,7 @@ namespace RoadNa.Web.Migrations
                         {
                             t.HasCheckConstraint("CK_volunteer_offer_kind", "[kind] IN ('work','resources')");
 
-                            t.HasCheckConstraint("CK_volunteer_offer_status", "[status] IN ('checking','new','accepted','declined','withdrawn')");
+                            t.HasCheckConstraint("CK_volunteer_offer_status", "[status] IN ('checking','new','asked','accepted','declined','withdrawn')");
                         });
                 });
 

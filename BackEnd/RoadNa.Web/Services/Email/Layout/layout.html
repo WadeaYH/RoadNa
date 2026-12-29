@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{title}}</title>
+<style>
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  @media (max-width: 480px) {
+    .in { padding-left: 22px !important; padding-right: 22px !important; }
+    .h { font-size: 27px !important; line-height: 32px !important; }
+    .code { font-size: 38px !important; letter-spacing: 5px !important; }
+  }
+  @media (max-width: 380px) { .h { font-size: 23px !important; line-height: 28px !important; } .who { width: auto !important; height: 104px !important; } .whoc { width: 90px !important; padding-right: 6px !important; } }
+  @media (prefers-color-scheme: dark) {
+    .bg { background-color: #0b0e0f !important; }
+    .card { background-color: #14191a !important; }
+    .box { background-color: #1f3a3a !important; }
+    .t { color: #f1f5f4 !important; } .m { color: #a3afb0 !important; }
+    .code { color: #8febe3 !important; } .a { color: #4fd3ca !important; }
+  }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background-color:#e6ecec;">
+<div style="display:none;max-height:0;overflow:hidden;">{{preview}}&#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; </div>
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#e6ecec"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+  <!-- The teal sign: logo, title and a person of the city -->
+  <tr><td bgcolor="#0e7c86" style="border-radius:28px 28px 0 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="in" valign="middle" style="padding:24px 12px 26px 40px;"><img src="cid:{{logo}}" width="147" height="47" alt="RoadNa JO" style="display:block;margin-left:-14px;border:0;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:24px;font-weight:700;color:#ffffff;">
+        <h1 class="h" style="margin:22px 0 0;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:38px;font-weight:600;letter-spacing:-.6px;color:#ffffff;">{{title}}</h1></td>
+      <td class="whoc" valign="bottom" align="right" width="{{person-cell}}" style="padding:26px 16px 0 0;"><img class="who" src="cid:{{person}}" width="{{person-width}}" height="150" alt="" style="display:block;border:0;"></td>
+    </tr></table>
+  </td></tr>
+  <tr><td class="card in" bgcolor="#ffffff" style="padding:34px 40px 18px;">
+{{content}}
+  </td></tr>
+  <!-- The end of the road: grey tarmac with its amber line -->
+  <tr><td class="in" bgcolor="#2a3536" style="padding:22px 40px 26px;border-top:5px dashed #f2a541;border-radius:0 0 28px 28px;">
+    <p style="margin:0 0 6px;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#ffffff;font-weight:600;">RoadNa JO</p>
+    <p style="margin:0;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#c3d0cf;">{{why}}</p>
+  </td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

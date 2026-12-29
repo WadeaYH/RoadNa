@@ -287,10 +287,12 @@ public static partial class Statuses
         /// <summary>A thing that is not approved yet. Only the resident sees it.</summary>
         public const string Checking = "checking";
         public const string New = "new";
+        /// <summary>The city asked this person for one report, and they did not answer yet (Services/Volunteers/VolunteerAskService.cs).</summary>
+        public const string Asked = "asked";
         public const string Accepted = "accepted";
         public const string Declined = "declined";
         public const string Withdrawn = "withdrawn";
-        public static readonly string[] All = [Checking, New, Accepted, Declined, Withdrawn];
+        public static readonly string[] All = [Checking, New, Asked, Accepted, Declined, Withdrawn];
     }
 
     /// <summary>What a resident can lend or give.</summary>

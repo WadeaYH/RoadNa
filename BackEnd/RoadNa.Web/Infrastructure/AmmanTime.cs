@@ -25,6 +25,9 @@ public static class AmmanTime
         return ToUtc(new DateTime(local.Year, local.Month, 1).AddMonths(-monthsBack));
     }
 
+    /// <summary>The first moment of a year in Jordan, as UTC.</summary>
+    public static DateTime YearStart(int year) => ToUtc(new DateTime(year, 1, 1));
+
     /// <summary>The last time the clock in Jordan showed this hour (today, or yesterday when it is still earlier), as UTC.</summary>
     public static DateTime LastAt(int hour, DateTime nowUtc)
     {
@@ -49,6 +52,9 @@ public static class AmmanTime
         };
         return $"{day}, {at.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant()}";
     }
+
+    /// <summary>"Tuesday 29 December 2026, 12:10 pm": the exact time, for an email that may be read much later.</summary>
+    public static string Full(DateTime utc) => $"{ToLocal(utc).ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)}, {Clock(utc)}";
 
     /// <summary>"14 December".</summary>
     public static string Day(DateTime utc) => ToLocal(utc).ToString("d MMMM", CultureInfo.InvariantCulture);

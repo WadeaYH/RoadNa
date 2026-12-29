@@ -120,17 +120,7 @@ public sealed class StaffEmailService(
             if (string.IsNullOrEmpty(note.User.Email)) continue;
             var title = NotificationText.Title(note.Kind);
             var page = $"{app.Value.PublicUrl}{(note.User.Role == Statuses.AppUserRole.TeamLeader ? "/team" : "/admin")}/notifications";
-            await email.SendAsync(note.User.Email, $"{title}: {note.Report!.Reference}", $"""
-                Hello {CrewText.ShortName(note.User.FullName)},
-
-                {title}.
-                {note.Body}
-
-                Open it on your notifications page: {page}
-
-                You get this email because you turned it on there. You can turn it off on the same page.
-                RoadNa JO
-                """);
+            await email.SendAsync(note.User.Email, Emails.StaffMessage(title, note.User.FullName, note.Report!.Reference, note.Body, page));
         }
         return waiting.Count;
     }

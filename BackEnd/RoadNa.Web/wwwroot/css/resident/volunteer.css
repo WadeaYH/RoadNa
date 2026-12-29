@@ -2,6 +2,22 @@
 .vol { display: flex; flex-direction: column; }
 .vol-tabs { align-self: flex-start; min-width: 480px; margin-bottom: var(--s18); }
 .vol-panel[hidden] { display: none; }
+/* The city asks for one report: on top of every tab, until it is answered */
+.vol-asks { display: grid; gap: var(--s14); margin-bottom: var(--s18); padding: var(--s24) var(--s28); border-radius: 34px; background: var(--hero); color: var(--on-brand); }
+.vol-asks[hidden] { display: none; }
+.vol-asks h2 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; }
+.vol-asks h2:focus { outline: none; }
+.vol-asks ul { display: grid; gap: var(--s10); margin: 0; padding: 0; list-style: none; }
+.vol-asks li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s14) var(--s18); padding: var(--s18); border-radius: 24px; background: var(--surface); color: var(--text); }
+.vol-asks h3 { font: 600 var(--f18)/var(--l24) var(--font-head); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.vol-asks li p { color: var(--muted); font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
+.vol-asks__say { display: flex; flex-wrap: wrap; gap: var(--s10); }
+@media (max-width: 860px) {
+  .vol-asks { padding: var(--s20) var(--s16); }
+  .vol-asks li { grid-template-columns: auto minmax(0, 1fr); padding: var(--s16); }
+  .vol-asks__say { grid-column: 1 / -1; }
+  .vol-asks__say .rs-btn { flex: 1 1 180px; }
+}
 .vol-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--s16); }
 .vol .ad-hero { min-height: 340px; padding: var(--s38); border-radius: 38px; }
 .vol .ad-hero h2 { max-width: 15em; text-wrap: wrap; font-size: var(--f46); line-height: 1.08; letter-spacing: -.035em; }

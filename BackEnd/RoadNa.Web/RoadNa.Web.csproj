@@ -28,6 +28,8 @@
   <ItemGroup>
     <!-- The outlines of Jordan's 12 governorates (OpenStreetMap), read by Services/Cities/CityOutlines.cs -->
     <EmbeddedResource Include="Data\Seed\governorates.json" LogicalName="governorates.json" />
+    <!-- The look and the pictures of our emails, read by Services/Email/EmailMessage.cs -->
+    <EmbeddedResource Include="Services\Email\Layout\*" LogicalName="email/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

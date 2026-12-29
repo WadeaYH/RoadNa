@@ -259,7 +259,7 @@ def test_unknown_names_and_none_are_handled():
 # ---------- cited answers ----------
 
 async def chat(reply, question="How fast are potholes patched?"):
-    service = ChatService(FakeLlmProvider({"chat": reply} if reply else {}), Retriever(make_store(), None), Settings(llm_timeout_seconds=0.5))
+    service = ChatService(FakeLlmProvider({"chat": reply} if reply else {}), FakeLlmProvider(), Retriever(make_store(), None), Settings(llm_timeout_seconds=0.5))
     return (await service.answer(ChatRequest(municipalityId=1, role="reviewer", question=question)))
 
 
@@ -280,7 +280,7 @@ async def test_an_answer_without_citations_lists_every_source_it_was_given():
 async def test_titles_with_commas_stay_whole():
     store = DocumentStore(HashingEmbedder())
     store.add_document(None, "x.md", doc("Budget rules, Greater Irbid", "Transfers above 20,000 JOD need the council."))
-    service = ChatService(FakeLlmProvider({"chat": "The council [1]."}), Retriever(store, None), Settings())
+    service = ChatService(FakeLlmProvider({"chat": "The council [1]."}), FakeLlmProvider(), Retriever(store, None), Settings())
     reply = await service.answer(ChatRequest(municipalityId=1, role="manager", question="who approves transfers above 20,000 JOD"))
     assert [s.title for s in reply.sources] == ["Budget rules, Greater Irbid"]
 
@@ -291,7 +291,7 @@ async def test_when_the_model_fails_the_quote_is_the_sentences_that_answer():
     body = ("Crews wear orange vests. Trucks are washed on Mondays. Rest days are Friday and Saturday. "
             "Paint is bought in spring. Old cones are recycled.")
     store.add_document(None, "w.md", doc("Crew week", body))
-    service = ChatService(FakeLlmProvider({"chat": TimeoutError()}), Retriever(store, None), Settings())
+    service = ChatService(FakeLlmProvider({"chat": TimeoutError()}), FakeLlmProvider(), Retriever(store, None), Settings())
     text = (await service.answer(ChatRequest(municipalityId=1, role="reviewer", question="which days are rest days for crews"))).text
     quote = text.split("Crew week: ")[1].split("\n")[0]
     assert "Rest days are Friday and Saturday." in quote and "Paint is bought" not in quote

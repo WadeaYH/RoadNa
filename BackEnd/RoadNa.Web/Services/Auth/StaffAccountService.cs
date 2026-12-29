@@ -124,7 +124,7 @@ public sealed class StaffAccountService(
             staffMembers.Add(new StaffMember { UserId = user.Id, DepartmentId = request.DepartmentId, JobTitle = job });
             await unitOfWork.SaveChangesAsync();
         }
-        await auth.SendPasswordResetAsync(email);
+        await auth.SendFirstLinkAsync(user);
         return Result<int>.Ok(user.Id);
     }
 

@@ -29,7 +29,7 @@ public class CityController(
             await targets.ListAsync(),
             await proposals.GetBoardAsync(null),
             board,
-            await finance.GetOverviewAsync(now.Year, user.MunicipalityId),
+            await finance.GetOverviewAsync(AmmanTime.Today(now).Year, user.MunicipalityId),
             board.CityName,
             User.FindFirst(AppClaims.FullName)?.Value ?? "Signed in",
             CanAssign: user.Role == Statuses.AppUserRole.Reviewer,

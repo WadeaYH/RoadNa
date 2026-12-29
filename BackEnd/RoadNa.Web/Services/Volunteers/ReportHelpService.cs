@@ -4,8 +4,8 @@ using RoadNa.Web.Repositories;
 
 namespace RoadNa.Web.Services.Volunteers;
 
-/// <summary>One person who was accepted to help with a report. <see cref="Given"/> is null until the manager records the help.</summary>
-public sealed record ReportHelperCard(string Name, string? OtherCity, string Kind, string What, string? Given);
+/// <summary>One person who was accepted to help with a report. <see cref="Given"/> is null until the manager records the help. <see cref="When"/> is said for somebody the city asked: they said yes to that day and those hours.</summary>
+public sealed record ReportHelperCard(string Name, string? OtherCity, string Kind, string What, string? Given, string? When = null);
 
 /// <summary>Who helps with a report. One report can have many people: some take part in the repair, others lend something.</summary>
 public interface IReportHelpService
@@ -16,13 +16,17 @@ public interface IReportHelpService
     Task<int> CountHelpedAsync(int reportId);
 }
 
-public sealed class ReportHelpService(IVolunteerRepository volunteers, IRepository<Report> reports) : IReportHelpService
+public sealed class ReportHelpService(IVolunteerRepository volunteers, IRepository<Report> reports, TimeProvider clock) : IReportHelpService
 {
     public async Task<List<ReportHelperCard>?> ListAsync(int reportId)
     {
         if (await reports.FirstOrDefaultAsync(r => r.Id == reportId) is not { } report) return null; // the report carries the city filter
-        return (await volunteers.ListReportHelpersAsync(reportId))
-            .Select(h => new ReportHelperCard(h.Name, h.HomeCityId == report.MunicipalityId ? null : h.HomeCity, h.Kind, h.What, HelpGiven.Text(h.Hours, h.Items)))
+        var rows = await volunteers.ListReportHelpersAsync(reportId);
+        var times = await volunteers.ListOfferTimesAsync(rows.Select(h => h.AskId).OfType<int>().ToList());
+        var today = AmmanTime.Today(clock.GetUtcNow().UtcDateTime);
+        return rows
+            .Select(h => new ReportHelperCard(h.Name, h.HomeCityId == report.MunicipalityId ? null : h.HomeCity, h.Kind, h.What, HelpGiven.Text(h.Hours, h.Items),
+                h.AskId is int ask && times[ask].FirstOrDefault() is { } time ? FreeTimes.Words(time, today) : null))
             .ToList();
     }
 

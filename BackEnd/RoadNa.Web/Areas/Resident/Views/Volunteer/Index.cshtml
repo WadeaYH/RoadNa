@@ -24,6 +24,8 @@
   @await Html.PartialAsync("_Head", "Volunteer")
   @await Html.PartialAsync("_TakePart", "volunteer")
 
+  <section class="vol-asks" id="asks" aria-labelledby="asks-title" hidden></section>
+
   <div class="rs-strip vol-tabs" role="tablist" aria-label="Volunteer">
     <button type="button" role="tab" id="tab-ads" aria-controls="panel-ads" aria-selected="true">Ads</button>
     <button type="button" role="tab" id="tab-offer" aria-controls="panel-offer" aria-selected="false" tabindex="-1">Offer help</button>

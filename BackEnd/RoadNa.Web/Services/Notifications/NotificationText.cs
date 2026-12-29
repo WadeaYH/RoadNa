@@ -24,6 +24,7 @@ public static class NotificationText
         NotificationKinds.VoteCancelled => "A vote was cancelled",
         NotificationKinds.DeadlineMoved => "A deadline moved",
         NotificationKinds.CrewChanged => "A crew changed",
+        NotificationKinds.VolunteerAnswered => "A volunteer answered you",
         _ => "Update",
     };
 }

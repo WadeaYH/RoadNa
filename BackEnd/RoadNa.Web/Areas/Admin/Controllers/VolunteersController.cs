@@ -14,7 +14,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Reviewer)]
 public class VolunteersController(
     IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
-    IVolunteerProfileService volunteers, IAdMatchService matches, IPhotoStorage storage, ICurrentUser user) : Controller
+    IVolunteerProfileService volunteers, IVolunteerAskService asks, IAdMatchService matches, IPhotoStorage storage, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -56,6 +56,12 @@ public class VolunteersController(
     [HttpPost] public async Task<IActionResult> DeclineOffer(int offerId, string reason) => Reply(await offers.DeclineAsync(offerId, Me, reason ?? ""));
 
     [HttpPost] public async Task<IActionResult> Invite(int userId, int adId) => Reply(await volunteers.InviteAsync(Me, userId, adId));
+
+    /// <summary>Asks one volunteer for one report. <paramref name="from"/> and <paramref name="to"/> are minutes after midnight.</summary>
+    [HttpPost]
+    public async Task<IActionResult> AskForReport(int userId, int? reportId, string? what, DateOnly? day, int? from, int? to) =>
+        Reply(await asks.AskAsync(Me, userId, new AskInput(reportId, what, day, from, to)));
+    [HttpPost] public async Task<IActionResult> TakeBackAsk(int offerId) => Reply(await asks.TakeBackAsync(offerId, Me));
 
     /// <summary>The "Volunteers on this report" list as HTML, empty when nobody was accepted. Used by the review, check and archive screens.</summary>
     [HttpGet]

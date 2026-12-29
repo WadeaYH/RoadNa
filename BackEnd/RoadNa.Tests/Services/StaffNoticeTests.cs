@@ -16,9 +16,9 @@ public class StaffNoticeTests : ServiceTest
     private sealed class Outbox : IEmailService
     {
         public Task<bool> SendLetterAsync(string to, string replyTo, string subject, string body) => throw new NotSupportedException();
-        public Task<bool> SendSecretAsync(string to, string subject, string body) => throw new NotSupportedException();
+        public Task<bool> SendSecretAsync(string to, EmailMessage message) => throw new NotSupportedException();
         public List<(string To, string Subject, string Body)> Sent { get; } = [];
-        public Task SendAsync(string to, string subject, string body) { Sent.Add((to, subject, body)); return Task.CompletedTask; }
+        public Task SendAsync(string to, EmailMessage message) { Sent.Add((to, message.Subject, message.Text)); return Task.CompletedTask; }
     }
 
     private readonly Outbox outbox = new();
@@ -209,6 +209,7 @@ public class StaffNoticeTests : ServiceTest
     public async Task A_late_job_is_one_email_to_its_supervisor_only()
     {
         var w = await SetUpWorldAsync();
+        await ChangeAsync(db => db.Users.Single(u => u.Id == w.Resident.Id).FullName = "Rana Resident");
         await OnAsync(w.Supervisor, EmailChoices.JobLate);
         var (reportId, _) = await AssignedJobAsync(w);
         Clock.Advance(TimeSpan.FromHours(49));
@@ -222,7 +223,7 @@ public class StaffNoticeTests : ServiceTest
         Assert.Equal(w.Supervisor.Email, mail.To);
         Assert.Equal($"A job is late: {(await Fresh().Reports.SingleAsync(r => r.Id == reportId)).Reference}", mail.Subject);
         Assert.Contains("https://roadna.example/admin/notifications", mail.Body);
-        Assert.DoesNotContain(w.Resident.FullName, mail.Body);
+        Assert.DoesNotContain("Rana", mail.Body);
     }
 
     [Fact]

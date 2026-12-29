@@ -7,7 +7,7 @@
     {
       <li class="helper">
         <span class="helper__kind helper__kind--@h.Kind">@(h.Kind == Statuses.VolunteerOfferKind.Work ? "Work" : "Resources")</span>
-        <div class="helper__who"><strong>@h.Name</strong>@if (h.OtherCity is not null) {<small>from @h.OtherCity</small>}<p>@h.What</p></div>
+        <div class="helper__who"><strong>@h.Name</strong>@if (h.OtherCity is not null) {<small>from @h.OtherCity</small>}<p>@h.What</p>@if (h.When is not null) {<p>@h.When</p>}</div>
         <span class="helper__given@(h.Given is null ? " helper__given--wait" : "")">@(h.Given is null ? "Accepted, help not recorded yet" : $"Gave {h.Given}")</span>
       </li>
     }

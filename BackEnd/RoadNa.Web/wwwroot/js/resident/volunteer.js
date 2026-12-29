@@ -37,6 +37,28 @@ function renderStatus() {
 }
 $("avail").addEventListener("change", (e) => act("available", { on: e.target.checked }, e.target.checked ? "You are available again." : "You are on a break. Your signature stays valid."));
 
+// ---------- The city asks for one report ----------
+function renderAsks() {
+  const open = data.asks.filter((a) => a.state === "waiting");
+  $("asks").hidden = !open.length;
+  $("asks").innerHTML = !open.length ? "" : `<h2 id="asks-title" tabindex="-1">The city asks for your help</h2>
+    <ul>${open.map((a) => `<li><span class="rs-tile">${icon("i-groups", 24)}</span><div><h3>${esc(a.what)}</h3><p>${a.times.map(esc).join(". ")}</p><p>For the report: ${esc(a.title)}${a.area ? `, ${esc(a.area)}` : ""}</p></div>
+      <div class="vol-asks__say"><button class="rs-btn rs-btn--now" type="button" data-action data-ask="${a.id}" data-yes="true">Yes, I will help<span class="sr-only">: ${esc(a.what)}</span></button><button class="rs-btn" type="button" data-action data-ask="${a.id}" data-yes="false">No, not this time<span class="sr-only">: ${esc(a.what)}</span></button></div></li>`).join("")}</ul>
+    <p>You choose. A no needs no reason.</p>`;
+}
+$("asks").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ask]");
+  if (!b) return;
+  const yes = b.dataset.yes === "true";
+  const say = async () => {
+    if (!(await act("answer-ask", { offerId: b.dataset.ask, yes }, yes ? "Thank you. The city and the crew know that you come." : "The city knows. Thank you for your answer."))) { await refresh(); return; }
+    if ($("asks").hidden) { showTab($("tab-mine")); $("tab-mine").focus(); } else $("asks-title").focus();
+  };
+  if (!yes || canVolunteer()) say();
+  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
+  else { pending = say; openSign(); }
+});
+
 // ---------- Tabs ----------
 const tabs = [...document.querySelectorAll('.vol-tabs [role="tab"]')];
 // The form "My time" stands in two places: beside the big ad on wide screens, and on its own tab. "My things" needs the whole page, so it is only on the tab.
@@ -423,10 +445,13 @@ function renderMine() {
   const back = (attribute, id, title) => `<button class="rs-btn" type="button" ${attribute}="${id}" aria-label="${esc(`Take back: ${title}`)}">Take back</button>`;
   const thanks = (given, lent) => `You ${lent ? "lent" : "gave"} ${given}. Thank you.`;
   const apps = data.applications.filter((a) => a.status !== "withdrawn");
-  const given = [...apps, ...data.offers].filter((x) => x.given).length;
+  const asked = data.asks.filter((a) => a.state !== "waiting");
+  const ASKED = { yes: ["st--fixed", "You said yes"], no: ["st--ended", "You said no"], late: ["st--ended", "Closed"] };
+  const given = [...apps, ...data.offers, ...asked].filter((x) => x.given).length;
   const part = (title, rows, none) => `<h2 class="rs-h2">${title}</h2><ul class="vol-rows">${rows.join("") || `<li class="rs-card vol-none">${none}</li>`}</ul>`;
   $("mine").innerHTML = (given ? `<div class="vol-thanks"><strong>You helped ${given === 1 ? "once" : `${given} times`}</strong><span>Thank you for your time and your things.</span></div>` : "")
     + part("Ads you joined", apps.map((a) => row(a.kind, a.title, `${a.when}, ${a.city}`, a.given ? thanks(a.given) : a.status === "accepted" ? `Meet at ${a.place}.` : "", STATUS[a.status], !a.given && a.status !== "declined" ? back("data-withdraw", a.id, a.title) : "")), "Nothing yet. Pick an ad and join.")
+    + (asked.length ? part("The city asked you", asked.map((a) => row("work", a.what, [...a.times, `For the report: ${a.title}${a.area ? `, ${a.area}` : ""}`], a.given ? thanks(a.given) : "", ASKED[a.state], ""))) : "")
     + part("Help you offered", data.offers.map((o) => {
       const t = o.thing, open = o.status === "new" || o.status === "checking", lent = t && !t.give && o.received;
       const line = t ? [`${!t.amount ? "" : /\D$/.test(t.amount) ? `${t.amount}. ` : `How many: ${t.amount}. `}${thingWords(t)}`, ...o.times] : o.times;
@@ -531,7 +556,7 @@ signBtn.addEventListener("click", async () => {
   if (next) setTimeout(next, 400);
 });
 
-function renderAll() { renderStatus(); renderCityFilter(); renderAds(); renderMine(); renderPolicyText(); renderTimes(); renderFitting(); offerTimes.draw(); thingTimes.draw(); if (checked !== null) placeOffer(); follow(); }
+function renderAll() { renderStatus(); renderAsks(); renderCityFilter(); renderAds(); renderMine(); renderPolicyText(); renderTimes(); renderFitting(); offerTimes.draw(); thingTimes.draw(); if (checked !== null) placeOffer(); follow(); }
 renderAll();
 renderProfile(); // not part of renderAll: another action must not wipe answers that are not saved yet
 const startTab = $(`tab-${new URLSearchParams(location.search).get("tab")}`);

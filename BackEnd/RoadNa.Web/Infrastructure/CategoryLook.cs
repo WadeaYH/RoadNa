@@ -10,7 +10,7 @@ public static class CategoryLook
         if (name.Contains("light") || name.Contains("signal")) return "i-report-lamp";      // before "sign", which is inside "signal"
         if (name.Contains("water") || name.Contains("drain")) return "i-report-drain";
         if (name.Contains("park") || name.Contains("tree")) return "i-report-tree";
-        if (name.Contains("rubbish") || name.Contains("debris") || name.Contains("waste")) return "i-report-bag";
+        if (name.Contains("rubbish") || name.Contains("debris") || name.Contains("waste") || name.Contains("sanitation")) return "i-report-bag";
         if (name.Contains("sidewalk") || name.Contains("sign")) return "i-report-sign";
         return "i-report-road";
     }

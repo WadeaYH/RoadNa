@@ -1,5 +1,6 @@
 @using RoadNa.Web.Areas.Admin.ViewModels
 @using RoadNa.Web.Infrastructure
+@using RoadNa.Web.Services.Auth
 @using RoadNa.Web.Services.Cities
 @model CitySetupPage
 @* Step 4: the people who start. Adding someone makes a real account and emails the link to choose a password. *@
@@ -19,7 +20,7 @@
       </li>
     }
   </ul>
-  <p class="setup__source">The link works for 30 minutes. After that, send it again.</p>
+  <p class="setup__source">The link works for @(LinkTimes.Words(LinkTimes.First)). After that, send it again.</p>
 }
 <h3>@(city.People.Count == 0 ? "Add the manager" : "Add a person")</h3>
 <form class="setup__form" data-server data-person novalidate>

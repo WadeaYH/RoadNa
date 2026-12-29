@@ -6,26 +6,34 @@ using RoadNa.Web.Services.Common;
 
 namespace RoadNa.Web.Services.Finance;
 
-/// <summary>A department's money for a year. Remaining is worked out, never stored.</summary>
-public sealed record DepartmentMoney(int DepartmentId, string Name, int Year, decimal Budget, decimal Spent)
+/// <summary>A department's money for a year. Remaining is worked out, never stored. Without a budget both are null: nobody set one yet.</summary>
+public sealed record DepartmentMoney(int DepartmentId, string Name, int Year, decimal? Budget, decimal Spent)
 {
-    public decimal Remaining => Budget - Spent;
+    public decimal? Remaining => Budget - Spent;
 }
+/// <summary>What the manager typed for one department in "Set the budgets".</summary>
+public sealed record BudgetInput(int DepartmentId, string? Amount);
 
 /// <summary>Volunteer hours of a city in a year and what they would have cost at the city's hourly crew rate.</summary>
 public sealed record VolunteerHelp(decimal Hours, decimal Value);
 
-/// <summary>One department on the Finance page: budget, spent so far and how many reports it fixed this year.</summary>
-public sealed record FinanceDepartment(int Id, string Name, decimal Budget, decimal Spent, int Fixed);
+/// <summary>One department on the Finance page: its budget (null while there is none), spent so far and how many reports it fixed this year.</summary>
+public sealed record FinanceDepartment(int Id, string Name, decimal? Budget, decimal Spent, int Fixed)
+{
+    public string Short => BudgetRules.Short(Name);
+}
 /// <summary>One repair and what it cost in total.</summary>
-public sealed record FinanceRepair(int WorkOrderId, string Reference, string Title, int DepartmentId, string Area, decimal Cost, string Closed, int Days);
+public sealed record FinanceRepair(int WorkOrderId, string Reference, string Title, int DepartmentId, string Department, string Area, decimal Cost, string Closed, int Days);
 /// <summary>Help from volunteers on one job, valued at the city's hourly crew rate.</summary>
 public sealed record FinanceHelp(string Title, string Kind, int People, decimal Hours, decimal Value);
-public sealed record DepartmentChoice(int Id, string Name);
-/// <summary>Everything the Finance page shows for a year: months so far, departments, the dearest repairs, and volunteer help.</summary>
+/// <summary>Everything the Finance page shows for a year: months so far, every department, the dearest repairs, and volunteer help.</summary>
 public sealed record FinanceOverview(
     int Year, int MonthsSoFar, IReadOnlyList<decimal> Monthly, IReadOnlyList<FinanceDepartment> Departments,
-    IReadOnlyList<FinanceRepair> Repairs, IReadOnlyList<FinanceHelp> Help, int NewOffers, IReadOnlyList<DepartmentChoice> AllDepartments);
+    IReadOnlyList<FinanceRepair> Repairs, IReadOnlyList<FinanceHelp> Help, int NewOffers)
+{
+    /// <summary>The page lists no more repairs than this. The Excel file has them all.</summary>
+    public const int MostRepairs = 300;
+}
 
 /// <summary>One cost of a job as the costs card shows it. <see cref="VoidedAt"/> is set when it was corrected (<see cref="Replaced"/>) or cancelled.
 /// <see cref="CorrectsAmount"/> is set on a line that took the place of another one.</summary>
@@ -53,9 +61,11 @@ public interface IFinanceService
     /// <summary>A wrong cost: the line stays and stops counting. With <paramref name="right"/> a new line takes its place, on the same date; without it the cost is cancelled.</summary>
     Task<Result> CorrectCostAsync(int costId, int personId, string? reason, CostInput? right);
     Task<Result> SetBudgetAsync(int managerId, int departmentId, int year, decimal amount);
+    /// <summary>The budgets of several departments in one save: all of them, or none when one amount is wrong. An empty amount leaves a department without a budget.</summary>
+    Task<Result> SetBudgetsAsync(int managerId, int year, IReadOnlyList<BudgetInput> inputs);
     Task<Result> TransferAsync(int managerId, int fromDepartmentId, int toDepartmentId, int year, decimal amount, string reason);
     Task<DepartmentMoney?> GetDepartmentMoneyAsync(int departmentId, int year);
-    /// <summary>Every department of the signed-in city that has a budget for the year.</summary>
+    /// <summary>Every department of the signed-in city, also the ones without a budget.</summary>
     Task<List<DepartmentMoney>> ListMoneyAsync(int year);
     Task<VolunteerHelp> GetVolunteerHelpAsync(int municipalityId, int year);
     /// <summary>All the figures of the Finance page. <paramref name="municipalityId"/> is the person's city (null for the super admin).</summary>
@@ -81,6 +91,7 @@ public sealed class FinanceService(
     TimeProvider clock) : IFinanceService
 {
     private const decimal MaxAmount = 100_000_000m;
+    private const string WrongBudget = "The budget must be between 0 and 100,000,000.";
     private const string NotYourCosts = "Only the supervisor of the crew or the city manager can record a cost.";
     public const string CostChanged = "Somebody changed this cost a moment ago. Look at the list again.";
 
@@ -165,16 +176,54 @@ public sealed class FinanceService(
 
     public async Task<Result> SetBudgetAsync(int managerId, int departmentId, int year, decimal amount)
     {
-        var (department, error) = await ManagerDepartmentAsync(managerId, departmentId);
-        if (department is null) return Result.Fail(error);
-        if (year < 2000 || year > clock.GetUtcNow().Year + 1) return Result.Fail("Choose this year or next year.");
-        if (amount < 0 || amount > MaxAmount) return Result.Fail("The budget must be between 0 and 100,000,000.");
+        if (amount < 0) return Result.Fail(WrongBudget);
+        return await SetBudgetsAsync(managerId, year, [new(departmentId, decimal.Round(amount, 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))]);
+    }
 
-        var budget = await budgets.FindAsync(departmentId, (short)year);
-        if (budget is null) budgets.Add(new Budget { DepartmentId = departmentId, Year = (short)year, Amount = decimal.Round(amount, 2) });
-        else budget.Amount = decimal.Round(amount, 2);
-        await unitOfWork.SaveChangesAsync();
-        return Result.Ok();
+    public async Task<Result> SetBudgetsAsync(int managerId, int year, IReadOnlyList<BudgetInput> inputs)
+    {
+        if (year < 2000 || year > ThisYear + 1) return Result.Fail("Choose this year or next year.");
+        if (inputs.Select(i => i.DepartmentId).Distinct().Count() != inputs.Count) return Result.Fail("Each department can stand here only once.");
+
+        // Everything is checked before anything is saved.
+        var typed = new List<(Department Department, decimal? Amount)>();
+        foreach (var input in inputs)
+        {
+            var (department, error) = await ManagerDepartmentAsync(managerId, input.DepartmentId);
+            if (department is null) return Result.Fail(error);
+            var name = BudgetRules.Short(department.Name);
+            if (string.IsNullOrWhiteSpace(input.Amount)) { typed.Add((department, null)); continue; }
+            if (MoneyText.Read(input.Amount) is not { } amount) return Result.Fail($"{name}: {MoneyText.Help}");
+            if (amount > MaxAmount) return Result.Fail($"{name}: {WrongBudget}");
+            typed.Add((department, amount));
+        }
+        if (typed.Select(t => t.Department.MunicipalityId).Distinct().Count() > 1) return Result.Fail("Set the budgets of one city at a time.");
+        if (typed.All(t => t.Amount is null)) return Result.Fail("Write at least one budget.");
+
+        return await MoneyLockedAsync(typed[0].Department.MunicipalityId, year, async () =>
+        {
+            var now = (await figures.ListDepartmentMoneyAsync(year)).ToDictionary(m => m.DepartmentId, m => m.Budget);
+            if (typed.FirstOrDefault(t => t.Amount is null && now.GetValueOrDefault(t.Department.Id) is not null).Department is { } emptied)
+                return Result.Fail($"{BudgetRules.Short(emptied.Name)} has a budget already. Write an amount, or 0.");
+            foreach (var (department, amount) in typed)
+            {
+                if (amount is not { } wanted) continue;
+                var budget = await budgets.FindAsync(department.Id, (short)year);
+                if (budget is null) { budgets.Add(new Budget { DepartmentId = department.Id, Year = (short)year, Amount = wanted }); continue; }
+                // The page shows the budget with the money that was moved in and out. The person changes that number, so the moves are not counted twice.
+                var moved = (now.GetValueOrDefault(department.Id) ?? budget.Amount) - budget.Amount;
+                budget.Amount = wanted - moved;
+            }
+            await unitOfWork.SaveChangesAsync();
+            return Result.Ok();
+        });
+    }
+
+    // Two people at the budgets of one city: the second one waits, and then reads what the first one saved.
+    private async Task<Result> MoneyLockedAsync(int cityId, int year, Func<Task<Result>> work)
+    {
+        try { return await unitOfWork.LockedAsync($"budget-{cityId}-{year}", work); }
+        catch (BusyException) { return Result.Fail("Somebody is changing the budgets. Try again in a moment."); }
     }
 
     public async Task<Result> TransferAsync(int managerId, int fromDepartmentId, int toDepartmentId, int year, decimal amount, string reason)
@@ -188,18 +237,20 @@ public sealed class FinanceService(
         if (amount <= 0 || amount > MaxAmount) return Result.Fail("The amount must be more than 0.");
         if (reason.Length is < 5 or > 300) return Result.Fail("Write the reason (5 to 300 characters).");
 
-        var source = await figures.GetDepartmentMoneyAsync(fromDepartmentId, year);
-        if (source is null) return Result.Fail($"{from.Name} has no budget for {year}.");
-        if (await figures.GetDepartmentMoneyAsync(toDepartmentId, year) is null) return Result.Fail($"{to.Name} has no budget for {year}. Set one first.");
-        if (source.Remaining < amount) return Result.Fail($"{from.Name} has only {source.Remaining:N2} left.");
-
-        transfers.Add(new BudgetTransfer
+        return await MoneyLockedAsync(from.MunicipalityId, year, async () =>
         {
-            FromDepartmentId = fromDepartmentId, ToDepartmentId = toDepartmentId, Year = (short)year,
-            Amount = decimal.Round(amount, 2), Reason = reason, MovedById = managerId, MovedAt = clock.GetUtcNow().UtcDateTime,
+            if ((await figures.GetDepartmentMoneyAsync(fromDepartmentId, year))?.Remaining is not { } left) return Result.Fail($"{from.Name} has no budget for {year}.");
+            if ((await figures.GetDepartmentMoneyAsync(toDepartmentId, year))?.Budget is null) return Result.Fail($"{to.Name} has no budget for {year}. Set one first.");
+            if (left < amount) return Result.Fail($"{from.Name} has only {Math.Max(0, left):N2} left.");
+
+            transfers.Add(new BudgetTransfer
+            {
+                FromDepartmentId = fromDepartmentId, ToDepartmentId = toDepartmentId, Year = (short)year,
+                Amount = decimal.Round(amount, 2), Reason = reason, MovedById = managerId, MovedAt = clock.GetUtcNow().UtcDateTime,
+            });
+            await unitOfWork.SaveChangesAsync();
+            return Result.Ok();
         });
-        await unitOfWork.SaveChangesAsync();
-        return Result.Ok();
     }
 
     public async Task<DepartmentMoney?> GetDepartmentMoneyAsync(int departmentId, int year)
@@ -218,23 +269,27 @@ public sealed class FinanceService(
         return new VolunteerHelp(hours, hours * (city?.VolunteerHourValue ?? 0m));
     }
 
-    private static int MonthsSoFar(int year, DateTime now) => year < now.Year ? 12 : year > now.Year ? 0 : now.Month;
+    // The year and the month it is in Jordan.
+    private DateOnly Today => AmmanTime.Today(clock.GetUtcNow().UtcDateTime);
+    private int ThisYear => Today.Year;
+    private int MonthsSoFar(int year) => year < Today.Year ? 12 : year > Today.Year ? 0 : Today.Month;
 
     public async Task<byte[]> ExportAsync(int year, int municipalityId, int personId)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var about = new BudgetFileAbout((await municipalities.FindAsync(municipalityId))?.Name ?? "", year, (await users.FindAsync(personId))?.FullName ?? "", now);
-        return BudgetWorkbook.Build(about, await figures.ListDepartmentMoneyAsync(year), await figures.ListCostsAsync(municipalityId, year), MonthsSoFar(year, now));
+        // Only departments of the city that was asked for, on top of the filter on the tables.
+        var own = (await departments.ListAsync(d => d.MunicipalityId == municipalityId)).Select(d => d.Id).ToHashSet();
+        return BudgetWorkbook.Build(about, (await figures.ListDepartmentMoneyAsync(year)).Where(m => own.Contains(m.DepartmentId)).ToList(), await figures.ListCostsAsync(municipalityId, year), MonthsSoFar(year));
     }
 
     public async Task<FinanceOverview> GetOverviewAsync(int year, int? municipalityId)
     {
-        var now = clock.GetUtcNow().UtcDateTime;
-        var monthsSoFar = MonthsSoFar(year, now);
+        var monthsSoFar = MonthsSoFar(year);
         var monthly = (await figures.ListMonthlyCostsAsync(year)).Take(monthsSoFar).ToList();
         var fixedBy = await figures.CountFixedByDepartmentAsync(year);
         var money = await figures.ListDepartmentMoneyAsync(year);
-        var repairs = await figures.ListRepairCostsAsync(year, 60);
+        var repairs = await figures.ListRepairCostsAsync(year, FinanceOverview.MostRepairs);
 
         // Volunteer help is counted for the person's own city; the super admin has none (no city).
         var hourValue = municipalityId is int city ? (await municipalities.FindAsync(city))?.VolunteerHourValue ?? 0m : 0m;
@@ -243,10 +298,9 @@ public sealed class FinanceService(
 
         return new FinanceOverview(year, monthsSoFar, monthly,
             money.Select(m => new FinanceDepartment(m.DepartmentId, m.Name, m.Budget, m.Spent, fixedBy.GetValueOrDefault(m.DepartmentId))).ToList(),
-            repairs.Select(r => new FinanceRepair(r.WorkOrderId, r.Reference, r.Title, r.DepartmentId, r.Area ?? "-", r.Cost, r.ClosedAt?.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture) ?? "-", r.Days)).ToList(),
+            repairs.Select(r => new FinanceRepair(r.WorkOrderId, r.Reference, r.Title, r.DepartmentId, BudgetRules.Short(r.Department), r.Area ?? "-", r.Cost, r.ClosedAt?.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture) ?? "-", r.Days)).ToList(),
             help.Select(h => new FinanceHelp(h.Title, h.Kind, h.People, h.Hours, h.Hours * hourValue)).ToList(),
-            newOffers,
-            (await departments.ListAsync()).OrderBy(d => d.Name).Select(d => new DepartmentChoice(d.Id, d.Name)).ToList());
+            newOffers);
     }
 
     private async Task<(Department? Department, string Error)> ManagerDepartmentAsync(int managerId, int departmentId)

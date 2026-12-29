@@ -261,6 +261,9 @@ function renderOffers() {
   renderNew();
   const about = (o, times = o.times) => `<div class="vk-about">${o.thing ? thumb(o) : ""}<div><div class="named">${person(o, esc(o.area || "Your city"))}</div><p class="vk-what">${esc(o.what)}${many(o) ? `, ${esc(many(o))}` : ""}</p>${o.thing ? `<p class="vk-for">${esc(thingWords(o.thing))}</p>` : ""}${freeTimes(times)}`;
   const link = (o) => (o.linkedTo ? `<p class="vk-for">For ${esc(o.linkedTo)}</p>` : "");
+  // How a finished one ended. A question of the city ends with the volunteer's word, an offer with the city's.
+  const answer = (o) => (o.received ? `Received ${esc(o.given)}${o.linkedTo ? `, for ${esc(o.linkedTo)}` : ""}` : o.ask ? `You asked them${o.linkedTo ? ` for ${esc(o.linkedTo)}` : ""}` : `You said: ${esc(o.reason)}`);
+  const end = (o) => (o.thing?.returned ? "Returned" : o.received ? "Received" : { no: "They said no", late: "No answer in time" }[o.ask] ?? "Not needed");
   // Work is written down in hours; a thing in items, already filled in with what was offered.
   const receive = (o) => {
     const hours = !o.thing || o.thing.driver, items = o.items ?? (o.thing ? [o.what, many(o)].filter(Boolean).join(", ") : "");
@@ -269,15 +272,17 @@ function renderOffers() {
       <div class="field"><label class="field__label" for="oi-${o.id}">${o.thing ? "What arrived" : "Items"}</label><input class="input" id="oi-${o.id}" name="items" type="text" maxlength="300" value="${esc(items)}"></div>
       <button class="btn btn--outline" type="submit">${o.received ? "Correct it" : o.thing ? "Received" : "Save"}</button></form>`;
   };
-  const coming = data.offers.filter((o) => o.status === "accepted" && !o.received), loan = data.offers.filter((o) => o.received), done = data.answered;
+  const waiting = data.offers.filter((o) => o.ask === "waiting"), coming = data.offers.filter((o) => o.status === "accepted" && !o.received), loan = data.offers.filter((o) => o.received), done = data.answered;
   $("offers").innerHTML = `
+    ${waiting.length ? `<section class="tile" aria-labelledby="asked-title"><div class="tile__head"><h2 id="asked-title">You asked, no answer yet</h2></div><p class="tile__line">The crew sees them only after a yes. When the time is over, the question closes.</p><ul class="vk-offers" role="list">${waiting.map((o) => `<li class="vk-offer vk-offer--done">
+        ${about(o)}${link(o)}</div></div>${canChange() ? `<button class="btn btn--outline btn--sm" type="button" data-take-back="${o.id}">Take it back<span class="sr-only">: ${esc(o.from)}, ${esc(o.what)}</span></button>` : chip("pending")}</li>`).join("")}</ul></section>` : ""}
     ${coming.length ? `<section class="tile" aria-labelledby="coming-title"><div class="tile__head"><h2 id="coming-title">Waiting for the help</h2></div><p class="tile__line">When it arrives, write down what you received.</p><ul class="vk-offers" role="list">${coming.map((o) => `<li class="vk-offer">
         ${about(o)}${link(o)}</div></div>${canChange() ? receive(o) : chip(o.status)}</li>`).join("")}</ul></section>` : ""}
     ${loan.length ? `<section class="tile" aria-labelledby="loan-title"><div class="tile__head"><h2 id="loan-title">On loan</h2></div><p class="tile__line">The city has these things now. Say it here when they are back with their owner.</p><ul class="vk-offers" role="list">${loan.map((o) => `<li class="vk-offer vk-offer--done">
         ${about(o)}${link(o)}</div></div><div class="vk-loan"><span class="chip ${o.thing.late ? "chip--critical" : "chip--progress"}">${o.thing.late ? "Late, it was due" : "Back by"} ${esc(o.thing.backBy)}</span>${canChange() ? `<button class="btn btn--outline btn--sm" type="button" data-returned="${o.id}">Returned<span class="sr-only">: ${esc(o.what)}</span></button>` : ""}</div></li>`).join("")}</ul></section>` : ""}
     ${done.length ? `<section class="tile" aria-labelledby="done-title"><div class="tile__head"><h2 id="done-title">Answered</h2></div><ul class="vk-offers" role="list">${done.map((o) => `<li class="vk-offer vk-offer--done">
-        ${about(o, [])}<p class="vk-for">${o.received ? `Received ${esc(o.given)}${o.linkedTo ? `, for ${esc(o.linkedTo)}` : ""}` : `You said: ${esc(o.reason)}`}</p>${o.received && canChange() ? `<details class="vk-more" data-key="offer-${o.id}"><summary>Correct what was received${icon("i-expand-more", 12)}</summary>${receive(o)}</details>` : ""}</div></div>
-        <span class="chip ${o.received ? "chip--resolved" : "chip--closed"}">${o.thing?.returned ? "Returned" : o.received ? "Received" : "Not needed"}</span></li>`).join("")}</ul></section>` : ""}`;
+        ${about(o, [])}<p class="vk-for">${answer(o)}</p>${o.received && canChange() ? `<details class="vk-more" data-key="offer-${o.id}"><summary>Correct what was received${icon("i-expand-more", 12)}</summary>${receive(o)}</details>` : ""}</div></div>
+        <span class="chip ${o.received ? "chip--resolved" : "chip--closed"}">${end(o)}</span></li>`).join("")}</ul></section>` : ""}`;
 }
 let refusing = null;
 const openNo = sheet("no", async () => {
@@ -307,8 +312,11 @@ $("new-offers").addEventListener("click", (e) => {
   }
 });
 $("offers").addEventListener("click", async (e) => {
-  const button = e.target.closest("[data-returned]");
-  if (button) act("offer-returned", { offerId: button.dataset.returned }, "Saved. They are told that you gave it back.");
+  const button = e.target.closest("[data-returned], [data-take-back]");
+  if (!button) return;
+  const { returned, takeBack } = button.dataset;
+  if (returned) act("offer-returned", { offerId: returned }, "Saved. They are told that you gave it back.");
+  else if ((await act("take-back-ask", { offerId: takeBack }, "Taken back. They are told that you do not need an answer.")).ok) ($("offers").querySelector("[data-take-back]") ?? $("tab-offers")).focus({ preventScroll: true });
 });
 $("offers").addEventListener("submit", (e) => {
   const form = e.target.closest("[data-receive]");
@@ -385,14 +393,32 @@ function renderVolunteers() {
     const can = [v.work && "work", v.lend && "things to lend"].filter(Boolean).join(" and ");
     const words = `${can ? `<strong>Can help with ${can}.</strong> ` : ""}${v.skills ? esc(v.skills) : ""}`;
     const end = !v.available ? '<span class="chip chip--closed">Not available now</span>'
-      : canChange() ? `<button class="btn btn--outline btn--sm" type="button" data-invite="${v.id}"${open.length ? "" : " disabled"}>Invite<span class="sr-only"> ${esc(v.name)}</span></button>` : '<span class="chip chip--resolved">Ready</span>';
+      : canChange() ? `<span class="vk-buttons"><button class="btn btn--outline btn--sm" type="button" data-invite="${v.id}"${open.length ? "" : " disabled"}>Invite<span class="sr-only"> ${esc(v.name)}</span></button>${!v.away && (v.work || !v.hasProfile) ? `<button class="btn btn--outline btn--sm" type="button" data-ask-for="${v.id}">Ask for a report<span class="sr-only">: ${esc(v.name)}</span></button>` : ""}</span>` : '<span class="chip chip--resolved">Ready</span>';
     return `<li class="vk-row"><div class="named">${person(v, esc(v.area) || (v.away ? "Another city" : "Your city"))}</div><div class="vk-note">${words ? `<p>${words}</p>` : ""}${freeTimes(v.times) || "<p>Has not said yet when they are free.</p>"}</div>${end}</li>`;
   }).join("") || `<li>${data.volunteersAll ? nothing("Nobody matches", "Choose another day, date or kind of help.") : nothing("No volunteers yet", "People show here once they sign the volunteer rules or choose your city.")}</li>`;
 }
 // A day of the week or one date: the last one chosen counts. This runs before js/list.js asks the server.
 $("v-day").addEventListener("change", () => { if ($("v-day").value) $("v-date").value = ""; });
 $("v-date").addEventListener("change", () => { if ($("v-date").value) { $("v-day").value = ""; $("v-day").dispatchEvent(new CustomEvent("select:sync", { bubbles: true })); } });
+let asking = null;   // the volunteer the box "Ask for a report" is about
+const openAsk = sheet("help", async () => {
+  const report = $("help-report"), what = $("help-what"), day = $("help-day");
+  if (!report.value) { report.focus(); return "Choose the report."; }
+  if (what.value.trim().length < 5) { what.focus(); return "Say what help you need, in a few words."; }
+  if (!day.value) { day.focus(); return "Choose the day."; }
+  const result = await act("ask-for-report", { userId: asking.id, reportId: report.value, what: what.value.trim(), day: day.value, from: $("help-from").value, to: $("help-to").value },
+    `Sent. ${asking.name} says yes or no, and you get a message.`, { quiet: true });
+  return result.ok ? null : result.error || "That did not work. Please try again.";
+});
 $("vols").addEventListener("click", (e) => {
+  const askFor = e.target.closest("[data-ask-for]")?.dataset.askFor;
+  if (askFor) {
+    asking = data.volunteers.find((v) => String(v.id) === askFor);
+    $("help-title").textContent = `Ask ${asking.name}`;
+    $("help-free").innerHTML = freeTimes(asking.times) || "<p>They have not said yet when they are free.</p>";
+    openAsk();
+    return;
+  }
   const button = e.target.closest("[data-invite]");
   if (button && $("v-ad").value) act("invite", { userId: button.dataset.invite, adId: $("v-ad").value }, "Invitation sent. They show under Ads if they apply.");
 });
@@ -425,10 +451,13 @@ const openPolicy = sheet("pol", async () => {
 $("pol-new")?.addEventListener("click", () => { $("pol-body").value = data.policy?.body ?? ""; $("pol-what").value = ""; openPolicy(); });
 
 function renderReportChoices() {
-  const box = $("p-report");
+  fillReports($("p-report"), "No report, general help");
+  fillReports($("help-report"), "Choose a report");
+}
+function fillReports(box, none) {
   if (!box) return;
   const chosen = box.selectedOptions[0];
-  box.innerHTML = '<option value="">No report, general help</option>' + data.reports.map((r) => `<option value="${r.id}" data-note="${esc(r.area || "")}">${esc(r.label)}</option>`).join("");
+  box.innerHTML = `<option value="">${none}</option>` + data.reports.map((r) => `<option value="${r.id}" data-note="${esc(r.area || "")}">${esc(r.label)}</option>`).join("");
   // A report found by searching is not among the newest ones: it stays chosen all the same.
   if (chosen?.value) {
     if (![...box.options].some((o) => o.value === chosen.value)) box.append(chosen);
