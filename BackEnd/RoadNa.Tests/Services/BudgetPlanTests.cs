@@ -81,7 +81,9 @@ public class BudgetPlanTests : ServiceTest
 
         var live = await SignedIn(w.Manager).GetRequiredService<ILiveRecordService>().ReadAsync(LiveLists.Budget, null, new LiveAsker(w.Manager.Id, w.Manager.Role, w.City.Id));
         Assert.Contains(parks.Name, live!.Text);
-        Assert.Contains("Spent: 1,250 JOD", live.Text);
+        Assert.Contains("Spent by all departments: 1,250 JOD", live.Text);
+        Assert.Equal(("9,000", "JOD left"), (live.Card.Big, live.Card.Unit));
+        Assert.Contains(live.Card.Parts!, p => p.Name == parks.Name && p.Say == "No budget yet, 250 JOD spent" && p.Percent is null);
 
         await SetAsync(w, (parks.Id, "0"));
         card = await source.ReadAsync(w.City.Id, Clock.GetUtcNow().UtcDateTime);

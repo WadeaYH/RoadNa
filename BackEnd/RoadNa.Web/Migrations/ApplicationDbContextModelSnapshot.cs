@@ -335,6 +335,10 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("tinyint")
                         .HasColumnName("number");
 
+                    b.Property<string>("Card")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("card");
+
                     b.Property<int?>("DocumentId")
                         .HasColumnType("int")
                         .HasColumnName("document_id");

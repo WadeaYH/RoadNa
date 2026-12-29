@@ -16,6 +16,8 @@
   --chat-field: #ffffff; --chat-field-edge: rgb(255 255 255 / 60%); --chat-field-text: #12201f; --chat-field-muted: #536260;
   --chat-send: #0e7c86; --chat-send-icon: #ffffff; --chat-solid: #1e2c2e;
   --chat-dim: transparent;
+  --chat-tile: #e9eded; --chat-bar: #17919b;
+  --chat-late: #ffe3df; --chat-late-text: #9b1c13; --chat-soon: #ffedc9; --chat-soon-text: #6f4300; --chat-good: #d5f0ea; --chat-good-text: #075b4e;
 }
 :root[data-theme="dark"] {
   --chat-glass: linear-gradient(165deg, rgb(84 150 154 / 60%), rgb(42 92 97 / 72%) 50%, rgb(33 78 83 / 80%));
@@ -30,6 +32,8 @@
   --chat-field: rgb(8 30 33 / 48%); --chat-field-edge: rgb(255 255 255 / 38%); --chat-field-text: #ffffff; --chat-field-muted: #dce9e9;
   --chat-send: #ffffff; --chat-send-icon: #0a5960; --chat-solid: #1f5459;
   --chat-dim: rgb(5 9 10 / 34%);
+  --chat-tile: #22474a;
+  --chat-late: #55201c; --chat-late-text: #ffc4bd; --chat-soon: #4d380f; --chat-soon-text: #ffdf9b; --chat-good: #12433d; --chat-good-text: #a6f0e2;
 }
 :root[data-theme="glass"] {
   --chat-glass: linear-gradient(165deg, rgb(236 247 246 / 80%), rgb(222 238 237 / 76%) 52%, rgb(240 232 220 / 80%));
@@ -133,6 +137,77 @@
 .ai-panel .rai-tool:focus-visible { outline-color: var(--chat-link); }
 .rai-jump { position: absolute; left: 50%; bottom: 10px; display: grid; place-items: center; width: 44px; height: 44px; margin-left: calc(-1 * var(--s22)); padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--popover); color: var(--text); cursor: pointer; box-shadow: var(--shadow-md); }
 
+/* ---------- A live answer: a sentence, a card, one quiet line ----------
+   The colours mix from the text of the answer, so one set of rules works in the window, on the page and in all three looks. */
+.ai-chat .rai-row--ai .rai-bubble.is-lead { font-size: var(--f17); line-height: 1.45; }
+.rai-bubble.is-lead b { font-weight: 600; }
+.rai-card { --hair: color-mix(in srgb, currentColor 14%, transparent); --soft: color-mix(in srgb, currentColor 74%, transparent); overflow: hidden; border: 1px solid var(--hair); border-radius: 20px; }
+.rai-card ul { margin: 0; padding: 0; list-style: none; }
+.rai-card li:focus { outline: none; }
+/* In the window the answer takes the whole width, so every card has the same size */
+.ai-panel .rai-row--ai:has(.rai-card) .rai-body { width: 100%; }
+
+/* Rows: jobs, reports, crews, votes, shifts. A row that opens a page is one link. */
+.rai-line { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 2px var(--s12); align-items: center; min-height: 64px; padding: var(--s10) var(--s14); color: inherit; text-decoration: none; }
+.rai-card li:not([hidden]) + li:not([hidden]) > .rai-line { border-top: 1px solid var(--hair); }
+a.rai-line:hover, .rai-go:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+.ai-chat :is(.ai-panel, .rai-main) :is(.rai-line, .rai-go):focus-visible { outline-color: var(--chat-link); outline-offset: -3px; border-radius: 14px; }
+.ai-chat :is(.ai-panel, .rai-main) .rai-card > .rai-go:last-child:focus-visible { border-radius: 14px 14px 18px 18px; }
+.ai-chat :is(.ai-panel, .rai-main) .rai-foot button:focus-visible { outline-color: var(--chat-link); outline-offset: -2px; }
+/* The icon follows the answer and not the page behind it. The crews' pages have no .sq of their own. */
+.rai-line .sq { --ri-ink: currentColor; --ri-back: var(--chat-tile); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, currentColor 9%, transparent); color: inherit; }
+.rai-line .sq .icon { width: 25px; height: 25px; }
+.rai-line b { display: block; font-size: var(--f15); font-weight: 600; line-height: 1.3; text-wrap: pretty; }
+/* A name in the other language keeps its own direction, and still stands beside its icon */
+.rai-line b[dir="auto"], .rai-parts span[dir="auto"] { text-align: left; }
+[dir="rtl"] > .rai-card :is(.rai-line b, .rai-parts span)[dir="auto"] { text-align: right; }
+.rai-line small { display: block; margin-top: 2px; color: var(--soft); font-size: 13px; line-height: 1.35; }
+.rai-tag { padding: 5px 10px; border-radius: 10px; background: color-mix(in srgb, currentColor 10%, transparent); font-size: 13px; font-weight: 600; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rai-tag.is-late { background: var(--chat-late); color: var(--chat-late-text); }
+.rai-tag.is-soon { background: var(--chat-soon); color: var(--chat-soon-text); }
+.rai-tag.is-good { background: var(--chat-good); color: var(--chat-good-text); }
+
+/* Money: one big number, and a bar for each department. The bar is what is spent, as on the Budget page. */
+.rai-sum { padding: var(--s16) var(--s16) var(--s14); }
+.rai-sum strong { display: block; font-size: 32px; font-weight: 600; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.rai-sum strong small { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.rai-sum p { margin: 4px 0 0; color: var(--soft); font-size: 14px; line-height: 1.4; }
+.rai-card .rai-parts { padding: 0 var(--s16) var(--s10); }
+.rai-parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px var(--s12); padding-block: 9px; font-size: 14px; line-height: 1.3; }
+.rai-parts li + li { border-top: 1px solid var(--hair); }
+.rai-parts b { font-weight: 600; text-align: end; font-variant-numeric: tabular-nums; }
+.rai-parts i { grid-column: 1 / -1; display: block; height: 7px; border-radius: 4px; background: color-mix(in srgb, currentColor 13%, transparent); overflow: hidden; }
+.rai-parts i span { display: block; height: 100%; border-radius: 4px; background: var(--chat-bar); }
+.rai-parts i.is-late span { background: var(--red); }
+.rai-parts i.is-soon span { background: var(--amber); }
+
+/* Tiles: today in numbers */
+.rai-tiles { display: grid; grid-template-columns: 1fr 1fr; }
+.rai-tiles li { padding: var(--s12) var(--s16); border-top: 1px solid var(--hair); }
+.rai-tiles li:nth-child(-n + 2) { border-top: 0; }
+.rai-tiles li:nth-child(even) { border-inline-start: 1px solid var(--hair); }
+.rai-tiles li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.rai-tiles strong { display: block; font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rai-tiles span { color: var(--soft); font-size: 14px; line-height: 1.3; }
+
+/* The way to the page, and the quiet line under the card */
+.rai-go { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); width: 100%; min-height: 48px; padding: 8px var(--s16); border: 0; border-top: 1px solid var(--hair); background: none; color: inherit; font-size: var(--f15); font-weight: 600; text-align: start; text-decoration: none; cursor: pointer; }
+.rai-shown { margin: 0; padding: var(--s10) var(--s16) 2px; border-top: 1px solid var(--hair); color: var(--soft); font-size: 13px; line-height: 1.35; }
+.rai-shown + .rai-go { min-height: 40px; border-top: 0; }
+.rai-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s10); margin-top: -4px; }
+.rai-foot button, .ai-chat--page .rai-foot .rai-source { display: inline-flex; align-items: center; gap: 7px; width: auto; min-height: 44px; padding: 0 var(--s10); margin: 0; margin-inline-start: calc(-1 * var(--s10)); border: 0; border-radius: 12px; background: none; color: inherit; font-size: 13px; font-weight: 500; opacity: .85; cursor: pointer; }
+.rai-foot .rai-copy, .ai-chat--page .rai-foot .rai-copy { justify-content: center; width: 44px; padding: 0; margin: 0; margin-inline-end: calc(-1 * var(--s10)); }
+.rai-foot button:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
+.rai-foot button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.ai-chat .rai-foot svg.rai-icon { width: 17px; height: 17px; }
+/* Arabic: the arrow points the way the text goes */
+[dir="rtl"] > .rai-card a.rai-go svg { transform: scaleX(-1); }
+/* A narrow window: the time stands under the words */
+@media (max-width: 400px) {
+  .rai-line { grid-template-columns: 40px minmax(0, 1fr); }
+  .rai-line .rai-tag { grid-column: 2; justify-self: start; margin-top: 4px; }
+}
+
 /* ---------- The first screen ---------- */
 .rai-welcome { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-block: auto; }
 .rai-welcome .rai-r { width: 76px; height: 76px; margin-bottom: 8px; border-radius: 24px; }
@@ -216,8 +291,11 @@
   --chat-answer: none; --chat-answer-text: var(--text); --chat-answer-button: var(--surface-2); --chat-link: var(--accent-ink);
   --chat-field: var(--surface-2); --chat-field-edge: var(--line-strong); --chat-field-text: var(--text); --chat-field-muted: var(--muted);
   --chat-send: var(--accent); --chat-send-icon: var(--on-accent);
+  --chat-tile: var(--surface-2);
   position: static; display: grid; grid-template-columns: minmax(250px, 312px) minmax(0, 1fr); gap: var(--s14); flex: 1; min-height: 0;
 }
+/* The page is dark in the glass look, although the window is pale */
+:root[data-theme="glass"] .ai-chat--page { --chat-late: #55201c; --chat-late-text: #ffc4bd; --chat-soon: #4d380f; --chat-soon-text: #ffdf9b; --chat-good: #12433d; --chat-good-text: #a6f0e2; }
 .rai-side, .rai-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-sm); }
 .rai-side__top { display: flex; gap: 8px; padding: var(--s16) var(--s16) 0; }
 .rai-side__top .btn { flex: 1; gap: 8px; }
@@ -230,7 +308,9 @@
 .ai-chat--page .rai-row--ai .rai-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px var(--s12); width: 100%; padding: 0; }
 .ai-chat--page .rai-row--ai .rai-bubble { max-width: 68ch; padding-top: 6px; }
 .ai-chat--page .rai-av { display: grid; width: 36px; height: 36px; border-radius: 12px; }
-.ai-chat--page .rai-meta { grid-column: 2; }
+.ai-chat--page :is(.rai-meta, .rai-card, .rai-foot, .rai-body > .rai-part) { grid-column: 2; }
+.ai-chat--page .rai-card { max-width: 640px; }
+.ai-chat--page .rai-foot { max-width: 640px; }
 .ai-chat--page .rai-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; }
 .ai-chat--page .rai-sources li:has(.rai-part) { width: 100%; }
 .ai-chat--page .rai-source { width: auto; max-width: 100%; margin: 0; padding: 6px var(--s14); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); }

@@ -13,6 +13,9 @@ public sealed record ChatJob(int MessageId, DateTime AskedAt, int UserId, int Mu
 
 public sealed record ChatJobTurn(string Question, string Answer);
 
+/// <summary>Where a report stands now, and who checks its newest job: enough to find its page.</summary>
+public sealed record ReportStand(string Reference, string Stage, int? SupervisorId);
+
 /// <summary>
 /// The saved chats with the AI. Every read and change names the person and the city itself; the filter on the tables does the same again
 /// (ApplicationDbContext), so a mistake in one of the two still shows nobody else's chat. A chat waiting for Undo is in no list.
@@ -27,6 +30,7 @@ public interface IAiChatRepository : IRepository<AiChat>
     Task<AiChat?> ReadMineAsync(int id, int userId, int cityId);
     Task<AiChatMessage?> FindMessageAsync(int messageId, int userId, int cityId);
     Task<AiChatSource?> FindSourceAsync(int messageId, int number, int userId, int cityId);
+    Task<List<ReportStand>> ListPlacesAsync(IReadOnlyCollection<string> references, int cityId);
     /// <summary>True while an answer of this person is being written, in any of their chats here, asked after <paramref name="since"/>.</summary>
     Task<bool> IsWritingAsync(int userId, DateTime since);
     /// <summary>The questions of this person that are still being answered.</summary>
@@ -74,6 +78,10 @@ public sealed class AiChatRepository(ApplicationDbContext db) : Repository<AiCha
 
     public Task<AiChatSource?> FindSourceAsync(int messageId, int number, int userId, int cityId) =>
         Messages(userId, cityId).Where(m => m.Id == messageId).SelectMany(m => m.Sources).Include(s => s.Message).AsNoTracking().FirstOrDefaultAsync(s => s.Number == number);
+
+    public Task<List<ReportStand>> ListPlacesAsync(IReadOnlyCollection<string> references, int cityId) =>
+        Db.Reports.Where(r => r.MunicipalityId == cityId && references.Contains(r.Reference)).Select(r => new ReportStand(r.Reference, r.Stage,
+            Db.WorkOrders.Where(w => w.ReportId == r.Id).OrderByDescending(w => w.Id).Select(w => (int?)w.Team.SupervisorId).FirstOrDefault())).ToListAsync();
 
     public Task<bool> IsWritingAsync(int userId, DateTime since) =>
         Db.AiChatMessages.AnyAsync(m => m.Chat.UserId == userId && m.Chat.DeletedAt == null && m.State == Statuses.AiChatMessageState.Writing && m.AskedAt > since);

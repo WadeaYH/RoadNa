@@ -20,8 +20,8 @@ public static class LiveLists
     public static readonly IReadOnlyList<LiveListKind> All =
     [
         new(Today, "today in numbers", "how many reports or jobs stand at each step now: to review, waiting for a crew, being fixed, to check, done today, and how many are open", [Reviewer, Supervisor, Manager]),
-        new(ToReview, "reports to review", "new reports that nobody has reviewed yet: how many, the oldest, the critical ones", [Reviewer, Manager]),
-        new(Waiting, "reports waiting for a crew", "reviewed reports that have no crew yet: how many, which ones, how long they wait", [Reviewer, Manager]),
+        new(ToReview, "reports to review", "new reports that still need a review by a reviewer: how many, the oldest, the critical ones", [Reviewer, Manager]),
+        new(Waiting, "reports waiting for a crew", "reviewed reports that have no crew yet, so nobody is working on them: how many, which ones, how long they wait", [Reviewer, Manager]),
         new(Crews, "crews now", "which crews are free or busy now, what each crew works on, who leads it", [Reviewer, Supervisor, Manager]),
         new(Late, "late jobs", "late or overdue jobs, reports or repairs, past their deadline: how many, which ones, how late, and which crews have the late jobs", [Supervisor, Manager]),
         new(Close, "jobs close to the deadline", "jobs that are not late yet but soon will be, due soon", [Supervisor, Manager]),

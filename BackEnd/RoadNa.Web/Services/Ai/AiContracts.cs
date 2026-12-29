@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace RoadNa.Web.Services.Ai;
 
 // What is sent to the AI service and what comes back. Plain records, serialised as camelCase JSON.
@@ -23,8 +25,9 @@ public sealed record AiBriefingReply(bool ByModel, string Model, Dictionary<stri
 /// <param name="History">The earlier questions of this chat with their answers, oldest first.</param>
 /// <param name="Lists">The live lists this person may ask about. The model can only choose one of them; the website reads it.</param>
 /// <param name="Records">The list the website read, for the second half of a live answer: the model writes from it and nothing else.</param>
+/// <param name="Card">The rows of <paramref name="Records"/> stand in a card under the answer, so the model does not write them again.</param>
 public sealed record AiChatRequest(int MunicipalityId, string Role, string Question, IReadOnlyList<AiChatTurn> History,
-    IReadOnlyList<AiChatList>? Lists = null, string? Records = null)
+    IReadOnlyList<AiChatList>? Lists = null, string? Records = null, bool Card = false)
 {
     public IReadOnlyList<AiChatList> Lists { get; init; } = Lists ?? [];
 }
@@ -43,7 +46,11 @@ public sealed record AiChatUse(string List, string? Report, string? Question);
 
 /// <param name="Number">The [n] in the answer.</param>
 /// <param name="DocumentId">A document of the super admin, or null for a file of the AI service (<paramref name="FileName"/>).</param>
-public sealed record AiChatPart(int Number, string Title, string Section, string Passage, int? DocumentId, string? FileName);
+public sealed record AiChatPart(int Number, string Title, string Section, string Passage, int? DocumentId, string? FileName)
+{
+    /// <summary>The card of a live answer. The website makes it; whatever the AI service sends under this name is never read.</summary>
+    [JsonIgnore] public string? Card { get; init; }
+}
 
 // ---------- /for-you (one sentence for each card of one person; it gets no name and no numbers) ----------
 public sealed record AiForYouCard(string Key, string Title, string About);

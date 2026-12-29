@@ -52,6 +52,8 @@ public class AiChatSource
     /// <summary>A document the super admin manages. Null when it was removed later, or for a file of the AI service (<see cref="FileName"/>).</summary>
     public int? DocumentId { get; set; }
     public string? FileName { get; set; }
+    /// <summary>The card of a live answer as JSON (Services/LiveRecords/LiveCard), so an old chat looks the same later. Null for documents and for answers from before the cards.</summary>
+    public string? Card { get; set; }
 
     public AiChatMessage Message { get; set; } = null!;
     public AiDocument? Document { get; set; }

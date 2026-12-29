@@ -63,6 +63,7 @@ public class AiChatSourceConfiguration : IEntityTypeConfiguration<AiChatSource>
         b.Property(x => x.Passage).HasColumnName("passage").HasMaxLength(2000).IsRequired();
         b.Property(x => x.DocumentId).HasColumnName("document_id");
         b.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(260);
+        b.Property(x => x.Card).HasColumnName("card").HasColumnType("nvarchar(max)");
         b.HasIndex(x => x.DocumentId).HasDatabaseName("IX_ai_chat_source_document_id");
         b.HasOne(x => x.Message).WithMany(x => x.Sources).HasForeignKey(x => x.MessageId).HasConstraintName("FK_ai_chat_source_message_id").OnDelete(DeleteBehavior.Cascade);
         // The super admin can still delete a document: the old answer keeps its name, but its text is not shown any more.

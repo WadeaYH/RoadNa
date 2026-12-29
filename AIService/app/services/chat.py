@@ -152,7 +152,7 @@ class ChatService:
             return ChatReply(text=THANKS)
         # Retrieval runs the embedding model and the reranker on the CPU: off the event loop, so other requests keep flowing.
         if self._live and request.records is not None:      # the web app read the list: this is the second half of a live answer
-            return ChatReply(text=await self._live.write(request.question, request.records))
+            return ChatReply(text=await self._live.write(request.question, request.records, request.card))
         choice = await self._live.choose(request, _conversation(request.history)) if self._live and request.lists else None
         if choice and choice.use:
             return ChatReply(text="", use=choice.use)

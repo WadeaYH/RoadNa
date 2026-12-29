@@ -159,6 +159,7 @@ class ChatRequest(Camel):
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)   # oldest first; empty for the first question
     lists: list[ChatList] = Field(default_factory=list, max_length=30)    # the live lists this person may ask the web app for
     records: str | None = Field(default=None, max_length=4000)            # the list the web app read after `use`: write the answer from it
+    card: bool = False                                                     # the rows of `records` stand in a card under the answer
 
 
 class ChatSource(Camel):

@@ -220,7 +220,7 @@ public class LiveRecordTests : ServiceTest
         var done = await AskAsync(w, w.Manager);
 
         Assert.Equal((States.Done, "1 job is late now, by 1 day 6 h."), (done.State, done.Answer));
-        Assert.Equal(new ChatSourceName(1, "Live records: late jobs, 10 March, 11:00 am", Live: true), done.Sources.Single());
+        Assert.Equal(new ChatSourceName(1, "Live records: late jobs, Monday 10 March 2098, 11:00 am", Live: true), done.Sources.Single());
         Assert.StartsWith("Now it is Monday, 10 March 2098, 11:00 am.\n1 job is late in the city.", Ai.LastRecords);
         Assert.Empty(Ai.LastChat!.Lists);
 
@@ -351,4 +351,21 @@ public class LiveRecordTests : ServiceTest
     [InlineData("لا توجد أعمال متأخرة", false)]
     public void The_number_check(string answer, bool fits) =>
         Assert.Equal(fits, LiveNumbers.Fit(answer, "3 jobs are late.\n- RN-2026-0005, 2 days late, Crew 4\n- RN-2026-0007, 10 h late\n7,000 JOD left", 3));
+
+    [Fact]
+    public void A_crews_own_jobs_are_never_called_those_of_the_city()
+    {
+        Assert.True(LiveNumbers.SaysCity("27 عمل متأخر في المدينة الآن."));
+        Assert.True(LiveNumbers.SaysCity("27 jobs are late in the city."));
+        Assert.False(LiveNumbers.SaysCity("27 of our jobs are late."));
+        Assert.False(LiveNumbers.Fit("All 27 jobs are late.", "Now it is noon.\n27 of the 28 jobs your crew has to do are late.", 27));
+        Assert.True(LiveNumbers.Fit("All 27 jobs are late.", "27 jobs are late.", 27));
+    }
+
+    [Fact]
+    public void Two_in_one_Arabic_word_is_a_number_too()
+    {
+        Assert.False(LiveNumbers.Fit("لا دوام في اليومين القادمين", "No shift is planned yet for the next 7 days.", null));
+        Assert.True(LiveNumbers.Fit("متأخر يومين", "- 2 days late", null));
+    }
 }

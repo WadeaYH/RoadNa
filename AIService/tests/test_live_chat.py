@@ -204,3 +204,21 @@ def test_a_greeting_says_what_it_can_do(talk):
 @pytest.mark.parametrize("bad", [{"lists": [{"key": "Late jobs!", "name": "x", "about": "y"}]}, {"records": "x" * 4001}, {"lists": LISTS * 16}])
 def test_bad_input_is_rejected(talk, bad):
     assert talk()[0](**bad).status_code == 422
+
+
+def test_beside_a_card_the_model_is_told_not_to_list_the_rows(talk):
+    ask, here, away = talk({"live": "3 jobs are late."})
+    assert ask(records=RECORDS, card=True).json()["text"] == "3 jobs are late."
+    assert ask(records=RECORDS).json()["text"] == "3 jobs are late."
+    (_, beside, _), (_, alone, _) = [c for c in here.calls if c[0] == "live"]
+    assert "Never list the rows" in beside and "at most 5 lines" not in beside
+    assert "at most 5 lines" in alone and "Never list the rows" not in alone
+    assert away.calls == []
+
+
+@pytest.mark.parametrize("question, language", [("Which jobs are late?", "Answer in English."), ("أي الأعمال متأخرة؟", "Answer in Arabic."),
+    ('and in Downtown? (it goes on from the question: "أي الأعمال متأخرة؟")', "Answer in English.")])
+def test_the_language_of_the_question_is_said_last(talk, question, language):
+    ask, here, _ = talk({"live": "3"})
+    ask(question, records=RECORDS, card=True)
+    assert language in here.calls[-1][2].splitlines()[-1]

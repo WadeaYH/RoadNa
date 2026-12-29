@@ -151,7 +151,8 @@
   };
 
   // ---------- The open chat ----------
-  // A message: { id, question, state: writing | done | stopped | failed, answer, sources: [{ number, title, live }] }
+  // A message: { id, question, state: writing | done | stopped | failed, answer, sources: [{ number, title, live }], card }
+  // card: what stands under a live answer (Services/LiveRecords/LiveCard.cs). Answers from before the cards have none and look as they did.
   let chat = { id: null, title: "", messages: [] };
   let writing = remembered.writing ?? null;    // { chatId, messageId }: the one answer that is on its way
   let sending = false, drawn = "";             // drawn: what the log shows, so the same chat is not drawn twice
@@ -159,12 +160,56 @@
 
   // ---------- Scrolling: follow new text unless the person scrolled up to read ----------
   let follow = true;
-  const toBottom = (force) => { if (force || follow) log.scrollTop = log.scrollHeight; };
-  log.addEventListener("scroll", () => { follow = log.scrollHeight - log.scrollTop - log.clientHeight < 60; jump.hidden = follow; }, { passive: true });
+  // An answer with a card can be higher than the window. Then its question stands at the top, so the first sentence is always seen.
+  const toBottom = (force) => {
+    if (!force && !follow) return;
+    const asked = log.lastElementChild?.querySelector(".rai-card") ? [...log.querySelectorAll(".rai-row--me")].at(-1) : null;
+    const top = asked ? asked.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 12 : Infinity;
+    log.scrollTop = Math.min(top, log.scrollHeight - log.clientHeight);
+  };
+  log.addEventListener("scroll", () => { follow = log.scrollHeight - log.scrollTop - log.clientHeight < 60; jump.hidden = follow || seesLast(); }, { passive: true });
+  // With the last question in view its answer is right below it: no button over the text of the card.
+  const seesLast = () => {
+    const box = log.getBoundingClientRect(), last = [...log.querySelectorAll(".rai-row--me")].at(-1)?.getBoundingClientRect();
+    return Boolean(last) && last.bottom > box.top && last.top < box.bottom;
+  };
   jump.addEventListener("click", () => { follow = true; jump.hidden = true; log.scrollTo({ top: log.scrollHeight, behavior: reduce ? "auto" : "smooth" }); });
 
   // **bold**, headings, line breaks and [1] are all the answers and documents use
   const rich = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^#+\s*(.+)$/gm, "<b>$1</b>").replace(/^\s*[-*]\s+/gm, "• ").replace(/\s?\[(\d{1,2})\]/g, '<sup class="rai-cite">$1</sup>');
+
+  // ---------- The card under a live answer: rows, money or tiles. The website sends plain words; every one of them is encoded here. ----------
+  const FEW = 5;                               // rows before "Show more"
+  const inside = (href) => (/^\/(?!\/)/.test(href ?? "") ? href : "");      // only pages of this website
+  const tone = (t) => (["late", "soon", "good"].includes(t) ? ` is-${t}` : "");
+  const line = (r, i) => {
+    const words = `<span class="sq"><svg class="icon ri" width="25" height="25" aria-hidden="true"><use href="#${esc(r.icon)}"/></svg></span><span><b dir="auto">${esc(r.title)}</b><small>${esc(r.small)}</small></span><span class="rai-tag${tone(r.tone)}">${esc(r.tag)}</span>`;
+    return `<li${i >= FEW ? " hidden" : ""}>${inside(r.page) ? `<a class="rai-line" href="${esc(r.page)}">${words}</a>` : `<div class="rai-line">${words}</div>`}</li>`;
+  };
+  const part = (p) => `<li><span dir="auto">${esc(p.name)}</span><b>${esc(p.say)}</b>${p.percent == null ? "" : `<i class="${tone(p.tone).trim()}" aria-hidden="true"><span data-w="${Number(p.percent)}"></span></i>`}</li>`;
+  const cardOf = (c) => {
+    const rows = c.rows ?? [], more = rows.length - FEW;
+    const body = c.shape === "rows" ? `<ul>${rows.map(line).join("")}</ul>${more > 0 ? `<button type="button" class="rai-go rai-all" data-tool="more">${c.arabic ? "اعرض المزيد" : "Show more"} (${more})${ICON.down}</button>` : ""}`
+      : c.shape === "money" ? `<div class="rai-sum"><strong>${esc(c.big)} <small>${esc(c.unit)}</small></strong><p>${esc(c.say)}</p></div><ul class="rai-parts">${(c.parts ?? []).map(part).join("")}</ul>`
+      : c.shape === "tiles" ? `<ul class="rai-tiles">${(c.tiles ?? []).map((t) => `<li><strong>${Number(t.number)}</strong><span>${esc(t.name)}</span></li>`).join("")}</ul>` : "";
+    if (!body) return "";
+    return `<div class="rai-card">${body}${c.more ? `<p class="rai-shown">${esc(c.more)}</p>` : ""}${inside(c.page) ? `<a class="rai-go" href="${esc(c.page)}">${esc(c.pageName)}${ICON.arrow}</a>` : ""}</div>`;
+  };
+  const foot = (m) => `<div class="rai-foot"><button type="button" class="rai-source" data-n="${m.sources.find((s) => s.live)?.number ?? 1}" aria-expanded="false">${ICON.live}${esc(m.card.foot)}</button><button type="button" class="rai-copy" data-tool="copy" aria-label="Copy the answer" title="Copy the answer">${ICON.copy}</button></div>`;
+  // The first sentence stands out. A point inside a number or a short name ("2.5", "St. ") does not end it.
+  const lead = (text) => {
+    const end = text.search(/[.!?؟](?=\s+[\p{Lu}\p{Lo}\d"])(?<!\b(?:St|Dr|Mr|Eng)\.)|[.!?؟]?$|\n/u), cut = text[end] === "\n" ? end : end + 1;
+    return `<b>${rich(text.slice(0, cut))}</b>${rich(text.slice(cut))}`;
+  };
+  // What "Copy" gives: the sentences, the rows with their report numbers, and when it was true
+  const plain = (m) => {
+    const c = m.card;
+    if (!c) return m.answer;
+    const rows = c.shape === "rows" ? (c.rows ?? []).map((r) => `- ${r.reference ? `${r.reference}: ` : ""}${[r.title, r.small, r.tag].filter(Boolean).join(c.arabic ? "، " : ", ")}`)
+      : c.shape === "money" ? [`${c.big} ${c.unit}. ${c.say}`, ...(c.parts ?? []).map((p) => `- ${p.name}: ${p.say}`)]
+      : c.shape === "tiles" ? (c.tiles ?? []).map((t) => `- ${t.name}: ${t.number}`) : [];
+    return [m.answer, rows.join("\n"), c.more, m.sources.find((s) => s.live)?.title ?? c.foot].filter(Boolean).join("\n\n");
+  };
   const setChips = (list) => { chipsBox.innerHTML = (list || []).map((c) => `<button type="button" class="rai-chip">${esc(c)}</button>`).join(""); };
   const nextQuestions = () => setChips(FOLLOW.filter((s) => !chat.messages.some((m) => m.question.toLowerCase() === s.toLowerCase())).slice(0, 3));
 
@@ -231,12 +276,20 @@
   const fill = async (row, m, live = false) => {
     const wait = m.state === "writing", done = m.state === "done";
     row.className = `rai-row rai-row--ai${wait ? " is-thinking" : done ? "" : " rai-row--error"}`;
-    row.innerHTML = `<div class="rai-body"><span class="rai-r rai-av" aria-hidden="true">${LOGO}</span><div class="rai-bubble" dir="auto"></div></div>`;
+    const card = done ? m.card : null;
+    row.innerHTML = `<div class="rai-body"${card ? ` dir="${card.arabic ? "rtl" : "ltr"}"` : ""}><span class="rai-r rai-av" aria-hidden="true">${LOGO}</span><div class="rai-bubble" dir="auto"></div></div>`;
     const bubble = row.querySelector(".rai-bubble");
     if (wait) { bubble.innerHTML = '<span role="status">Looking it up</span>'; return; }
     if (done && live) await stream(bubble, m.answer);
     else if (done) bubble.innerHTML = rich(m.answer);
-    else bubble.textContent = m.state === "stopped" ? "You stopped this answer." : "RoadNa AI did not answer. It may be off right now.";
+    if (card) {
+      if (card.shape !== "none") { bubble.classList.add("is-lead"); bubble.innerHTML = lead(m.answer); }
+      row.querySelector(".rai-body").insertAdjacentHTML("beforeend", cardOf(card) + foot(m));
+      row.querySelectorAll("[data-w]").forEach((bar) => { bar.style.width = `${Math.min(100, Math.max(0, Number(bar.dataset.w)))}%`; });
+      row.message = m;
+      return;
+    }
+    if (!done) bubble.textContent = m.state === "stopped" ? "You stopped this answer." : "RoadNa AI did not answer. It may be off right now.";
     const bar = document.createElement("div");
     bar.className = "rai-meta";
     bar.innerHTML = done
@@ -250,19 +303,28 @@
   log.addEventListener("click", async (event) => {
     const starter = event.target.closest(".rai-starter");
     if (starter) { ask(starter.dataset.q); return; }
-    const button = event.target.closest(".rai-tool, .rai-source"), m = button?.closest(".rai-row").message;
+    const button = event.target.closest(".rai-tool, .rai-source, .rai-copy, .rai-all"), m = button?.closest(".rai-row").message;
     if (!m) return;
     if (button.dataset.tool === "again") { ask(m.question, m); return; }
+    if (button.dataset.tool === "more") {
+      const first = button.parentElement.querySelector("li[hidden]");
+      button.parentElement.querySelectorAll("li[hidden]").forEach((li) => { li.hidden = false; });
+      button.remove();
+      first.tabIndex = -1;                     // the keyboard goes on where the button was
+      (first.querySelector("a") ?? first).focus({ preventScroll: true });
+      return;
+    }
     if (button.dataset.tool === "copy") {
+      const small = button.classList.contains("rai-copy"), say = (icon, text) => { button.innerHTML = small ? `${icon}<span class="sr-only" role="status">${text}</span>` : `${icon}<span>${text}</span>`; };
       try {
-        await navigator.clipboard.writeText(m.answer);
-        button.innerHTML = `${ICON.check}<span>Copied</span>`;
-        window.setTimeout(() => { button.innerHTML = `${ICON.copy}<span>Copy</span>`; }, 1800);
-      } catch { button.querySelector("span").textContent = "Press Ctrl+C"; }
+        await navigator.clipboard.writeText(plain(m));
+        say(ICON.check, "Copied");
+        window.setTimeout(() => { button.innerHTML = small ? ICON.copy : `${ICON.copy}<span>Copy</span>`; }, 1800);
+      } catch { say(ICON.copy, "Press Ctrl+C"); if (small) window.RoadNa.toast("Your browser did not allow copying. Select the text and press Ctrl+C."); }
       return;
     }
     // A source: the part of the document the answer used, right under it. The server checks again if this person may read it.
-    const list = button.closest(".rai-sources"), was = button.getAttribute("aria-expanded") === "true";
+    const list = button.closest(".rai-sources, .rai-body"), was = button.getAttribute("aria-expanded") === "true";
     list.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
     list.querySelector(".rai-part")?.remove();
     if (was) return;
@@ -272,9 +334,9 @@
     part.setAttribute("role", "status");
     part.dir = "auto";
     part.textContent = "Opening it";
-    button.parentElement.append(part);
+    button.parentElement[button.closest(".rai-foot") ? "after" : "append"](part);
     const source = await get(`/ai/chats/source?messageId=${m.id}&number=${button.dataset.n}`);
-    part.innerHTML = source.ok ? `${source.section ? `<strong>${esc(source.section)}</strong>` : ""}<p>${rich(source.text)}</p>` : `<p>${esc(source.error)}</p>`;
+    part.innerHTML = source.ok ? `${source.section || m.card ? `<strong>${esc(source.section || source.title)}</strong>` : ""}<p>${rich(source.text)}</p>` : `<p>${esc(source.error)}</p>`;
     part.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   });
 

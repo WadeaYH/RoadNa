@@ -20,7 +20,8 @@ public sealed record ChatList(IReadOnlyList<ChatRow> Chats, bool More);
 public sealed record ChatSourceName(int Number, string Title, bool Live = false);
 
 /// <param name="State">writing, done, stopped or failed.</param>
-public sealed record ChatEntry(int Id, string Question, string State, string? Answer, IReadOnlyList<ChatSourceName> Sources);
+/// <param name="Card">The card of a live answer, with the pages its rows open. Null for an answer from documents, for one from before the cards, and when this person's role changed.</param>
+public sealed record ChatEntry(int Id, string Question, string State, string? Answer, IReadOnlyList<ChatSourceName> Sources, LiveCard? Card = null);
 
 public sealed record ChatView(int Id, string Title, IReadOnlyList<ChatEntry> Messages);
 
@@ -93,9 +94,22 @@ public sealed class ChatService(
     public async Task<ChatView?> OpenAsync(int userId, int chatId)
     {
         if (await WhoAsync(userId) is not { } who || await chats.ReadMineAsync(chatId, userId, who.CityId) is not { } chat) return null;
+        // The same rule as for opening the source: the records were read with the role of that day, so they are shown to that role only.
+        var cards = chat.Messages.Where(m => m.Role == who.Role).Select(m => (m.Id, Card: LiveCard.FromJson(m.Sources.FirstOrDefault(IsLive)?.Card)))
+            .Where(c => c.Card is not null).ToDictionary(c => c.Id, c => c.Card!);
+        var places = await PlacesAsync(cards.Values, who, userId);
         return new ChatView(chat.Id, chat.Title, chat.Messages.Select(m => new ChatEntry(m.Id, m.Question,
             m.State == Statuses.AiChatMessageState.Writing && m.AskedAt < Now - LostAfter ? Statuses.AiChatMessageState.Failed : m.State,
-            m.Answer, m.Sources.Select(s => new ChatSourceName(s.Number, s.Title, IsLive(s))).ToList())).ToList());
+            m.Answer, m.Sources.Select(s => new ChatSourceName(s.Number, s.Title, IsLive(s))).ToList(),
+            cards.GetValueOrDefault(m.Id) is { } card ? card with { Rows = card.Rows?.Select(r => r.Page is null && r.Reference is { } number ? r with { Page = places.GetValueOrDefault(number) } : r).ToList() } : null)).ToList());
+    }
+
+    // Where each report stands now, not on the day of the answer: a job that was late last week is in the archive today.
+    private async Task<Dictionary<string, string>> PlacesAsync(IEnumerable<LiveCard> cards, Who who, int userId)
+    {
+        var numbers = cards.SelectMany(c => c.Rows ?? []).Where(r => r.Page is null).Select(r => r.Reference).OfType<string>().Distinct().ToList();
+        if (numbers.Count == 0) return [];
+        return (await chats.ListPlacesAsync(numbers, who.CityId)).ToDictionary(p => p.Reference, p => StaffPages.ForReport(p.Reference, p.Stage, p.SupervisorId, who.Role, userId));
     }
 
     public async Task<Result<ChatAsked>> AskAsync(int userId, int? chatId, string? question)
@@ -199,7 +213,7 @@ public sealed class ChatService(
             chats.AddSources(sources.Select(s => new AiChatSource
             {
                 MessageId = messageId, Number = (byte)s.Number, Title = Cut(s.Title, 200), Section = string.IsNullOrWhiteSpace(s.Section) ? null : Cut(s.Section, 300),
-                Passage = Cut(s.Passage, 2000), DocumentId = s.DocumentId is { } id && known.Contains(id) ? id : null, FileName = s.DocumentId is null ? Cut(s.FileName ?? "", 260) : null,
+                Passage = Cut(s.Passage, 2000), Card = s.Card, DocumentId = s.DocumentId is { } id && known.Contains(id) ? id : null, FileName = s.DocumentId is null ? Cut(s.FileName ?? "", 260) : null,
             }));
             await unitOfWork.SaveChangesAsync();
             return true;
@@ -209,20 +223,29 @@ public sealed class ChatService(
     // The model only named a list. Who may have it, and what stands in it, is decided by the website; the model then writes the sentence.
     private async Task<AiChatReply?> AnswerLiveAsync(AiChatRequest ask, AiChatUse use, LiveAsker asker, CancellationToken stopped)
     {
-        if (await live.ReadAsync(use.List, use.Report, asker) is not { } records) return null;
+        var goesOn = !string.IsNullOrWhiteSpace(use.Question) && use.Question != ask.Question;
+        var asked = new LiveAsked(ask.Question, goesOn ? ask.History.LastOrDefault()?.Question : null);
+        if (await live.ReadAsync(use.List, use.Report, asker, asked) is not { } records) return null;
+        // One report is one row, and the person may ask anything about it: then the sentence says it, also when the card shows it too.
+        var beside = records.Sure && records.Card.Shape != LiveShape.None;
         var day = AmmanTime.ToLocal(records.At).ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture);
-        var text = $"Now it is {day}, {AmmanTime.Clock(records.At)}.\n{records.Text}";
+        var text = $"Now it is {day}, {AmmanTime.Clock(records.At)}.\n{records.Told}";
         var question = string.IsNullOrWhiteSpace(use.Question) || use.Question.Length > 1000 ? ask.Question : use.Question;
-        var written = (await ai.ChatAsync(ask with { Question = question, History = [], Lists = [], Records = text }, stopped))?.Text.Trim();
-        // No sentence, or a number that is not in the records: the person gets the records themselves.
-        var answer = string.IsNullOrEmpty(written) || !LiveNumbers.Fit(written, text, records.Count) ? records.Text : LiveNumbers.Complete(written, FirstSentence(records.Text), records.Mixed ? null : records.Count);
-        return new AiChatReply(answer, [new AiChatPart(1, $"Live records: {records.Name}, {AmmanTime.Day(records.At)}, {AmmanTime.Clock(records.At)}", "", records.Text, null, LiveFile + use.List)]);
-    }
-
-    private static string FirstSentence(string records)
-    {
-        var line = records.Split('\n')[0];
-        return line.IndexOf(". ", StringComparison.Ordinal) is var end and > 0 ? line[..(end + 1)] : line;
+        var written = (await ai.ChatAsync(ask with { Question = question, History = [], Lists = [], Records = text, Card = beside }, stopped))?.Text.Trim();
+        var good = !string.IsNullOrEmpty(written) && LiveNumbers.Fit(written, text, records.Count) && LiveNumbers.SameLanguage(ask.Question, written)
+            && !(use.List is LiveLists.MyTasks or LiveLists.MyShift && LiveNumbers.SaysCity(written))
+            && (!beside || LiveNumbers.FitsCard(written, records.Card, records.Lead));
+        var (answer, card) = (good ? written! : records.Lead, records.Card);
+        // No sentence, or a number that is not in the records: the first sentence of the records and the card. Without a card, the records themselves.
+        if (!good && card.Shape == LiveShape.None) answer = card.Arabic && records.Count is null && records.Lead != LiveRecordService.NothingToSay ? records.Lead : records.Text;
+        else if (good && beside) answer = LiveNumbers.Beside(written!, records.Lead, records.Mixed ? null : records.Count,
+            use.List == LiveLists.Report ? [] : (card.Rows ?? []).Where(r => r.Reference is not null || r.Page is not null).Select(r => r.Title).ToList(), keepNumbers: use.List == LiveLists.Report) ?? records.Lead;
+        else if (good)
+        {
+            answer = LiveNumbers.Complete(written!, records.Lead, records.Mixed ? null : records.Count);
+            if (!records.Sure) card = new LiveCard(LiveShape.None, card.Foot, card.Arabic);   // nobody can say which rows it is about, so no card
+        }
+        return new AiChatReply(answer, [new AiChatPart(1, $"Live records: {records.Name}, {AmmanTime.Full(records.At)}", "", records.Text, null, LiveFile + use.List) { Card = card.ToJson() }]);
     }
 
     private static bool IsLive(AiChatSource source) => source.DocumentId is null && source.FileName?.StartsWith(LiveFile, StringComparison.Ordinal) == true;
