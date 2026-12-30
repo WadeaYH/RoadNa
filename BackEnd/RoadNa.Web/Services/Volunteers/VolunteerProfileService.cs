@@ -1,9 +1,7 @@
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
 using RoadNa.Web.Repositories;
-using RoadNa.Web.Services.Auth;
 using RoadNa.Web.Services.Common;
-using RoadNa.Web.Services.Notifications;
 
 namespace RoadNa.Web.Services.Volunteers;
 
@@ -13,7 +11,7 @@ public sealed record ProfileInput(bool CanWork, bool CanLend, string? Skills, IR
 public sealed record VolunteerCard(int UserId, string Name, string Area, bool FromOtherCity, bool Available, bool HasProfile,
     bool CanWork, bool CanLend, string? Skills, IReadOnlyList<string> Times);
 
-/// <summary>The ready list of volunteers: a resident says what they can do, when, and for which cities; a manager invites them to an ad.</summary>
+/// <summary>The ready list of volunteers: a resident says what they can do, when, and for which cities. Inviting them stands in <see cref="VolunteerInviteService"/>.</summary>
 public interface IVolunteerProfileService
 {
     Task<VolunteerProfile?> GetAsync(int userId);
@@ -25,20 +23,14 @@ public interface IVolunteerProfileService
     Task<(int All, int Ready)> CountForCityAsync(int municipalityId);
     /// <summary>How many available people have a time on the next Friday or Saturday. Their hours do not count.</summary>
     Task<int> CountFreeThisWeekendAsync(int municipalityId);
-    /// <summary>Tells a volunteer about one of the city's open ads. They still choose to apply, and the manager still accepts them.</summary>
-    Task<Result> InviteAsync(int managerId, int userId, int adId);
 }
 
 public sealed class VolunteerProfileService(
     IVolunteerProfileRepository profiles,
     IVolunteerPolicyService policy,
-    IVolunteerRepository ads,
-    IRepository<VolunteerApplication> applications,
     IRepository<Municipality> cities,
     IRepository<AppUser> users,
     IRepository<FreeTime> freeTimes,
-    IRepository<Notification> sent,
-    INotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IVolunteerProfileService
 {
@@ -116,23 +108,4 @@ public sealed class VolunteerProfileService(
     private static VolunteerCard Card(VolunteerRow r, int municipalityId, DateOnly today) =>
         new(r.UserId, r.Name, (r.HomeCityId == municipalityId ? r.Area : r.HomeCity) ?? "", r.HomeCityId != municipalityId, r.Available,
             r.Profile is not null, r.Profile?.CanWork ?? false, r.Profile?.CanLend ?? false, r.Profile?.Skills, FreeTimes.Lines(r.Profile?.FreeTimes ?? [], today));
-
-    /// <summary>The invitation, word for word: the same text also says who was invited already.</summary>
-    public static string InviteText(string city, VolunteerAd ad) => $"{city} invites you to help: {ad.Title} ({ad.Code}). Open Volunteer work to apply.";
-
-    public async Task<Result> InviteAsync(int managerId, int userId, int adId)
-    {
-        var ad = await ads.FindAsync(adId);
-        if (ad is null || !CityManagers.Manages(await users.FindAsync(managerId), ad.MunicipalityId)) return Result.Fail("Only the manager of the city that posted the ad can invite people.");
-        if (ad.ClosedAt is not null || (ad.EndsAt ?? ad.StartsAt) < clock.GetUtcNow().UtcDateTime) return Result.Fail("This ad is closed.");
-        if (!(await ListForCityAsync(ad.MunicipalityId)).Any(v => v.UserId == userId && v.Available)) return Result.Fail("This person is not available for your city now.");
-        if (await applications.AnyAsync(a => a.AdId == adId && a.UserId == userId && a.Status != Statuses.VolunteerApplicationStatus.Withdrawn)) return Result.Fail("They already applied to this ad.");
-
-        var city = (await cities.FindAsync(ad.MunicipalityId))?.Name ?? "A municipality";
-        var text = InviteText(city, ad);
-        if (await sent.AnyAsync(n => n.UserId == userId && n.Kind == NotificationKinds.VolunteerInvite && n.Body == text)) return Result.Fail("You already invited them to this ad.");
-        notifications.Send(userId, null, NotificationKinds.VolunteerInvite, text);
-        await unitOfWork.SaveChangesAsync();
-        return Result.Ok();
-    }
 }

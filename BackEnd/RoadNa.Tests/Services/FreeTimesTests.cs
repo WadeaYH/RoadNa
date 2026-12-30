@@ -144,7 +144,7 @@ public class FreeTimesTests : ServiceTest
         Assert.Equal("Every Friday, about 11:00 pm to midnight", Assert.Single(Assert.Single((await service.PageForCityAsync(w.City.Id, null, null, null, 1)).Items).Times));
         // Invited for a morning in the middle of the week: allowed, whatever their hours are.
         var ad = (await Get<IVolunteerAdService>().PostAsync(w.Manager.Id, new NewAd(Statuses.VolunteerAdKind.Work, "Help fix the school road", "School road", Clock.GetUtcNow().UtcDateTime.AddDays(1), 5))).Value;
-        Assert.True((await service.InviteAsync(w.Manager.Id, w.Resident.Id, ad.Id)).Succeeded);
+        Assert.True((await Get<IVolunteerInviteService>().InviteAsync(w.Manager.Id, ad.Id, w.Resident.Id)).Succeeded);
         Assert.True((await Get<IVolunteerAdService>().ApplyAsync(w.Resident.Id, ad.Id, null)).Succeeded);
     }
 

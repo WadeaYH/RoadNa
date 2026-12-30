@@ -36,6 +36,7 @@ public sealed class ThingCheckService(
     IAiClient ai,
     IPhotoStorage storage,
     INotificationService notifications,
+    IAdPlaces places,
     IThingCheckQueue queue,
     IUnitOfWork unitOfWork,
     TimeProvider clock) : IThingCheckService
@@ -68,7 +69,7 @@ public sealed class ThingCheckService(
             var next = new VolunteerThingCheck { OfferId = offerId, AskedAt = Now, Explanation = explanation ?? last.Explanation, ChosenUnit = unit ?? last.ChosenUnit };
             // The unit was the only question left, and it is one of the two the AI named: that is a yes.
             if (last.Result == Statuses.ThingCheckResult.Question && explanation is null && (unit == last.Unit || unit == last.OtherUnit))
-                Approve(next, offer, new ThingAnswer(Statuses.ThingCheckResult.Approved, [], unit, null, last.Shows, last.Model ?? ""));
+                await ApproveAsync(next, offer, new ThingAnswer(Statuses.ThingCheckResult.Approved, [], unit, null, last.Shows, last.Model ?? ""));
             else if (await TooManyAsync(userId) is { } problem) return Result.Fail(problem);
             checks.Add(next);
             await unitOfWork.SaveChangesAsync();
@@ -128,7 +129,7 @@ public sealed class ThingCheckService(
             }
             else
             {
-                if (answer.Result == Statuses.ThingCheckResult.Approved) Approve(check, offer, answer); else Finish(check, answer.Result, answer);
+                if (answer.Result == Statuses.ThingCheckResult.Approved) await ApproveAsync(check, offer, answer); else Finish(check, answer.Result, answer);
                 if (!queue.Watched(offer.Id)) notifications.Send(offer.UserId, null, NotificationKinds.ThingChecked, Message(check, offer));
             }
             await unitOfWork.SaveChangesAsync();
@@ -136,11 +137,12 @@ public sealed class ThingCheckService(
         });
     }
 
-    private void Approve(VolunteerThingCheck check, VolunteerOffer offer, ThingAnswer answer)
+    private async Task ApproveAsync(VolunteerThingCheck check, VolunteerOffer offer, ThingAnswer answer)
     {
         Finish(check, Statuses.ThingCheckResult.Approved, answer);
         offer.Thing!.Unit = answer.Unit;
         offer.Status = Statuses.VolunteerOfferStatus.New;
+        await places.TellOfferedAsync(offer);   // offered for an ad: the manager sees it from now on
     }
 
     private void Finish(VolunteerThingCheck check, string result, ThingAnswer? answer = null)

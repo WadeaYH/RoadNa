@@ -35,6 +35,8 @@ public static class NotificationKinds
     public const string VolunteerAsked = "volunteer_asked";
     public const string VolunteerAskEnded = "volunteer_ask_ended";
     public const string VolunteerAnswered = "volunteer_answered";
+    /// <summary>Somebody answered an invitation to an ad (see VolunteerInviteService), or offered a thing for it.</summary>
+    public const string VolunteerAdAnswered = "volunteer_ad_answered";
     public const string CrewChanged = "crew_changed";
     public const string JobMessage = "job_message";
     public const string JobTakenBack = "job_taken_back";

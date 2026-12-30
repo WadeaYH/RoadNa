@@ -14,7 +14,7 @@ namespace RoadNa.Web.Areas.Admin.Controllers;
 [AllowRoles(Statuses.AppUserRole.Manager, Statuses.AppUserRole.Supervisor, Statuses.AppUserRole.Reviewer)]
 public class VolunteersController(
     IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
-    IVolunteerProfileService volunteers, IVolunteerAskService asks, IAdMatchService matches, IPhotoStorage storage, ICurrentUser user) : Controller
+    IVolunteerInviteService invites, IVolunteerAskService asks, IAdMatchService matches, IPhotoStorage storage, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -36,7 +36,15 @@ public class VolunteersController(
     {
         if (startsAt is null) return Reply(Result.Fail("Choose when it starts."));
         var request = new NewAd(kind ?? "", title ?? "", place ?? "", AmmanTime.ToUtc(startsAt.Value), spots, details, endsAt is DateTime end ? AmmanTime.ToUtc(end) : null, reportId);
-        return Reply(await storage.AttachAsync(photo, async url => await ads.PostAsync(Me, request with { PhotoUrl = url }), cancel));
+        // The page opens the matches of the new ad, so it needs its number.
+        int? adId = null;
+        var posted = await storage.AttachAsync(photo, async url =>
+        {
+            var ad = await ads.PostAsync(Me, request with { PhotoUrl = url });
+            if (ad.Succeeded) adId = ad.Value.Id;
+            return ad;
+        }, cancel);
+        return posted.Succeeded ? Json(new { ok = true, adId }) : Reply(posted);
     }
 
     /// <summary>Another picture on an open ad. Without a file the ad has none.</summary>
@@ -55,7 +63,15 @@ public class VolunteersController(
     [HttpPost] public async Task<IActionResult> OfferReturned(int offerId) => Reply(await offers.RecordReturnedAsync(offerId, Me));
     [HttpPost] public async Task<IActionResult> DeclineOffer(int offerId, string reason) => Reply(await offers.DeclineAsync(offerId, Me, reason ?? ""));
 
-    [HttpPost] public async Task<IActionResult> Invite(int userId, int adId) => Reply(await volunteers.InviteAsync(Me, userId, adId));
+    /// <summary>Invites one person by hand, or (<paramref name="together"/>) the people of the list who fit well.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Invite(int adId, List<int> userIds, bool together)
+    {
+        var done = together ? await invites.InviteTogetherAsync(Me, adId, userIds)
+            : userIds is [var one] ? await invites.InviteAsync(Me, adId, one) : Result<InvitesSent>.Fail("Choose one person.");
+        return done.Succeeded ? Json(new { ok = true, sent = done.Value.Sent, busy = done.Value.Busy, leftOut = done.Value.LeftOut }) : Reply(done);
+    }
+    [HttpPost] public async Task<IActionResult> TakeBackInvite(int applicationId) => Reply(await invites.TakeBackAsync(applicationId, Me));
 
     /// <summary>Asks one volunteer for one report. <paramref name="from"/> and <paramref name="to"/> are minutes after midnight.</summary>
     [HttpPost]

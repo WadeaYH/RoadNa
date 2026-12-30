@@ -159,17 +159,23 @@
 .acct-badge--done { background: var(--green-tint); color: var(--green-ink); }
 .acct-badge path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
 
-/* ---------- Motion: once, then still ---------- */
+/* ---------- Motion: once, then still. Only the lamps go on: every few seconds a small group goes off and comes on again (the owner's choice). ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .acct__lamps g { animation: lamps .6s ease-out backwards; }
-  .acct__lamps g:nth-of-type(4n+1) { animation-delay: .1s; }
-  .acct__lamps g:nth-of-type(4n+2) { animation-delay: .25s; }
-  .acct__lamps g:nth-of-type(4n+3) { animation-delay: .4s; }
+  .acct__lamps g { --on: 0s; --off: 2s; --turn: 19s; animation: lamps .6s var(--on) ease-out backwards, lamp-off var(--turn) calc(var(--off) + var(--on) * 34) ease-in-out infinite; }
+  .acct__lamps g:nth-of-type(4n+1) { --on: .1s; }
+  .acct__lamps g:nth-of-type(4n+2) { --on: .25s; }
+  .acct__lamps g:nth-of-type(4n+3) { --on: .4s; }
+  /* Five lengths beside the four starts above: no two of the 20 groups go together, and the eye finds no pattern. */
+  .acct__lamps g:nth-of-type(5n+1) { --off: 5s; --turn: 23s; }
+  .acct__lamps g:nth-of-type(5n+2) { --off: 9s; --turn: 29s; }
+  .acct__lamps g:nth-of-type(5n+3) { --off: 3.5s; --turn: 26s; }
+  .acct__lamps g:nth-of-type(5n+4) { --off: 7s; --turn: 21s; }
   .acct-badge--done path { animation: tick .5s .35s ease-out backwards; }
   .acct-code:not([hidden]), .acct-ask:not([hidden]) { animation: open-down .32s cubic-bezier(.2, .8, .3, 1); }
   .acct-step:not([hidden]) { animation: card-in .3s cubic-bezier(.2, .8, .3, 1); }
 }
 @keyframes lamps { from { opacity: 0; } }
+@keyframes lamp-off { 0%, 16%, 100% { opacity: 1; } 5%, 11% { opacity: 0; } }
 @keyframes card-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes open-down { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes tick { from { stroke-dashoffset: 1; } }

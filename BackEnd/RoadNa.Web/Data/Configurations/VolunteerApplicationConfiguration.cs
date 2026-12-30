@@ -11,7 +11,7 @@ public class VolunteerApplicationConfiguration : IEntityTypeConfiguration<Volunt
         // Table and column names follow DataBase/database-data.js (snake_case).
         b.ToTable("volunteer_application", t =>
         {
-            t.HasCheckConstraint("CK_volunteer_application_status", "[status] IN ('pending','accepted','declined','withdrawn')");
+            t.HasCheckConstraint("CK_volunteer_application_status", "[status] IN ('pending','invited','accepted','declined','withdrawn','ended')");
         });
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).HasColumnName("id");
@@ -23,6 +23,8 @@ public class VolunteerApplicationConfiguration : IEntityTypeConfiguration<Volunt
         b.Property(x => x.DecidedAt).HasColumnName("decided_at");
         b.Property(x => x.HoursGiven).HasColumnName("hours_given").HasColumnType("decimal(5,1)");
         b.Property(x => x.ItemsGiven).HasColumnName("items_given").HasMaxLength(300);
+        b.Property(x => x.InvitedTimes).HasColumnName("invited_times").HasDefaultValue((byte)0);
+        b.Ignore(x => x.SaidNo);
         b.Property(x => x.AppliedAt).HasColumnName("applied_at").HasDefaultValueSql("SYSUTCDATETIME()");
         b.HasIndex(x => new { x.AdId, x.UserId }).IsUnique().HasDatabaseName("UX_volunteer_application_once");
         b.HasOne(x => x.Ad).WithMany().HasForeignKey(x => x.AdId).HasConstraintName("FK_volunteer_application_ad_id").OnDelete(DeleteBehavior.Restrict);

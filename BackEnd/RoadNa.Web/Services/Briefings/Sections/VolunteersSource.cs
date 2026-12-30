@@ -14,7 +14,8 @@ public sealed class VolunteersSource(IVolunteerBoardService volunteers, IVolunte
         if (board.Ads.Count == 0 && board.Offers.Count == 0 && board.Past.Total == 0 && board.Answered.Total == 0) return BriefingFigures.None(BriefingSections.Volunteers);
 
         var open = board.Ads.Where(a => a.Ad.Open).OrderBy(a => a.Ad.StartsAt).ToList();
-        var applications = open.SelectMany(a => a.Applicants).Where(p => p.Status == Statuses.VolunteerApplicationStatus.Pending).Select(p => StepKey.Of(StepKey.Application, p.Id)).ToList();
+        var applications = open.SelectMany(a => a.Applicants).Where(p => p.Status == Statuses.VolunteerApplicationStatus.Pending && p.Thing is null)   // who came with a thing is counted by the thing
+            .Select(p => StepKey.Of(StepKey.Application, p.Id)).ToList();
         var pending = applications.Count;
         var offers = board.Offers.Where(o => o.Status == Statuses.VolunteerOfferStatus.New).ToList();
         var offerKeys = offers.Select(o => StepKey.Of(StepKey.Offer, o.Id)).ToList();

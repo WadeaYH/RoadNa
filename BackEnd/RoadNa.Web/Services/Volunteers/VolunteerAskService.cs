@@ -65,6 +65,7 @@ public sealed class VolunteerAskService(
             case Statuses.VolunteerOfferStatus.Declined: return Fail("They said no for this report, so you cannot ask them again.");
         }
         if ((await volunteers.ListReportHelpersAsync(reportId)).Any(h => h.UserId == userId)) return Fail("They already help with this report.");
+        if ((await volunteers.CountOpenQuestionsAsync([userId], now)).GetValueOrDefault(userId) >= InviteRules.MostOpenQuestions) return Fail(InviteRules.Busy);
 
         var ask = new VolunteerOffer
         {
@@ -118,10 +119,13 @@ public sealed class VolunteerAskService(
         }, Result.Fail);
     }
 
+    /// <summary>Everybody who asks this person something waits here, also for an ad and also from another city: so four questions never pass the limit of three.</summary>
+    public static string Lock(int userId) => $"volunteer-ask-{userId}";
+
     // One at a time for each volunteer: two questions, two answers, or an answer while the city takes the question back.
     private async Task<T> AloneAsync<T>(int userId, Func<Task<T>> work, Func<string, T> fail)
     {
-        try { return await unitOfWork.LockedAsync($"volunteer-ask-{userId}", work); }
+        try { return await unitOfWork.LockedAsync(Lock(userId), work); }
         catch (BusyException) { return fail("Please try again in a moment."); }
     }
 }

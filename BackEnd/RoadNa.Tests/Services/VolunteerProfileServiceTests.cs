@@ -80,18 +80,19 @@ public class VolunteerProfileServiceTests : ServiceTest
         await ReadyCitiesAsync(w, other);
         await SignAsync(other, other.Resident.Id);
         var service = Get<IVolunteerProfileService>();
+        var invites = Get<IVolunteerInviteService>();
         var adId = await PostAdAsync(w);
 
-        Assert.False((await service.InviteAsync(w.Manager.Id, other.Resident.Id, adId)).Succeeded); // did not choose this city
+        Assert.False((await invites.InviteAsync(w.Manager.Id, adId, other.Resident.Id)).Succeeded); // did not choose this city
         await service.SaveAsync(other.Resident.Id, Input(w.City.Id));
-        Assert.False((await service.InviteAsync(other.Manager.Id, other.Resident.Id, adId)).Succeeded); // not their ad
-        Assert.True((await service.InviteAsync(w.Manager.Id, other.Resident.Id, adId)).Succeeded);
-        Assert.False((await service.InviteAsync(w.Manager.Id, other.Resident.Id, adId)).Succeeded);
+        Assert.False((await invites.InviteAsync(other.Manager.Id, adId, other.Resident.Id)).Succeeded); // not their ad
+        Assert.True((await invites.InviteAsync(w.Manager.Id, adId, other.Resident.Id)).Succeeded);
+        Assert.False((await invites.InviteAsync(w.Manager.Id, adId, other.Resident.Id)).Succeeded);
         Assert.Single(Fresh().Notifications.Where(n => n.UserId == other.Resident.Id && n.Kind == NotificationKinds.VolunteerInvite));
 
-        // The invitation is only a message: they apply, and the manager still decides.
+        // The city asked them, so joining is a yes and needs no second one.
         var application = await Get<IVolunteerAdService>().ApplyAsync(other.Resident.Id, adId, null);
-        Assert.Equal(Statuses.VolunteerApplicationStatus.Pending, application.Value.Status);
+        Assert.Equal(Statuses.VolunteerApplicationStatus.Accepted, application.Value.Status);
     }
 
     [Fact]

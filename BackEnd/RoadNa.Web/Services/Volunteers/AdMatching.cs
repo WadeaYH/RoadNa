@@ -65,8 +65,17 @@ public static class AdMatching
         return f.When != FreeThen.NotSaid || !(adForThings || f.Thing);
     }
 
-    /// <summary>"Fits well", or else "Ask first".</summary>
-    public static bool FitsWell(MatchFacts f, bool adForThings) => f.Kind && f.When == FreeThen.Yes && (f.Helps || !(adForThings || f.Thing));
+    /// <summary>
+    /// "Fits well", or else "Ask first". Nobody fits well before the AI has judged what they can do: "not an electrician" has the word "electrician" too.
+    /// Only for a thing that is offered to an ad for things is the shared word enough.
+    /// </summary>
+    public static bool FitsWell(MatchFacts f, bool adForThings) => f.Kind && f.When == FreeThen.Yes && f.Answer switch
+    {
+        null => adForThings && f.Thing && f.SharesWord,
+        Statuses.VolunteerFit.Helps => true,
+        Statuses.VolunteerFit.Anyone => !adForThings && !f.Thing,
+        _ => false,
+    };
 
     public static string When(FreeThen when, FreeTime? time, DateOnly today) => when switch
     {

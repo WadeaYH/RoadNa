@@ -29,7 +29,7 @@ public sealed record VolunteerPage(ResidentBoard Board)
             id = a.Id, code = a.Code, kind = a.Kind, title = a.Title, details = a.Details, place = a.Place, when = a.When,
             city = a.City, cityCode = a.CityCode, cityId = a.CityId, spots = a.Spots, filled = a.Filled, full = a.Full, photo = a.PhotoUrl,
         }),
-        applications = Board.Applications.Select(a => new { id = a.Id, adId = a.AdId, title = a.Title, kind = a.Kind, city = a.City, place = a.Place, when = a.When, status = a.Status, given = a.Given }),
+        applications = Board.Applications.Select(a => new { id = a.Id, adId = a.AdId, title = a.Title, kind = a.Kind, city = a.City, place = a.Place, when = a.When, status = a.Status, given = a.Given, withThing = a.WithThing }),
         offers = Board.Offers.Select(o => new
         {
             id = o.Id, kind = o.Kind, what = o.What, times = o.Times, status = o.Status, reason = o.Reason, given = o.Given, received = o.Received,
@@ -40,6 +40,12 @@ public sealed record VolunteerPage(ResidentBoard Board)
                 returned = t.ReturnedAt is not null, photos = t.Photos.Select(p => new { id = p.Id, url = p.PhotoUrl }),
             },
             check = Check(o.Check),
+            forAd = o.ForAd is not { } ad ? null : new { title = ad.Title, when = ad.When, place = ad.Place },
+        }),
+        invites = Board.Invites.Select(i => new
+        {
+            id = i.Id, adId = i.Ad.Id, kind = i.Ad.Kind, title = i.Ad.Title, details = i.Ad.Details, when = i.Ad.When, place = i.Ad.Place, city = i.Ad.City, cityId = i.Ad.CityId, photo = i.Ad.PhotoUrl,
+            state = i.State, free = i.Free, news = i.News, things = i.Things.Select(t => new { id = t.OfferId, name = t.Name, photo = t.PhotoUrl }),
         }),
         asks = Board.Asks.Select(a => new { id = a.Id, title = a.Title, area = a.Area, what = a.What, times = a.Times, state = a.State, given = a.Given }),
         units = Statuses.ThingUnit.All.Select(u => new { value = u, words = ThingUnits.Name(u) }),

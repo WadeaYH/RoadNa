@@ -15,13 +15,25 @@ public sealed record AdCard(int Id, string Code, string City, string CityCode, i
     public string When => VolunteerText.When(StartsAt, EndsAt);
 }
 
-public sealed record ApplicantCard(int Id, string Name, bool FromOtherCity, string? Note, string Status, decimal? Hours, string? Items);
-public sealed record ManagerAd(AdCard Ad, List<ApplicantCard> Applicants, string? Report);
+public sealed record ApplicantCard(int Id, string Name, bool FromOtherCity, string? Note, string Status, decimal? Hours, string? Items)
+{
+    public int UserId { get; init; }
+    /// <summary>How the city's invitation stands (see <see cref="InviteRules.State(VolunteerApplication, VolunteerAd, DateTime)"/>), or null when there is none to speak of.</summary>
+    public string? Invite { get; init; }
+    /// <summary>The manager may invite them once more.</summary>
+    public bool InviteAgain { get; init; }
+    /// <summary>They answered with a thing: "new" when the city can use it, "checking" while RoadNa AI still looks at it, "accepted" when it is used here.</summary>
+    public string? Thing { get; init; }
+}
+/// <summary><see cref="FreeAgain"/>: so many places are free on an ad that was full before. Nobody is invited because of it, the manager decides.</summary>
+public sealed record ManagerAd(AdCard Ad, List<ApplicantCard> Applicants, string? Report, int FreeAgain = 0);
 public sealed record OfferCard(int Id, string From, string Area, string Kind, string What, IReadOnlyList<string> Times, string Status, string? Reason, string? LinkedTo, DateTime SentAt,
     bool Received, decimal? Hours, string? Items, IReadOnlyList<FreeTime> FreeTimes, VolunteerThing? Thing, string? Shows = null)
 {
     /// <summary>The city asked this person for a report: "waiting", "yes", "no" or "late" (no answer in time). Null for an offer the resident made.</summary>
     public string? Ask { get; init; }
+    /// <summary>It answers an invitation to this ad, so it stands there and not among the new offers.</summary>
+    public int? ForAdId { get; init; }
 }
 public sealed record PolicyCard(int Version, string Body, string? Changes, DateTime PublishedAt)
 {
@@ -43,15 +55,26 @@ public sealed record ManagerBoard(string CityName, List<ManagerAd> Ads, Paged<Ma
     public IReadOnlyList<decimal> HoursByMonth { get; init; } = new decimal[12];
 }
 
-public sealed record MyApplication(int Id, int AdId, string Title, string Kind, string City, string Place, DateTime StartsAt, string Status, string? Given)
+/// <summary><see cref="WithThing"/>: the answer was a thing. Until the city says yes, only the thing is shown.</summary>
+public sealed record MyApplication(int Id, int AdId, string Title, string Kind, string City, string Place, DateTime StartsAt, string Status, string? Given, bool WithThing = false)
 {
     public string When => VolunteerText.When(StartsAt, null);
 }
-/// <summary><see cref="FreeTimes"/> are the saved times, to change the offer; <see cref="Times"/> are the words, also of offers from before the calendar.</summary>
+/// <summary>
+/// <see cref="FreeTimes"/> are the saved times, to change the offer; <see cref="Times"/> are the words, also of offers from before the calendar.
+/// <see cref="ForAd"/>: it answers the city's question for this ad, or is used for it.
+/// </summary>
 public sealed record MyOffer(int Id, string Kind, string What, IReadOnlyList<string> Times, string Status, string? Reason, string? Given, bool Received,
-    IReadOnlyList<FreeTimeCard> FreeTimes, VolunteerThing? Thing, ThingCheckCard? Check = null);
+    IReadOnlyList<FreeTimeCard> FreeTimes, VolunteerThing? Thing, ThingCheckCard? Check = null, AdCard? ForAd = null);
 /// <summary>One question of the city for one report. <see cref="State"/>: "waiting", "yes", "no" or "late" (it ended without an answer).</summary>
 public sealed record MyAsk(int Id, string Title, string? Area, string What, IReadOnlyList<string> Times, string State, string? Given);
+/// <summary>A checked thing of mine that fits an ad.</summary>
+public sealed record MyThing(int OfferId, string Name, string? PhotoUrl);
+/// <summary>
+/// The city invited me to one of its ads. <see cref="State"/>: "waiting", "no", "over" or "full" (see <see cref="InviteRules"/>). <see cref="Free"/> is the number of places now.
+/// <see cref="Things"/> are mine that fit, for an ad that asks for things. <see cref="News"/>: it ended a short time ago, so one quiet line says so.
+/// </summary>
+public sealed record MyInvite(int Id, AdCard Ad, string State, int Free, List<MyThing> Things, bool News);
 public sealed record CityChoice(int Id, string Name);
 
 /// <summary>What a resident's volunteer screen shows.</summary>
@@ -61,6 +84,8 @@ public sealed record ResidentBoard(string Name, string CityName, int? CityId, Po
 {
     /// <summary>What the city asked this person, the newest first. The ones that wait stand on top of the page.</summary>
     public IReadOnlyList<MyAsk> Asks { get; init; } = [];
+    /// <summary>The ads this person was invited to, the soonest first. One that was taken back is not here.</summary>
+    public IReadOnlyList<MyInvite> Invites { get; init; } = [];
     /// <summary>"My days": every saved time, also one that is over, so it can be removed.</summary>
     public IReadOnlyList<FreeTimeCard> Times { get; init; } = [];
     /// <summary>Keeps the unfinished form of one person apart from that of another one on the same computer.</summary>
@@ -108,6 +133,7 @@ public sealed class VolunteerBoardService(
     IVolunteerProfileService profiles,
     IThingCheckRepository checks,
     IVolunteerFitRepository fits,
+    IAdMatchService matches,
     IRepository<VolunteerApplication> applications,
     IRepository<VolunteerOffer> offers,
     IRepository<VolunteerPolicy> policies,
@@ -149,9 +175,27 @@ public sealed class VolunteerBoardService(
 
         var reportIds = shown.Select(a => a.ReportId).Concat(offerRows.Select(o => o.ReportId)).OfType<int>().Distinct().ToList();
         var reportLabels = (await ads.ListReportLabelsAsync(municipalityId, reportIds)).ToDictionary(r => r.Id, r => r.Label);
-        ManagerAd Managed(VolunteerAd a) => new(Card(a, cityList, filled, now),
-            applicants[a.Id].Select(p => new ApplicantCard(p.Id, p.Name, p.MunicipalityId != a.MunicipalityId, p.Note, p.Status, p.HoursGiven, p.ItemsGiven)).ToList(),
-            a.ReportId is int r ? reportLabels.GetValueOrDefault(r) : null);
+        // Things that answer an invitation: with the city already, still being checked, or in use for the ad.
+        var checking = await ads.ListCheckingForAdsAsync(adIds);
+        var adThings = offerRows.Where(o => o.AdId is not null && o.Kind == Statuses.VolunteerOfferKind.Resources).ToLookup(o => (o.AdId!.Value, o.UserId), o => o.Status);
+        ApplicantCard Applicant(VolunteerAd a, ApplicantRow p)
+        {
+            var invite = InviteRules.State(p.Status, p.UserId, p.DecidedById, p.InvitedTimes, p.AppliedAt, a, now);
+            return new ApplicantCard(p.Id, p.Name, p.MunicipalityId != a.MunicipalityId, p.Note, p.Status, p.HoursGiven, p.ItemsGiven)
+            {
+                UserId = p.UserId, Invite = invite, InviteAgain = InviteRules.Again(invite, p.InvitedTimes) && InviteRules.Invites(a, now) && filled.GetValueOrDefault(a.Id) < a.Spots,
+                Thing = p.InvitedTimes == 0 ? null : checking[a.Id].Contains(p.UserId) ? Statuses.VolunteerOfferStatus.Checking : adThings[(a.Id, p.UserId)].FirstOrDefault(),
+            };
+        }
+        ManagerAd Managed(VolunteerAd a)
+        {
+            var card = Card(a, cityList, filled, now);
+            var rows = applicants[a.Id].ToList();
+            // It was full when an invitation ended for that reason, or when those who had a place and left it would fill it.
+            var left = rows.Count(p => p.Status == Statuses.VolunteerApplicationStatus.Withdrawn && p.DecidedAt is not null && InviteRules.State(p.Status, p.UserId, p.DecidedById, p.InvitedTimes, p.AppliedAt, a, now) != InviteRules.TakenBack);
+            var wasFull = card.Filled + left >= a.Spots;
+            return new(card, rows.Select(p => Applicant(a, p)).ToList(), a.ReportId is int r ? reportLabels.GetValueOrDefault(r) : null, card.Open && left > 0 && wasFull ? a.Spots - card.Filled : 0);
+        }
 
         var offerTimes = await ads.ListOfferTimesAsync(offerRows.Select(o => o.Id).ToList());
         var things = await ads.ListThingsAsync(offerRows.Select(o => o.Id).ToList());
@@ -161,7 +205,7 @@ public sealed class VolunteerBoardService(
         OfferCard Offer(VolunteerOffer o) => new(o.Id, offerUsers.GetValueOrDefault(o.UserId)?.FullName ?? "Resident", AreaOf(offerUsers.GetValueOrDefault(o.UserId), areaNames),
             o.Kind, o.What, OfferTimes(o, offerTimes, now), o.Status, o.DeclineReason, LinkText(o, linkAds, reportLabels), o.CreatedAt, o.ReceivedAt is not null, o.HoursGiven, o.ItemsGiven,
             offerTimes[o.Id].OrderBy(t => t.Id).ToList(), things.GetValueOrDefault(o.Id),
-            offerChecks.GetValueOrDefault(o.Id) is { Result: Statuses.ThingCheckResult.Approved } yes ? yes.Shows ?? "" : null) { Ask = AskState(o, openAsks.Contains(o.Id)) };
+            offerChecks.GetValueOrDefault(o.Id) is { Result: Statuses.ThingCheckResult.Approved } yes ? yes.Shows ?? "" : null) { Ask = AskState(o, openAsks.Contains(o.Id)), ForAdId = o.Status == Statuses.VolunteerOfferStatus.New ? o.AdId : null };
 
         var policy = municipalityId is int cityId ? await CurrentPolicyAsync(cityId) : null;
         var kind = pages.Kind is "work" or "lend" ? pages.Kind : null;
@@ -190,12 +234,24 @@ public sealed class VolunteerBoardService(
         var filled = await ads.ListFilledAsync(allAds.Select(a => a.Id).ToList());
         var cards = allAds.ToDictionary(a => a.Id, a => Card(a, cityList, filled, now));
 
-        var applications2 = mine.OrderByDescending(a => a.AppliedAt).Where(a => cards.ContainsKey(a.AdId))
-            .Select(a => new MyApplication(a.Id, a.AdId, cards[a.AdId].Title, cards[a.AdId].Kind, cards[a.AdId].City, cards[a.AdId].Place, cards[a.AdId].StartsAt, a.Status, HelpGiven.Text(a.HoursGiven, a.ItemsGiven))).ToList();
         var all = await offers.ListAsync(o => o.UserId == userId && o.Status != Statuses.VolunteerOfferStatus.Withdrawn);
         var asked = all.Where(o => o.FromCity).OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToList();
         var offered = all.Except(asked).ToList();
         var offerTimes = await ads.ListOfferTimesAsync(offered.Select(o => o.Id).ToList());
+        var adsById = allAds.ToDictionary(a => a.Id);
+        var states = mine.ToDictionary(a => a.Id, a => adsById.TryGetValue(a.AdId, out var ad) ? InviteRules.State(a, ad, now) : null);
+        var myApplications = mine.OrderByDescending(a => a.AppliedAt).Where(a => cards.ContainsKey(a.AdId) && states[a.Id] is null)
+            .Select(a => new MyApplication(a.Id, a.AdId, cards[a.AdId].Title, cards[a.AdId].Kind, cards[a.AdId].City, cards[a.AdId].Place, cards[a.AdId].StartsAt, a.Status, HelpGiven.Text(a.HoursGiven, a.ItemsGiven),
+                a.InvitedTimes > 0 && offered.Any(o => o.AdId == a.AdId && o.Status is Statuses.VolunteerOfferStatus.New or Statuses.VolunteerOfferStatus.Checking))).ToList();
+        var invites = new List<MyInvite>();
+        foreach (var a in mine.Where(a => states[a.Id] is InviteRules.Waiting or InviteRules.No or InviteRules.Ended or InviteRules.NoPlace))
+        {
+            var (ad, card) = (adsById[a.AdId], cards[a.AdId]);
+            var state = states[a.Id] == InviteRules.Waiting && card.Full ? InviteRules.NoPlace : states[a.Id]!;
+            var fitting = state == InviteRules.Waiting && ad.Kind == Statuses.VolunteerAdKind.Resources ? await matches.ListThingsForAsync(ad, userId) : [];
+            invites.Add(new MyInvite(a.Id, card, state, Math.Max(0, card.Spots - card.Filled), fitting.Select(o => new MyThing(o.Id, ThingName(o), o.Thing!.Photos.FirstOrDefault()?.PhotoUrl)).ToList(),
+                state is InviteRules.Ended or InviteRules.NoPlace && ad.StartsAt > now && a.AppliedAt.AddDays(2 * InviteRules.DaysToAnswer) > now));
+        }
         var things = await ads.ListThingsAsync(offered.Select(o => o.Id).ToList());
         var today = AmmanTime.Today(now);
         // Only a thing that is not sent yet still needs its check on the screen.
@@ -203,7 +259,7 @@ public sealed class VolunteerBoardService(
         var myOffers = offered.OrderByDescending(o => o.CreatedAt)
             .Select(o => new MyOffer(o.Id, o.Kind, o.What, OfferTimes(o, offerTimes, now), o.Status, o.DeclineReason, HelpGiven.Text(o.HoursGiven, o.ItemsGiven), o.ReceivedAt is not null,
                 offerTimes[o.Id].OrderBy(t => t.Id).Select(t => FreeTimes.Card(t, today)).ToList(), things.GetValueOrDefault(o.Id),
-                openChecks.TryGetValue(o.Id, out var check) && things.TryGetValue(o.Id, out var thing) ? ThingChecks.Card(check, o.What, thing, now) : null)).ToList();
+                openChecks.TryGetValue(o.Id, out var check) && things.TryGetValue(o.Id, out var thing) ? ThingChecks.Card(check, o.What, thing, now) : null, o.AdId is int forAd && cards.TryGetValue(forAd, out var adCard) ? adCard : null)).ToList();
 
         var askReports = (await ads.ListReportLabelsAsync(user.MunicipalityId, asked.Select(o => o.ReportId!.Value).Distinct().ToList())).ToDictionary(r => r.Id);
         var askTimes = await ads.ListOfferTimesAsync(asked.Select(o => o.Id).ToList());
@@ -216,11 +272,11 @@ public sealed class VolunteerBoardService(
         var (version, signedOn) = await LastSignatureAsync(userId);
         var profile = await profiles.GetAsync(userId);
         return new ResidentBoard(user.FullName, home?.Name ?? "your city", user.MunicipalityId, policy, version, signedOn, user.VolunteerAvailable,
-            openAds.Select(a => cards[a.Id]).ToList(), applications2, myOffers,
+            openAds.Select(a => cards[a.Id]).ToList(), myApplications, myOffers,
             profile,
             cityList.Where(c => c.Status == Statuses.MunicipalityStatus.Live || c.Id == user.MunicipalityId).OrderByDescending(c => c.Id == user.MunicipalityId).ThenBy(c => c.Name)
                 .Select(c => new CityChoice(c.Id, c.Name)).ToList())
-        { Times = (profile?.FreeTimes ?? []).OrderBy(t => t.Id).Select(t => FreeTimes.Card(t, today)).ToList(), Today = today, UserId = userId, Asks = asks,
+        { Times = (profile?.FreeTimes ?? []).OrderBy(t => t.Id).Select(t => FreeTimes.Card(t, today)).ToList(), Today = today, UserId = userId, Asks = asks, Invites = invites.OrderBy(i => i.Ad.StartsAt).ToList(),
             Fitting = await FittingAsync(user, profile, openAds.Where(a => !cards[a.Id].Full && !mine.Any(m => m.AdId == a.Id && m.Status != Statuses.VolunteerApplicationStatus.Withdrawn)).ToList(), now) };
     }
 
@@ -255,6 +311,8 @@ public sealed class VolunteerBoardService(
         return new AdCard(a.Id, a.Code, city?.Name ?? "", city?.Code ?? "", a.MunicipalityId, a.Kind, a.Title, a.Details, a.Place, a.StartsAt, a.EndsAt,
             a.Spots, filled.GetValueOrDefault(a.Id), a.ClosedAt is not null, now, a.PhotoUrl);
     }
+
+    private static string ThingName(VolunteerOffer o) => o.Thing!.Type == Statuses.ThingType.Space ? o.What : $"{o.What}, {ThingUnits.Words(o.Thing.Quantity, o.Thing.Unit)}";
 
     private static string? LinkText(VolunteerOffer o, List<VolunteerAd> cityAds, Dictionary<int, string> reportLabels) =>
         o.AdId is int adId ? cityAds.FirstOrDefault(a => a.Id == adId)?.Title : o.ReportId is int reportId ? reportLabels.GetValueOrDefault(reportId, "a report") : null;

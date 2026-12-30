@@ -41,6 +41,11 @@ public sealed class NotificationOpenService(
             await MarkReadAsync(note);
             return "/admin/volunteers?tab=offers";   // the answer stands there, with the report
         }
+        if (note.Kind == NotificationKinds.VolunteerAdAnswered)
+        {
+            await MarkReadAsync(note);
+            return "/admin/volunteers";   // the ads stand on the first tab, with everybody who was invited
+        }
         if (note.ReportId is not int reportId) return null;
 
         // The report carries the city filter, so one of another city is not found.

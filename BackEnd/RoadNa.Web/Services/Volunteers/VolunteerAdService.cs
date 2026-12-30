@@ -35,10 +35,16 @@ public sealed class VolunteerAdService(
     IReportRepository reports,
     IRepository<VolunteerApplication> applications,
     IRepository<AppUser> users,
+    IRepository<VolunteerOffer> offers,
+    IAdPlaces places,
+    IVolunteerInviteService invites,
+    IAdFitSignal fit,
     INotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider clock, ICurrentUser current) : IVolunteerAdService
 {
+    private const string AnswerTheThing = "They offered a thing for this ad. Answer that one.";
+
     public async Task<Result<VolunteerAd>> PostAsync(int managerId, NewAd request)
     {
         var manager = await users.FindAsync(managerId);
@@ -69,20 +75,22 @@ public sealed class VolunteerAdService(
         };
         ads.Add(ad);
         await unitOfWork.SaveChangesAsync();
+        fit.Wake();   // the manager sees at once who fits, so the AI does not wait for its next round
         return Result<VolunteerAd>.Ok(ad);
     }
 
     public Task<List<VolunteerAd>> ListOpenAsync() => ads.ListOpenAsync(clock.GetUtcNow().UtcDateTime);
 
-    public async Task<Result> CloseAsync(int adId, int managerId)
+    public Task<Result> CloseAsync(int adId, int managerId) => places.AloneAsync(adId, async () =>
     {
         var (ad, error) = await LoadAdForManagerAsync(adId, managerId);
         if (ad is null) return Result.Fail(error);
         if (ad.ClosedAt is not null) return Result.Ok();
         ad.ClosedAt = clock.GetUtcNow().UtcDateTime;
+        await places.FreeThingsAsync(ad, "is closed");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
-    }
+    }, Result.Fail);
 
     public async Task<Result<string?>> SetPictureAsync(int adId, int managerId, string? photoUrl)
     {
@@ -97,13 +105,9 @@ public sealed class VolunteerAdService(
 
     private bool IsOpen(VolunteerAd ad) => ad.ClosedAt is null && (ad.EndsAt ?? ad.StartsAt) >= clock.GetUtcNow().UtcDateTime;
 
-    public async Task<int> SpotsLeftAsync(int adId)
-    {
-        var places = await ads.GetPlacesAsync(adId);
-        return places is null ? 0 : Math.Max(0, places.Spots - places.Filled);
-    }
+    public Task<int> SpotsLeftAsync(int adId) => places.LeftAsync(adId);
 
-    public async Task<Result<VolunteerApplication>> ApplyAsync(int userId, int adId, string? note)
+    public Task<Result<VolunteerApplication>> ApplyAsync(int userId, int adId, string? note) => places.AloneAsync(adId, async () =>
     {
         var user = await users.FindAsync(userId);
         var ad = await ads.FindAsync(adId);
@@ -113,10 +117,16 @@ public sealed class VolunteerAdService(
         if (!user.VolunteerAvailable) return Result<VolunteerApplication>.Fail("Read and sign the volunteer rules first.");
         if (!IsOpen(ad)) return Result<VolunteerApplication>.Fail("This ad is closed.");
         if (note is { Length: > 300 }) return Result<VolunteerApplication>.Fail("The note is too long (up to 300 characters).");
-        // One row per person and ad: whoever withdrew may apply again on the same row, a declined person may not.
+        // One row per person and ad: whoever withdrew may apply again on the same row, and so may somebody who said no to an invitation. A person the city declined may not.
         var application = await applications.FirstOrDefaultAsync(a => a.AdId == adId && a.UserId == userId);
-        if (application?.Status == Statuses.VolunteerApplicationStatus.Declined) return Result<VolunteerApplication>.Fail("The municipality already answered you for this ad.");
-        if (application is not null && application.Status != Statuses.VolunteerApplicationStatus.Withdrawn) return Result<VolunteerApplication>.Fail("You already applied to this ad.");
+        if (application is not null && ad.Kind == Statuses.VolunteerAdKind.Work && InviteRules.State(application, ad, clock.GetUtcNow().UtcDateTime) == InviteRules.Waiting)
+        {
+            // The city asked them already: joining is the yes to its question.
+            var yes = await invites.AnswerAsync(application.Id, userId, true);
+            return yes.Succeeded ? Result<VolunteerApplication>.Ok(application) : Result<VolunteerApplication>.Fail(yes.Error);
+        }
+        if (application is { Status: Statuses.VolunteerApplicationStatus.Declined, SaidNo: false }) return Result<VolunteerApplication>.Fail("The municipality already answered you for this ad.");
+        if (application?.Status is Statuses.VolunteerApplicationStatus.Pending or Statuses.VolunteerApplicationStatus.Accepted) return Result<VolunteerApplication>.Fail("You already applied to this ad.");
         if (application is null) applications.Add(application = new VolunteerApplication { AdId = adId, UserId = userId });
         application.Note = note?.Trim();
         application.Status = Statuses.VolunteerApplicationStatus.Pending;
@@ -127,44 +137,57 @@ public sealed class VolunteerAdService(
         application.ItemsGiven = null;
         await unitOfWork.SaveChangesAsync();
         return Result<VolunteerApplication>.Ok(application);
-    }
+    }, Result<VolunteerApplication>.Fail);
 
-    public async Task<Result> AcceptAsync(int applicationId, int managerId)
+    public Task<Result> AcceptAsync(int applicationId, int managerId) => AloneWithAsync(applicationId, async () =>
     {
         var (application, ad, error) = await LoadForManagerAsync(applicationId, managerId);
         if (application is null || ad is null) return Result.Fail(error);
         if (application.Status != Statuses.VolunteerApplicationStatus.Pending) return Result.Fail("This application was already answered.");
+        if (await OfferedAsync(application, answered: false) is not null) return Result.Fail(AnswerTheThing);
         if (await SpotsLeftAsync(ad.Id) < 1) return Result.Fail("All places are taken.");
 
         Decide(application, managerId, Statuses.VolunteerApplicationStatus.Accepted);
         notifications.Send(application.UserId, null, NotificationKinds.VolunteerAnswer, $"You are in: {ad.Title} ({ad.Place}).");
-        await unitOfWork.SaveChangesAsync();
+        await places.TakenAsync(ad);
         return Result.Ok();
-    }
+    });
 
-    public async Task<Result> DeclineAsync(int applicationId, int managerId)
+    public Task<Result> DeclineAsync(int applicationId, int managerId) => AloneWithAsync(applicationId, async () =>
     {
         var (application, ad, error) = await LoadForManagerAsync(applicationId, managerId);
         if (application is null || ad is null) return Result.Fail(error);
         if (application.Status != Statuses.VolunteerApplicationStatus.Pending) return Result.Fail("This application was already answered.");
+        if (await OfferedAsync(application, answered: false) is not null) return Result.Fail(AnswerTheThing);
 
         Decide(application, managerId, Statuses.VolunteerApplicationStatus.Declined);
         notifications.Send(application.UserId, null, NotificationKinds.VolunteerAnswer, $"Thank you for offering. We could not take you for: {ad.Title}.");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
-    }
+    });
 
-    public async Task<Result> WithdrawAsync(int applicationId, int userId)
+    public Task<Result> WithdrawAsync(int applicationId, int userId) => AloneWithAsync(applicationId, async () =>
     {
         var application = await applications.FindAsync(applicationId);
         if (application is null || application.UserId != userId) return Result.Fail("Application not found.");
         if (application.Status is not (Statuses.VolunteerApplicationStatus.Pending or Statuses.VolunteerApplicationStatus.Accepted)) return Result.Fail("This application is already finished.");
         if (application.HoursGiven is not null || application.ItemsGiven is not null) return Result.Fail("Your help is already recorded, so there is nothing to withdraw.");
 
+        var ad = (await ads.FindAsync(application.AdId))!;
+        var accepted = application.Status == Statuses.VolunteerApplicationStatus.Accepted;
+        // A thing they came with goes back too, unless it has arrived already. One without an answer stays with the city as a normal offer.
+        if (await OfferedAsync(application, accepted) is { } offer)
+        {
+            if (offer.ReceivedAt is not null) return Result.Fail("Your help is already recorded, so there is nothing to withdraw.");
+            if (accepted) offer.Status = Statuses.VolunteerOfferStatus.Withdrawn; else offer.AdId = null;
+        }
+        // The managers are not sent to look for somebody by themselves: they read that a place is free and decide.
+        if (accepted && IsOpen(ad) && await SpotsLeftAsync(ad.Id) == 0) await places.TellCityAsync(ad, ad.PostedById, $"1 place is free again for \"{ad.Title}\". You can invite somebody.");
         application.Status = Statuses.VolunteerApplicationStatus.Withdrawn;
+        if (application.InvitedTimes > 0) application.DecidedById = userId;   // so the manager does not read that the city took it back
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
-    }
+    });
 
     public async Task<Result> RecordHelpAsync(int applicationId, int managerId, decimal? hours, string? items = null)
     {
@@ -186,6 +209,14 @@ public sealed class VolunteerAdService(
         application.DecidedById = managerId;
         application.DecidedAt = clock.GetUtcNow().UtcDateTime;
     }
+
+    // Read before the lock is only which ad it is; the row itself is read inside.
+    private async Task<Result> AloneWithAsync(int applicationId, Func<Task<Result>> work) =>
+        await ads.AdOfApplicationAsync(applicationId) is int adId ? await places.AloneAsync(adId, work, Result.Fail) : Result.Fail("Application not found.");
+
+    /// <summary>The thing this invited person offered for the ad, if there is one.</summary>
+    private Task<VolunteerOffer?> OfferedAsync(VolunteerApplication a, bool answered) => a.InvitedTimes == 0 ? Task.FromResult<VolunteerOffer?>(null) : offers.FirstOrDefaultAsync(o => o.AdId == a.AdId && o.UserId == a.UserId
+        && (answered ? o.Status == Statuses.VolunteerOfferStatus.Accepted : o.Status == Statuses.VolunteerOfferStatus.New || o.Status == Statuses.VolunteerOfferStatus.Checking));
 
     // Only the manager of the city that posted the ad may answer its applicants.
     private async Task<(VolunteerAd? Ad, string Error)> LoadAdForManagerAsync(int adId, int managerId)

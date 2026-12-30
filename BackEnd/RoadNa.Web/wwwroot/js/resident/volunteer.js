@@ -37,27 +37,59 @@ function renderStatus() {
 }
 $("avail").addEventListener("change", (e) => act("available", { on: e.target.checked }, e.target.checked ? "You are available again." : "You are on a break. Your signature stays valid."));
 
-// ---------- The city asks for one report ----------
+// ---------- The city asks: for one report, or for one of its ads ----------
+const invitedTo = (adId) => data.invites.find((i) => i.adId === adId && i.state === "waiting");
 function renderAsks() {
-  const open = data.asks.filter((a) => a.state === "waiting");
-  $("asks").hidden = !open.length;
-  $("asks").innerHTML = !open.length ? "" : `<h2 id="asks-title" tabindex="-1">The city asks for your help</h2>
-    <ul>${open.map((a) => `<li><span class="rs-tile">${icon("i-groups", 24)}</span><div><h3>${esc(a.what)}</h3><p>${a.times.map(esc).join(". ")}</p><p>For the report: ${esc(a.title)}${a.area ? `, ${esc(a.area)}` : ""}</p></div>
-      <div class="vol-asks__say"><button class="rs-btn rs-btn--now" type="button" data-action data-ask="${a.id}" data-yes="true">Yes, I will help<span class="sr-only">: ${esc(a.what)}</span></button><button class="rs-btn" type="button" data-action data-ask="${a.id}" data-yes="false">No, not this time<span class="sr-only">: ${esc(a.what)}</span></button></div></li>`).join("")}</ul>
-    <p>You choose. A no needs no reason.</p>`;
+  const open = data.asks.filter((a) => a.state === "waiting"), invites = data.invites.filter((i) => i.state === "waiting"), over = data.invites.filter((i) => i.news), many = open.length + invites.length;
+  const picked = Object.fromEntries([...$("asks").querySelectorAll("input:checked")].map((x) => [x.name, x.value]));   // drawing again keeps what was chosen
+  const say = (yes, no) => `<div class="vol-asks__say">${yes}${no}</div>`;
+  const button = (attribute, words, about, cls = "") => `<button class="rs-btn${cls}" type="button" data-action ${attribute}>${esc(words)}${about ? `<span class="sr-only">: ${esc(about)}</span>` : ""}</button>`;
+  const card = (i) => {
+    const thing = i.kind !== "work", free = thing ? `Still needed: ${i.free}.` : i.free === 1 ? "1 place is free. The first who says yes gets it." : `${i.free} places are free. The first who say yes get them.`;
+    const no = button(`data-invite="${i.id}" data-yes="false"`, "No, not this time", i.title);
+    const yes = !thing ? button(`data-invite="${i.id}" data-yes="true"`, "Yes, I will help", i.title, " rs-btn--now")
+      : !i.things.length ? button(`data-offer-for="${i.id}"`, "Offer something", i.title, " rs-btn--now")
+      : i.things.length === 1 ? button(`data-give-for="${i.id}" data-thing="${i.things[0].id}"`, `Offer my ${i.things[0].name}`, "", " rs-btn--now") : button(`data-give-for="${i.id}"`, "Offer this one", i.title, " rs-btn--now");
+    const pick = i.things.length < 2 ? "" : `<fieldset class="vol-asks__pick"><legend>Which of your things?</legend><div class="rs-picks">${i.things.map((t, n) => `<label class="rs-pick"><input type="radio" name="thing-${i.id}" value="${t.id}"${(picked[`thing-${i.id}`] ?? String(i.things[0].id)) === String(t.id) ? " checked" : ""}><span>${esc(t.name)}</span></label>`).join("")}</div></fieldset>`;
+    return `<li>${i.photo ? `<img class="vol-asks__pic" src="${esc(i.photo)}" alt="">` : `<span class="rs-tile">${icon(thing ? "i-pin-truck" : "i-groups", 24)}</span>`}
+      <div><h3>${esc(i.title)}</h3><p>${esc(i.when)}</p><p>${esc(i.place)}, ${esc(i.city)}</p>${i.details ? `<p>${esc(i.details)}</p>` : ""}<p class="vol-asks__free">${free}</p></div>${pick}${say(yes, no)}</li>`;
+  };
+  $("asks").hidden = !many && !over.length;
+  $("asks").classList.toggle("is-quiet", !many);
+  $("asks").innerHTML = (many ? `<h2 id="asks-title" tabindex="-1">The city asks for your help</h2>
+    <ul>${invites.map(card).join("")}${open.map((a) => `<li><span class="rs-tile">${icon("i-groups", 24)}</span><div><h3>${esc(a.what)}</h3><p>${a.times.map(esc).join(". ")}</p><p>For the report: ${esc(a.title)}${a.area ? `, ${esc(a.area)}` : ""}</p></div>
+      ${say(button(`data-ask="${a.id}" data-yes="true"`, "Yes, I will help", a.what, " rs-btn--now"), button(`data-ask="${a.id}" data-yes="false"`, "No, not this time", a.what))}</li>`).join("")}</ul>
+    <p>You choose. A no needs no reason.</p>` : over.length ? '<h2 class="sr-only" id="asks-title" tabindex="-1">Invitations that ended</h2>' : "")
+    + over.map((i) => `<p class="vol-asks__over"><strong>${esc(i.title)}</strong> ${i.state === "full" ? "All places are taken, thank you." : "This invitation is over."}</p>`).join("");
+}
+/** Runs it when the rules are signed. Else the rules open first, and it runs after the signature. */
+function whenSigned(work) {
+  if (canVolunteer()) work();
+  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
+  else { pending = work; openSign(); }
+}
+async function answerCity(action, values, message) {
+  if (!(await act(action, values, message))) { await refresh(); return; }
+  if ($("asks").hidden || $("asks").matches(".is-quiet")) { showTab($("tab-mine")); $("tab-mine").focus(); } else $("asks-title").focus();
 }
 $("asks").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-ask]");
+  const b = e.target.closest("[data-action]");
   if (!b) return;
-  const yes = b.dataset.yes === "true";
-  const say = async () => {
-    if (!(await act("answer-ask", { offerId: b.dataset.ask, yes }, yes ? "Thank you. The city and the crew know that you come." : "The city knows. Thank you for your answer."))) { await refresh(); return; }
-    if ($("asks").hidden) { showTab($("tab-mine")); $("tab-mine").focus(); } else $("asks-title").focus();
-  };
-  if (!yes || canVolunteer()) say();
-  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
-  else { pending = say; openSign(); }
+  const { ask, invite, offerFor, giveFor, thing: one } = b.dataset, yes = b.dataset.yes === "true";
+  if (offerFor) { startForAd(data.invites.find((i) => String(i.id) === offerFor)); return; }
+  if (giveFor) {
+    const offerId = one ?? $("asks").querySelector(`[name="thing-${giveFor}"]:checked`).value;
+    whenSigned(() => answerCity("offer-for-ad", { applicationId: giveFor, offerId }, "Thank you. The city looks at it and answers you."));
+    return;
+  }
+  const say = ask ? () => answerCity("answer-ask", { offerId: ask, yes }, yes ? "Thank you. The city and the crew know that you come." : "The city knows. Thank you for your answer.")
+    : () => answerCity("answer-invite", { applicationId: invite, yes }, yes ? "Thank you. You have a place." : "The city knows. Thank you for your answer.");
+  if (yes) whenSigned(say); else say();
 });
+// "Answer the city" on an ad brings the card with the question.
+document.addEventListener("click", (e) => { if (e.target.closest("[data-answer-city]")) { $("asks").scrollIntoView({ block: "start" }); $("asks-title").focus({ preventScroll: true }); } });
+// Somebody who comes back to the page sees the places that are free now.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && data.invites.some((i) => i.state === "waiting") && !document.querySelector("dialog[open]")) refresh(); });
 
 // ---------- Tabs ----------
 const tabs = [...document.querySelectorAll('.vol-tabs [role="tab"]')];
@@ -109,6 +141,7 @@ const joined = (a) => `${a.filled} of ${a.spots} ${a.kind === "work" ? "people" 
 function joinButton(a, cls, label) {
   const mine = applied(a.id);
   if (mine) return `<span class="st ${mine.status === "accepted" ? "st--fixed" : ""}">${mine.status === "accepted" ? "You are in" : "Waiting for the city"}</span>`;
+  if (invitedTo(a.id)) return `<button class="rs-btn ${cls}" type="button" data-answer-city>Answer the city<span class="sr-only">: ${esc(a.title)}</span></button>`;
   return a.full ? `<button class="rs-btn ${cls}" type="button" disabled>All places taken</button>` : `<button class="rs-btn ${cls}" type="button" data-action data-apply="${a.id}" aria-label="${esc(`${label}: ${a.title}`)}">${label}</button>`;
 }
 function renderHero() {
@@ -140,8 +173,7 @@ const apply = (adId) => act("apply", { adId }, "Sent. The city says yes or no, a
 /** Joins an ad, and asks for the signature before it when it is missing. */
 function join(adId) {
   if (canVolunteer()) return apply(adId);
-  if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
-  else { pending = () => apply(adId); openSign(); }
+  whenSigned(() => apply(adId));
 }
 $("panel-ads").addEventListener("click", (e) => {
   const to = e.target.closest("[data-to]")?.dataset.to;
@@ -191,7 +223,7 @@ const saveNow = () => {
   clearTimeout(saver);
   saver = 0;
   if (!opened || changing) return;
-  if (written()) kept.save({ kind: chosen, what: $("offer-what").value, times: offerTimes.kept(), thing: thing.state(), thingTimes: thingTimes.kept() });
+  if (written()) kept.save({ kind: chosen, what: $("offer-what").value, times: offerTimes.kept(), thing: thing.state(), thingTimes: thingTimes.kept(), forAd: forAd?.adId });
   else kept.clear();
 };
 const keep = () => { clearTimeout(saver); saver = setTimeout(saveNow, 300); };
@@ -204,11 +236,14 @@ const thing = thingForm({
   today: data.today, times: thingTimes, changed: () => keep(), close: () => { if (changing) stopChanging(); else { setKind("work"); placeOffer(); $("tab-offer").focus(); } },
   send: (body, name) => {
     if (changing) body.append("offerId", changing.id);
+    const ad = changing ? null : forAd;
+    if (ad) body.append("adId", ad.adId);
     whenAllowed(name, async () => {
       const result = await act("thing", body, null, thing.failed);
       if (!result) return;
       if (changing) await stopChanging(false); else { emptyForms(); kept.clear(); }
       openCheck(result.offerId);
+      if (ad) toast(result.joined ? "Thank you. The city looks at it and answers you." : `This invitation is over, so your thing is now an open offer to ${data.city}.`);
     });
   },
 });
@@ -225,11 +260,26 @@ async function whenAllowed(name, work) {
     await new Promise((done) => box.addEventListener("close", done, { once: true }));
     if (box.returnValue !== "send") return;
   }
-  if (canVolunteer()) work();
-  else if (data.signedCurrent && !data.available) toast("You are on a break. Turn on \"I am available\" first.");
-  else { pending = work; openSign(); }
+  whenSigned(work);
+}
+// The ad this thing is for, when the form answers the city's question.
+let forAd = null;
+const showForAd = () => showKept(`For the ad: ${forAd.title}, ${forAd.when}.`, "Not for this ad");
+/** "Offer something": the form for a thing, with the ad filled in. What was written there before stays. */
+async function startForAd(invite) {
+  if (changing) await stopChanging(false);
+  forAd = invite;
+  sent = false;
+  checked = null;
+  setKind("resources");
+  showForAd();
+  showTab($("tab-offer"));
+  keep();
+  scrollTo(0, 0);
+  ($("th-title").offsetParent ? $("th-title") : $("th-name")).focus({ preventScroll: true });
 }
 function emptyForms() {
+  forAd = null;
   clearTimeout(saver);
   opened = false;
   offerForm.reset();
@@ -254,6 +304,7 @@ $("sent-more").addEventListener("click", () => { sent = false; placeOffer(); $("
 $("sent-mine").addEventListener("click", () => { sent = false; showTab($("tab-mine")); $("tab-mine").focus(); });
 $("offer-kinds").addEventListener("change", () => {
   setKind(document.querySelector("#offer-kinds input:checked").value);
+  if (chosen === "work" && forAd) { forAd = null; showKept(null); }
   const jump = chosen === "resources" && !onTab("offer");
   if (jump) showTab($("tab-offer")); else placeOffer();
   keep();
@@ -340,10 +391,12 @@ async function openKept() {
   thingTimes.set(old.thingTimes);
   thing.fill(old.thing);
   opened = true;
-  showKept("We kept what you wrote here before.", "Start again");
+  forAd = invitedTo(old.forAd) ?? null;
+  if (forAd) showForAd(); else showKept("We kept what you wrote here before.", "Start again");
 }
 $("offer-fresh").addEventListener("click", () => {
   if (changing) { stopChanging(); return; }
+  if (forAd) { forAd = null; showKept(null); keep(); $("th-name").focus(); return; }
   emptyForms();
   kept.clear();
   (kindNow() === "work" ? $("offer-what") : $("th-name")).focus();
@@ -444,17 +497,18 @@ function renderMine() {
   const row = (kind, title, line, note, status, button, photo) => `<li class="rs-card vol-row">${photo ? `<a class="vol-row__pic" href="${esc(photo)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="${esc(`Picture of ${title}, opens in a new tab`)}" loading="lazy"></a>` : `<span class="rs-tile">${icon(kind === "work" ? "i-groups" : "i-pin-truck", 24)}</span>`}<div><h3>${esc(title)}</h3>${[].concat(line).map((l) => `<p>${esc(l)}</p>`).join("")}${note ? `<p class="vol-row__note">${esc(note)}</p>` : ""}</div><div class="vol-row__end"><span class="st ${status[0]}">${status[1]}</span>${button}</div></li>`;
   const back = (attribute, id, title) => `<button class="rs-btn" type="button" ${attribute}="${id}" aria-label="${esc(`Take back: ${title}`)}">Take back</button>`;
   const thanks = (given, lent) => `You ${lent ? "lent" : "gave"} ${given}. Thank you.`;
-  const apps = data.applications.filter((a) => a.status !== "withdrawn");
-  const asked = data.asks.filter((a) => a.state !== "waiting");
-  const ASKED = { yes: ["st--fixed", "You said yes"], no: ["st--ended", "You said no"], late: ["st--ended", "Closed"] };
+  const apps = data.applications.filter((a) => a.status !== "withdrawn" && !a.withThing);   // a thing that waits stands under "Help you offered"
+  const asked = data.asks.filter((a) => a.state !== "waiting"), invites = data.invites.filter((i) => i.state !== "waiting");
+  const ASKED = { yes: ["st--fixed", "You said yes"], no: ["st--ended", "You said no"], late: ["st--ended", "Closed"], over: ["st--ended", "Closed"], full: ["st--ended", "All places were taken"] };
   const given = [...apps, ...data.offers, ...asked].filter((x) => x.given).length;
   const part = (title, rows, none) => `<h2 class="rs-h2">${title}</h2><ul class="vol-rows">${rows.join("") || `<li class="rs-card vol-none">${none}</li>`}</ul>`;
   $("mine").innerHTML = (given ? `<div class="vol-thanks"><strong>You helped ${given === 1 ? "once" : `${given} times`}</strong><span>Thank you for your time and your things.</span></div>` : "")
     + part("Ads you joined", apps.map((a) => row(a.kind, a.title, `${a.when}, ${a.city}`, a.given ? thanks(a.given) : a.status === "accepted" ? `Meet at ${a.place}.` : "", STATUS[a.status], !a.given && a.status !== "declined" ? back("data-withdraw", a.id, a.title) : "")), "Nothing yet. Pick an ad and join.")
-    + (asked.length ? part("The city asked you", asked.map((a) => row("work", a.what, [...a.times, `For the report: ${a.title}${a.area ? `, ${a.area}` : ""}`], a.given ? thanks(a.given) : "", ASKED[a.state], ""))) : "")
+    + (asked.length || invites.length ? part("The city asked you", invites.map((i) => row(i.kind, i.title, [i.when, `${i.place}, ${i.city}`], "", ASKED[i.state], "")).concat(asked.map((a) => row("work", a.what, [...a.times, `For the report: ${a.title}${a.area ? `, ${a.area}` : ""}`], a.given ? thanks(a.given) : "", ASKED[a.state], "")))) : "")
     + part("Help you offered", data.offers.map((o) => {
       const t = o.thing, open = o.status === "new" || o.status === "checking", lent = t && !t.give && o.received;
-      const line = t ? [`${!t.amount ? "" : /\D$/.test(t.amount) ? `${t.amount}. ` : `How many: ${t.amount}. `}${thingWords(t)}`, ...o.times] : o.times;
+      const line = t ? [`${!t.amount ? "" : /\D$/.test(t.amount) ? `${t.amount}. ` : `How many: ${t.amount}. `}${thingWords(t)}`, ...o.times] : [...o.times];
+      if (o.forAd) line.push(`For the ad: ${o.forAd.title}, ${o.forAd.when}`);
       const again = o.status === "declined" || (o.received && (!lent || t.returned));
       const check = o.status === "checking" ? { fix: "Fix it", question: "Answer", refused: "See what to do", stopped: "Check it" }[o.check?.state] : null;
       const buttons = (check ? `<button class="rs-btn rs-btn--teal" type="button" data-check="${o.id}" aria-label="${esc(`${check}: ${o.what}`)}">${check}</button>` : "")

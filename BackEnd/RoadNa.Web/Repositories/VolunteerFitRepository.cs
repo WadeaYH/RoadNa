@@ -11,9 +11,12 @@ public interface IVolunteerFitRepository : IRepository<VolunteerFit>
     Task<List<VolunteerFit>> ListForAdsAsync(IReadOnlyCollection<int> adIds);
     /// <summary>Deletes the answers of ads that are closed or over.</summary>
     Task ForgetOldAsync(DateTime now);
-    /// <summary>The offers of this city that wait for its answer, with their times, their thing and who offers. Only to read.</summary>
-    Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId);
-    /// <summary>Who applied to these ads and did not take it back, also residents of other cities: they are not suggested again.</summary>
+    /// <summary>
+    /// The offers of this city that wait for its answer, with their times, their thing and who offers; of one person with <paramref name="userId"/>. Only to read.
+    /// A thing that was offered for one ad already is not among them: it stands on that ad.
+    /// </summary>
+    Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId, int? userId = null);
+    /// <summary>Who applied to these ads and did not take it back, and who was ever invited, also residents of other cities: they are not suggested again.</summary>
     Task<ILookup<int, int>> ListAppliedAsync(IReadOnlyCollection<int> adIds);
     /// <summary>How often each of these people helped this city in a year: work or things that really arrived.</summary>
     Task<Dictionary<int, int>> CountHelpedAsync(int municipalityId, int year, IReadOnlyCollection<int> userIds);
@@ -25,12 +28,12 @@ public sealed class VolunteerFitRepository(ApplicationDbContext db) : Repository
 
     public Task ForgetOldAsync(DateTime now) => Set.Where(f => f.Ad.ClosedAt != null || (f.Ad.EndsAt ?? f.Ad.StartsAt) < now).ExecuteDeleteAsync();
 
-    public Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId) =>
+    public Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId, int? userId) =>
         Db.VolunteerOffers.AsNoTracking().Include(o => o.User).Include(o => o.FreeTimes).ThenInclude(t => t.Dates).Include(o => o.Thing!.Photos.OrderBy(p => p.SortOrder)).AsSplitQuery()
-            .Where(o => o.MunicipalityId == municipalityId && o.Status == Statuses.VolunteerOfferStatus.New).OrderBy(o => o.Id).ToListAsync();
+            .Where(o => o.MunicipalityId == municipalityId && o.Status == Statuses.VolunteerOfferStatus.New && o.AdId == null && (userId == null || o.UserId == userId)).OrderBy(o => o.Id).ToListAsync();
 
     public async Task<ILookup<int, int>> ListAppliedAsync(IReadOnlyCollection<int> adIds) =>
-        (await Db.VolunteerApplications.IgnoreQueryFilters().Where(a => adIds.Contains(a.AdId) && a.Status != Statuses.VolunteerApplicationStatus.Withdrawn)
+        (await Db.VolunteerApplications.IgnoreQueryFilters().Where(a => adIds.Contains(a.AdId) && (a.Status != Statuses.VolunteerApplicationStatus.Withdrawn || a.InvitedTimes > 0))
             .Select(a => new { a.AdId, a.UserId }).ToListAsync()).ToLookup(a => a.AdId, a => a.UserId);
 
     public async Task<Dictionary<int, int>> CountHelpedAsync(int municipalityId, int year, IReadOnlyCollection<int> userIds)

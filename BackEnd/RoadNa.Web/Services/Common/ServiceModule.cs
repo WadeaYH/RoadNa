@@ -52,6 +52,8 @@ public sealed class ServiceModule : IFeatureModule
         services.AddSingleton<ReportCardQueue>();
         services.AddSingleton<IReportCardQueue>(s => s.GetRequiredService<ReportCardQueue>());
         services.AddHostedService<ReportCardWorker>();
+        services.AddSingleton<AdFitSignal>();
+        services.AddSingleton<IAdFitSignal>(s => s.GetRequiredService<AdFitSignal>());
         services.AddHostedService<AdFitWorker>();
         services.AddScoped<IActivityCounter, ActivityCounter>();
         services.AddScoped<IForYouNumbers, ForYouNumbers>();
@@ -94,6 +96,8 @@ public sealed class ServiceModule : IFeatureModule
         services.AddScoped<IVolunteerBoardService, VolunteerBoardService>();
         services.AddScoped<IVolunteerProfileService, VolunteerProfileService>();
         services.AddScoped<IAdMatchService, AdMatchService>();
+        services.AddScoped<IAdPlaces, AdPlaces>();
+        services.AddScoped<IVolunteerInviteService, VolunteerInviteService>();
         services.AddScoped<IReportHelpService, ReportHelpService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IBudgetPlanService, BudgetPlanService>();

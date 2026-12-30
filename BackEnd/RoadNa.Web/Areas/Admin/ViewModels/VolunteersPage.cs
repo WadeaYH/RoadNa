@@ -30,8 +30,8 @@ public sealed record VolunteersPage(ManagerBoard Board, bool CanChange, IReadOnl
             work = v.CanWork, lend = v.CanLend, skills = v.Skills, times = v.Times }),
         matches = Matches.Select(m => new
         {
-            adId = m.AdId, title = m.Title, day = m.Day, date = m.Date, total = m.Total,
-            best = m.Best.Select(b => new { userId = b.UserId, offerId = b.OfferId, name = b.Name, initials = CrewText.Initials(b.Owner), thing = b.Thing, photo = b.PhotoUrl, fits = b.FitsWell, why = b.Why, invited = b.Invited }),
+            adId = m.AdId, title = m.Title, day = m.Day, date = m.Date, total = m.Total, invites = m.Invites, wait = m.Wait == AdFitWait.None ? null : m.Wait == AdFitWait.Looking ? "looking" : "silent",
+            best = m.Best.Select(b => new { userId = b.UserId, offerId = b.OfferId, name = b.Name, initials = CrewText.Initials(b.Owner), thing = b.Thing, photo = b.PhotoUrl, fits = b.FitsWell, why = b.Why, busy = b.Busy }),
         }),
         policy = Board.Policy is null ? null : new { version = Board.Policy.Version, body = Board.Policy.Body, changes = Board.Policy.Changes, published = Board.Policy.Published },
     };
@@ -40,8 +40,9 @@ public sealed record VolunteersPage(ManagerBoard Board, bool CanChange, IReadOnl
     {
         id = a.Ad.Id, code = a.Ad.Code, kind = a.Ad.Kind, title = a.Ad.Title, details = a.Ad.Details, place = a.Ad.Place, when = a.Ad.When,
         city = a.Ad.City, cityCode = a.Ad.CityCode, spots = a.Ad.Spots, filled = a.Ad.Filled, open = a.Ad.Open, full = a.Ad.Full, closed = a.Ad.Closed,
-        started = a.Ad.StartsAt <= a.Ad.Now, report = a.Report, photo = a.Ad.PhotoUrl,
-        applicants = a.Applicants.Select(p => new { id = p.Id, name = p.Name, initials = CrewText.Initials(p.Name), away = p.FromOtherCity, note = p.Note, status = p.Status, hours = p.Hours, items = p.Items, given = HelpGiven.Text(p.Hours, p.Items) }),
+        started = a.Ad.StartsAt <= a.Ad.Now, report = a.Report, photo = a.Ad.PhotoUrl, freeAgain = a.FreeAgain,
+        applicants = a.Applicants.Select(p => new { id = p.Id, name = p.Name, initials = CrewText.Initials(p.Name), away = p.FromOtherCity, note = p.Note, status = p.Status, hours = p.Hours, items = p.Items, given = HelpGiven.Text(p.Hours, p.Items),
+            userId = p.UserId, invite = p.Invite, again = p.InviteAgain, thing = p.Thing }),
     };
 
     private object Offer(OfferCard o) => new
@@ -54,6 +55,7 @@ public sealed record VolunteersPage(ManagerBoard Board, bool CanChange, IReadOnl
         // Null when it was sent before the check existed.
         shows = o.Shows,
         ask = o.Ask,
+        forAd = o.ForAdId,
     };
 
     private object Thing(VolunteerThing t) => new

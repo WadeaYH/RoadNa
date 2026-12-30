@@ -133,21 +133,20 @@
 .vk-detail__answer { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--s10); }
 .vk-detail__answer .btn--ghost { background: var(--surface-3); }
 
+/* An ad that was full has a place again */
+.vk-again { display: flex; gap: 8px; margin-top: var(--s14); font-size: 14px; line-height: 20px; font-weight: 500; }
+.vk-again .icon { flex: none; margin-top: 1px; }
+:is(.vk-next, .vk-ad) > .vk-again { margin: 0; }
+
 /* ---------- Best matches for an ad: the road line on top, as on the AI briefing ---------- */
-.vk-match { position: relative; overflow: clip; margin-bottom: var(--s14); padding: var(--s24); scroll-margin-top: var(--s16); }
-.vk-match[hidden] { display: none; }
+.vk-match { position: relative; overflow: clip; padding: var(--s24); scroll-margin-top: var(--s16); }
 .vk-match::before { content: ""; position: absolute; inset: 0 0 auto -52px; height: 4px; background: repeating-linear-gradient(90deg, var(--lane) 0 30px, transparent 30px 52px); }
 .vk-match__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s12) var(--s24); }
 .vk-match__head > div { min-width: 0; max-width: 100%; }
 .vk-match h2 { font: 600 var(--f22)/var(--l28) var(--font-head); letter-spacing: -.02em; }
 .vk-match h2:focus { outline: none; }
 .vk-match .tile__line { font-size: 14px; line-height: 20px; }
-.vk-match__ads button { gap: 7px; }
-.vk-match__ads button span { max-width: 26ch; overflow: hidden; text-overflow: ellipsis; }
-.vk-match__ads button b { flex: none; font-weight: 400; }
-.vk-match__ads .select { min-width: 300px; }
-.vk-fits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: var(--s16); }
-.vk-fit:only-child { grid-column: 1 / -1; }
+.vk-fits { display: grid; gap: 8px; margin-top: var(--s12); }
 .vk-fit { display: flex; align-items: center; gap: var(--s14); min-width: 0; padding: var(--s12); border-radius: 16px; background: var(--surface-2); }
 .vk-fit .sq { width: 52px; height: 52px; background: var(--surface-3); object-fit: cover; }
 .vk-fit > :is(.btn, .chip) { flex: none; margin-inline-start: auto; }
@@ -159,6 +158,15 @@
 .vk-link:hover { text-decoration-color: currentColor; }
 .vk-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .vk-match .vk-match__more { margin-top: var(--s14); }
+.vk-all { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s10) var(--s16); margin-top: var(--s14); }
+.vk-all p:empty { display: none; }
+.vk-all p { color: var(--muted); font-size: 14px; line-height: 20px; }
+.vk-sub { margin-top: var(--s20); font-size: var(--f15); line-height: var(--l22); font-weight: 600; }
+.vk-sub + .vk-rows { margin-top: var(--s10); }
+.vk-match .vk-row .vk-buttons { align-items: center; margin-inline-start: auto; }
+.vk-match .vk-row .btn--ghost, .vk-given .btn--ghost { background: var(--surface-3); color: var(--text); }
+.vk-given { display: flex; align-items: flex-start; gap: var(--s14); min-width: 0; padding: var(--s12) var(--s14); border-radius: 16px; background: var(--surface-2); }
+.vk-given > .vk-answer { flex: none; align-self: center; }
 .vk-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Volunteers and policy ---------- */
@@ -179,7 +187,6 @@
 .vk-pol-list strong { display: block; font-weight: 600; }
 .vk-pol-list span { color: var(--muted); }
 
-@container (max-width: 900px) { .vk-fits { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .vk-offer { grid-template-columns: minmax(0, 1fr); }
   .vk-offer > .chip { justify-self: start; }
@@ -187,11 +194,11 @@
   .vk-loan { justify-items: start; }
 }
 @media (max-width: 700px) {
-  .vk-match__head > .vk-match__ads { width: 100%; }
-  .vk-match__ads .select { width: 100%; min-width: 0; }
-  .segmented.vk-match__ads { display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 22px; }
-  .segmented.vk-match__ads button { justify-content: flex-start; }
-  .vk-match__ads button span { max-width: none; min-width: 0; }
+  .vk-given { flex-wrap: wrap; }
+  .vk-given .vk-fit__text { flex: 1 1 60%; }
+  .vk-given > .vk-answer { width: 100%; }
+  .vk-given .btn { flex: 1; min-height: var(--h44); }
+  .vk-all .btn { width: 100%; }
 }
 @media (max-width: 560px) {
   .vk-match { padding: var(--s20) var(--s14); }

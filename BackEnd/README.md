@@ -38,7 +38,7 @@ dotnet run --project BackEnd/RoadNa.Web --urls http://localhost:5180
 | `Data/DbSets` | The `ApplicationDbContext` sets, one partial file per table group. |
 | `Data/Views` | Read-only rows for the SQL views (department money, work order due date, team status, volunteer places, report closed time). |
 | `Data/Seed` | Startup data (the 12 cities). Safe to run again. |
-| `Migrations` | 35 migrations, from `InitialMunicipality` to `AiChatCard`. Add one with `dotnet ef migrations add <Name>` inside `RoadNa.Web`. |
+| `Migrations` | 36 migrations, from `InitialMunicipality` to `VolunteerInvite`. Add one with `dotnet ef migrations add <Name>` inside `RoadNa.Web`. |
 | `Infrastructure` | `IFeatureModule`, `Statuses.cs` and `Statuses.Values.cs` (every allowed status word as a constant), `SlugifyParameterTransformer`, `Options/` (the `.env` values as typed options). |
 | `wwwroot` | `css/` (shared files; page CSS in `css/<area>/`), `js/` (shared; page JS in `js/<area>/`; `js/cityworld/` the 3D engine), `lib/` (Leaflet, MapLibre, SignalR, Three.js), `images/`, `fonts/`, `data/buildings/` (map footprints), `database/` (the database design site). |
 

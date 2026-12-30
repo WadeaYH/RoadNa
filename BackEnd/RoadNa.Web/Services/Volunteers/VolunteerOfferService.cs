@@ -18,8 +18,9 @@ public interface IVolunteerOfferService
     /// <summary>
     /// A thing to lend or give, new or changed (<paramref name="offerId"/>). It is saved as "checking" every time, so the city sees only what was approved.
     /// The new pictures are saved before; when this fails, the caller removes them.
+    /// With <paramref name="adId"/> it answers an invitation to that ad and stays joined to it. When the invitation is over meanwhile, it is a normal offer.
     /// </summary>
-    Task<Result<VolunteerOffer>> SaveThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures);
+    Task<Result<VolunteerOffer>> SaveThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures, int? adId = null);
     /// <summary>The new offers of the manager's city, oldest first.</summary>
     Task<List<VolunteerOffer>> ListNewAsync();
     /// <summary>Accepting links the offer to an ad or to a report of the city (one of them is needed).</summary>
@@ -40,6 +41,8 @@ public sealed class VolunteerOfferService(
     IVolunteerProfileRepository profiles,
     IReportRepository reports,
     IRepository<AppUser> users,
+    IRepository<VolunteerApplication> applications,
+    IAdPlaces places,
     INotificationService notifications,
     IThingCheckService checks,
     IThingCheckQueue checkQueue,
@@ -72,12 +75,13 @@ public sealed class VolunteerOfferService(
         return Result.Ok();
     }
 
-    public async Task<Result<VolunteerOffer>> SaveThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures)
+    public async Task<Result<VolunteerOffer>> SaveThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures, int? adId = null)
     {
         var gone = new List<string>();
         try
         {
-            var saved = await unitOfWork.LockedAsync(ThingCheckService.Lock(userId), () => WriteThingAsync(userId, offerId, input, times, pictures, gone));
+            Task<Result<VolunteerOffer>> Write() => unitOfWork.LockedAsync(ThingCheckService.Lock(userId), () => WriteThingAsync(userId, offerId, input, times, pictures, gone, adId));
+            var saved = adId is int ad ? await places.AloneAsync(ad, Write, Result<VolunteerOffer>.Fail) : await Write();
             if (!saved.Succeeded) return saved;
             foreach (var url in gone) storage.Archive(url);
             checkQueue.Wake();
@@ -86,7 +90,7 @@ public sealed class VolunteerOfferService(
         catch (BusyException) { return Result<VolunteerOffer>.Fail("Please try again in a moment."); }
     }
 
-    private async Task<Result<VolunteerOffer>> WriteThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures, List<string> gone)
+    private async Task<Result<VolunteerOffer>> WriteThingAsync(int userId, int? offerId, ThingInput input, IReadOnlyCollection<FreeTimeInput> times, IReadOnlyList<ThingPicture> pictures, List<string> gone, int? adId)
     {
         static Result<VolunteerOffer> Fail(string error) => Result<VolunteerOffer>.Fail(error);
         var city = await CityOfAsync(userId);
@@ -103,6 +107,10 @@ public sealed class VolunteerOfferService(
         if (!free.Succeeded) return Fail(free.Error);
         var facts = Things.Make(input, free.Value, AmmanTime.Today(now));
         if (!facts.Succeeded) return Fail(facts.Error);
+        var ad = (offer?.AdId ?? adId) is int forAd ? await ads.FindAsync(forAd) : null;
+        if (ad is not null && InviteRules.BackTooEarly(facts.Value.BackBy, ad, now)) return Fail("You need it back before the ad starts. Choose a later day.");
+        // Only somebody the city invited to an ad for things answers it with the form.
+        var invitation = offer is null && ad is { Kind: Statuses.VolunteerAdKind.Resources } && ad.MunicipalityId == city.Value ? await places.WaitingAsync(ad, userId) : null;
 
         // Pictures of this offer stay. One of another offer of the same person ("Offer it again") is copied, so each offer has its own files.
         var known = (await ads.ListPhotosAsync(userId, pictures.Select(p => p.Id).OfType<int>().ToList())).ToDictionary(p => p.Id);
@@ -147,6 +155,7 @@ public sealed class VolunteerOfferService(
             offer.What = Things.Name(input.Name);
             offer.Status = Statuses.VolunteerOfferStatus.Checking;   // also after a change: what the city saw before is not what it gets now
             await checks.StartAsync(offer);
+            if (invitation is not null) await places.OfferForAsync(ad!, invitation, offer);
             SetTimes(offer, free.Value, now);
             await unitOfWork.SaveChangesAsync();
             done = true;
@@ -200,10 +209,13 @@ public sealed class VolunteerOfferService(
     public async Task<List<VolunteerOffer>> ListNewAsync() =>
         (await offers.ListAsync(o => o.Status == Statuses.VolunteerOfferStatus.New)).OrderBy(o => o.CreatedAt).ToList();
 
-    public async Task<Result> AcceptAsync(int offerId, int managerId, int? adId, int? reportId)
+    public Task<Result> AcceptAsync(int offerId, int managerId, int? adId, int? reportId) => AloneAsync(offerId, async () =>
     {
         var (offer, error) = await LoadNewOfferAsync(offerId, managerId);
         if (offer is null) return Result.Fail(error);
+        var invitation = await InvitationAsync(offer);
+        if (invitation is not null && (adId != offer.AdId || reportId is not null)) return Result.Fail("They offered it for one of your ads. Use it there, or say no.");
+        if (invitation is not null && await places.LeftAsync(invitation.AdId) < 1) return Result.Fail("All places are taken.");
         if (adId is null && reportId is null) return Result.Fail("Link the offer to an ad or to a report.");
         if (adId is int ad && (await ads.FindAsync(ad))?.MunicipalityId != offer.MunicipalityId) return Result.Fail("That ad is not from your city.");
         if (reportId is int report)
@@ -217,9 +229,19 @@ public sealed class VolunteerOfferService(
         offer.ReportId = reportId;
         Decide(offer, managerId, Statuses.VolunteerOfferStatus.Accepted);
         notifications.Send(offer.UserId, null, NotificationKinds.VolunteerAnswer, "Your offer of help was accepted. Thank you.");
-        await unitOfWork.SaveChangesAsync();
+        if (invitation is null) { await unitOfWork.SaveChangesAsync(); return Result.Ok(); }
+        (invitation.Status, invitation.DecidedById, invitation.DecidedAt) = (Statuses.VolunteerApplicationStatus.Accepted, managerId, clock.GetUtcNow().UtcDateTime);
+        await places.TakenAsync((await ads.FindAsync(invitation.AdId))!);
         return Result.Ok();
-    }
+    }, adId);
+
+    // An offer that was made for an ad, or is used for one, waits for the ad's lock. Which ad it was made for, is read again inside: it can be free by now.
+    private async Task<Result> AloneAsync(int offerId, Func<Task<Result>> work, int? adId = null) =>
+        (await ads.AdOfOpenOfferAsync(offerId) ?? adId) is int ad ? await places.AloneAsync(ad, work, Result.Fail) : await work();
+
+    /// <summary>The invitation this offer answers, while the city has not decided.</summary>
+    private Task<VolunteerApplication?> InvitationAsync(VolunteerOffer offer) => offer.AdId is not int adId ? Task.FromResult<VolunteerApplication?>(null)
+        : applications.FirstOrDefaultAsync(a => a.AdId == adId && a.UserId == offer.UserId && a.InvitedTimes > 0 && a.Status == Statuses.VolunteerApplicationStatus.Pending);
 
     public async Task<Result> RecordReceivedAsync(int offerId, int managerId, decimal? hours, string? items)
     {
@@ -249,21 +271,23 @@ public sealed class VolunteerOfferService(
         return Result.Ok();
     }
 
-    public async Task<Result> DeclineAsync(int offerId, int managerId, string reason)
+    public Task<Result> DeclineAsync(int offerId, int managerId, string reason) => AloneAsync(offerId, async () =>
     {
         var (offer, error) = await LoadNewOfferAsync(offerId, managerId);
         if (offer is null) return Result.Fail(error);
         reason = reason.Trim();
         if (reason.Length is < 5 or > 300) return Result.Fail("Write the reason the resident will read (5 to 300 characters).");
 
+        if (await InvitationAsync(offer) is { } invitation)
+            (invitation.Status, invitation.DecidedById, invitation.DecidedAt) = (Statuses.VolunteerApplicationStatus.Declined, managerId, clock.GetUtcNow().UtcDateTime);
         offer.DeclineReason = reason;
         Decide(offer, managerId, Statuses.VolunteerOfferStatus.Declined);
         notifications.Send(offer.UserId, null, NotificationKinds.VolunteerAnswer, $"We could not use your offer now. {reason}", "on the Volunteer page");
         await unitOfWork.SaveChangesAsync();
         return Result.Ok();
-    }
+    });
 
-    public async Task<Result> WithdrawAsync(int offerId, int userId)
+    public Task<Result> WithdrawAsync(int offerId, int userId) => AloneAsync(offerId, async () =>
     {
         try
         {
@@ -273,12 +297,14 @@ public sealed class VolunteerOfferService(
                 if (Closed(offer, userId) is { } problem) return Result.Fail(problem);
                 if (offer!.Status == Statuses.VolunteerOfferStatus.Checking) await checks.CloseAsync(offerId);
                 offer.Status = Statuses.VolunteerOfferStatus.Withdrawn;
+                if (await InvitationAsync(offer) is { } invitation)
+                    (invitation.Status, invitation.DecidedById, invitation.DecidedAt) = (Statuses.VolunteerApplicationStatus.Withdrawn, userId, clock.GetUtcNow().UtcDateTime);
                 await unitOfWork.SaveChangesAsync();
                 return Result.Ok();
             });
         }
         catch (BusyException) { return Result.Fail("Please try again in a moment."); }
-    }
+    });
 
     private void Decide(VolunteerOffer offer, int managerId, string status)
     {

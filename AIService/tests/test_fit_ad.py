@@ -63,6 +63,12 @@ def test_an_ad_for_things_has_its_own_question(settings):
     assert json.loads(things.calls[0][2])["items"]["a1"] == {"says": "Gardener"}
 
 
+def test_for_trained_work_only_the_same_trade_helps(settings):
+    line = "only that same trade \"helps\". A ladder, a tool, a truck or friends do not make somebody trained"
+    assert line in ask(settings)[1].calls[0][1]
+    assert line not in ask(settings, kind="resources")[1].calls[0][1]   # an ad for a ladder does want the ladder
+
+
 def test_only_the_labels_we_asked_for_come_back(settings):
     assert ask(settings, GOOD | {"z9": "helps"})[0].json()["fits"] == FITS
 

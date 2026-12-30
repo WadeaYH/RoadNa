@@ -2,7 +2,7 @@
 .vol { display: flex; flex-direction: column; }
 .vol-tabs { align-self: flex-start; min-width: 480px; margin-bottom: var(--s18); }
 .vol-panel[hidden] { display: none; }
-/* The city asks for one report: on top of every tab, until it is answered */
+/* The city asks, for one report or for an ad: on top of every tab, until it is answered */
 .vol-asks { display: grid; gap: var(--s14); margin-bottom: var(--s18); padding: var(--s24) var(--s28); border-radius: 34px; background: var(--hero); color: var(--on-brand); }
 .vol-asks[hidden] { display: none; }
 .vol-asks h2 { font: 600 var(--f25)/var(--l31) var(--font-head); letter-spacing: -.02em; }
@@ -12,6 +12,16 @@
 .vol-asks h3 { font: 600 var(--f18)/var(--l24) var(--font-head); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .vol-asks li p { color: var(--muted); font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
 .vol-asks__say { display: flex; flex-wrap: wrap; gap: var(--s10); }
+.vol-asks__say .rs-btn { height: auto; min-height: var(--h44); white-space: normal; overflow-wrap: anywhere; }
+.vol-asks li .vol-asks__free { margin-top: 4px; color: var(--text); font-weight: 500; }
+.vol-asks__pic { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; }
+.vol-asks__pick { grid-column: 1 / -1; grid-row: 2; margin: 0; padding: 0; border: 0; }
+.vol-asks__pick legend { margin-bottom: 8px; font-weight: 600; }
+/* An invitation that ended: only a quiet line */
+.vol-asks.is-quiet { gap: 4px; padding: var(--s14) var(--s22); border-radius: 24px; background: var(--surface); color: var(--muted); }
+.vol-asks__over { font-size: var(--f15); line-height: var(--l22); overflow-wrap: anywhere; }
+.vol-asks__over strong { display: block; }
+.vol-asks.is-quiet strong { color: var(--text); font-weight: 600; }
 @media (max-width: 860px) {
   .vol-asks { padding: var(--s20) var(--s16); }
   .vol-asks li { grid-template-columns: auto minmax(0, 1fr); padding: var(--s16); }

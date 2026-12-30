@@ -61,13 +61,12 @@
       <button class="btn btn--ghost" type="button" id="o-clear" hidden>Show all</button>
     </div>
     <div class="cols__grid" id="new-offers"></div>
-    <section class="tile vk-match" id="matches" aria-labelledby="matches-title" hidden></section>
     <div class="cols__stack" id="offers"></div>
     <div data-list="done-pages" data-list-top="#done-title">@await Html.PartialAsync("_Pager", new PagerModel(Model.Board.Answered, "answered offers", "done"))</div>
   </section>
 
   <section id="panel-volunteers" role="tabpanel" aria-labelledby="tab-volunteers" class="cols" hidden>
-    <p class="vk-intro">People who signed your rules, and people from other cities who chose yours. After an invitation they apply, and you accept them. You can also ask one person for one report.</p>
+    <p class="vk-intro">People who signed your rules, and people from other cities who chose yours. An invitation is a question: with a yes they have a place at once. You can also ask one person for one report.</p>
     <div class="tile">
       <div class="vk-find">
         <form method="get" action="/admin/volunteers" data-list-form data-server>
@@ -102,7 +101,7 @@
     <dialog class="preview-dialog sheet" id="post-dialog" aria-labelledby="post-title">
       <form id="post-form" novalidate>
         <h2 id="post-title">Post a volunteer ad</h2>
-        <p>Residents of every city see it and can apply. You say yes or no to each one.</p>
+        <p>Residents of every city see it and can apply. Then you see who fits, and you can invite them.</p>
         <div class="field"><label class="field__label" for="p-title">What needs doing?</label><input class="input" id="p-title" type="text" maxlength="160" autocomplete="off" aria-describedby="p-title-hint" required>
           <p class="field__hint" id="p-title-hint">For example: Plant 30 trees along the school road</p></div>
         <div class="sheet__two">

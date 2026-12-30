@@ -10,7 +10,8 @@ namespace RoadNa.Web.Repositories;
 public sealed record AdHelp(string Title, string Kind, int People, decimal Hours, int Month = 0);
 
 /// <summary>One person who applied to an ad, with the city they live in (people of any city can apply).</summary>
-public sealed record ApplicantRow(int Id, int AdId, string Name, int? MunicipalityId, string? Note, string Status, decimal? HoursGiven, string? ItemsGiven);
+public sealed record ApplicantRow(int Id, int AdId, string Name, int? MunicipalityId, string? Note, string Status, decimal? HoursGiven, string? ItemsGiven,
+    int UserId, int? DecidedById, DateTime? DecidedAt, int InvitedTimes, DateTime AppliedAt);
 
 /// <summary>A person accepted to help with a report: through an ad for it, or with an offer used on it. <see cref="AskId"/>: the city asked them for it, with a day and hours.</summary>
 public sealed record ReportHelperRow(int UserId, string Name, int? HomeCityId, string? HomeCity, string Kind, string What, decimal? Hours, string? Items, int? AskId = null);
@@ -56,6 +57,21 @@ public interface IVolunteerRepository : IRepository<VolunteerAd>
     Task<bool> IsAskOpenAsync(int offerId, DateTime now);
     /// <summary>Did the city ask this person for this report before? Questions that ended without an answer do not count.</summary>
     Task<string?> AskBeforeAsync(int userId, int reportId, DateTime now);
+    /// <summary>
+    /// How many questions wait for each of these people now: invitations to ads and questions for reports, of every city. Only the number:
+    /// which city asked, or for what, never leaves this method.
+    /// </summary>
+    Task<Dictionary<int, int>> CountOpenQuestionsAsync(IReadOnlyCollection<int> userIds, DateTime now);
+    /// <summary>The ad of one application, read before the lock is taken.</summary>
+    Task<int?> AdOfApplicationAsync(int applicationId);
+    /// <summary>The ad this offer was made for, while it has no answer. Read before the lock is taken.</summary>
+    Task<int?> AdOfOpenOfferAsync(int offerId);
+    /// <summary>Ads of the city that are closed or over, and still have a thing that was offered for them.</summary>
+    Task<List<int>> ListOldAdsWithThingsAsync(int municipalityId, DateTime now);
+    /// <summary>Who hears an answer: the manager who asked, or the managers the city has now when that account is off.</summary>
+    Task<List<int>> ListHearersAsync(int municipalityId, int? askedById);
+    /// <summary>Who offered a thing for these ads that waits for its check. The city does not see the thing yet.</summary>
+    Task<ILookup<int, int>> ListCheckingForAdsAsync(IReadOnlyCollection<int> adIds);
     /// <summary>When the people behind these offers are free, by offer. Offers from before the calendar have none.</summary>
     Task<ILookup<int, FreeTime>> ListOfferTimesAsync(IReadOnlyCollection<int> offerIds);
     /// <summary>These reports of the city, whatever their stage, to name what an ad or offer is linked to.</summary>
@@ -78,7 +94,8 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
     public Task<List<ApplicantRow>> ListApplicantsAsync(IReadOnlyCollection<int> adIds) =>
         Db.VolunteerApplications.IgnoreQueryFilters().Where(a => adIds.Contains(a.AdId))
             .OrderBy(a => a.AppliedAt)
-            .Select(a => new ApplicantRow(a.Id, a.AdId, a.User.FullName, a.User.MunicipalityId, a.Note, a.Status, a.HoursGiven, a.ItemsGiven))
+            .Select(a => new ApplicantRow(a.Id, a.AdId, a.User.FullName, a.User.MunicipalityId, a.Note, a.Status, a.HoursGiven, a.ItemsGiven,
+                a.UserId, a.DecidedById, a.DecidedAt, a.InvitedTimes, a.AppliedAt))
             .ToListAsync();
 
     public async Task<string> NextCodeAsync(int year)
@@ -100,7 +117,7 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
     public async Task<List<AdHelp>> ListHelpAsync(int municipalityId, int year)
     {
         var rows = await Db.VolunteerApplications
-            .Where(a => a.Status == Statuses.VolunteerApplicationStatus.Accepted && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt >= AmmanTime.YearStart(year) && a.Ad.StartsAt < AmmanTime.YearStart(year + 1))
+            .Where(a => a.Status == Statuses.VolunteerApplicationStatus.Accepted && !CountsAsThing.Any(id => id == a.Id) && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt >= AmmanTime.YearStart(year) && a.Ad.StartsAt < AmmanTime.YearStart(year + 1))
             .Select(a => new { a.AdId, a.Ad.Title, a.Ad.Kind, a.Ad.StartsAt.AddHours(3).Month, Hours = a.HoursGiven ?? 0m }).ToListAsync();
         var received = await Db.VolunteerOffers
             .Where(o => o.ReceivedAt != null && o.MunicipalityId == municipalityId && o.ReceivedAt >= AmmanTime.YearStart(year) && o.ReceivedAt < AmmanTime.YearStart(year + 1))
@@ -108,10 +125,16 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
         return rows.GroupBy(r => r.AdId).Select(g => new AdHelp(g.First().Title, g.First().Kind, g.Count(), g.Sum(x => x.Hours), g.First().Month)).Concat(received).OrderByDescending(h => h.Hours).ToList();
     }
 
+    // Somebody who came with a thing for the ad is saved twice: their place on the ad, and the thing itself. The thing counts, so nobody is counted two times.
+    private IQueryable<int> CountsAsThing => Db.VolunteerApplications.IgnoreQueryFilters()
+        .Where(a => a.InvitedTimes > 0 && a.Ad.Kind == Statuses.VolunteerAdKind.Resources && a.HoursGiven == null && a.ItemsGiven == null
+            && Db.VolunteerOffers.IgnoreQueryFilters().Any(o => o.AdId == a.AdId && o.UserId == a.UserId && o.Status == Statuses.VolunteerOfferStatus.Accepted))
+        .Select(a => a.Id);
+
     public async Task<List<ReportHelperRow>> ListReportHelpersAsync(int reportId)
     {
         var applied = await Db.VolunteerApplications.IgnoreQueryFilters()
-            .Where(a => a.Ad.ReportId == reportId && a.Status == Statuses.VolunteerApplicationStatus.Accepted)
+            .Where(a => a.Ad.ReportId == reportId && a.Status == Statuses.VolunteerApplicationStatus.Accepted && !CountsAsThing.Any(id => id == a.Id))
             .OrderBy(a => a.DecidedAt)
             .Select(a => new ReportHelperRow(a.UserId, a.User.FullName, a.User.MunicipalityId, a.User.Municipality!.Name, a.Ad.Kind, a.Ad.Title, a.HoursGiven, a.ItemsGiven))
             .ToListAsync();
@@ -149,6 +172,43 @@ public sealed class VolunteerRepository(ApplicationDbContext db) : Repository<Vo
         return Db.VolunteerOffers.Where(o => o.Status == Statuses.VolunteerOfferStatus.Asked && Statuses.OpenReportStages.Contains(o.Report!.Stage)
             && o.FreeTimes.Any(t => t.EndsOn > today || (t.EndsOn == today && t.ToMinute > minute)));
     }
+
+    // The same rule as InviteRules.State: it waits for seven days, until the ad starts or is closed. A full ad has saved its open ones as "ended".
+    private IQueryable<VolunteerApplication> OpenInvitations(DateTime now)
+    {
+        var oldest = now.AddDays(-Services.Volunteers.InviteRules.DaysToAnswer);
+        return Db.VolunteerApplications.Where(a => a.Status == Statuses.VolunteerApplicationStatus.Invited && a.AppliedAt > oldest && a.Ad.ClosedAt == null && a.Ad.StartsAt > now);
+    }
+
+    public async Task<Dictionary<int, int>> CountOpenQuestionsAsync(IReadOnlyCollection<int> userIds, DateTime now)
+    {
+        // The city filter is off on purpose: the limit counts the questions of all cities together. Only the number leaves this method.
+        var invited = await OpenInvitations(now).IgnoreQueryFilters().Where(a => userIds.Contains(a.UserId)).Select(a => a.UserId).ToListAsync();
+        var asked = await OpenAsks(now).IgnoreQueryFilters().Where(o => userIds.Contains(o.UserId)).Select(o => o.UserId).ToListAsync();
+        return invited.Concat(asked).CountBy(id => id).ToDictionary();
+    }
+
+    public Task<int?> AdOfApplicationAsync(int applicationId) => Db.VolunteerApplications.Where(a => a.Id == applicationId).Select(a => (int?)a.AdId).FirstOrDefaultAsync();
+
+    public Task<int?> AdOfOpenOfferAsync(int offerId) =>
+        Db.VolunteerOffers.Where(o => o.Id == offerId && (o.Status == Statuses.VolunteerOfferStatus.New || o.Status == Statuses.VolunteerOfferStatus.Checking)).Select(o => o.AdId).FirstOrDefaultAsync();
+
+    public Task<List<int>> ListOldAdsWithThingsAsync(int municipalityId, DateTime now) =>
+        Set.Where(a => a.MunicipalityId == municipalityId && (a.ClosedAt != null || (a.EndsAt ?? a.StartsAt) < now)
+                && Db.VolunteerOffers.Any(o => o.AdId == a.Id && (o.Status == Statuses.VolunteerOfferStatus.New || o.Status == Statuses.VolunteerOfferStatus.Checking)))
+            .Select(a => a.Id).ToListAsync();
+
+    public async Task<List<int>> ListHearersAsync(int municipalityId, int? askedById)
+    {
+        // A resident of another city can answer too, and the managers of this city are hidden from them. Only their numbers are read, to send the message.
+        var people = Db.Users.IgnoreQueryFilters().Where(u => u.IsActive);
+        var asker = await people.Where(u => u.Id == askedById && (u.Role == Statuses.AppUserRole.Manager || u.Role == Statuses.AppUserRole.Admin)).Select(u => u.Id).ToListAsync();
+        return asker.Count > 0 ? asker : await people.Where(u => u.MunicipalityId == municipalityId && u.Role == Statuses.AppUserRole.Manager).Select(u => u.Id).ToListAsync();
+    }
+
+    public async Task<ILookup<int, int>> ListCheckingForAdsAsync(IReadOnlyCollection<int> adIds) =>
+        (await Db.VolunteerOffers.Where(o => o.AdId != null && adIds.Contains(o.AdId.Value) && o.Status == Statuses.VolunteerOfferStatus.Checking).Select(o => new { AdId = o.AdId!.Value, o.UserId }).ToListAsync())
+        .ToLookup(o => o.AdId, o => o.UserId);
 
     public Task<bool> IsAskOpenAsync(int offerId, DateTime now) => OpenAsks(now).AnyAsync(o => o.Id == offerId);
 

@@ -2655,6 +2655,12 @@ namespace RoadNa.Web.Migrations
                         .HasColumnType("decimal(5,1)")
                         .HasColumnName("hours_given");
 
+                    b.Property<byte>("InvitedTimes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint")
+                        .HasDefaultValue((byte)0)
+                        .HasColumnName("invited_times");
+
                     b.Property<string>("ItemsGiven")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)")
@@ -2687,7 +2693,7 @@ namespace RoadNa.Web.Migrations
 
                     b.ToTable("volunteer_application", null, t =>
                         {
-                            t.HasCheckConstraint("CK_volunteer_application_status", "[status] IN ('pending','accepted','declined','withdrawn')");
+                            t.HasCheckConstraint("CK_volunteer_application_status", "[status] IN ('pending','invited','accepted','declined','withdrawn','ended')");
                         });
                 });
 

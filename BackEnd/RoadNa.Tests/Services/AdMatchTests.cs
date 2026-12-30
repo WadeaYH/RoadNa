@@ -109,7 +109,7 @@ public class AdMatchTests : ServiceTest
         Assert.False(await Get<IAdMatchService>().JudgeAsync(w.City.Id, default));
 
         var found = await MatchesAsync(w);
-        Assert.Equal([(ladder, true), (unknown, false)], found.Best.Select(m => (m.UserId!.Value, m.FitsWell)));
+        Assert.Equal([(ladder, false), (unknown, false)], found.Best.Select(m => (m.UserId!.Value, m.FitsWell)));   // the same word comes first, but nobody was judged
         Assert.Empty(Fresh().VolunteerFits.Where(f => f.Ad.MunicipalityId == w.City.Id));
     }
 
@@ -178,7 +178,7 @@ public class AdMatchTests : ServiceTest
     }
 
     [Fact]
-    public async Task Who_applied_or_paused_is_not_suggested_and_an_invitation_shows()
+    public async Task Who_applied_paused_or_was_invited_is_not_suggested()
     {
         var w = await SetUpWorldAsync("TA");
         var other = await SetUpWorldAsync("TB");
@@ -191,8 +191,8 @@ public class AdMatchTests : ServiceTest
         await Get<IVolunteerPolicyService>().SetAvailableAsync(paused, false);
 
         Assert.Equal([here, away], (await MatchesAsync(w)).Best.Select(m => m.UserId!.Value));
-        Assert.True((await Get<IVolunteerProfileService>().InviteAsync(w.Manager.Id, away, ad)).Succeeded);
-        Assert.Equal([false, true], (await MatchesAsync(w)).Best.Select(m => m.Invited));
+        Assert.True((await Get<IVolunteerInviteService>().InviteAsync(w.Manager.Id, ad, away)).Succeeded);
+        Assert.Equal([here], (await MatchesAsync(w)).Best.Select(m => m.UserId!.Value));
         Assert.Empty(await Get<IAdMatchService>().ListForCityAsync(other.City.Id));   // another city's ad is not theirs to fill
     }
 

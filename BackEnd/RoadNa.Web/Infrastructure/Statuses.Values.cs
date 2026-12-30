@@ -269,10 +269,14 @@ public static partial class Statuses
     public static class VolunteerApplicationStatus
     {
         public const string Pending = "pending";
+        /// <summary>The city asked this person for the ad, and they did not answer yet (Services/Volunteers/VolunteerInviteService.cs).</summary>
+        public const string Invited = "invited";
         public const string Accepted = "accepted";
         public const string Declined = "declined";
         public const string Withdrawn = "withdrawn";
-        public static readonly string[] All = [Pending, Accepted, Declined, Withdrawn];
+        /// <summary>The ad got full before the invitation was answered. Saved, so it does not open again when a place is free.</summary>
+        public const string Ended = "ended";
+        public static readonly string[] All = [Pending, Invited, Accepted, Declined, Withdrawn, Ended];
     }
 
     public static class VolunteerOfferKind

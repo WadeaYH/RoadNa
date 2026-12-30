@@ -14,7 +14,7 @@ namespace RoadNa.Web.Areas.Resident.Controllers;
 [AllowRoles(Statuses.AppUserRole.Resident, Statuses.AppUserRole.Manager)]
 public class VolunteerController(
     IVolunteerBoardService board, IVolunteerAdService ads, IVolunteerOfferService offers, IVolunteerPolicyService policy,
-    IVolunteerProfileService profiles, IVolunteerAskService asks, IThingCheckService checks, IPhotoStorage storage, ICurrentUser user) : Controller
+    IVolunteerProfileService profiles, IVolunteerAskService asks, IVolunteerInviteService invites, IThingCheckService checks, IPhotoStorage storage, ICurrentUser user) : Controller
 {
     private int Me => user.UserId ?? 0;
 
@@ -67,9 +67,9 @@ public class VolunteerController(
                 pictures.Add(new ThingPicture(null, photo.Value));
             }
             var input = new ThingInput(form.Name, form.Type, form.Quantity, form.Give, form.BackBy, form.Condition, form.Delivery, form.WithDriver, form.Note);
-            var result = await offers.SaveThingAsync(Me, form.OfferId, input, free, pictures);
+            var result = await offers.SaveThingAsync(Me, form.OfferId, input, free, pictures, form.AdId);
             done = result.Succeeded;
-            return result.Succeeded ? Json(new { ok = true, offerId = result.Value.Id }) : Reply(result);
+            return result.Succeeded ? Json(new { ok = true, offerId = result.Value.Id, joined = result.Value.AdId is not null }) : Reply(result);
         }
         finally { if (!done) storage.Delete(saved); }
     }
@@ -84,6 +84,9 @@ public class VolunteerController(
     [HttpPost] public async Task<IActionResult> WithdrawOffer(int offerId) => Reply(await offers.WithdrawAsync(offerId, Me));
     /// <summary>Yes or no to a question of the city for one report.</summary>
     [HttpPost] public async Task<IActionResult> AnswerAsk(int offerId, bool yes) => Reply(await asks.AnswerAsync(offerId, Me, yes));
+    /// <summary>Yes or no to an invitation to an ad. An ad for things is answered with a thing: <see cref="OfferForAd"/>, or the form <see cref="Thing"/>.</summary>
+    [HttpPost] public async Task<IActionResult> AnswerInvite(int applicationId, bool yes) => Reply(await invites.AnswerAsync(applicationId, Me, yes));
+    [HttpPost] public async Task<IActionResult> OfferForAd(int applicationId, int offerId) => Reply(await invites.OfferThingAsync(applicationId, Me, offerId));
     [HttpPost] public async Task<IActionResult> Available(bool on) => Reply(await policy.SetAvailableAsync(Me, on));
 
     [HttpPost]
@@ -124,6 +127,8 @@ public sealed class ThingForm
 {
     /// <summary>The offer that is changed; empty for a new one.</summary>
     public int? OfferId { get; set; }
+    /// <summary>The ad the city invited them to, when the thing is the answer to that.</summary>
+    public int? AdId { get; set; }
     public string? Name { get; set; }
     public string? Type { get; set; }
     public int? Quantity { get; set; }
