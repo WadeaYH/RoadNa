@@ -17,6 +17,9 @@ ANSWERS = ("helps", "anyone", "no")
 WORK = {"planting": False, "cleaning": False, "painting": False, "carrying": False, "handing_out": False, "guiding_people": False, "cooking": False, "sorting": False,
         "electricity_or_lights": True, "plumbing": True, "gas_or_heating": True, "machines_or_cars": True, "building_or_roof": True, "repairing": True, "driving": True, "teaching": True, "health": True,
         "something_else": False}
+# For work that needs somebody trained, the model also names the trade of every person, and the code compares it with the work.
+# (Asked only "does this skill help?" it says yes to somebody with a ladder for lamps and roofs, however strictly the text forbids it.)
+TRADES = [work for work, trained in WORK.items() if trained] + ["none"]
 
 START = (
     "A city in Jordan asks volunteers for help with one job. You get the job and a list of what people offer, in JSON, in Arabic or English. "
@@ -31,6 +34,9 @@ WORK_AD = START + (
     # Without this line the model says yes to a painter with a ladder for electric wires: a ladder is useful there, but the person is not trained.
     "When the job needs a trained person (electricity, gas, plumbing, roofs, repairs, machines, driving, teaching, health), only that same trade \"helps\". "
     "A ladder, a tool, a truck or friends do not make somebody trained, so they are \"no\".\n"
+    # Say it item by item, like this: in a shorter text the model wrote "none" for everybody after the first people without a trade.
+    "An item with \"skill\" also has a trade (a1_trade is the trade of a1): the trade this person says they are trained in or worked in, one of " + ", ".join(TRADES) + ". "
+    "A ladder, tools or a car is not a trade, and who says they are not something does not have that trade: \"none\".\n"
     "An item with \"thing\" is something to lend or give:\n"
     "- \"helps\": the job needs this thing, or people can really use it for this job. Shovels help to plant trees, a ladder helps with every job up high, such as walls, signs and lamps.\n"
     "- \"no\": the job does not need it."
@@ -57,7 +63,11 @@ class FitJudge:
     async def judge(self, request: FitAdRequest) -> FitAdReply:
         about = "skill" if request.kind == "work" else "says"
         items = {i.key: ({"thing": i.words} if i.type == "thing" else {about: i.words or "nothing said"}) for i in request.items}
-        rule = {i.key: {"type": "string", "enum": ["helps", "no"]} for i in request.items}
+        rule = {}
+        for i in request.items:
+            if about == "skill" and i.type == "person" and i.words.strip():
+                rule[f"{i.key}_trade"] = {"type": "string", "enum": TRADES}   # before the answer, so the model thinks of it first
+            rule[i.key] = {"type": "string", "enum": ["helps", "no"]}
         # Whether anybody can do the work is asked once, about the job. So a teacher and somebody who wrote nothing are always treated the same.
         people = request.kind == "work" and any(i.type == "person" for i in request.items)
         if people:
@@ -66,16 +76,22 @@ class FitJudge:
         job = {"title": request.title, "details": request.details, "asks_for": "work" if request.kind == "work" else "things"}
         prompt = json.dumps({"job": {k: v for k, v in job.items() if v}, "items": items}, ensure_ascii=False)
         try:
-            answer = json.loads(await self._llm.complete("fit-ad", WORK_AD if request.kind == "work" else THINGS_AD, prompt, 200, schema=schema))
+            answer = json.loads(await self._llm.complete("fit-ad", WORK_AD if request.kind == "work" else THINGS_AD, prompt, 400, schema=schema))
         except (LlmError, ValueError) as ex:
             raise JudgeFailed(str(ex)) from ex
         if not isinstance(answer, dict) or any(answer.get(key) not in r["enum"] for key, r in rule.items()):
             raise JudgeFailed("an answer of another shape")
         simple = people and not WORK[answer["work"]]
 
+        def trained(item):
+            trade = answer[f"{item.key}_trade"]
+            return trade == answer["work"] or answer["work"] == "repairing" and trade != "none" and answer[item.key] == "helps"
+
         def word(item):
             if item.type == "person" and not item.words.strip():   # who wrote nothing has no skill to judge
                 return "anyone" if simple else "no"
+            if people and item.type == "person" and not simple:
+                return "helps" if trained(item) else "no"
             return "anyone" if simple and item.type == "person" and answer[item.key] == "no" else answer[item.key]
 
         return FitAdReply(fits={i.key: word(i) for i in request.items}, model=getattr(self._llm, "model", self._llm.name))

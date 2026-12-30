@@ -12,7 +12,7 @@ from conftest import HEADERS, make_store
 
 AD = {"kind": "work", "title": "Plant 40 olive trees", "details": "Gloves and water", "items": [
     {"key": "a1", "type": "person", "words": "Gardener"}, {"key": "a2", "type": "person", "words": ""}, {"key": "a3", "type": "thing", "words": "Shovels (tools)"}]}
-GOOD = {"work": "planting", "a1": "helps", "a2": "no", "a3": "helps"}   # what the model says
+GOOD = {"work": "planting", "a1_trade": "none", "a1": "helps", "a2": "no", "a3": "helps"}   # what the model says
 FITS = {"a1": "helps", "a2": "anyone", "a3": "helps"}                  # what the web app gets
 
 
@@ -31,7 +31,8 @@ def test_every_label_gets_one_word_from_the_local_model(settings):
 
 
 @pytest.mark.parametrize("answer", [
-    {"work": "planting", "a1": "helps", "a2": "no"}, FITS,   # a label or "work" is missing
+    {"work": "planting", "a1_trade": "none", "a1": "helps", "a2": "no"}, FITS,   # a label or "work" is missing
+    {k: v for k, v in GOOD.items() if k != "a1_trade"}, GOOD | {"a1_trade": "gardener"},   # no trade, or one of its own
     GOOD | {"a1": "perfect"}, GOOD | {"a3": "anyone"}, GOOD | {"work": "magic"},     # a word of its own
     GOOD | {"a1": None}, ["helps"], "helps, all of them", LlmError("off"),
 ])
@@ -41,13 +42,13 @@ def test_an_answer_that_cannot_be_used_is_no_answer(settings, answer):
 
 def test_the_kind_of_work_counts_the_same_for_everybody(settings):
     unrelated = AD["items"] + [{"key": "a4", "type": "person", "words": "Teacher"}, {"key": "a5", "type": "thing", "words": "Chairs (equipment)"}]
-    fits = lambda work: ask(settings, GOOD | {"work": work, "a4": "no", "a5": "no"}, items=unrelated)[0].json()["fits"]
+    fits = lambda work: ask(settings, GOOD | {"work": work, "a4_trade": "teaching", "a4": "no", "a5": "no"}, items=unrelated)[0].json()["fits"]
     assert fits("planting") == FITS | {"a4": "anyone", "a5": "no"}   # the teacher and the one who wrote nothing; a thing is never "anyone"
-    assert fits("electricity_or_lights") == FITS | {"a2": "no", "a4": "no", "a5": "no"}
+    assert fits("electricity_or_lights") == FITS | {"a1": "no", "a2": "no", "a4": "no", "a5": "no"}   # nobody has the trade; the shovels do not need one
 
 
 def test_an_ad_for_things_has_no_anyone(settings):
-    said = {k: v for k, v in GOOD.items() if k != "work"}
+    said = {k: v for k, v in GOOD.items() if k not in ("work", "a1_trade")}
     assert ask(settings, said, kind="resources")[0].json()["fits"]["a2"] == "no"
 
 
@@ -67,6 +68,18 @@ def test_for_trained_work_only_the_same_trade_helps(settings):
     line = "only that same trade \"helps\". A ladder, a tool, a truck or friends do not make somebody trained"
     assert line in ask(settings)[1].calls[0][1]
     assert line not in ask(settings, kind="resources")[1].calls[0][1]   # an ad for a ladder does want the ladder
+
+
+@pytest.mark.parametrize("work, trade, said, answer", [
+    ("electricity_or_lights", "electricity_or_lights", "helps", "helps"),
+    ("electricity_or_lights", "electricity_or_lights", "no", "helps"),   # the trade decides
+    ("electricity_or_lights", "none", "helps", "no"),                    # "I am not an electrician, but I have a ladder"
+    ("building_or_roof", "electricity_or_lights", "helps", "no"),        # trained, but in something else
+    ("repairing", "machines_or_cars", "helps", "helps"), ("repairing", "machines_or_cars", "no", "no"), ("repairing", "none", "helps", "no"),
+    ("painting", "none", "helps", "helps"), ("painting", "plumbing", "no", "anyone"),   # work for everybody asks for no trade
+])
+def test_the_code_compares_the_trade_with_the_work(settings, work, trade, said, answer):
+    assert ask(settings, GOOD | {"work": work, "a1_trade": trade, "a1": said})[0].json()["fits"]["a1"] == answer
 
 
 def test_only_the_labels_we_asked_for_come_back(settings):
