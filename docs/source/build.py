@@ -2,7 +2,7 @@
 Everything (font, pictures, film, script) goes inside the one file, so it opens offline. Needs only Python.
 The project documentation is made by report.py.
 python docs\\source\\build.py page   writes presentation-page.html, the same slides for a web link: the pictures, font and film
-stay beside it as files (images, inter-latin.woff2, glass.webp, film.webm), so the first slide opens without waiting for the film.
+stay beside it as files (images, inter-latin.woff2, glass.webp, and ..\\RoadNa-video.mp4), so the first slide opens without waiting for the film.
 """
 import base64
 import re
@@ -11,6 +11,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 OUT = SOURCE.parent
+FILM = OUT / "RoadNa-video.mp4"   # the same file as in the README; the older film is in source\archive
 
 # The road R from the site's _LogoMark.cshtml, then "oadNa" and a small JO.
 ROAD = "M15 55V18Q15 9 24 9H36A13.5 13.5 0 0 1 36 36H27Q23 36 25.5 39L40 55"
@@ -29,22 +30,21 @@ def fill(template: str) -> str:
     if "{{glass}}" in text:
         text = text.replace("{{glass}}", data_uri(SOURCE / "glass.webp", "image/webp"))
     if "{{film}}" in text:
-        text = text.replace("{{film}}", base64.b64encode((SOURCE / "film.webm").read_bytes()).decode("ascii"))
+        text = text.replace("{{film}}", base64.b64encode(FILM.read_bytes()).decode("ascii"))
     return re.sub(r"\{\{img:([a-z-]+)\}\}", lambda m: data_uri(SOURCE / "images" / f"{m[1]}.jpg", "image/jpeg"), text)
 
 
 PAGE_FILM = """
   // The film comes after the slides: the first words show at once, and the film starts when it is here.
-  let filmReady = false;
   async function loadFilm() {
     try {
-      const answer = await fetch("film.webm"); if (!answer.ok) throw new Error(answer.status);
+      const answer = await fetch("../RoadNa-video.mp4"); if (!answer.ok) throw new Error(answer.status);
       const reader = answer.body.getReader(), parts = []; let got = 0;
       for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; $("wait").textContent = `Film ${Math.min(99, Math.round(got / FILM_SIZE * 100))}%`; }
-      film.src = URL.createObjectURL(new Blob(parts, { type: "video/webm" }));
-    } catch { film.src = "film.webm"; }
+      film.src = URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
+    } catch { film.src = "../RoadNa-video.mp4"; }
   }
-  film.addEventListener("loadeddata", () => { filmReady = true; $("wait").textContent = ""; if (slides[at].dataset.film) go(at, step, true); }, { once: true });
+  film.addEventListener("loadeddata", () => { $("wait").textContent = ""; if (slides[at].dataset.film) go(at, step, true); }, { once: true });
   // In a tab that is not in view the frames stop, so the film also checks its own clock.
   film.addEventListener("timeupdate", () => { if (film.currentTime >= stopAt) film.pause(); });
   film.addEventListener("error", () => { $("wait").textContent = ""; }, { once: true });
@@ -75,17 +75,16 @@ def page() -> str:
     # Claude puts its comment button in the bottom right corner.
     swap("nav { position: fixed; z-index: 5; left: 3rem; right: 3rem;", "nav { position: fixed; z-index: 5; left: 3rem; right: max(3rem, 76px);")
     start, end = text.index("  const bytes = Uint8Array"), text.index("  // Plays the film from one moment")
-    text = text[:start] + PAGE_FILM.lstrip("\n").replace("FILM_SIZE", str((SOURCE / "film.webm").stat().st_size)) + "\n" + text[end:]
-    swap("film.pause(); stopAt = to;", "film.pause(); stopAt = to; if (!filmReady) return;")
+    text = text[:start] + PAGE_FILM.lstrip("\n").replace("FILM_SIZE", str(FILM.stat().st_size)) + "\n" + text[end:]
     swap('history.replaceState(null, "", `#${at + 1}`);', 'try { history.replaceState(null, "", `#${at + 1}`); } catch { /* the frame may refuse it */ }')
     swap("root.requestFullscreen();", "root.requestFullscreen().catch(() => {});")
-    start = text.index('  film.addEventListener("loadeddata", () => go((parse')
+    start = text.index("  // The slides start with the film, or without it")
     end = text.index("</script>", start)
     return text[:start] + "  go((parseInt(location.hash.slice(1), 10) || 1) - 1);\n  loadFilm();\n" + text[end:]
 
 
 ABOUT = ('<meta name="claude:search" content="Animated slide presentation of RoadNa JO, a website where residents of Jordan\'s cities '
-         "report street problems and the city fixes them. It has a short 3D city film, real screens, a before and after slider, the "
+         "report street problems and the city fixes them. It has a 36 second film of one report from photo to repair, real screens, a before and after slider, the "
          'business model canvas and where the project stands. A click or the arrow keys move the slides. Also: pitch deck, slideshow.">')
 
 

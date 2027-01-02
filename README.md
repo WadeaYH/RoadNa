@@ -10,10 +10,16 @@
   <a href="#-meet-the-cast">🎭&nbsp;The&nbsp;cast</a> &nbsp;
   <a href="#-take-it-for-a-spin">🚀&nbsp;Run&nbsp;it</a> &nbsp;
   <a href="docs/RoadNa-documentation.pdf">📘&nbsp;Documentation</a> &nbsp;
-  <a href="docs/RoadNa-presentation.html">🎬&nbsp;Presentation</a>
+  <a href="docs/RoadNa-presentation.html">🎬&nbsp;Presentation</a> &nbsp;
+  <a href="docs/RoadNa-video.mp4">▶&nbsp;Video</a>
 </h3>
 
 **RoadNa JO helps residents of Jordan's cities get street problems fixed: take a photo, mark the place and follow it until a supervisor has checked the repair. The city sorts reports, sends crews and watches deadlines in one place, with a local AI that suggests and people who decide.**
+
+<p align="center">
+  <a href="docs/RoadNa-video.mp4"><img src="docs/readme/video.jpg" alt="Play the video: 36 seconds, no sound. A resident sends a photo of a pothole, a person picks a crew, the crew repairs it, a supervisor approves it and the resident reads that it is fixed." width="100%"></a>
+  <br><sub>▶ <a href="docs/RoadNa-video.mp4">One report in 36 seconds</a>, without sound. Sample data.</sub>
+</p>
 
 That pothole you swerve around every morning? You know its shape by heart. Time to introduce it to a crew.
 
@@ -169,7 +175,7 @@ No. The map shows **problems, not people**.
 | 🧠 [AIService](AIService/) | Python and FastAPI: report suggestions, a look at the photos, staff chat (RAG and live records) and the daily cards |
 | 🗄️ [DataBase](DataBase/) | The database design site: ER diagram, schema diagram, table list, SQL script |
 | 🎨 [FrontEnd](FrontEnd/) | The first clickable preview (HTML, CSS and JavaScript, sample data) |
-| 📚 [docs](docs/) | The documentation and the presentation |
+| 📚 [docs](docs/) | The documentation, the presentation and the video |
 
 <p><img src="docs/readme/road.svg" alt="" width="100%"></p>
 

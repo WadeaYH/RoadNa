@@ -1953,3 +1953,27 @@ Right already: 7 views, 7 roles, 12 cities, 16 tables in the ERD picture. The nu
 - **Left on the computer, not deleted:** the database `RoadNa_Film` and `RoadNa_Film_copy.bak` in the backup folder of SQL Server.
 - **For his site:** a rebuild. No migration in this phase.
 - **Next:** his yes (or changes) for the 8 stills, then the recording. Still open: his yellow answers, the tag v1.0.
+
+### Session 2027-01-02 - Phase 60: the video is recorded, and it is in the slides and the README
+- **His words:** 12.7 (2e30a19) is checked, the cost fix is approved. "The video: yes, with these five changes. Then record it, you don't need another yes for the pictures." No other new features, no git actions.
+- **The video: `docs/RoadNa-video.mp4`**, 36 seconds, 1920 x 1080, 30 pictures a second, H.264, no sound, **6.8 MB**. Copies in `../RoadNa-docs` and `../RoadNa-after/phase-60-video` (with the last picture of each scene and the moments of the presses).
+- **His five changes:**
+  1. Scene 2: the hole moved up, the words stand on one line under it (the tool checks that they do not touch).
+  2. Scene 4: the AI card keeps "Looks right", the sentence about the photo and "Roads & Potholes, High". Everything else is hidden, no word of the AI was changed.
+  3. Scene 5: a finger presses "On my way", then the step Drive is active. A finger presses "Send for checking", then the step Check is active. The whole repaired part is in the middle photo.
+  4. Scene 6: a finger presses "Approve and close", then the same column shows "Approved" and "The resident sees Fixed."
+  5. Scene 8: on the film copy the ten late and waiting jobs were finished through the site (reviewer, crew, supervisor). The switch "Fixed, 30 days" is on. Green marks, two jobs still being fixed (orange), no red "!". "Sample data" at the bottom.
+- **Done on top, so it is easy to read:** the report number in scene 3 is magnified from the same picture, the phones of scene 5 stand larger (a smaller phone screen), the city in scene 8 stands more to the right, away from the name. Scene 1 is the first 3 seconds of the home page film, scene 8 is the real City view moving.
+- **Seconds:** as in the table of phase 59. Every picture stays 1.5 seconds or more, also before and after each press.
+- **Slides:** still 16. Slides 1 to 5 play 0 to 3, 3 to 7, 7 to 14, 14 to 25 and 25 to 36. Their own big words are gone, the words are in the video. Each keeps its last picture (`docs/source/images/film-*.jpg`), shown when the film cannot play, is not there after 4 seconds, or does not move for 1.5 seconds. The last slide is the green city with "Thank you. Questions?". The menu stands on a dark bar on these slides. On a 4:3 or 16:10 screen the film is shown whole, with dark bars. The file is 17.6 MB (before: 28.2).
+- **README:** a picture with a play mark (the last picture of the video) that opens `docs/RoadNa-video.mp4`, and a link at the top. GitHub shows no player for a file of the project inside a README, so it is a link. `docs/README.md` names the video too.
+- **Archive:** the old film and the old slides source are in `docs/source/archive/2027-01-02-old-film`, the old slides file in `../RoadNa-docs/archive/2027-01-02-old-film`. The home page film did not change.
+- **Checked:** slides from 1 to 16 with the arrow key, without internet, 24 moments, and back; the same with a broken film; reduced motion; 1280 x 800 and 1024 x 768; the web page version: 30 of 30 (`part60-slides.mjs`). By eye: two pictures of every second, and all slides. Found and fixed by eye: "Thank you. Questions?" could not be read on the bright city.
+- **Tests, all of them:** website 1,326 passed, 4 skipped; AI service 420 passed, 2 skipped. Together 1,746. No C#, page or database of the site changed in this phase.
+- **Not perfect:** the photos are drawings, and a bit soft when they fill the screen; the small words inside the phones cannot be read from far (the large words carry the story); scene 6 is the fullest one; the big marks in the city are groups, so the green pins are rings with a number. The names in the picture (Lina, Eng. Rana, Omar Haddad) are made-up sample people, the street names come from OpenStreetMap.
+- **Not checked:** a real projector, Firefox, Safari, a phone, and the link on GitHub (it is not pushed).
+- **Not changed, as he asked:** the report, and the numbers 1,742 and 1,322 in the report, the slides and the READMEs. They wait for his yellow answers, in one edit, with the chat limit (the sentence is in phase 59).
+- **Set up on the film copy only:** eight made-up accounts (`film.light`, `film.parks`, `film.check` and so on) and two crews made on the site, because the copy had no lighting crew and no parks crew. The jobs got our drawn road photos, also the lamp and the tree; nobody sees those in the video.
+- **Tools:** stop the site, `part59-fresh.sh`, start it with `COPY=Film`, `part60-late.mjs`, `part60-save.sh save` (or `back`), `part59-film.mjs <pictures> all` and then `city`, `part59-stage.mjs` (the checks), `part60-video.sh` (about a minute), `docs/source/build.py` and `build.py page`, `part60-slides.mjs`. Scene 1 needs the first 3 seconds of the home film as `home/000.jpg` and on, 30 a second. His own photos: `PHOTO_BEFORE=` and `PHOTO_AFTER=` for the film and stage tools.
+- **Left on the computer, not deleted:** `RoadNa_Film`, `RoadNa_Film_copy.bak` and `RoadNa_Film_green.bak` in the backup folder of SQL Server.
+- **Next:** his look at the video, his push, his yellow answers, the tag v1.0.

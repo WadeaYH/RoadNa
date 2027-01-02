@@ -21,8 +21,12 @@
   :focus-visible { outline: .2rem solid var(--amber); outline-offset: .2rem; border-radius: .5rem; }
 
   /* The film runs behind the first slides and stops where each one ends. */
-  #film { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0b1018; opacity: 0; transition: opacity .6s; }
+  #film { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0b1018; opacity: 0; transition: opacity .6s; }
   .filming #film { opacity: 1; }
+  /* The words of these slides are in the film. Its last picture waits behind, for when the film cannot play. */
+  .said::before { display: none; }
+  .last { object-fit: contain; background: #0b1018; visibility: hidden; }
+  .no-film .on .last { visibility: visible; }
   .full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
   .slide { position: fixed; inset: 0; visibility: hidden; opacity: 0; transition: opacity .45s, visibility 0s .45s; }
@@ -42,6 +46,8 @@
   .brand sup { font-size: .26em; align-self: flex-start; margin-top: .75em; color: var(--amber); letter-spacing: 0; margin-left: .15em; }
   .title .brand { font-size: 9rem; }
   .title p { font-size: 2.7rem; }
+  .title p.sample { margin-top: .6rem; font-size: 1.7rem; }
+  .behind { z-index: -1; }   /* under the dark corner, so the words can be read */
 
   /* One report, five moments: the words stay left, the real screens change. */
   .moment { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
@@ -145,6 +151,7 @@
   nav button:hover { opacity: 1; }
   nav button[aria-current="true"] { opacity: 1; background: var(--text); color: var(--page); }
   .filming nav, .bright nav { color: #fff; }
+  .filming nav { padding: 0 1rem; margin: 0 -1rem; border-radius: 1.3rem; background: rgb(11 19 20 / .86); }   /* the film has light and dark pictures */
   .filming nav button[aria-current="true"], .bright nav button[aria-current="true"] { background: #fff; color: #12201f; }
   nav .look { margin-left: auto; }
   nav .look button { padding: .8rem 1rem; }
@@ -159,25 +166,25 @@
 <body>
 <video id="film" muted playsinline aria-hidden="true"></video>
 
-<section class="slide over title" data-chapter="Idea" data-film="0 3.3" aria-label="RoadNa JO">
-  <div class="say"><h1 class="brand" aria-label="RoadNa JO">{{logo}}</h1><p>Report a street problem. Watch it get fixed.</p></div>
+<section class="slide said" data-chapter="Idea" data-film="0 2.9" aria-label="RoadNa JO">
+  <img class="full last" src="{{img:film-name}}" alt="RoadNa JO. Report a street problem. Watch it get fixed.">
   <aside>RoadNa is a website where people report street problems and their city fixes them.</aside>
 </section>
-<section class="slide over" data-chapter="Idea" data-film="3.3 9.3" aria-label="The problem">
-  <div class="say"><h1>One hole. A whole street waits.</h1></div>
+<section class="slide said" data-chapter="Idea" data-film="3 6.9" aria-label="The problem">
+  <img class="full last" src="{{img:film-hole}}" alt="One hole. A whole street waits.">
   <aside>Everyone sees the hole. The people here cannot tell who should fix it, or if anyone knows.</aside>
 </section>
-<section class="slide over" data-chapter="Idea" data-film="9.3 12.7" aria-label="A resident reports it">
-  <div class="say"><h1>One photo tells the city.</h1></div>
-  <aside>The photo and the exact place go straight to the municipality.</aside>
+<section class="slide said" data-chapter="Idea" data-film="7 13.9" aria-label="A resident reports it">
+  <img class="full last" src="{{img:film-report}}" alt="On a phone: the photo, the place, the number.">
+  <aside>The photo and the exact place go straight to the municipality. The resident gets a number to follow it.</aside>
 </section>
-<section class="slide over" data-chapter="Idea" data-film="12.7 16.2" aria-label="A crew fixes it">
-  <div class="say"><h1>A crew comes and fixes it.</h1></div>
-  <aside>The city sends the right crew. The person who reported it can follow it.</aside>
+<section class="slide said" data-chapter="Idea" data-film="14 24.9" aria-label="A crew fixes it">
+  <img class="full last" src="{{img:film-repair}}" alt="On the way. Repaired. Sent to check.">
+  <aside>The AI checks the photo, and a person decides. The crew goes, repairs it and sends it to be checked.</aside>
 </section>
-<section class="slide over" data-chapter="Idea" data-film="16.2 19.7" aria-label="The whole city">
-  <div class="say"><h1>Now picture every street.</h1></div>
-  <aside>Every green pin is a problem that was reported and fixed. Next: the same story on the real site.</aside>
+<section class="slide said" data-chapter="Idea" data-film="25 35.9" aria-label="Checked, and the whole city">
+  <img class="full last" src="{{img:film-city}}" alt="RoadNa JO. Now picture every street. A small model city, most of its pins are green. Sample data.">
+  <aside>A supervisor compares the two photos and approves. The resident reads that it is fixed and gives stars. Every green pin is a problem that was reported and fixed, here with sample data.</aside>
 </section>
 
 <section class="slide one" data-chapter="Example" data-steps="4" aria-label="One report on the real site">
@@ -251,8 +258,9 @@
   <p><b>Next:</b> tests on real phones.<br><b>Not yet:</b> Arabic screens and vehicle GPS.</p>
   <aside>It runs on our computer today. It is not on a public server yet.</aside>
 </section>
-<section class="slide over title" data-chapter="Today" data-film="19.7 19.9" aria-label="Thank you">
-  <div class="say"><h1 class="brand" aria-label="RoadNa JO">{{logo}}</h1><p>Thank you. Questions?</p></div>
+<section class="slide over title" data-chapter="Today" data-film="" aria-label="Thank you">
+  <img class="full behind" src="{{img:film-thanks}}" alt="">
+  <div class="say"><h1 class="brand" aria-label="RoadNa JO">{{logo}}</h1><p>Thank you. Questions?</p><p class="sample">Sample data</p></div>
   <aside>The code is on GitHub: WadeaYH/RoadNa.</aside>
 </section>
 
@@ -267,18 +275,22 @@
   const $ = (id) => document.getElementById(id), root = document.documentElement;
   const slides = [...document.querySelectorAll(".slide")], still = matchMedia("(prefers-reduced-motion: reduce)");
   const film = $("film"), looks = ["light", "dark", "glass"];
-  let at = -1, step = 0, stopAt = 0, wipe = 0;
+  let at = -1, step = 0, stopAt = 0, wipe = 0, stuck = 0;
 
   const bytes = Uint8Array.from(atob($("film-data").textContent.trim()), (c) => c.charCodeAt(0));
-  film.src = URL.createObjectURL(new Blob([bytes], { type: "video/webm" }));
+  film.src = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
 
   // Plays the film from one moment to the next, then holds the last picture.
   const hold = () => { if (film.currentTime >= stopAt) film.pause(); else if (!film.paused) requestAnimationFrame(hold); };
   function roll(from, to, forward) {
-    film.pause(); stopAt = to;
+    film.pause(); stopAt = to; clearTimeout(stuck);
+    root.classList.toggle("no-film", film.readyState < 2);   // not here, or this browser cannot play it: the last picture
+    if (film.readyState < 2) return;
     if (still.matches || !forward) { film.currentTime = to; return; }
     if (Math.abs(film.currentTime - from) > .4) film.currentTime = from;
     film.play().then(hold, () => { film.currentTime = to; });
+    const start = film.currentTime;
+    stuck = setTimeout(() => { if (!film.paused && film.currentTime <= start) root.classList.add("no-film"); }, 1500);
   }
 
   const compare = document.querySelector(".compare"), range = compare.querySelector("input");
@@ -353,8 +365,11 @@
   let saved = null;
   try { saved = localStorage.getItem("roadna-slides-look"); } catch { /* no storage */ }
   look(looks.includes(saved) ? saved : "light");
-  film.addEventListener("loadeddata", () => go((parseInt(location.hash.slice(1), 10) || 1) - 1), { once: true });
-  film.addEventListener("error", () => go((parseInt(location.hash.slice(1), 10) || 1) - 1), { once: true });
+  // The slides start with the film, or without it: when it cannot play, and when it takes longer than 4 seconds.
+  const start = () => go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+  film.addEventListener("loadeddata", () => { if (at < 0) start(); else if (slides[at].dataset.film) go(at, step, true); }, { once: true });
+  film.addEventListener("error", () => { if (at < 0) start(); }, { once: true });
+  setTimeout(() => { if (at < 0) start(); }, 4000);
 </script>
 </body>
 </html>

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadNa JO: presentation</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400 800; src: url("{{font}}") format("woff2"); }
+
+  /* The three looks, with the colours of wwwroot/css/base.css. */
+  :root { color-scheme: light; --page: #e6ecec; --panel: #fff; --line: #c3d0cf; --text: #12201f; --muted: #4a5957; --accent: #0e7c86; --on-accent: #fff; --amber: #f2a541; --shadow: rgb(8 52 56 / .22); }
+  :root[data-theme="dark"] { color-scheme: dark; --page: #0b0e0f; --panel: #14191a; --line: #2c3536; --text: #f1f5f4; --muted: #a3afb0; --accent: #4fd3ca; --on-accent: #05211f; --shadow: rgb(0 0 0 / .55); }
+  :root[data-theme="glass"] { color-scheme: dark; --page: #0d1516; --panel: rgb(13 21 22 / .62); --line: rgb(255 255 255 / .2); --text: #f4f8f7; --muted: #d3dddc; --accent: #6fe0d8; --on-accent: #05211f; --shadow: rgb(0 0 0 / .45); }
+
+  /* One rem is 1/100 of a 16:9 window, so every slide keeps its shape on any screen. */
+  html { font-size: min(1vw, 1.7778vh); }
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; overflow: hidden; background: var(--page); color: var(--text); font-family: "Inter", "Segoe UI", sans-serif; }
+  :root[data-theme="glass"] body::before { content: ""; position: fixed; inset: 0; background: linear-gradient(rgb(9 15 16 / .5), rgb(9 15 16 / .68)), url("{{glass}}") 50% 0 / cover; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: .2rem solid var(--amber); outline-offset: .2rem; border-radius: .5rem; }
+
+  /* The film runs behind the first slides and stops where each one ends. */
+  #film { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0b1018; opacity: 0; transition: opacity .6s; }
+  .filming #film { opacity: 1; }
+  .full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+  .slide { position: fixed; inset: 0; visibility: hidden; opacity: 0; transition: opacity .45s, visibility 0s .45s; }
+  .slide.on { visibility: visible; opacity: 1; transition: opacity .45s; }
+  h1, h2 { font-weight: 700; letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
+  h1 { font-size: 7.4rem; }
+  h2 { font-size: 5rem; }
+  .over { color: #fff; }
+  .over::before { content: ""; position: absolute; inset: 0; background: linear-gradient(8deg, rgb(4 12 16 / .86) 4%, rgb(4 12 16 / .38) 34%, transparent 58%); }
+  .say { position: absolute; left: 5rem; bottom: 8.6rem; max-width: 58rem; }
+  .say p { margin-top: 1.2rem; font-size: 2rem; line-height: 1.4; color: #dfe9e8; }
+  .on .say { animation: rise .7s .15s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(1.6rem); } }
+
+  .brand { display: inline-flex; align-items: flex-end; font-weight: 700; letter-spacing: -.045em; line-height: .8; }
+  .brand svg { height: 1.06em; margin-right: .02em; }
+  .brand sup { font-size: .26em; align-self: flex-start; margin-top: .75em; color: var(--amber); letter-spacing: 0; margin-left: .15em; }
+  .title .brand { font-size: 9rem; }
+  .title p { font-size: 2.7rem; }
+
+  /* One report, five moments: the words stay left, the real screens change. */
+  .moment { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+  .moment.shown { opacity: 1; visibility: visible; transition: opacity .4s; }
+  .moment .words { position: absolute; left: 5rem; top: 14rem; width: 24rem; }
+  .moment .words h2 { font-size: 4.3rem; }
+  .moment .words p { margin-top: 1.4rem; font-size: 1.7rem; color: var(--muted); }
+  .phones { position: absolute; right: 5rem; top: 5rem; display: flex; gap: 1.7rem; }
+  .phones img { height: 40rem; border-radius: 2.6rem; border: .5rem solid #0b1314; box-shadow: 0 2rem 4rem -1.4rem var(--shadow); display: block; }
+  .desk { position: absolute; right: -6rem; top: 5rem; height: 41rem; border-radius: 1.4rem; box-shadow: 0 2rem 4rem -1.4rem var(--shadow); }
+  .shown .phones img, .shown .desk { animation: slide .65s cubic-bezier(.16, 1, .3, 1) both; }
+  .shown .phones img:nth-child(2) { animation-delay: .22s; }
+  .shown .phones img:nth-child(3) { animation-delay: .44s; }
+  @keyframes slide { from { opacity: 0; transform: translateX(3rem); } }
+  .ref { position: absolute; left: 5rem; top: 5.4rem; font-size: 1.5rem; font-weight: 600; color: var(--accent); }
+  .stops { position: absolute; left: 5rem; bottom: 10.2rem; width: 25rem; display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem; }
+  .stops i { height: .55rem; border-radius: 1rem; background: var(--line); overflow: hidden; }
+  .stops i::after { content: ""; display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .5s; border-radius: 1rem; }
+  .stops i.done::after { transform: none; }
+
+  /* Before and after: the same photos the crew sent, compared by hand. */
+  .compare .after { clip-path: inset(0 0 0 var(--cut, 50%)); }
+  .compare .bar { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: .35rem; margin-left: -.175rem; background: #fff; }
+  .compare .bar::after { content: ""; position: absolute; top: 42%; left: 50%; width: 4.6rem; height: 4.6rem; margin: -2.3rem; border-radius: 50%; background: #fff; box-shadow: 0 .6rem 2rem rgb(0 0 0 / .5); }
+  .compare .bar svg { position: absolute; z-index: 1; top: 42%; left: 50%; width: 2.4rem; height: 2.4rem; margin: -1.2rem; color: #12201f; }
+  .compare input { position: absolute; inset: 0 0 6rem; width: 100%; height: calc(100% - 6rem); opacity: 0; cursor: ew-resize; }
+  .compare .say { pointer-events: none; }
+
+  /* Full screens of the real site. */
+  .wide .moment img, .looks img { position: absolute; top: 2.4rem; left: 50%; height: 42.6rem; transform: translateX(-50%); border-radius: 1.4rem; box-shadow: 0 2rem 4rem -1.4rem var(--shadow); }
+  .wide .moment h2, .looks h2 { position: absolute; left: 5rem; right: 5rem; bottom: 6rem; font-size: 2.7rem; text-align: center; }
+  .wide .shown img { animation: near .8s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes near { from { opacity: 0; transform: translateX(-50%) scale(.97); } }
+  .looks img { clip-path: inset(0 0 0 100%); transition: clip-path .9s cubic-bezier(.7, 0, .2, 1); }
+  .looks img.shown { clip-path: inset(0); }
+
+  .ask .chat { position: absolute; right: 8rem; top: 4.4rem; height: 42rem; border-radius: 2.4rem; box-shadow: 0 2rem 4rem -1.4rem var(--shadow); }
+  .ask .words { position: absolute; left: 5rem; top: 15rem; width: 48rem; }
+  .ask p { margin-top: 1.6rem; font-size: 2rem; line-height: 1.45; color: var(--muted); max-width: 40rem; }
+  .on.ask .chat { animation: slide .7s cubic-bezier(.16, 1, .3, 1) both; }
+
+  /* Business model: the canvas with its nine boxes, then who pays, the plans and the first year. */
+  .canvas h2 { position: absolute; left: 5rem; top: 3.2rem; font-size: 3.8rem; }
+  .boxes { position: absolute; left: 5rem; right: 5rem; top: 8.8rem; bottom: 6.2rem; display: grid; grid-template-areas: "partners activities value relations customers" "partners resources value channels customers" "costs costs revenue revenue revenue"; grid-template-columns: 1fr 1fr 1.18fr 1fr 1.08fr; grid-template-rows: 1fr 1fr .66fr; gap: .8rem; }
+  .boxes section { padding: 1.3rem 1.5rem; border-radius: 1.2rem; background: var(--panel); }
+  .boxes h3 { font-size: 1.75rem; letter-spacing: -.02em; margin-bottom: .7rem; }
+  .boxes p { font-size: 1.5rem; line-height: 1.35; color: var(--muted); }
+  .boxes p + p { margin-top: .5rem; }
+  .boxes .value { grid-area: value; background: var(--accent); }
+  .boxes .value * { color: var(--on-accent); }
+  .boxes .value .main { font-size: 2.3rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; margin-bottom: 1.6rem; }
+  .boxes .value p:not(.main) + p { margin-top: 1rem; }
+  .boxes .costs { grid-area: costs; }
+  .boxes .revenue { grid-area: revenue; background: var(--amber); }
+  .boxes .revenue * { color: #12201f; }
+  .boxes .customers b { color: var(--text); }
+  .boxes [data-from] { visibility: hidden; opacity: 0; transform: translateY(.8rem); transition: opacity .5s, transform .5s cubic-bezier(.16, 1, .3, 1); }
+  .boxes [data-from].shown { visibility: visible; opacity: 1; transform: none; }
+  .on .boxes section { animation: rise .6s calc(var(--turn) * .11s) cubic-bezier(.16, 1, .3, 1) both; }
+  .pays { position: absolute; left: 5rem; bottom: 9rem; right: 5rem; display: flex; gap: 8rem; align-items: flex-end; }
+  .who::before { background: linear-gradient(to top, rgb(4 12 16 / .95) 8%, rgb(4 12 16 / .82) 44%, rgb(4 12 16 / .1) 80%); z-index: 1; }
+  .who .pays { z-index: 2; }
+  .pays b { display: block; font-size: 10rem; line-height: .95; letter-spacing: -.05em; }
+  .pays span { display: block; margin-bottom: .8rem; font-size: 2.2rem; color: #dfe9e8; }
+  .pays div:last-child b { color: #ffc65c; }
+  .on .pays div { animation: rise .7s cubic-bezier(.16, 1, .3, 1) both; }
+  .on .pays div:last-child { animation-delay: .5s; }
+  .money h2.top { position: absolute; left: 5rem; top: 5.4rem; }
+  .money p.price { position: absolute; left: 5rem; top: 12.2rem; font-size: 2rem; color: var(--muted); }
+  .plans { position: absolute; left: 5rem; right: 5rem; bottom: 8rem; height: 31rem; display: grid; grid-template-columns: 1fr 1.18fr 1.4fr; gap: 1.6rem; align-items: end; padding: 0; list-style: none; }
+  .plans li { padding: 2.2rem 2.4rem; border-radius: 1.6rem; background: var(--panel); display: flex; flex-direction: column; justify-content: space-between; }
+  .plans li:nth-child(1) { height: 19rem; } .plans li:nth-child(2) { height: 24rem; }
+  .plans li:nth-child(3) { height: 30rem; background: var(--accent); color: var(--on-accent); }
+  .plans h3 { font-size: 3.2rem; letter-spacing: -.03em; }
+  .plans p { font-size: 1.8rem; line-height: 1.5; }
+  .plans li:not(:nth-child(3)) p { color: var(--muted); }
+  .on .plans li { animation: grow .7s cubic-bezier(.16, 1, .3, 1) both; transform-origin: bottom; }
+  .on .plans li:nth-child(2) { animation-delay: .15s; } .on .plans li:nth-child(3) { animation-delay: .3s; }
+  @keyframes grow { from { opacity: 0; transform: translateY(5rem); } }
+  .year { position: absolute; left: 5rem; right: 5rem; top: 19rem; display: grid; grid-template-columns: 1.15fr 2fr 6fr; gap: .8rem; }
+  .year i { display: block; height: 15rem; border-radius: 1.2rem; background: var(--panel); border: .15rem solid var(--line); transform-origin: left; }
+  .year div:nth-child(2) i { background: var(--amber); border-color: var(--amber); }
+  .year div:nth-child(3) i { background: var(--accent); border-color: var(--accent); }
+  .year b { display: block; margin-top: 1.8rem; font-size: 3rem; letter-spacing: -.02em; white-space: nowrap; }
+  .year span { display: block; margin-top: .4rem; font-size: 1.7rem; color: var(--muted); }
+  .on .year i { animation: wipe .7s cubic-bezier(.16, 1, .3, 1) both; } .on .year div:nth-child(2) i { animation-delay: .4s; } .on .year div:nth-child(3) i { animation-delay: .8s; }
+  @keyframes wipe { from { transform: scaleX(0); } }
+
+  .proof dl { position: absolute; left: 5rem; right: 5rem; top: 16rem; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 4rem; }
+  .proof dt { font-size: 1.8rem; color: var(--muted); }
+  .proof dd { margin: 0 0 1rem; font-size: 9.4rem; font-weight: 700; line-height: 1; letter-spacing: -.05em; }
+  .proof div:first-child dd { color: var(--accent); }
+  .proof div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+  .proof h2 { position: absolute; left: 5rem; top: 5.4rem; }
+  .proof p { position: absolute; left: 5rem; bottom: 9rem; font-size: 1.9rem; line-height: 1.6; color: var(--muted); }
+  .proof p b { color: var(--text); }
+
+  /* The chapters, always on screen, so any part is one press away. */
+  nav { position: fixed; z-index: 5; left: 3rem; right: 3rem; bottom: 1.4rem; height: 3.6rem; display: flex; align-items: center; gap: .4rem; font-size: 1.25rem; font-weight: 600; }
+  nav button { padding: .8rem 1.4rem; border-radius: 1rem; opacity: .78; white-space: nowrap; }
+  nav button:hover { opacity: 1; }
+  nav button[aria-current="true"] { opacity: 1; background: var(--text); color: var(--page); }
+  .filming nav, .bright nav { color: #fff; }
+  .filming nav button[aria-current="true"], .bright nav button[aria-current="true"] { background: #fff; color: #12201f; }
+  nav .look { margin-left: auto; }
+  nav .look button { padding: .8rem 1rem; }
+  nav .look button[aria-current="true"] { background: none; color: inherit; text-decoration: underline; text-underline-offset: .5rem; text-decoration-thickness: .2rem; }
+  .filming nav .look button[aria-current="true"], .bright nav .look button[aria-current="true"] { background: none; color: #fff; }
+  #count { min-width: 5rem; text-align: right; opacity: .78; font-variant-numeric: tabular-nums; }
+  aside { display: none; }
+  #notes { position: fixed; z-index: 6; left: 3rem; bottom: 6rem; max-width: 70rem; padding: 1.4rem 1.8rem; border-radius: 1rem; background: #0b1314; color: #fff; font-size: 1.6rem; line-height: 1.5; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<video id="film" muted playsinline aria-hidden="true"></video>
+
+<section class="slide over title" data-chapter="Idea" data-film="0 3.3" aria-label="RoadNa JO">
+  <div class="say"><h1 class="brand" aria-label="RoadNa JO">{{logo}}</h1><p>Report a street problem. Watch it get fixed.</p></div>
+  <aside>RoadNa is a website where people report street problems and their city fixes them.</aside>
+</section>
+<section class="slide over" data-chapter="Idea" data-film="3.3 9.3" aria-label="The problem">
+  <div class="say"><h1>One hole. A whole street waits.</h1></div>
+  <aside>Everyone sees the hole. The people here cannot tell who should fix it, or if anyone knows.</aside>
+</section>
+<section class="slide over" data-chapter="Idea" data-film="9.3 12.7" aria-label="A resident reports it">
+  <div class="say"><h1>One photo tells the city.</h1></div>
+  <aside>The photo and the exact place go straight to the municipality.</aside>
+</section>
+<section class="slide over" data-chapter="Idea" data-film="12.7 16.2" aria-label="A crew fixes it">
+  <div class="say"><h1>A crew comes and fixes it.</h1></div>
+  <aside>The city sends the right crew. The person who reported it can follow it.</aside>
+</section>
+<section class="slide over" data-chapter="Idea" data-film="16.2 19.7" aria-label="The whole city">
+  <div class="say"><h1>Now picture every street.</h1></div>
+  <aside>Every green pin is a problem that was reported and fixed. Next: the same story on the real site.</aside>
+</section>
+
+<section class="slide one" data-chapter="Example" data-steps="4" aria-label="One report on the real site">
+  <p class="ref">Report RN-2026-0111</p>
+  <div class="moment" data-at="0"><div class="words"><h2>Lina sends a photo.</h2><p>Resident</p></div><div class="phones"><img src="{{img:one-photo}}" alt="The photo step of a new report"><img src="{{img:one-place}}" alt="The place step, with the map"><img src="{{img:one-sent}}" alt="Thank you, the city has it"></div></div>
+  <div class="moment" data-at="1"><div class="words"><h2>Hala picks a crew.</h2><p>Reviewer</p></div><img class="desk" src="{{img:one-review}}" alt="Review and assign, with the photo, the map and the free crew"></div>
+  <div class="moment" data-at="2"><div class="words"><h2>Omar fixes it.</h2><p>Team leader</p></div><div class="phones"><img src="{{img:one-job}}" alt="The job on the crew's phone"><img src="{{img:one-repair}}" alt="Before and after photos on the crew's phone"></div></div>
+  <div class="moment" data-at="3"><div class="words"><h2>Rana checks it.</h2><p>Supervisor</p></div><img class="desk" src="{{img:one-check}}" alt="Check work, comparing before and after"></div>
+  <div class="moment" data-at="4"><div class="words"><h2>Lina gets the news.</h2><p>Resident</p></div><div class="phones"><img src="{{img:one-fixed}}" alt="The finished report: the problem is fixed"><img src="{{img:one-news}}" alt="Home page, with the news first in the list"></div></div>
+  <div class="stops" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <aside>One report, sent through the real site from start to finish. The names and photos are samples.</aside>
+</section>
+<section class="slide over compare bright" data-chapter="Example" aria-label="Before and after">
+  <img class="full" src="{{img:big-before}}" alt="Before: a pothole"><img class="full after" src="{{img:big-after}}" alt="After: the patched road">
+  <div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></div>
+  <div class="say"><h1>No proof, no “fixed”.</h1></div>
+  <input type="range" min="0" max="100" value="50" aria-label="Compare before and after">
+  <aside>Drag it. The supervisor does exactly this before a report can close. These are sample photos.</aside>
+</section>
+
+<section class="slide wide" data-chapter="City tools" data-steps="1" aria-label="The city at a glance">
+  <div class="moment" data-at="0"><img src="{{img:big-city}}" alt="City view: a small model city with the real reports"><h2>The manager opens the city.</h2></div>
+  <div class="moment" data-at="1"><img src="{{img:big-map}}" alt="Live map of Irbid with every open job"><h2>Every open job, on the real streets.</h2></div>
+  <aside>The pins are the reports in the database, sample ones here. The vehicle positions on the live map are drawn, because there is no vehicle GPS yet.</aside>
+</section>
+<section class="slide ask" data-chapter="City tools" aria-label="The AI helper">
+  <div class="words"><h2>Staff ask. The city's own rules answer.</h2><p>With the source, every time. It runs on our own computer, and people make the decisions.</p></div>
+  <img class="chat" src="{{img:chat}}" alt="A staff question about overdue jobs, answered with its source">
+  <aside>This is a real answer from the local model. For questions such as “Which jobs are late now?” the program reads the live records. The AI also looks at the photos of a new report and writes the manager's daily card. For a volunteer ad it says who could help, but only the manager sends the invitation.</aside>
+</section>
+<section class="slide looks" data-chapter="City tools" data-steps="2" aria-label="Three looks">
+  <img data-from="0" src="{{img:big-light}}" alt="The dashboard in the light look"><img data-from="1" src="{{img:big-dark}}" alt="The dashboard in the dark look"><img data-from="2" src="{{img:big-glass}}" alt="The dashboard in the glass look">
+  <h2 id="look-name">Light</h2>
+  <aside>Staff choose the look they like.</aside>
+</section>
+
+<section class="slide canvas" data-chapter="Business model" data-steps="1" aria-label="Business model canvas">
+  <h2>The business model on one page.</h2>
+  <div class="boxes">
+    <section style="grid-area: partners; --turn: 7"><h3>Key partners</h3><p>City departments and their crews</p><p>A server host</p><p>OpenStreetMap, for the maps</p></section>
+    <section style="grid-area: activities; --turn: 5"><h3>Key activities</h3><p>Improve the site</p><p>Set up each city</p><p>Train the staff</p></section>
+    <section style="grid-area: resources; --turn: 6"><h3>Key resources</h3><p>The RoadNa site</p><p>Our own local AI</p><p>The team behind it</p></section>
+    <section class="value" style="--turn: 1"><h3>Value proposition</h3><p class="main">One place, from the photo to the checked repair.</p><p>Residents see what happens to their report.</p><p>The city sees every job and every deadline.</p></section>
+    <section style="grid-area: relations; --turn: 3"><h3>Customer relationships</h3><p>A free pilot first</p><p>Setup and training</p><p>Support, by plan</p></section>
+    <section style="grid-area: channels; --turn: 2"><h3>Channels</h3><p>A live demo</p><p>The website</p><p>The public map</p></section>
+    <section class="customers" style="grid-area: customers; --turn: 0"><h3>Customer segments</h3><p><b>Municipalities</b><br>They pay.</p><p><b>Residents</b><br>They use it for free.</p><p data-from="1"><b>Later: advertisers</b><br>Local businesses and people pay for an ad.</p></section>
+    <section class="costs" style="--turn: 8"><h3>Cost structure</h3><p>Servers and the AI computer</p><p>Development, support and training</p></section>
+    <section class="revenue" style="--turn: 4"><h3>Revenue streams</h3><p><b>One yearly plan for each city</b>, by city size</p><p data-from="1"><b>Later:</b> local ads that the city approves first</p></section>
+  </div>
+  <aside>The next three slides explain who pays, the plans and the first year. Ads are an idea for later: they are not built, and the city would approve each one.</aside>
+</section>
+<section class="slide over who bright" data-chapter="Business model" aria-label="Who pays">
+  <img class="full" src="{{img:hall}}" alt="">
+  <div class="pays"><div><span>Residents</span><b>Free</b></div><div><span>The municipality</span><b>Yearly plan</b></div></div>
+  <aside>The municipality is the customer. It pays one subscription a year. Residents never pay.</aside>
+</section>
+<section class="slide money" data-chapter="Business model" aria-label="Plans">
+  <h2 class="top">Three plans, by city size.</h2><p class="price">The price is agreed with each city.</p>
+  <ul class="plans"><li><h3>Small city</h3><p>The whole platform<br>Setup and training</p></li><li><h3>Medium city</h3><p>All of that<br>Faster support</p></li><li><h3>Large city</h3><p>All of that<br>A named contact<br>Its own server</p></li></ul>
+  <aside>Every plan has the whole platform. Bigger cities have more people and reports, so they need more support.</aside>
+</section>
+<section class="slide money" data-chapter="Business model" aria-label="The first year">
+  <h2 class="top">Try it first. Then subscribe.</h2><p class="price">A city's first year</p>
+  <div class="year"><div><i></i><b>Setup</b><span>1 month</span></div><div><i></i><b>Free pilot</b><span>2 months</span></div><div><i></i><b>Yearly plan</b><span>Starts when the city is happy with the pilot</span></div></div>
+  <aside>Three months free in all: one to set up, two to use it for real. Then the city decides.</aside>
+</section>
+
+<section class="slide proof" data-chapter="Today" aria-label="Where it stands">
+  <h2>It works today.</h2>
+  <dl><div><dt>automatic tests passed</dt><dd>1,742</dd></div><div><dt>user roles</dt><dd>7</dd></div><div><dt>database tables</dt><dd>71</dd></div></dl>
+  <p><b>Next:</b> tests on real phones.<br><b>Not yet:</b> Arabic screens and vehicle GPS.</p>
+  <aside>It runs on our computer today. It is not on a public server yet.</aside>
+</section>
+<section class="slide over title" data-chapter="Today" data-film="19.7 19.9" aria-label="Thank you">
+  <div class="say"><h1 class="brand" aria-label="RoadNa JO">{{logo}}</h1><p>Thank you. Questions?</p></div>
+  <aside>The code is on GitHub: WadeaYH/RoadNa.</aside>
+</section>
+
+<nav aria-label="Parts of the presentation"><span id="chapters" style="display:contents"></span>
+  <span class="look" role="group" aria-label="Look"><button data-look="light">Light</button><button data-look="dark">Dark</button><button data-look="glass">Glass</button></span>
+  <span id="count"></span></nav>
+<div id="notes" hidden></div>
+
+<script type="text/plain" id="film-data">{{film}}</script>
+<script>
+  "use strict";
+  const $ = (id) => document.getElementById(id), root = document.documentElement;
+  const slides = [...document.querySelectorAll(".slide")], still = matchMedia("(prefers-reduced-motion: reduce)");
+  const film = $("film"), looks = ["light", "dark", "glass"];
+  let at = -1, step = 0, stopAt = 0, wipe = 0;
+
+  const bytes = Uint8Array.from(atob($("film-data").textContent.trim()), (c) => c.charCodeAt(0));
+  film.src = URL.createObjectURL(new Blob([bytes], { type: "video/webm" }));
+
+  // Plays the film from one moment to the next, then holds the last picture.
+  const hold = () => { if (film.currentTime >= stopAt) film.pause(); else if (!film.paused) requestAnimationFrame(hold); };
+  function roll(from, to, forward) {
+    film.pause(); stopAt = to;
+    if (still.matches || !forward) { film.currentTime = to; return; }
+    if (Math.abs(film.currentTime - from) > .4) film.currentTime = from;
+    film.play().then(hold, () => { film.currentTime = to; });
+  }
+
+  const compare = document.querySelector(".compare"), range = compare.querySelector("input");
+  const cut = (value) => compare.style.setProperty("--cut", `${value}%`);
+  range.addEventListener("input", () => { cancelAnimationFrame(wipe); cut(range.value); });
+  // One slow pass from the hole to the repair, so the room sees what the bar does.
+  function sweep() {
+    cancelAnimationFrame(wipe);
+    if (still.matches) { cut(range.value = 50); return; }
+    const from = performance.now() + 500;
+    const tick = (now) => { const t = Math.min(1, Math.max(0, (now - from) / 2200)), e = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2; cut(range.value = 96 - 58 * e); if (t < 1) wipe = requestAnimationFrame(tick); };
+    cut(96); wipe = requestAnimationFrame(tick);
+  }
+
+  const names = [...new Set(slides.map((s) => s.dataset.chapter))];
+  names.forEach((name) => { const b = document.createElement("button"); b.textContent = name; b.addEventListener("click", () => go(slides.findIndex((s) => s.dataset.chapter === name))); $("chapters").append(b); });
+
+  const steps = () => Number(slides[at].dataset.steps || 0);
+  function show() {
+    const slide = slides[at];
+    slide.querySelectorAll("[data-at]").forEach((el) => el.classList.toggle("shown", Number(el.dataset.at) === step));
+    slide.querySelectorAll("[data-from]").forEach((el) => el.classList.toggle("shown", Number(el.dataset.from) <= step));
+    slide.querySelectorAll(".stops i").forEach((el, i) => el.classList.toggle("done", i <= step));
+    if (slide.classList.contains("looks")) $("look-name").textContent = ["Light", "Dark", "Glass"][step];
+  }
+  function go(n, to = 0, replay = false) {
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    if (n === at && !replay) return;
+    const forward = n > at || replay;
+    at = n; step = to;
+    const slide = slides[at];
+    if (replay) { slide.classList.remove("on"); void slide.offsetWidth; }
+    slides.forEach((s, i) => s.classList.toggle("on", i === at));
+    root.classList.toggle("filming", "film" in slide.dataset);
+    root.classList.toggle("bright", slide.classList.contains("bright"));
+    if (slide.dataset.film) { const [from, end] = slide.dataset.film.split(" ").map(Number); roll(from, end, forward); } else film.pause();
+    if (slide === compare) sweep();
+    document.querySelectorAll("#chapters button").forEach((b) => b.setAttribute("aria-current", String(b.textContent === slide.dataset.chapter)));
+    $("count").textContent = `${at + 1} / ${slides.length}`;
+    $("notes").textContent = slide.querySelector("aside").textContent;
+    history.replaceState(null, "", `#${at + 1}`);
+    show();
+  }
+  const next = () => { if (step < steps()) { step++; show(); } else go(at + 1); };
+  const back = () => { if (step > 0) { step--; show(); } else if (at > 0) go(at - 1, Number(slides[at - 1].dataset.steps || 0)); };
+  function look(name) {
+    root.dataset.theme = name;
+    document.querySelectorAll("[data-look]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.look === name)));
+    try { localStorage.setItem("roadna-slides-look", name); } catch { /* it just starts light next time */ }
+  }
+  document.querySelectorAll("[data-look]").forEach((b) => b.addEventListener("click", () => look(b.dataset.look)));
+
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if ((e.key === " " || e.key === "Enter") && e.target.tagName === "BUTTON") return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) next();
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) back();
+    else if (k === "Home") go(0);
+    else if (k === "End") go(slides.length - 1);
+    else if (k === "b") go(slides.findIndex((s) => s.dataset.chapter === "Business model"));
+    else if (k === "t") look(looks[(looks.indexOf(root.dataset.theme) + 1) % 3]);
+    else if (k === "r") go(at, 0, true);
+    else if (k === "n") $("notes").hidden = !$("notes").hidden;
+    else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
+    else return;
+    e.preventDefault();
+  });
+  // A click on the slide goes on, as in any slide show.
+  document.addEventListener("click", (e) => { if (!e.target.closest("nav, input, #notes")) next(); });
+
+  let saved = null;
+  try { saved = localStorage.getItem("roadna-slides-look"); } catch { /* no storage */ }
+  look(looks.includes(saved) ? saved : "light");
+  film.addEventListener("loadeddata", () => go((parseInt(location.hash.slice(1), 10) || 1) - 1), { once: true });
+  film.addEventListener("error", () => go((parseInt(location.hash.slice(1), 10) || 1) - 1), { once: true });
+</script>
+</body>
+</html>
