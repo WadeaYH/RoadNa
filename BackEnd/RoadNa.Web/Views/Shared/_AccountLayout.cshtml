@@ -12,6 +12,7 @@
 @section Scripts {
   <script src="/js/ui.js" defer></script>
   <script src="/js/account.js" defer></script>
+  <script src="/js/account/lights.js" defer></script>
   @await RenderSectionAsync("Scripts", required: false)
   <script src="/js/access.js"></script>
 }
@@ -35,7 +36,7 @@
         }
       </ol>
     }
-    <p class="acct__legal"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a><span>Map: Overture Maps, OpenStreetMap contributors</span></p>
+    <p class="acct__legal"><a href="/public/help#privacy">Privacy</a><a href="/public/help#terms">Terms</a><a href="/public/help#accessibility">Accessibility</a><button type="button" class="acct-lights" data-lights-button hidden>Stop the lights</button><span>Map: Overture Maps, OpenStreetMap contributors</span></p>
   </div>
   <main class="acct__card" id="main">
     @RenderBody()

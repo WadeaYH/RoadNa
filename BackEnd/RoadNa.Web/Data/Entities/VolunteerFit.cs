@@ -12,8 +12,9 @@ public class VolunteerFit
     public string Kind { get; set; } = "";
     /// <summary>The words that were judged, as Services/Volunteers/FitWords.cs makes them. Empty: a person who said nothing about skills.</summary>
     public string Words { get; set; } = "";
-    /// <summary>One of: helps, anyone, no.</summary>
+    /// <summary>One of: helps, check, anyone, no.</summary>
     public string Answer { get; set; } = "";
+    /// <summary>The model, and behind it the rules that made the answer (FitWords.Rules). Answers of older rules do not count and are asked again.</summary>
     public string Model { get; set; } = "";
     public DateTime JudgedAt { get; set; }
 

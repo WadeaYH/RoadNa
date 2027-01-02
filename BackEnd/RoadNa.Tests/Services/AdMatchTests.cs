@@ -148,13 +148,18 @@ public class AdMatchTests : ServiceTest
     public void An_answer_of_the_AI_is_checked_before_it_counts()
     {
         var asked = new AiFitRequest("work", "Plant trees", null, [new("a1", "person", "gardener"), new("a2", "thing", "shovels (tools)")]);
-        Dictionary<string, string>? Read(params (string, string)[] fits) => FitWords.Read(new AiFitReply(fits.ToDictionary(f => f.Item1, f => f.Item2), "m"), asked);
+        Dictionary<string, string>? Read(params (string, string)[] fits) => FitWords.Read(new AiFitReply(fits.ToDictionary(f => f.Item1, f => f.Item2), "m" + FitWords.Rules), asked);
         Assert.NotNull(Read(("a1", "anyone"), ("a2", "helps")));
         Assert.Null(Read(("a1", "helps")));
         Assert.Null(Read(("a1", "perfect"), ("a2", "helps")));
         Assert.Null(Read(("a1", "helps"), ("a2", "anyone")));
-        Assert.Null(FitWords.Read(new AiFitReply(new() { ["a1"] = "anyone", ["a2"] = "no" }, "m"), asked with { Kind = "resources" }));
+        Assert.Null(FitWords.Read(new AiFitReply(new() { ["a1"] = "anyone", ["a2"] = "no" }, "m" + FitWords.Rules), asked with { Kind = "resources" }));
         Assert.Null(FitWords.Read(null, asked));
+        // "Check" is only for a person and only for work, and an AI service with the old rules is not heard at all.
+        Assert.NotNull(Read(("a1", "check"), ("a2", "helps")));
+        Assert.Null(Read(("a1", "helps"), ("a2", "check")));
+        Assert.Null(FitWords.Read(new AiFitReply(new() { ["a1"] = "check", ["a2"] = "no" }, "m" + FitWords.Rules), asked with { Kind = "resources" }));
+        foreach (var model in new[] { "qwen3.5:9B", "", null }) Assert.Null(FitWords.Read(new AiFitReply(new() { ["a1"] = "helps", ["a2"] = "helps" }, model), asked));
     }
 
     [Fact]

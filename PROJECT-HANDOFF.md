@@ -369,7 +369,7 @@ Tidied 2026-12-28 and checked against the code. How each part was built stands i
 - **A true check of who a person is:** needs an official identity service.
 - **Crew leaders take the vehicle photos,** and the check before driving (drawing 04-04).
 - **Old positions** in `vehicle_position` are never deleted. It matters only once vehicles send them.
-- **Old preview files:** no page loads `finance-data.js`, `ops-data.js`, `ops-metrics.js`, `sample-work.js` and `volunteer-data.js` in `wwwroot/js/data` any more. They can go to the archive.
+- **Old preview files:** `finance-data.js`, `ops-data.js`, `ops-metrics.js`, `sample-work.js` and `volunteer-data.js` were used by no page. Since 2026-12-30 they are in `BackEnd/archive/js-old-data-2026-12`.
 - **Not checked yet:** a passkey, the camera and the live messages on a real phone; real email; Firefox, Safari and a screen reader.
 
 ### Done
@@ -1854,3 +1854,33 @@ Right already: 7 views, 7 roles, 12 cities, 16 tables in the ERD picture. The nu
 - **Tools:** `part54-seed.sql` (clean start on the copy), then `part54-invite.mjs`, `part54-things.mjs`, `part54-looks.mjs` (AI service on 8001), `part54-off.mjs` and `part54-offered.mjs` (AI off). The one failed line, `/account/photo/6`, is an old photo that is missing in the copy.
 - Pictures: `RoadNa-after/phase-54-invitations`.
 - **Approved by him 2026-12-30.**
+
+### Session 2026-12-30 - Phase 56, part 1 of his last list: "check" for trained work, and a button for the lights
+- **His rule:** work that needs a trained person is never "Fits well" and never in the group button. The person shows "Ask first" and "Check their training before you invite them." (an offer: "before you use this offer"). Invite one by one still works.
+- **How:** a new answer word `check` in `volunteer_fit`. Migration `VolunteerFitCheck`: only the check constraint, no data. Now 37 migrations, still 71 tables and 7 views. The way back was tried on the copy.
+- **Found while building:** the AI named the kind of work again for every 8 people, and not always the same: "Garden lamps" was "something else" for two of five lists, so everybody would have been "Fits well". Now it is asked about the job alone, first (`KINDS` in `fit_judge.py`), and one part that needs training is enough ("Plant trees and repair the garden lamps"). It costs about half a second for each question.
+- **Old answers:** every answer now carries the rules it was made with, behind the name of the model (`qwen3.5:9B r2`; `RULES` in `fit_judge.py`, `FitWords.Rules` in the website, a test compares them). Answers without it never count, are deleted and asked again when the site runs. An AI service that was not started again is not heard, so nobody is "Fits well" then. Change both words when a rule gets stricter.
+- **Real model, measured once:** 24 titles for trained people, 0 missed; 18 easy titles, 0 too strict. 18 jobs for trained people with 8 people or things each: 0 plain yeses, 0 wrong people, 2 right people missed (a mechanic for a bus, a carpenter for benches). The older list of 121 answers gives the same as before, only "check" in place of "helps". It is a model: a job it does not understand can still get the wrong kind.
+- **The lights:** "Stop the lights" / "Start the lights" beside Privacy, Terms and Accessibility on all account pages (`js/account/lights.js`, `account.css`). Kept in this browser (`roadna-lights`). No button with reduced motion. While somebody types, and 4 seconds after the last key, no lamp changes, also in the middle of a change. On phones up to 380 px the card has more room at the bottom, because the links take three lines.
+- **Tests:** website 1,322 passed (4 new), 4 live AI skipped; AI service 420 passed (20 new), 2 skipped. Together 1,742.
+- **On the copy `RoadNa_Job1`, real model:** three ads with old answers, then the site starts: all judged again by themselves. Roof: nobody. Garden lamps: only the electrician, "Ask first"; not the painter with a ladder, not "I am not an electrician". The server refuses the group there. Trees: "Invite the 5 who fit well", as before. Light, dark and glass at 1440 and 375. The one failed line is `/account/photo/6`, an old photo that is missing in the copy.
+- **Not checked:** a real phone, Firefox, Safari, a screen reader.
+- **Tools:** `part56-kind.py`, `part54-judge.py` (now also counts plain yeses, must be 0), `fit-check.py`; `part54-seed.sql` and `part56-seed.sql` (both with `sqlcmd -f 65001`, or the Arabic breaks), then `part56-check.mjs`; `part56-lights.mjs`. `part54-judge-easy.py` lies in `tools/archive`.
+- Pictures: `RoadNa-after/phase-56-check-and-lights`.
+- **For his site:** a backup of `RoadNa`, rebuild (the migration runs by itself), and start his AI service on 8000 again. Without that second step the page says that the AI is not answering.
+- **Next:** his OK, then part 2 (his points 3 to 7, word for word in `.claude/HANDOFF.md`).
+
+### Session 2026-12-30 - Phase 57, part 2 of his last list: the finish (points 3 to 7), no new features
+- **Two sessions:** the first one was cut at 13:50 (the subscription of that account), the second one finished from the files and its record. No git actions in the project.
+- **Point 3, numbers:** report, slides and READMEs say 1,742 tests (1,322 + 420), 37 migrations, 71 tables, 7 views, 7 roles. Invitations are in them, and report 3.5 tells about the lamps and their button. The report has 31 pages now (30 before): two new test cases and one new known limit.
+- **Point 4:** the report says "tag v1.0" in place of a commit number, and in 5.5 (and the README) that a safety officer must read the care words before a real city uses them. One yellow place asks him to make the tag on GitHub. Still 16 yellow places.
+- **Point 5, start from zero:** (1) a clone from GitHub in `C:\RoadNa-zero\RoadNa` (version 12.4, because phase 56 is not pushed), SQL Server at localhost, new empty database, ports 5290 and 8010. (2) The files of today with the corrected README in `C:\RoadNa-zero\again\RoadNa`, LocalDB, ports 5290 and 8011; it used the Python packages and AI models of (1). Both: 7 accounts, 8 sample reports, every main page opens for all seven roles. Tests: 1,318 in (1), 1,322 in (2) on LocalDB.
+- **Wrong or missing in the README, now corrected:** no git clone step; the example password is too weak, so no account was made and only the log said why; how to make the two keys; sign up works without email in Development (the code shows on the page); the tests on LocalDB; stop the website before the tests; Node.js for the first preview.
+- **Point 6:** `Test.yml` and `RoadNa-redesign-crew` are in `archive/2026-12-30-not-used`, the five old data files in `BackEnd/archive/js-old-data-2026-12`. All compared with git: unchanged. Nothing uses them. The licence of Inter (OFL 1.1) stands beside the font in its four folders.
+- **Point 7, the demo plan:** one page, `../RoadNa-docs/RoadNa-demo-plan.pdf`, change it in the `.html` beside it. Not in the project, because it is his own page. The path was rehearsed twice on the second copy with a set place (6 m) and email off: internet blocked and AI off, then both on. 19 checks ok each time.
+- **Learned in the rehearsal:** without AI the same pothole is only "Low"; without internet the Live map is empty and City view works; with the AI the photo card was there about 4 seconds after the reviewer opened the report, and the chat answered in 3.
+- **Found, not changed:** on the phone page "Report an issue" without internet, the line "The street map needs an internet connection" lies partly under the back button and the title.
+- **Not checked:** a real live place from his computer, a real phone, Firefox, Safari, a screen reader, a clone of the version with phase 56 (only after his push).
+- **Tools:** `doc-part2.py` (the report), `part57-demo.mjs` (the demo path; `NET=off` blocks the internet in the test browser; its original ran, this kept version for `site.sh` only had a syntax check).
+- **Left on the computer, not deleted:** `C:\RoadNa-zero`, `C:\RoadNa-doc`, and the test databases `RoadNa_Zero`, `RoadNa_Zero_Tests` (localhost) and `RoadNa_Zero2`, `RoadNa_Zero_Tests` (LocalDB). He can delete them.
+- **Next:** his OK and his push, then the tag v1.0, his answers for the yellow places, and the video (letter f).

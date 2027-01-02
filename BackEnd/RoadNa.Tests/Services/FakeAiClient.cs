@@ -59,11 +59,13 @@ public sealed class FakeAiClient : IAiClient
 
     /// <summary>Answers about skills and things for an ad: a word for each text, or null for a service that is off.</summary>
     public Func<AiFitItem, string>? Fit { get; set; }
+    /// <summary>The rules behind the model name: an AI service that was not started again has none.</summary>
+    public string FitRules { get; set; } = RoadNa.Web.Services.Volunteers.FitWords.Rules;
     public List<AiFitRequest> FitAsked { get; } = [];
     public Task<AiFitReply?> JudgeFitAsync(AiFitRequest request, CancellationToken cancel = default)
     {
         FitAsked.Add(request);
-        return Task.FromResult(Fit is null ? null : new AiFitReply(request.Items.ToDictionary(i => i.Key, Fit), "fake"));
+        return Task.FromResult(Fit is null ? null : new AiFitReply(request.Items.ToDictionary(i => i.Key, Fit), "fake" + FitRules));
     }
 
     public AiForYouReply? ForYou { get; set; }

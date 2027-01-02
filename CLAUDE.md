@@ -24,7 +24,7 @@ The owner's own site runs from the Debug build on port 5197 and his AI service o
 - Controllers are thin, services hold the rules, and only repositories touch the `DbContext`.
 - No inline CSS or JS in views. Colours come from the tokens in `wwwroot/css/base.css`, not hex values in pages.
 - Sentence case. No em dashes in the interface text.
-- Animations play once, then rest, and show the final state with reduced motion. One exception, his choice: the street lamps on the account pages go off and on all the time.
+- Animations play once, then rest, and show the final state with reduced motion. One exception, his choice: the street lamps on the account pages go off and on all the time. A small button there stops them, and they hold still while somebody types.
 - Staff pages have three looks (dark, light, glass); all other pages have dark and light.
 
 ## Gotchas

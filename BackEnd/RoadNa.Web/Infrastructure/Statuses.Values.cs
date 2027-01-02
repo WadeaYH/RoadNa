@@ -414,11 +414,13 @@ public static partial class Statuses
     public static class VolunteerFit
     {
         public const string Helps = "helps";
+        /// <summary>The work needs a trained person, and this one says they are. The manager checks it first, so it is never "Fits well".</summary>
+        public const string Check = "check";
         /// <summary>The skill makes no difference: anybody can do this work.</summary>
         public const string Anyone = "anyone";
         /// <summary>The work needs another skill, or does not need this thing.</summary>
         public const string No = "no";
-        public static readonly string[] All = [Helps, Anyone, No];
+        public static readonly string[] All = [Helps, Check, Anyone, No];
     }
 
     /// <summary>Days a volunteer is free, in the order of the week in Jordan.</summary>

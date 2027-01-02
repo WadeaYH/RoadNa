@@ -2734,7 +2734,7 @@ namespace RoadNa.Web.Migrations
 
                     b.ToTable("volunteer_fit", null, t =>
                         {
-                            t.HasCheckConstraint("CK_volunteer_fit_answer", "[answer] IN ('helps','anyone','no')");
+                            t.HasCheckConstraint("CK_volunteer_fit_answer", "[answer] IN ('helps','check','anyone','no')");
 
                             t.HasCheckConstraint("CK_volunteer_fit_kind", "[kind] IN ('person','thing')");
                         });

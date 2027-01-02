@@ -29,6 +29,9 @@
 .acct__lead { max-width: 26em; margin-top: var(--s20); font-size: var(--f19); line-height: 1.5; color: #d3dede; }
 .acct__legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s20); font-size: 13px; color: #b9c6c6; }
 .acct__legal a { display: inline-flex; align-items: center; min-height: 32px; color: inherit; }
+.acct-lights { min-height: 32px; padding: 0 var(--s12); border: 1px solid currentcolor; border-radius: 16px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.acct__side .acct-lights:focus-visible { border-radius: 16px; }
+.acct-lights:hover { background: rgb(127 145 145 / 22%); }
 
 /* Where you are in getting back in: three stops along a road */
 .acct__road { position: relative; margin: 0; padding: 0; list-style: none; }
@@ -159,7 +162,8 @@
 .acct-badge--done { background: var(--green-tint); color: var(--green-ink); }
 .acct-badge path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
 
-/* ---------- Motion: once, then still. Only the lamps go on: every few seconds a small group goes off and comes on again (the owner's choice). ---------- */
+/* ---------- Motion: once, then still. Only the lamps go on: every few seconds a small group goes off and comes on again (the owner's choice).
+   js/account/lights.js: data-lights-off when somebody stopped them, data-typing while somebody types. ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .acct__lamps g { --on: 0s; --off: 2s; --turn: 19s; animation: lamps .6s var(--on) ease-out backwards, lamp-off var(--turn) calc(var(--off) + var(--on) * 34) ease-in-out infinite; }
   .acct__lamps g:nth-of-type(4n+1) { --on: .1s; }
@@ -170,6 +174,8 @@
   .acct__lamps g:nth-of-type(5n+2) { --off: 9s; --turn: 29s; }
   .acct__lamps g:nth-of-type(5n+3) { --off: 3.5s; --turn: 26s; }
   .acct__lamps g:nth-of-type(5n+4) { --off: 7s; --turn: 21s; }
+  [data-lights-off] .acct__lamps g { animation: none; }
+  [data-typing] .acct__lamps g { animation-play-state: running, paused; }   /* they hold still, also in the middle of a change */
   .acct-badge--done path { animation: tick .5s .35s ease-out backwards; }
   .acct-code:not([hidden]), .acct-ask:not([hidden]) { animation: open-down .32s cubic-bezier(.2, .8, .3, 1); }
   .acct-step:not([hidden]) { animation: card-in .3s cubic-bezier(.2, .8, .3, 1); }
@@ -179,6 +185,8 @@
 @keyframes card-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes open-down { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes tick { from { stroke-dashoffset: 1; } }
+
+@media (prefers-reduced-motion: reduce) { .acct-lights { display: none; } }   /* nothing moves, so there is nothing to stop */
 
 /* ---------- Smaller screens ---------- */
 @media (max-width: 1100px) { .acct { gap: var(--s28); padding: var(--s28); } .acct:has(.acct__road) .acct__card { margin-inline-end: 0; } }
@@ -212,4 +220,4 @@
   .acct__road i { width: 32px; height: 32px; font-size: var(--f15); }
   .acct:has(.acct__legal) .acct__card { padding-bottom: 104px; }
 }
-@media (max-width: 380px) { .acct-rules { grid-template-columns: 1fr; }}
+@media (max-width: 380px) { .acct-rules { grid-template-columns: 1fr; } .acct:has(.acct__legal) .acct__card { padding-bottom: 136px; } }   /* the links take three lines here */

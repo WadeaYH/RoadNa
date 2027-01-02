@@ -10,7 +10,7 @@ public enum FreeThen { Yes, OtherHours, NotThatDay, NotSaid }
 public sealed record MatchFacts(bool Thing, bool Kind, FreeThen When, string? Answer, bool SharesWord)
 {
     /// <summary>Without an answer of the AI, a word that is in both counts.</summary>
-    public bool Helps => Answer is null ? SharesWord : Answer == Statuses.VolunteerFit.Helps;
+    public bool Helps => Answer is null ? SharesWord : AdMatching.Useful(Answer);
 }
 
 /// <summary>
@@ -25,6 +25,9 @@ public static class AdMatching
     private const int MaxDays = 62;
     /// <summary>So many minutes together are enough to say "free then".</summary>
     private const int Enough = 120;
+
+    /// <summary>The skill or thing is of use for the work, also when the manager has to check it first.</summary>
+    public static bool Useful(string answer) => answer is Statuses.VolunteerFit.Helps or Statuses.VolunteerFit.Check;
 
     /// <summary>The best time of this list for the ad, and how well it fits. Times that are over say nothing.</summary>
     public static (FreeThen When, FreeTime? Time) Compare(IEnumerable<FreeTime> times, DateTime startsAt, DateTime? endsAt, DateTime now)
@@ -67,6 +70,7 @@ public static class AdMatching
 
     /// <summary>
     /// "Fits well", or else "Ask first". Nobody fits well before the AI has judged what they can do: "not an electrician" has the word "electrician" too.
+    /// For work that needs a trained person the answer is "check" at best, so nobody fits well there and the group button leaves everybody out: only a person can check papers.
     /// Only for a thing that is offered to an ad for things is the shared word enough.
     /// </summary>
     public static bool FitsWell(MatchFacts f, bool adForThings) => f.Kind && f.When == FreeThen.Yes && f.Answer switch

@@ -2,14 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using RoadNa.Web.Data;
 using RoadNa.Web.Data.Entities;
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Services.Volunteers;
 
 namespace RoadNa.Web.Repositories;
 
 /// <summary>What the suggestions for an ad need, and what the AI said about its skills and things.</summary>
 public interface IVolunteerFitRepository : IRepository<VolunteerFit>
 {
+    /// <summary>Only answers of the rules of today.</summary>
     Task<List<VolunteerFit>> ListForAdsAsync(IReadOnlyCollection<int> adIds);
-    /// <summary>Deletes the answers of ads that are closed or over.</summary>
+    /// <summary>Deletes the answers of ads that are closed or over, and those of older rules, so they are asked again.</summary>
     Task ForgetOldAsync(DateTime now);
     /// <summary>
     /// The offers of this city that wait for its answer, with their times, their thing and who offers; of one person with <paramref name="userId"/>. Only to read.
@@ -24,9 +26,9 @@ public interface IVolunteerFitRepository : IRepository<VolunteerFit>
 
 public sealed class VolunteerFitRepository(ApplicationDbContext db) : Repository<VolunteerFit>(db), IVolunteerFitRepository
 {
-    public Task<List<VolunteerFit>> ListForAdsAsync(IReadOnlyCollection<int> adIds) => Set.AsNoTracking().Where(f => adIds.Contains(f.AdId)).ToListAsync();
+    public Task<List<VolunteerFit>> ListForAdsAsync(IReadOnlyCollection<int> adIds) => Set.AsNoTracking().Where(f => adIds.Contains(f.AdId) && f.Model.EndsWith(FitWords.Rules)).ToListAsync();
 
-    public Task ForgetOldAsync(DateTime now) => Set.Where(f => f.Ad.ClosedAt != null || (f.Ad.EndsAt ?? f.Ad.StartsAt) < now).ExecuteDeleteAsync();
+    public Task ForgetOldAsync(DateTime now) => Set.Where(f => f.Ad.ClosedAt != null || (f.Ad.EndsAt ?? f.Ad.StartsAt) < now || !f.Model.EndsWith(FitWords.Rules)).ExecuteDeleteAsync();
 
     public Task<List<VolunteerOffer>> ListNewOffersAsync(int municipalityId, int? userId) =>
         Db.VolunteerOffers.AsNoTracking().Include(o => o.User).Include(o => o.FreeTimes).ThenInclude(t => t.Dates).Include(o => o.Thing!.Photos.OrderBy(p => p.SortOrder)).AsSplitQuery()

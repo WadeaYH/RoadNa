@@ -287,9 +287,9 @@ public sealed class VolunteerBoardService(
         if (open.Count == 0 || profile is null || profile.FreeTimes.All(t => FreeTimes.Over(t, today))) return [];
         var words = FitWords.OfPerson(profile.Skills, user.FullName);
         var ids = open.Select(a => a.Id).ToList();
-        var answers = words.Length == 0 ? [] : (await fits.ListAsync(f => ids.Contains(f.AdId) && f.Kind == Statuses.VolunteerFitKind.Person && f.Words == words)).ToDictionary(f => f.AdId, f => f.Answer);
+        var answers = words.Length == 0 ? [] : (await fits.ListAsync(f => ids.Contains(f.AdId) && f.Kind == Statuses.VolunteerFitKind.Person && f.Words == words && f.Model.EndsWith(FitWords.Rules))).ToDictionary(f => f.AdId, f => f.Answer);
         return open.Select(ad => (Ad: ad, Fit: new FittingAd(ad.Id, AdMatching.Compare(profile.FreeTimes, ad.StartsAt, ad.EndsAt, now).When,
-                answers.TryGetValue(ad.Id, out var said) ? said == Statuses.VolunteerFit.Helps : FitWords.Share($"{ad.Title} {ad.Details}", words))))
+                answers.TryGetValue(ad.Id, out var said) ? AdMatching.Useful(said) : FitWords.Share($"{ad.Title} {ad.Details}", words))))
             .OrderBy(x => x.Fit.When).ThenByDescending(x => x.Fit.Helps).ThenByDescending(x => Chosen(x.Ad)).ThenBy(x => x.Ad.StartsAt).Take(3).Select(x => x.Fit).ToList();
         bool Chosen(VolunteerAd a) => profile.Cities.Any(c => c.MunicipalityId == a.MunicipalityId);
     }

@@ -10,8 +10,9 @@ namespace RoadNa.Web.Services.Volunteers;
 /// <summary>
 /// One suggestion. A person (<see cref="UserId"/>) is invited to the ad; an offer that is here already (<see cref="OfferId"/>) is used for it.
 /// <see cref="Why"/> is written from what is saved, never by the AI. <see cref="Busy"/>: enough questions wait for them already, so they cannot be invited now.
+/// <see cref="CheckTraining"/>: the work needs a trained person, and nobody has checked what this one says about it.
 /// </summary>
-public sealed record AdMatch(int? UserId, int? OfferId, string Name, string Owner, bool Thing, string? PhotoUrl, bool FitsWell, string Why, bool Busy);
+public sealed record AdMatch(int? UserId, int? OfferId, string Name, string Owner, bool Thing, string? PhotoUrl, bool FitsWell, string Why, bool Busy, bool CheckTraining = false);
 
 /// <summary>
 /// The best matches of one open ad. <see cref="Total"/> counts all of them, <see cref="Best"/> are the first few. <see cref="Wait"/>: is the AI still looking?
@@ -136,12 +137,13 @@ public sealed class AdMatchService(
 
     private static AdMatch Write(Row r, DateOnly today, Dictionary<int, int> helped, HashSet<int> busy)
     {
+        var check = r.Facts.Answer == Statuses.VolunteerFit.Check;
         // An offer from before the calendar says in its own words when.
         var when = r.Offer is { FreeTimes.Count: 0, Availability.Length: > 0 } old ? Sentence(old.Availability) : AdMatching.When(r.Facts.When, r.Time, today);
         if (r.Person is { } p)
         {
             var skill = r.Facts.Helps && p.Profile?.Skills is { Length: > 0 } said ? Sentence(said) : null;
-            return new AdMatch(p.UserId, null, p.Name, p.Name, false, null, r.FitsWell, Join(skill, when, AdMatching.Helped(helped.GetValueOrDefault(p.UserId))), busy.Contains(p.UserId));
+            return new AdMatch(p.UserId, null, p.Name, p.Name, false, null, r.FitsWell, Join(skill, when, AdMatching.Helped(helped.GetValueOrDefault(p.UserId))), busy.Contains(p.UserId), check);
         }
         var o = r.Offer!;
         var name = o.Thing is { } thing && thing.Type != Statuses.ThingType.Space ? $"{o.What}, {ThingUnits.Words(thing.Quantity, thing.Unit)}" : Short(o.What);
@@ -151,7 +153,7 @@ public sealed class AdMatchService(
             Statuses.ThingDelivery.Collect => "The city collects it.",
             _ => null,
         };
-        return new AdMatch(null, o.Id, name, o.User.FullName, o.Kind == Statuses.VolunteerOfferKind.Resources, o.Thing?.Photos.FirstOrDefault()?.PhotoUrl, r.FitsWell, Join($"From {o.User.FullName}.", when, arrives), false);
+        return new AdMatch(null, o.Id, name, o.User.FullName, o.Kind == Statuses.VolunteerOfferKind.Resources, o.Thing?.Photos.FirstOrDefault()?.PhotoUrl, r.FitsWell, Join($"From {o.User.FullName}.", when, arrives), false, check);
     }
 
     private static string Join(params string?[] parts) => string.Join(' ', parts.Where(p => p is not null));

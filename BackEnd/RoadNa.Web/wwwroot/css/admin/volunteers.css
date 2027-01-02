@@ -154,6 +154,7 @@
 .vk-fit__text { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .vk-fit__name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s10); margin-bottom: 2px; color: var(--text); font-size: var(--f15); line-height: var(--l22); }
 .vk-fit__name strong { font-weight: 600; }
+.vk-fit__care { color: var(--text); font-weight: 500; }
 .vk-link { min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
 .vk-link:hover { text-decoration-color: currentColor; }
 .vk-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }

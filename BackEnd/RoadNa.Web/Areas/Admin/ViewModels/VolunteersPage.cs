@@ -31,7 +31,7 @@ public sealed record VolunteersPage(ManagerBoard Board, bool CanChange, IReadOnl
         matches = Matches.Select(m => new
         {
             adId = m.AdId, title = m.Title, day = m.Day, date = m.Date, total = m.Total, invites = m.Invites, wait = m.Wait == AdFitWait.None ? null : m.Wait == AdFitWait.Looking ? "looking" : "silent",
-            best = m.Best.Select(b => new { userId = b.UserId, offerId = b.OfferId, name = b.Name, initials = CrewText.Initials(b.Owner), thing = b.Thing, photo = b.PhotoUrl, fits = b.FitsWell, why = b.Why, busy = b.Busy }),
+            best = m.Best.Select(b => new { userId = b.UserId, offerId = b.OfferId, name = b.Name, initials = CrewText.Initials(b.Owner), thing = b.Thing, photo = b.PhotoUrl, fits = b.FitsWell, why = b.Why, busy = b.Busy, check = b.CheckTraining }),
         }),
         policy = Board.Policy is null ? null : new { version = Board.Policy.Version, body = Board.Policy.Body, changes = Board.Policy.Changes, published = Board.Policy.Published },
     };

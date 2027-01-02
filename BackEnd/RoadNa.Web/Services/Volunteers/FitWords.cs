@@ -13,6 +13,11 @@ public static partial class FitWords
 {
     /// <summary>How many the AI service takes in one question.</summary>
     public const int PerQuestion = 8;
+    /// <summary>
+    /// The end of every answer's model name: the rules it was made with (RULES in AIService/app/services/fit_judge.py). An answer without it is from older, softer rules,
+    /// saved before or sent by an AI service that was not started again. It never counts.
+    /// </summary>
+    public const string Rules = " r2";
 
     public static string OfPerson(string? skills, string name) => Clean(skills, name).ToLowerInvariant();
 
@@ -38,14 +43,14 @@ public static partial class FitWords
         return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    /// <summary>The answers by label, or null when the reply cannot be used. "Anyone" is only for what a person can do, and only when the ad asks for work.</summary>
+    /// <summary>The answers by label, or null when the reply cannot be used. "Anyone" and "check" are only for what a person can do, and only when the ad asks for work.</summary>
     public static Dictionary<string, string>? Read(AiFitReply? reply, AiFitRequest asked)
     {
-        if (reply?.Fits is not { } fits) return null;
+        if (reply?.Fits is not { } fits || reply.Model?.EndsWith(Rules, StringComparison.Ordinal) != true) return null;
         foreach (var item in asked.Items)
         {
             if (!fits.TryGetValue(item.Key, out var answer) || !Statuses.VolunteerFit.All.Contains(answer)) return null;
-            if (answer == Statuses.VolunteerFit.Anyone && (item.Type == Statuses.VolunteerFitKind.Thing || asked.Kind == Statuses.VolunteerAdKind.Resources)) return null;
+            if (answer is Statuses.VolunteerFit.Anyone or Statuses.VolunteerFit.Check && (item.Type == Statuses.VolunteerFitKind.Thing || asked.Kind == Statuses.VolunteerAdKind.Resources)) return null;
         }
         return asked.Items.ToDictionary(i => i.Key, i => fits[i.Key]);
     }

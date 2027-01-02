@@ -12,7 +12,7 @@ public class VolunteerFitConfiguration : IEntityTypeConfiguration<VolunteerFit>
         b.ToTable("volunteer_fit", t =>
         {
             t.HasCheckConstraint("CK_volunteer_fit_kind", "[kind] IN ('person','thing')");
-            t.HasCheckConstraint("CK_volunteer_fit_answer", "[answer] IN ('helps','anyone','no')");
+            t.HasCheckConstraint("CK_volunteer_fit_answer", "[answer] IN ('helps','check','anyone','no')");
         });
         b.HasKey(x => new { x.AdId, x.Kind, x.Words });
         b.Property(x => x.AdId).HasColumnName("ad_id");

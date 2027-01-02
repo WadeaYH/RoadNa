@@ -64,7 +64,7 @@ Real roads have detours. So do reports:
 | **Team member** | Sees the crew's jobs, adds photos and notes |
 | **Team leader** | Moves the job forward: on my way, arrived, start work |
 | **Supervisor** | Compares before and after, then approves or sends back |
-| **Manager** | Sees the dashboard, plans the shifts, decides late jobs, runs votes and the budget |
+| **Manager** | Sees the dashboard, plans the shifts, decides late jobs, invites volunteers, runs votes and the budget |
 | **Super admin** | Opens cities, looks after staff accounts and the AI documents |
 
 There is also a public map, open to everyone, with no account and no names.
@@ -106,6 +106,7 @@ And these are the screens behind it:
 - 📷 **Looks at the photos** and tells the reviewer what they show, how sure it is, and what it would do. It never sends a crew.
 - 💬 **Answers staff questions** from the city's own documents, and names its source. For "Which jobs are late now?" the program reads the live records.
 - 👷 **Tells the crew what is there** in one short sentence. The order of the jobs comes from fixed rules, not from the AI.
+- 🤝 **Says who could help** with a volunteer ad. Only the manager sends an invitation, and for trained work, such as electricity, the manager checks the training first.
 - ☀️ **Writes a daily card** at 6:00 am. The program works out the numbers, the model writes the words.
 
 By default the models run on the computer that hosts the AI service (`qwen3.5:9B` through Ollama). If the AI service is off, the website keeps working with plain rules.
@@ -174,22 +175,53 @@ No. The map shows **problems, not people**.
 
 ## 🚀 Take it for a spin
 
-Two programs run together, each in its own terminal: the AI service and the website. Commands are PowerShell, from the `RoadNa` folder. You need .NET 10, SQL Server, Python 3.12 and Ollama.
+Two programs run together, each in its own terminal: the AI service and the website. Commands are PowerShell, and each block starts in the `RoadNa` folder. You need Windows with Git, .NET 10, SQL Server (or LocalDB, which comes with Visual Studio), Python 3.12 and Ollama.
 
 <details>
 <summary><b>🧰 First time only</b></summary>
 <br>
 
-1. Copy `BackEnd/RoadNa.Web/.env.example` to `BackEnd/RoadNa.Web/.env` and fill it in (database connection, AI settings, test password). A new resident gets a 6-digit code by email, so sign up works only when the email settings and `SIGN_UP_CODE_KEY` are filled in. The test accounts work without email. More in [BackEnd/README.md](BackEnd/README.md).
-2. Copy `AIService/.env.example` to `AIService/.env` and set the API key. The AI model runs on this computer: install Ollama and run `ollama pull qwen3.5:9B` once. More in [AIService/README.md](AIService/README.md).
-3. Use the same `AI_SERVICE_API_KEY` in both `.env` files, and set `AI_SERVICE_BASE_URL=http://localhost:8000` in the website's file.
-4. Install the AI service:
+**1. Get the code.** It is a big download, because the pictures and the film are in it. `--depth 1` leaves out the old versions.
 
 ```powershell
+git clone --depth 1 https://github.com/WadeaYH/RoadNa.git
+cd RoadNa
+```
+
+**2. Make the two settings files.** Git ignores them, so your passwords stay on your computer.
+
+```powershell
+Copy-Item BackEnd/RoadNa.Web/.env.example BackEnd/RoadNa.Web/.env
+Copy-Item AIService/.env.example AIService/.env
+```
+
+**3. Make two secret keys.** Run this twice. Each time it prints a new one.
+
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [BitConverter]::ToString($b) -replace '-'
+```
+
+**4. Fill in the settings.**
+
+| File | Setting | What to write |
+|---|---|---|
+| both | `AI_SERVICE_API_KEY` | The first key, the same in both files |
+| `BackEnd/RoadNa.Web/.env` | `DB_CONNECTION` | Ready for LocalDB. For another SQL Server, use one of the other examples in the file. The database does not have to exist |
+| `BackEnd/RoadNa.Web/.env` | `SIGN_UP_CODE_KEY` | The second key. Without it, nobody can create an account |
+| `BackEnd/RoadNa.Web/.env` | `SEED_TEST_PASSWORD` | Your own password for the test accounts: 8 characters or more, with a capital letter, a small letter, a digit and a symbol. With the example word, or a weaker one, the site starts but makes no accounts |
+
+Email can wait. While `SMTP_ENABLED=false`, the site shows the 6-digit code of sign up on the page itself. That happens only in Development: a public site needs the `SMTP_*` settings.
+
+**5. Get the AI model** (6.6 GB) and install the AI service:
+
+```powershell
+ollama pull qwen3.5:9B
 cd AIService
 py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
+
+More about the settings: [BackEnd/README.md](BackEnd/README.md) and [AIService/README.md](AIService/README.md).
 
 </details>
 
@@ -197,20 +229,20 @@ py -3.12 -m venv .venv
 <summary><b>▶️ Every time</b></summary>
 <br>
 
-AI service (Ollama must be running; the first start downloads about 1.7 GB of models):
+Start the AI service first. Ollama must be running, and the first start downloads about 1.7 GB of models. It is ready when it says "Application startup complete":
 
 ```powershell
 cd AIService
 .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-Website:
+Then the website, in a second terminal. The first start makes the database, the 12 cities, the test accounts and a few sample reports:
 
 ```powershell
 dotnet run -c Release --project BackEnd/RoadNa.Web --urls http://localhost:5180
 ```
 
-Open http://localhost:5180. Visual Studio (`RoadNa.slnx`) uses http://localhost:5197 and https://localhost:7117 instead.
+Open http://localhost:5180. **Ctrl+C** stops a program. Visual Studio (`RoadNa.slnx`) uses http://localhost:5197 and https://localhost:7117 instead.
 
 To check they are up: http://localhost:5180/health and http://localhost:8000/health. The second one also names the embedding model and reranker in use.
 
@@ -220,7 +252,9 @@ To check they are up: http://localhost:5180/health and http://localhost:8000/hea
 <summary><b>🔑 Test accounts</b></summary>
 <br>
 
-Set `SEED_TEST_USERS=true` and choose your own `SEED_TEST_PASSWORD` in `BackEnd/RoadNa.Web/.env`. The website then creates one account for each role when it starts in Development, and all of them use that password. It is not written here or in git.
+Set `SEED_TEST_USERS=true` and choose your own `SEED_TEST_PASSWORD` in `BackEnd/RoadNa.Web/.env`. The website then creates one account for each role when it starts in Development, and all of them use that password. It is not written here or in git. A later change of this setting does not change accounts that exist already.
+
+No account works? Look for "was not created" in the website's terminal: the password is too weak. Correct it and start the website again.
 
 | Email | Role | Name | City |
 |---|---|---|---|
@@ -240,10 +274,16 @@ The list comes from [TestUserSeeder.cs](BackEnd/RoadNa.Web/Data/Seed/TestUserSee
 <summary><b>🧪 Tests</b></summary>
 <br>
 
-The website (it needs SQL Server and makes its own `RoadNa_Tests` database):
+Stop the website first, or the build may say that a file is locked. The website's tests make their own `RoadNa_Tests` database on the SQL Server at `localhost`, about a minute and a half in all. Four tests are skipped, because they need a running AI service:
 
 ```powershell
 dotnet test BackEnd/RoadNa.Tests -c Release
+```
+
+With LocalDB, or another server, say it first in the same terminal:
+
+```powershell
+$env:TEST_DB_CONNECTION = "Server=(localdb)\MSSQLLocalDB;Database=RoadNa_Tests;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
 ```
 
 The AI service:
@@ -259,6 +299,8 @@ cd AIService
 <summary><b>🎨 The first preview</b></summary>
 <br>
 
+It needs Node.js.
+
 ```powershell
 cd FrontEnd
 node tools/serve.mjs
@@ -272,6 +314,6 @@ Check the preview: `cd FrontEnd`, then `node tools/check.mjs`.
 
 ## 🚧 Still under construction
 
-Like any good road: the screens are in English only for now, the vehicles on the live map are drawn (there is no vehicle GPS yet), and it has not been tried on a real phone, in Firefox or Safari, or with a screen reader.
+Like any good road: the screens are in English only for now, the vehicles on the live map are drawn (there is no vehicle GPS yet), and it has not been tried on a real phone, in Firefox or Safari, or with a screen reader. The care words that crews read on a job were written for this project: a safety officer must read them before a real city uses them.
 
 <p align="center">🕳️ ➜ 📸 ➜ 👷 ➜ ✨<br><sub>Fewer potholes, one photo at a time.</sub></p>

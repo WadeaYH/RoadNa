@@ -77,14 +77,75 @@ public class VolunteerInviteTests : ServiceTest
         Assert.Equal(nothing, off.Best[^1].UserId);
         Assert.False((await Invites.InviteTogetherAsync(w.Manager.Id, ad, [electrician, nothing, not])).Succeeded);
 
-        Ai.Fit = item => item.Words.Contains("not an") ? "no" : item.Words.Contains("electrician") ? "helps" : "no";
+        Ai.Fit = item => item.Words.Contains("not an") ? "no" : item.Words.Contains("electrician") ? "check" : "no";
         Assert.True(await JudgeAsync(w));
-        var on = await MatchesAsync(w, ad);
-        Assert.Equal([electrician], on.Best.Where(b => b.FitsWell).Select(b => b.UserId!.Value));
-        // The page may say what it likes: the server invites only the one who fits.
-        var sent = await Invites.InviteTogetherAsync(w.Manager.Id, ad, [electrician, nothing, not]);
-        Assert.Equal(new InvitesSent(1, 0, 2), sent.Value);
+        var on = Assert.Single((await MatchesAsync(w, ad)).Best);
+        Assert.Equal((electrician, false, true), (on.UserId, on.FitsWell, on.CheckTraining));
+        Assert.StartsWith("Electrician for 12 years.", on.Why);
+        // The page may say what it likes: the server sends nothing to a group here. One by one works.
+        Assert.False((await Invites.InviteTogetherAsync(w.Manager.Id, ad, [electrician, nothing, not])).Succeeded);
+        Assert.Empty(Fresh().VolunteerApplications.Where(a => a.AdId == ad));
+        await InvitedAsync(w, ad, electrician);
         Assert.Equal(electrician, (await Fresh().VolunteerApplications.SingleAsync(a => a.AdId == ad)).UserId);
+    }
+
+    [Theory]
+    [InlineData("Repair the roof of the school", "Roofer, 5 years")]
+    [InlineData("Fix the lamps in the garden", "Electrician")]
+    public async Task For_trained_work_the_group_button_takes_nobody_also_beside_other_answers(string title, string skill)
+    {
+        var w = await SetUpWorldAsync();
+        var ad = await AdAsync(w, title);
+        var trained = await VolunteerAsync(w, "Omar Tal", skill);
+        await VolunteerAsync(w, "Rami Odat", "Painter with a ladder");
+        Ai.Fit = item => item.Words.Contains("ladder") ? "no" : "check";
+        Assert.True(await JudgeAsync(w));
+        var match = Assert.Single((await MatchesAsync(w, ad)).Best);
+        Assert.Equal((trained, false, true), (match.UserId, match.FitsWell, match.CheckTraining));
+        Assert.False((await Invites.InviteTogetherAsync(w.Manager.Id, ad, [trained])).Succeeded);
+        // The volunteer still finds the ad and reads that it fits what they can do.
+        Assert.True(Assert.Single((await BoardAsync(trained)).Fitting).Helps);
+    }
+
+    [Fact]
+    public async Task Answers_of_older_rules_never_count_and_are_asked_again()
+    {
+        var w = await SetUpWorldAsync();
+        var ad = await AdAsync(w, "Fix the lamps in the garden");
+        var electrician = await VolunteerAsync(w, "Omar Tal", "Electrician");
+        await using (var old = Fresh())
+        {
+            old.VolunteerFits.Add(new VolunteerFit { AdId = ad, Kind = "person", Words = "electrician", Answer = "helps", Model = "qwen3.5:9B", JudgedAt = Now });
+            await old.SaveChangesAsync();
+        }
+
+        var before = await MatchesAsync(w, ad);
+        Assert.Equal((false, false), (before.Best.Single().FitsWell, before.Best.Single().CheckTraining));
+        Assert.Equal(AdFitWait.Looking, before.Wait);
+        // An AI service that was not started again still says yes: it is not heard, and nothing is saved.
+        (Ai.Fit, Ai.FitRules) = (_ => "helps", "");
+        Assert.False(await JudgeAsync(w));
+        Assert.Empty(Fresh().VolunteerFits.Where(f => f.AdId == ad));
+        Assert.False((await MatchesAsync(w, ad)).Best.Single().FitsWell);
+
+        (Ai.Fit, Ai.FitRules) = (_ => "check", FitWords.Rules);
+        Assert.True(await JudgeAsync(w));
+        var saved = await Fresh().VolunteerFits.SingleAsync(f => f.AdId == ad);
+        Assert.Equal(("check", "fake" + FitWords.Rules), (saved.Answer, saved.Model));
+        Assert.True((await MatchesAsync(w, ad)).Best.Single(b => b.UserId == electrician).CheckTraining);
+    }
+
+    [Fact]
+    public async Task Planting_trees_works_as_before()
+    {
+        var w = await SetUpWorldAsync();
+        var ad = await AdAsync(w);
+        var gardener = await VolunteerAsync(w, "Huda Smadi", "Gardener");
+        var electrician = await VolunteerAsync(w, "Omar Tal", "Electrician");
+        Ai.Fit = item => item.Words == "gardener" ? "helps" : "anyone";
+        Assert.True(await JudgeAsync(w));
+        Assert.All((await MatchesAsync(w, ad)).Best, b => Assert.Equal((true, false), (b.FitsWell, b.CheckTraining)));
+        Assert.Equal(2, (await Invites.InviteTogetherAsync(w.Manager.Id, ad, [gardener, electrician])).Value.Sent);
     }
 
     [Fact]
