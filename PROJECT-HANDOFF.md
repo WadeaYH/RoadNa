@@ -1884,3 +1884,38 @@ Right already: 7 views, 7 roles, 12 cities, 16 tables in the ERD picture. The nu
 - **Tools:** `doc-part2.py` (the report), `part57-demo.mjs` (the demo path; `NET=off` blocks the internet in the test browser; its original ran, this kept version for `site.sh` only had a syntax check).
 - **Left on the computer, not deleted:** `C:\RoadNa-zero`, `C:\RoadNa-doc`, and the test databases `RoadNa_Zero`, `RoadNa_Zero_Tests` (localhost) and `RoadNa_Zero2`, `RoadNa_Zero_Tests` (LocalDB). He can delete them.
 - **Next:** his OK and his push, then the tag v1.0, his answers for the yellow places, and the video (letter f).
+
+### Session 2027-01-02 - Phase 58: last checks for the new year, no new features
+- **His list:** part 2 is approved, 12.5 (d27059a) is pushed. Six points: tests with today's date, the January pages on a copy, the demo plan for 2027, the street map line on the phone, a clone of 12.5, and the plan for the video. The yellow places stay yellow. No git actions.
+- **Tests with the date 2 January 2027:** all passed before any change (1,322 website, 420 AI service). None fails because of the new year. After the fixes below: 1,324 website (2 new), 4 live AI skipped; AI service not changed, 420 passed, 2 skipped. Together 1,744. **The report, slides and READMEs still say 1,742 and 1,322:** change them together with his yellow answers, because the Word file and the PDF are made again then.
+- **January pages:** on `RoadNa_Jan`, a fresh copy of his real `RoadNa` (both new migrations ran: 35 to 37). Budget and costs (2026, 2027, 2028), Dashboard, Deadlines, City view, Archive, Volunteer work at 1440, three of them at 375 px. Also with no 2027 budget, budgets of 0, one over, one too fast, and nothing at all, each with the chat and the Excel file. No division by zero, no broken number.
+- **Three January mistakes found and fixed, the first two with a test that failed before:**
+  1. Between 00:00 and 03:00 on 1 January the year came from UTC, so Volunteer work still counted the old year, and a new report, job or ad got a number of the old year. Now the year in Jordan everywhere (`AmmanTime.Today(now).Year`).
+  2. The daily card compared the money with a card of last year: "Year gone 1%, was 100%", "Spent 0 JOD, was 300,000 JOD". Now money and "Hours this year" are never compared with a day of another year (`BriefingService.NumbersAsync`). Jobs and reports still are.
+  3. (His point 4) "Report an issue" on a phone without internet: the line about the street map stands at the bottom of the map now (`create-report.css`). 320 to 1440 px, light and dark: it touches nothing. The same check finds the old mistake.
+- **Found, not changed:**
+  - "What one repair costs" divides all money of this year by the reports FIXED this year. In January the money of December repairs has no repair to stand with: after the demo it says "1,615 JOD on average, over 1 fixed report" for four repairs. His choice: count the repairs that have a cost this year, or leave it.
+  - The chat knows only the money of this year. Asked about 2026 in English it gives the 2027 number and says 2027; in Arabic it leaves the year out. Before a cost is written the English answer has no year either. Other years would be a new feature.
+  - The model wrote "starts today" for an ad of tomorrow, although the record gave the right date.
+- **Demo plan for 2027:** `../RoadNa-docs/RoadNa-demo-plan.pdf`. The front is the demo, still one page; the back says what to write before. The five 2027 budgets of Irbid are in his database already; there is no cost at all, in any year. Four finished jobs with example amounts (1,615 JOD together), tried on the copy through the real form. Step 7 shows the top of Budget and costs and asks "How much of the budget is left?". The old version: `../RoadNa-docs/archive/2027-01-02-demo-plan-2026`. The whole path was rehearsed on the copy with the AI on: 18 of 19 checks; the failed one was the outside map server of the Live map, which did not answer for a few minutes. Later it loaded without an error.
+- **Clone of 12.5:** `C:\RoadNa-zero\v12.5\RoadNa`, by the README, new database `RoadNa_Zero125` on LocalDB, ports 5290 and 8010. 37 migrations, 7 accounts, 12 cities, 8 sample reports, every main page opens for the visitor, resident, reviewer, manager, supervisor and super admin, leader and member sign in, the chat answers. No step of the README was wrong. The Ollama model and the embedding models were on this computer already, so their download was not tried. The tests were not run in the clone. There is no tag v1.0 on GitHub yet, and the report names it.
+- **Plan for the video (only the plan, nothing is made):** the real website, one pothole from photo to fixed, 36 seconds, 1920 x 1080, no sound, short English words on the picture. Recorded on a copy.
+
+| Scene | Seconds | What | In the slides, in place of this part of the old film |
+|---|---|---|---|
+| 1 | 0 to 3 | The home page opens, the name | Slide 1 "RoadNa JO" (0 to 3.3) |
+| 2 | 3 to 7 | The photo of the pothole, slowly closer | Slide 2 "One hole. A whole street waits." (3.3 to 9.3) |
+| 3 | 7 to 14 | Lina's phone: camera, photo, place, send, the number | Slide 3 "One photo tells the city." (9.3 to 12.7) |
+| 4 | 14 to 18 | Hala: the AI card, then "Send Roads Crew 4" | Slide 3, the second half |
+| 5 | 18 to 25 | Omar's phone: On my way, before photo, Start work, after photo, Send | Slide 4 "A crew comes and fixes it." (12.7 to 16.2) |
+| 6 | 25 to 29 | Eng. Rana moves the line between the two photos and approves | Slide 4, the second half |
+| 7 | 29 to 32 | Lina's phone: "The problem is fixed", the stars | Slide 5 "Now picture every street." (16.2 to 19.7) |
+| 8 | 32 to 36 | City view turns slowly, the name | Slide 5, and its last picture stands on "Thank you" (19.7 to 19.9) |
+
+  There is only one old film in the slides (`docs/source/film.webm`, 20 seconds, the 3D town), cut into these six parts. It goes to the archive. The film on the home page stays. The README gets the same video. Open: his OK, and which two photos (our drawn ones, or his own of one real place).
+- **Not checked:** a real phone, Firefox, Safari, a screen reader, a real live place, the real 1 January at midnight (only with a test clock).
+- **Tools:** `part58-january.mjs`, `part58-hard.mjs`, `part58-costs.mjs`, `part58-refresh.mjs`, `part58-ask.mjs`, `part58-chat.mjs`, `part58-offline.mjs` (`OLD=1` shows that it finds the old mistake). Site: `COPY=Jan AI_URL=http://localhost:8001 sh site.sh`. `hand.mjs` takes `COPY=Jan` too now.
+- Pictures: `RoadNa-after/phase-58-january`.
+- **Left on the computer, not deleted:** `C:\RoadNa-zero\v12.5`, the databases `RoadNa_Jan` (localhost) and `RoadNa_Zero125` (LocalDB), and `RoadNa_for_Jan_copy.bak` in the backup folder of SQL Server (his whole database of today).
+- **For his site:** a backup of `RoadNa`, then rebuild: the migrations `VolunteerInvite` and `VolunteerFitCheck` run by themselves. His AI service on 8000 must be started again, if it still runs an older version.
+- **Next:** his look and his push, his answer about "What one repair costs", his yellow answers (with the numbers 1,744 and 1,324), the tag v1.0, then the video after his OK for the plan.

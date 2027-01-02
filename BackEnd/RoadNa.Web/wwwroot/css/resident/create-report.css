@@ -111,6 +111,7 @@
   .cr-form .cr-place { gap: 0; }
   .cr-map { flex: 1; min-height: 340px; margin: -110px calc(-1 * var(--s16)) calc(-1 * var(--s32)); width: auto; border-radius: 0; }
   .cr-map .leaflet-bottom { bottom: 34px; }
+  .cr-map .rn-map__offline { top: auto; bottom: 64px; }   /* the header lies over the top of this map, and the pin stands in its middle */
   .cr-map::after { content: ""; position: absolute; inset: 0 0 auto; z-index: 800; height: 150px; background: linear-gradient(var(--page) 45%, transparent); opacity: .92; pointer-events: none; }   /* the header stays readable over the streets */
   .cr-sheet { position: relative; z-index: 1; margin: 0 calc(-1 * var(--s16)) calc(-1 * var(--s30)); padding: var(--s24) var(--s16) var(--s30); border-radius: 32px 32px 0 0; background: var(--surface); }
 }

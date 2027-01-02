@@ -342,6 +342,32 @@ public class BriefingServiceTests : ServiceTest
     }
 
     [Fact]
+    public async Task Money_of_the_new_year_is_never_compared_with_the_old_year()
+    {
+        var w = await WorldAsync();
+        await using (var db = As())
+        {
+            db.Budgets.AddRange(new Budget { DepartmentId = w.Department.Id, Year = 2098, Amount = 9000 }, new Budget { DepartmentId = w.Department.Id, Year = 2099, Amount = 5000 });
+            await db.SaveChangesAsync();
+        }
+        Ai.Briefing = Reply();
+        Ai.Briefing.Sections[BriefingSections.Money] = new("Going well", "Nothing is spent.");
+        Clock.Advance(new DateTime(2098, 12, 29, 6, 0, 0, DateTimeKind.Utc) - Clock.GetUtcNow().UtcDateTime);
+        await Briefings.WriteAsync(w.City.Id);
+        Clock.Advance(TimeSpan.FromDays(1));
+        await Briefings.WriteAsync(w.City.Id);
+        Assert.Contains((await CardAsync(BriefingSections.Money)).Numbers, n => n.Was is not null);   // one day later in the same year
+
+        // 1 January 2099, 1:00 am in Jordan. It is still 2098 in UTC.
+        Clock.Advance(new DateTime(2098, 12, 31, 22, 0, 0, DateTimeKind.Utc) - Clock.GetUtcNow().UtcDateTime);
+        await Briefings.WriteAsync(w.City.Id);
+        var card = await CardAsync(BriefingSections.Money);
+        Assert.Contains(card.Numbers, n => n.Metric.Value == "5,000 JOD");
+        Assert.All(card.Numbers, n => Assert.Null(n.Was));
+        Assert.Null(card.ComparedWith);
+    }
+
+    [Fact]
     public async Task The_text_uses_the_same_week_as_the_dashboard_and_no_percentage_from_too_few()
     {
         var w = await WorldAsync();

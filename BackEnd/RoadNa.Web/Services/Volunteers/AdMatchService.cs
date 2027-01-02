@@ -53,7 +53,7 @@ public sealed class AdMatchService(
 
         var best = open.Select(ad => (Ad: ad, Rows: Rank(ad, people, offers, answers, applied[ad.Id].ToHashSet(), now))).ToList();
         var shownPeople = best.SelectMany(b => b.Rows.Where(r => AdMatching.Shows(r.Facts, ForThings(b.Ad))).Take(AdMatching.Shown)).Select(r => r.Person?.UserId).OfType<int>().Distinct().ToList();
-        var helped = shownPeople.Count == 0 ? [] : await fits.CountHelpedAsync(municipalityId, now.Year, shownPeople);
+        var helped = shownPeople.Count == 0 ? [] : await fits.CountHelpedAsync(municipalityId, today.Year, shownPeople);
         var busy = shownPeople.Count == 0 ? [] : (await ads.CountOpenQuestionsAsync(shownPeople, now)).Where(q => q.Value >= InviteRules.MostOpenQuestions).Select(q => q.Key).ToHashSet();
 
         return best.Select(b => new AdMatches(b.Ad.Id, b.Ad.Title, AmmanTime.ToLocal(b.Ad.StartsAt).ToString("ddd d MMM", CultureInfo.InvariantCulture), InviteRules.FirstDay(b.Ad, now),

@@ -114,7 +114,7 @@ public sealed class ReviewService(
         var earlier = (await workOrders.ListAsync(w => w.ReportId == report.Id)).MaxBy(w => w.Id); // a returned job: this one is its rework
         var order = new WorkOrder
         {
-            Code = await workOrders.NextCodeAsync(clock.GetUtcNow().Year),
+            Code = await workOrders.NextCodeAsync(AmmanTime.Today(clock.GetUtcNow().UtcDateTime).Year),
             ReportId = report.Id, TeamId = team.Id, AssignedById = reviewerId, ReworkOfId = earlier?.Id,
             Status = Statuses.WorkOrderStatus.Assigned,
             QueuePosition = paused is not null ? (short)0 : (short)(await workOrders.CountAsync(w => w.TeamId == team.Id && Statuses.OpenWorkOrderStatuses.Contains(w.Status)) + 1),

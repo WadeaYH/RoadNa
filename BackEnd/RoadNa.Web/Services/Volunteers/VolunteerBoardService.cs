@@ -212,7 +212,7 @@ public sealed class VolunteerBoardService(
         var volunteers = municipalityId is int c2 ? await profiles.PageForCityAsync(c2, kind, pages.Day, pages.Date, pages.Volunteers) : new Paged<VolunteerCard>([], 0, 1, Paging.Rows);
         var (all, ready) = municipalityId is int c4 ? await profiles.CountForCityAsync(c4) : (0, 0);
 
-        var help = municipalityId is int c3 ? await ads.ListHelpAsync(c3, now.Year) : [];
+        var help = municipalityId is int c3 ? await ads.ListHelpAsync(c3, AmmanTime.Today(now).Year) : [];
         return new ManagerBoard(cityName, current.Select(Managed).ToList(), past.With(past.Items.Select(Managed).ToList()), waiting.Select(Offer).ToList(),
             answered.With(answered.Items.Select(Offer).ToList()), volunteers, all, ready, policy, help.Sum(h => h.People), help.Sum(h => h.Hours), help.Count,
             await SearchReportsAsync(municipalityId, null)) { HoursByMonth = Enumerable.Range(1, 12).Select(m => help.Where(h => h.Month == m).Sum(h => h.Hours)).ToList() };

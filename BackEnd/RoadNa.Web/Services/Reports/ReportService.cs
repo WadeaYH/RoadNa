@@ -142,7 +142,7 @@ public sealed class ReportService(
         photoRows.AddRange(photos.Select(url => new ReportPhoto { Report = report, Url = url, CreatedAt = now }));
         cards.Start(report);
         history.RecordReport(report, reporterId, Statuses.ReportEventEventType.Received);
-        await SaveWithFreeReferenceAsync(report, now.Year);
+        await SaveWithFreeReferenceAsync(report, AmmanTime.Today(now).Year);
 
         // The messages quote the number, so they are written once the number is final.
         notifications.Send(reporterId, report, NotificationKinds.Received, $"We received your report {report.Reference}. It will be reviewed soon.");
@@ -288,7 +288,7 @@ public sealed class ReportService(
         // A new order for the same crew, already in "checking": the supervisor looks at the site and decides.
         var order = new WorkOrder
         {
-            Code = await workOrders.NextCodeAsync(clock.GetUtcNow().Year),
+            Code = await workOrders.NextCodeAsync(AmmanTime.Today(clock.GetUtcNow().UtcDateTime).Year),
             ReportId = reportId, TeamId = last.TeamId, AssignedById = last.AssignedById, ReworkOfId = last.Id,
             Status = Statuses.WorkOrderStatus.Checking, QueuePosition = 1,
             DueAt = await sla.RespondDueAsync(report.MunicipalityId, report.Priority),

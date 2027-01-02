@@ -69,7 +69,7 @@ public sealed class VolunteerAdService(
 
         var ad = new VolunteerAd
         {
-            Code = await ads.NextCodeAsync(now.Year), MunicipalityId = cityId, PostedById = managerId, Kind = request.Kind,
+            Code = await ads.NextCodeAsync(AmmanTime.Today(now).Year), MunicipalityId = cityId, PostedById = managerId, Kind = request.Kind,
             Title = title, Details = request.Details?.Trim(), Place = place, StartsAt = request.StartsAt, EndsAt = request.EndsAt,
             Spots = request.Spots, ReportId = request.ReportId, PhotoUrl = request.PhotoUrl, CreatedAt = now,
         };

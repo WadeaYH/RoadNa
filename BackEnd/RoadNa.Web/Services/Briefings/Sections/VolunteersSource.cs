@@ -6,6 +6,8 @@ namespace RoadNa.Web.Services.Briefings.Sections;
 /// <summary>Volunteer work: people who wait for an answer and ads that still have free places. Residents' names are never used.</summary>
 public sealed class VolunteersSource(IVolunteerBoardService volunteers, IVolunteerProfileService profiles) : IBriefingSource
 {
+    public const string HoursThisYear = "Hours this year";
+
     public string Key => BriefingSections.Volunteers;
 
     public async Task<BriefingFigures> ReadAsync(int municipalityId, DateTime now)
@@ -39,7 +41,7 @@ public sealed class VolunteersSource(IVolunteerBoardService volunteers, IVolunte
         [
             new("Waiting for an answer", (pending + offers.Count).ToString(), pending + offers.Count > 0 ? BriefingLevel.Watch : BriefingLevel.Good, Better: BriefingMetric.Lower),
             new("Open ads", open.Count.ToString()),
-            new("Hours this year", board.HelpHours.ToString("0.#")),
+            new(HoursThisYear, board.HelpHours.ToString("0.#")),
         ];
         // A number of its own as well, because the AI chooses which facts it writes about. The card shows the first three; the hours stand on the page itself too.
         if (free > 0) metrics.Insert(2, new("Free this weekend", free.ToString()));

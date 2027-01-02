@@ -1,4 +1,5 @@
 using RoadNa.Web.Infrastructure;
+using RoadNa.Web.Repositories;
 using RoadNa.Web.Services.Finance;
 using RoadNa.Web.Services.Notifications;
 using RoadNa.Web.Services.Reports;
@@ -154,6 +155,27 @@ public class VolunteerProfileServiceTests : ServiceTest
         Assert.Contains(board.OpenReports, r => r.Id == reportId);
         Assert.StartsWith("RN-", Assert.Single(board.Answered.Items).LinkedTo);
         Assert.Single(Fresh().Notifications.Where(n => n.Body.StartsWith("Your help was received")));
+    }
+
+    [Fact]
+    public async Task The_first_hours_of_January_belong_to_the_new_year()
+    {
+        var w = await SetUpWorldAsync();
+        await SignAsync(w, w.Resident.Id);
+        // 1 January 2099, 1:00 am in Jordan. It is still 31 December 2098 in UTC.
+        Clock.Advance(new DateTime(2098, 12, 31, 22, 0, 0, DateTimeKind.Utc) - Clock.GetUtcNow().UtcDateTime);
+        var (reportId, _) = await AssignedJobAsync(w);
+        var offers = Get<IVolunteerOfferService>();
+        var offer = (await offers.OfferAsync(w.Resident.Id, Statuses.VolunteerOfferKind.Work, "I can lay asphalt", [FreeTimesTests.EveryFriday])).Value;
+        await offers.AcceptAsync(offer.Id, w.Manager.Id, null, reportId);
+        await offers.RecordReceivedAsync(offer.Id, w.Manager.Id, 4, null);
+
+        var board = await Get<IVolunteerBoardService>().GetManagerBoardAsync(w.City.Id);
+        Assert.Equal(4m, board.HelpHours);
+        Assert.Equal(4m, board.HoursByMonth[0]);
+        Assert.Equal(1, (await Get<IVolunteerFitRepository>().CountHelpedAsync(w.City.Id, 2099, [w.Resident.Id]))[w.Resident.Id]);
+        Assert.StartsWith("RN-2099-", Fresh().Reports.Single(r => r.Id == reportId).Reference);
+        Assert.StartsWith("WO-2099-", Fresh().WorkOrders.Single(o => o.ReportId == reportId).Code);
     }
 
     [Fact]

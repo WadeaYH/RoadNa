@@ -42,10 +42,10 @@ public sealed class VolunteerFitRepository(ApplicationDbContext db) : Repository
     {
         // The filters are off because people of other cities help too; the city that got the help is named in both questions.
         var joined = await Db.VolunteerApplications.IgnoreQueryFilters()
-            .Where(a => userIds.Contains(a.UserId) && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt.Year == year && (a.HoursGiven != null || a.ItemsGiven != null))
+            .Where(a => userIds.Contains(a.UserId) && a.Ad.MunicipalityId == municipalityId && a.Ad.StartsAt >= AmmanTime.YearStart(year) && a.Ad.StartsAt < AmmanTime.YearStart(year + 1) && (a.HoursGiven != null || a.ItemsGiven != null))
             .Select(a => a.UserId).ToListAsync();
         var offered = await Db.VolunteerOffers.IgnoreQueryFilters()
-            .Where(o => userIds.Contains(o.UserId) && o.MunicipalityId == municipalityId && o.ReceivedAt != null && o.ReceivedAt.Value.Year == year)
+            .Where(o => userIds.Contains(o.UserId) && o.MunicipalityId == municipalityId && o.ReceivedAt >= AmmanTime.YearStart(year) && o.ReceivedAt < AmmanTime.YearStart(year + 1))
             .Select(o => o.UserId).ToListAsync();
         return joined.Concat(offered).CountBy(id => id).ToDictionary();
     }

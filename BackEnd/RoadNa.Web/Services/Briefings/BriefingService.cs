@@ -117,6 +117,9 @@ public sealed class BriefingService(
         var shown = metrics.Take(NumbersShown).ToList();
         var earlier = await briefings.LatestByModelBeforeAsync(cityId, AmmanTime.DayStart(writtenAt));
         var before = earlier is null ? null : Read(earlier).Parts.FirstOrDefault(p => p.Figures.Key == key)?.Figures.Metrics;
+        // Money and the hours of volunteers start again at 0 on 1 January, so they are not compared with a day of last year.
+        if (earlier is not null && AmmanTime.Today(earlier.GeneratedAt).Year != AmmanTime.Today(writtenAt).Year)
+            before = key == BriefingSections.Money ? null : before?.Where(b => b.Label != VolunteersSource.HoursThisYear).ToList();
         var numbers = shown.Select(m => before?.FirstOrDefault(b => b.Label == m.Label) is { Amount: { } was } old && m.Amount is { } now
             ? new BriefingNumber(m, old.Value, now == was || m.Value == old.Value ? null : now > was) : new BriefingNumber(m)).ToList();
         return (numbers, numbers.Any(n => n.Was is not null) ? earlier!.GeneratedAt : null);
