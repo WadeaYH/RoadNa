@@ -1919,3 +1919,37 @@ Right already: 7 views, 7 roles, 12 cities, 16 tables in the ERD picture. The nu
 - **Left on the computer, not deleted:** `C:\RoadNa-zero\v12.5`, the databases `RoadNa_Jan` (localhost) and `RoadNa_Zero125` (LocalDB), and `RoadNa_for_Jan_copy.bak` in the backup folder of SQL Server (his whole database of today).
 - **For his site:** a backup of `RoadNa`, then rebuild: the migrations `VolunteerInvite` and `VolunteerFitCheck` run by themselves. His AI service on 8000 must be started again, if it still runs an older version.
 - **Next:** his look and his push, his answer about "What one repair costs", his yellow answers (with the numbers 1,744 and 1,324), the tag v1.0, then the video after his OK for the plan.
+
+### Session 2027-01-02 - Phase 59: what one repair costs, and one still for each of the 8 video scenes
+- **His words:** 12.6 (f73e03b) is checked and approved. Three answers: change "What one repair costs", the video plan is approved with changes (show the stills first, record only after his yes), and the chat stays as it is. No other new features, no git actions.
+- **1. What one repair costs (changed).** The money of the year divided by the number of different reports that have a cost in that year, never by the reports closed in it. On the copy `RoadNa_Jan` it says "404 JOD on average, over 4 repairs with a cost this year." (before: 1,615 over 1). Without a cost: "No cost is written down yet this year." For another year the same sentences name that year ("in 2026"), because "this year" would be wrong there.
+  - The same rule for each department. A report that two departments paid for is one repair in the city and one in each department, so the departments can add up to more than the city. Two costs on one report are one repair. A cancelled cost counts nowhere.
+  - Code: `FigureRepository.ListCostedReportsAsync` (it took the place of `CountFixedByDepartmentAsync`, which nothing else used), `RepairAverage` and `RepairsWithCost` in `FinanceService.cs`. The server divides, `finance.js` only shows it. No migration, no new address.
+  - The Excel file never showed this number, so it did not change.
+  - Two new tests in `BudgetPlanTests`: a December repair that gets its cost in January, and one report with two departments, another city and a cancelled cost.
+- **Tests, all of them:** website 1,326 passed, 4 live AI skipped; AI service 420 passed, 2 skipped. **Together 1,746.**
+- **Page checked** on `RoadNa_Jan` at 1440 light, 1024 glass and 375 dark, this year and 2026: 18 of 18 checks (`part59-average.mjs`).
+- **2. The video: 8 stills, nothing is recorded.** `../RoadNa-after/phase-59-video-stills/scene-1-name.jpg` to `scene-8-city.jpg`, 1920 x 1080. Each one is the last picture of its scene. Every screen is the real website, on the new clean copy `RoadNa_Film` (made from `RoadNa_Docs2`, which has no account of a real person; `RoadNa_Jan` has some, never record there).
+
+| Scene | Seconds | Words on the picture | How long each picture stays |
+|---|---|---|---|
+| 1 | 0 to 3 | RoadNa JO. Report a street problem. Watch it get fixed. | 3 |
+| 2 | 3 to 7 | One hole. A whole street waits. | 4 |
+| 3 | 7 to 14 | The photo. / The place. / The number. | they come one after another and stay: 7, 4.7 and 2.4 |
+| 4 | 14 to 18 | AI checks the photo. / A person decides. | 4 and 2 |
+| 5 | 18 to 25 | On the way. / Repaired. / Sent to check. | 7, 4.7 and 2.4 |
+| 6 | 25 to 29 | Before and after. / Then approved. | 4 and 2 |
+| 7 | 29 to 32 | It is fixed. / The resident gives stars. | 3 and 1.5 |
+| 8 | 32 to 36 | RoadNa JO. Now picture every street. | 4 |
+
+  - His rules: scenes 3 and 5 show only his three things. The words stand above the pictures, 54 px or more (most are 68 px and up), and the tool fails when they touch a picture, leave the screen or get too small. No sound is needed.
+  - Staged for the picture: the buttons and menus of the home page and City view are hidden in scenes 1 and 8, the clock on the two photos is hidden in scene 6 (both were taken in the same minute), and the line under the number in scene 3 is drawn. The names in the pictures (Lina, Eng. Rana, Omar Haddad) are the made-up sample accounts.
+  - For the slides, to do with the video: (a) each film slide also keeps the last picture of its part as an image, and shows it when the video cannot play; (b) the slides' own big words on these slides are hidden, because the same words are in the picture now; only "Thank you" keeps its own, over scene 8 without words.
+  - The report number is RN-2027-0001 in the video and RN-2026-0111 on the slide "Example". Both are samples.
+- **If he brings two photos:** only scenes 2 to 7 change, scenes 1 and 8 stay. Run with `PHOTO_BEFORE=` and `PHOTO_AFTER=`. Needed: two sideways photos (4:3), 2400 x 1800 pixels or more, the normal camera without zoom. The hole in the middle, about half of the width, with road all around it, because the sides are cut off. Standing about 2 metres away, the phone at chest height, looking down at about 45 degrees. The second one from the same spot, the same height and the same side, with the same fixed thing in both (a kerb or a road line). Daylight, no people, car plates, shop names or house numbers.
+- **3. The chat stays as it is.** To write in the report (table 5.4, known limits) together with his yellow answers, in the same edit as the numbers: "The staff chat knows only the money of this year. Asked about another year, it answers with the number of this year, and in Arabic it may not say which year it means." The numbers then: 1,746 and 1,326 in the report, the slides and the READMEs (they say 1,742 and 1,322 now). Nothing in the documents was changed in this phase, because his yellow answers are not here yet.
+- **Not checked:** the stills on a real projector, a real phone, Firefox, Safari, a screen reader.
+- **Tools:** `part59-fresh.sh` (puts `RoadNa_Film` back to clean; stop the site first), `part59-film.mjs <folder> all` (one report through the site, all pictures, about a minute, the AI must run), `part59-stage.mjs <pictures> <out>` with `part59-stage.html`. Site: `COPY=Film AI_URL=http://localhost:8001 sh site.sh`.
+- **Left on the computer, not deleted:** the database `RoadNa_Film` and `RoadNa_Film_copy.bak` in the backup folder of SQL Server.
+- **For his site:** a rebuild. No migration in this phase.
+- **Next:** his yes (or changes) for the 8 stills, then the recording. Still open: his yellow answers, the tag v1.0.

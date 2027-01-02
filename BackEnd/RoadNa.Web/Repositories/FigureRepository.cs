@@ -16,6 +16,8 @@ public sealed record TeamStatusItem(int TeamId, string Name, string Status);
 public sealed record AreaCount(int? AreaId, string? AreaName, decimal? Lat, decimal? Lng, int Reports);
 /// <summary>What one repair (work order) cost in total, with the names the Finance page shows.</summary>
 public sealed record RepairCostItem(int WorkOrderId, string Reference, string Title, int DepartmentId, string Department, string? Area, decimal Cost, DateTime? ClosedAt, int Days);
+/// <summary>A report that has a cost, and the department of the crew that cost belongs to.</summary>
+public sealed record CostedReport(int DepartmentId, int ReportId);
 /// <summary>One cost as it was written down, with the job it belongs to. <paramref name="WrittenBy"/> is null for a person who left the city.</summary>
 public sealed record CostLine(int Id, int WorkOrderId, string Job, string Reference, string Report, string? Area, int DepartmentId, string Department, string Kind, decimal Amount,
     string? Note, string? WrittenBy, DateTime WrittenAt, DateTime ReportedAt, DateTime? ClosedAt,
@@ -85,8 +87,8 @@ public interface IFigureRepository
     Task<List<RepairCostItem>> ListRepairCostsAsync(int year, int take);
     /// <summary>Every cost of one city in a year, for the Excel file, with the corrected and cancelled ones too (<see cref="CostLine.Counts"/>).</summary>
     Task<List<CostLine>> ListCostsAsync(int cityId, int year);
-    /// <summary>Reports closed in a year, per department of the crew that fixed them.</summary>
-    Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year);
+    /// <summary>The reports with a cost written down in a year, each once for every department that paid for it. Counted from the same costs as <see cref="DepartmentMoneyItem.Spent"/>.</summary>
+    Task<List<CostedReport>> ListCostedReportsAsync(int year);
 }
 
 public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepository
@@ -349,16 +351,16 @@ public sealed class FigureRepository(ApplicationDbContext db) : IFigureRepositor
              c.VoidedAt, x.FullName, c.VoidReason, c.ReplacedById != null)).ToListAsync();
     }
 
-    public async Task<Dictionary<int, int>> CountFixedByDepartmentAsync(int year)
+    public async Task<List<CostedReport>> ListCostedReportsAsync(int year)
     {
+        var ids = await db.Departments.Select(d => d.Id).ToListAsync();   // Departments carries the city filter, as in ListMoneyAsync
         var (start, end) = YearOf(year);
-        var rows = await (from c in db.ReportClosed
-                          where c.ClosedAt >= start && c.ClosedAt < end
-                          join r in db.Reports on c.ReportId equals r.Id
-                          join w in db.WorkOrders on r.Id equals w.ReportId
-                          join t in db.Teams on w.TeamId equals t.Id
-                          where r.Stage == Statuses.ReportStage.Closed && w.Status == Statuses.WorkOrderStatus.Approved
-                          select new { t.DepartmentId, r.Id }).Distinct().ToListAsync();
-        return rows.GroupBy(x => x.DepartmentId).ToDictionary(g => g.Key, g => g.Count());
+        // The same costs as the money spent, so the two can be divided: the date of the cost counts, not the day the report was closed.
+        return (await (from c in db.WorkCosts.Where(CostRules.Counts)
+                       join w in db.WorkOrders on c.WorkOrderId equals w.Id
+                       join t in db.Teams on w.TeamId equals t.Id
+                       where ids.Contains(t.DepartmentId) && c.RecordedAt >= start && c.RecordedAt < end
+                       select new { t.DepartmentId, w.ReportId }).Distinct().IgnoreQueryFilters().ToListAsync())
+            .Select(x => new CostedReport(x.DepartmentId, x.ReportId)).ToList();
     }
 }

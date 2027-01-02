@@ -8,14 +8,14 @@
   const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const MONTHS = MONTH_NAMES.slice(0, raw.monthsSoFar);
   const MONTHLY = raw.monthly.map(Number);
-  const DEPARTMENTS = raw.departments.map((d) => ({ key: `d${d.id}`, id: d.id, name: d.name, short: d.short, budget: d.budget, spent: d.spent, fixed: d.fixed }));
+  const DEPARTMENTS = raw.departments.map((d) => ({ key: `d${d.id}`, id: d.id, name: d.name, short: d.short, budget: d.budget, spent: d.spent, repairAverage: d.repairAverage }));
   const REPAIRS = raw.repairs.map((r) => ({ order: r.workOrderId, report: r.reference, title: r.title, dept: r.department, area: r.area, cost: r.cost, paidBy: "budget", closed: r.closed, days: r.days }));
 
   const sum = (list, f = (x) => x) => list.reduce((n, x) => n + f(x), 0);
 
   const totals = () => {
-    const none = DEPARTMENTS.filter((d) => d.budget === null), spent = sum(DEPARTMENTS, (d) => d.spent), fixed = sum(DEPARTMENTS, (d) => d.fixed);
-    return { spent, fixed, avg: fixed ? spent / fixed : 0, plan: sum(DEPARTMENTS, (d) => d.budget ?? 0) / 12, noBudget: none.length, spentWithout: sum(none, (d) => d.spent) };
+    const none = DEPARTMENTS.filter((d) => d.budget === null), spent = sum(DEPARTMENTS, (d) => d.spent);
+    return { spent, repairs: raw.repairsWithCost, repairAverage: raw.repairAverage, plan: sum(DEPARTMENTS, (d) => d.budget ?? 0) / 12, noBudget: none.length, spentWithout: sum(none, (d) => d.spent) };
   };
 
   // Volunteer help (hours and value come from recorded hours of accepted people)
@@ -23,6 +23,6 @@
   const DONE = raw.help.map((h) => ({ title: h.title, kind: h.kind, people: h.people, hours: h.hours, value: h.value }));
   const volunteerTotals = () => ({ people: sum(DONE, (d) => d.people), hours: sum(DONE, (d) => d.hours), value: sum(DONE, (d) => d.value), newOffers: raw.newOffers, resign: 0, available: 0 });
 
-  window.RoadNaFinance = { YEAR: raw.year, MONTHS, MONTHLY, DEPARTMENTS, REPAIRS, totals };
+  window.RoadNaFinance = { YEAR: raw.year, IS_THIS_YEAR: raw.isThisYear, MONTHS, MONTHLY, DEPARTMENTS, REPAIRS, totals };
   window.RoadNaVolunteer = { HELP, DONE, totals: volunteerTotals };
 })();

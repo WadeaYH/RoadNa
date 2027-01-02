@@ -65,6 +65,53 @@ public class BudgetPlanTests : ServiceTest
         Assert.Equal(new[] { BudgetRules.Short(w.Department.Name), BudgetRules.Short(parks.Name) }.Order(), overview.Repairs.Select(r => r.Department).Order());
     }
 
+    // ---------- What one repair costs: the money of a year over the different reports with a cost in that year ----------
+
+    [Fact]
+    public async Task A_repair_of_December_that_gets_its_cost_in_January_counts_in_January()
+    {
+        var w = await SetUpWorldAsync();
+        Clock.Advance(new DateTime(Year, 12, 28, 8, 0, 0) - Clock.GetUtcNow().UtcDateTime);
+        var (report, order) = await AssignedJobAsync(w);
+        await SubmitJobAsync(w, order);
+        Assert.True((await Get<RoadNa.Web.Services.Work.IWorkCheckService>().ApproveAsync(order, w.Supervisor.Id)).Succeeded);
+        Assert.Equal(Year, Fresh().ReportClosed.Single(c => c.ReportId == report).ClosedAt.Year);   // closed in December
+        Clock.Advance(TimeSpan.FromDays(7));
+        Assert.True((await Get<IFinanceService>().RecordCostAsync(order, w.Supervisor.Id, Statuses.WorkCostKind.Materials, 300m, null)).Succeeded);
+        Assert.True((await Get<IFinanceService>().RecordCostAsync(order, w.Supervisor.Id, Statuses.WorkCostKind.Labour, 100m, null)).Succeeded);
+
+        var (old, january) = (await Finance(w).GetOverviewAsync(Year, w.City.Id), await Finance(w).GetOverviewAsync(Year + 1, w.City.Id));
+        Assert.Equal((0, null, null), (old.RepairsWithCost, old.RepairAverage, old.Departments.Single().RepairAverage));   // no cost: no number, never 0 JOD
+        Assert.Equal((1, 400m, 400m), (january.RepairsWithCost, january.RepairAverage, january.Departments.Single().RepairAverage));   // two costs, one repair
+    }
+
+    [Fact]
+    public async Task One_repair_is_counted_once_in_the_city_and_once_in_each_department_that_paid()
+    {
+        var w = await SetUpWorldAsync();
+        var parks = await AddDepartmentAsync(w.City);
+        await SpendAsync(w, w.Department, 300m); await SpendAsync(w, parks, 50m);
+        var other = await SetUpWorldAsync("TB");
+        await SpendAsync(other, other.Department, 9_000m);   // never in the numbers of this city
+        // Parks had a job on the first report too, and one cost was cancelled: that one counts nowhere.
+        await ChangeAsync(db =>
+        {
+            var roads = db.WorkOrders.Single(o => o.TeamId == w.Team.Id);
+            var second = new WorkOrder { ReportId = roads.ReportId, TeamId = db.Teams.Single(t => t.DepartmentId == parks.Id).Id, Code = "WO-2098-90001", AssignedById = roads.AssignedById, DueAt = roads.DueAt, Status = Statuses.WorkOrderStatus.Approved };
+            db.WorkOrders.Add(second); db.SaveChanges();
+            db.WorkCosts.Add(new WorkCost { WorkOrderId = second.Id, Kind = Statuses.WorkCostKind.Labour, Amount = 150m, RecordedById = w.Supervisor.Id, RecordedAt = Clock.GetUtcNow().UtcDateTime });
+        });
+        var (_, cancelled) = await AssignedJobAsync(w, 32.7m, "Cancelled cost");
+        Assert.True((await Get<IFinanceService>().RecordCostAsync(cancelled, w.Supervisor.Id, Statuses.WorkCostKind.Materials, 777m, null)).Succeeded);
+        var line = Fresh().WorkCosts.Single(c => c.WorkOrderId == cancelled).Id;
+        Assert.True((await Get<IFinanceService>().CorrectCostAsync(line, w.Supervisor.Id, "Wrong job", null)).Succeeded);
+
+        var overview = await Finance(w).GetOverviewAsync(Year, w.City.Id);
+        Assert.Equal((2, 250m), (overview.RepairsWithCost, overview.RepairAverage));   // 500 JOD over 2 reports, not over 3 jobs
+        Assert.Equal((1, 300m), overview.Departments.Where(d => d.Id == w.Department.Id).Select(d => (d.Repairs, d.RepairAverage!.Value)).Single());
+        Assert.Equal((2, 100m), overview.Departments.Where(d => d.Id == parks.Id).Select(d => (d.Repairs, d.RepairAverage!.Value)).Single());
+    }
+
     [Fact]
     public async Task The_AI_card_and_the_live_answer_follow_the_same_rule()
     {

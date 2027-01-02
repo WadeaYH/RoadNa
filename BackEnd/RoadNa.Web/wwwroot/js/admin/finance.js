@@ -66,9 +66,11 @@ trend(12);
 
 // ---------- What one repair costs, by department (the most expensive in amber) ----------
 (() => {
-  const rows = D.DEPARTMENTS.filter((d) => d.fixed > 0).map((d) => ({ ...d, avg: d.spent / d.fixed })).sort((a, b) => b.avg - a.avg);
-  $("k-avg-note").textContent = T.fixed ? `${n0(T.avg)} JOD on average, over ${plural(T.fixed, "fixed report")}.` : "No report was fixed yet this year.";
-  $("cost-chart").innerHTML = rows.map((d, i) => `<li><span>${esc(d.short)}</span><strong>${n0(d.avg)} JOD</strong><span class="progress${i === 0 && rows.length > 1 ? " progress--amber" : ""}" aria-hidden="true"><span data-w="${share(d.avg, rows[0].avg)}"></span></span></li>`).join("");
+  // The server works the average out: the money over the different reports with a cost in that year, not over the ones closed in it.
+  const rows = D.DEPARTMENTS.filter((d) => d.repairAverage !== null).sort((a, b) => b.repairAverage - a.repairAverage);
+  $("k-avg-note").textContent = T.repairs ? `${n0(T.repairAverage)} JOD on average, over ${plural(T.repairs, "repair")} with a cost ${D.IS_THIS_YEAR ? "this year" : `in ${D.YEAR}`}.`
+    : D.IS_THIS_YEAR ? "No cost is written down yet this year." : `No cost is written down for ${D.YEAR}.`;
+  $("cost-chart").innerHTML = rows.map((d, i) => `<li><span>${esc(d.short)}</span><strong>${n0(d.repairAverage)} JOD</strong><span class="progress${i === 0 && rows.length > 1 ? " progress--amber" : ""}" aria-hidden="true"><span data-w="${share(d.repairAverage, rows[0].repairAverage)}"></span></span></li>`).join("");
   size($("cost-chart"));
 })();
 

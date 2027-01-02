@@ -17,9 +17,11 @@ public sealed record BudgetInput(int DepartmentId, string? Amount);
 /// <summary>Volunteer hours of a city in a year and what they would have cost at the city's hourly crew rate.</summary>
 public sealed record VolunteerHelp(decimal Hours, decimal Value);
 
-/// <summary>One department on the Finance page: its budget (null while there is none), spent so far and how many reports it fixed this year.</summary>
-public sealed record FinanceDepartment(int Id, string Name, decimal? Budget, decimal Spent, int Fixed)
+/// <summary>One department on the Finance page: its budget (null while there is none), spent so far, and how many different reports that money was for.</summary>
+public sealed record FinanceDepartment(int Id, string Name, decimal? Budget, decimal Spent, int Repairs)
 {
+    /// <summary>What one repair costs here; null while no cost is written down.</summary>
+    public decimal? RepairAverage => Repairs > 0 ? Spent / Repairs : null;
     public string Short => BudgetRules.Short(Name);
 }
 /// <summary>One repair and what it cost in total.</summary>
@@ -29,8 +31,11 @@ public sealed record FinanceHelp(string Title, string Kind, int People, decimal 
 /// <summary>Everything the Finance page shows for a year: months so far, every department, the dearest repairs, and volunteer help.</summary>
 public sealed record FinanceOverview(
     int Year, int MonthsSoFar, IReadOnlyList<decimal> Monthly, IReadOnlyList<FinanceDepartment> Departments,
-    IReadOnlyList<FinanceRepair> Repairs, IReadOnlyList<FinanceHelp> Help, int NewOffers)
+    IReadOnlyList<FinanceRepair> Repairs, IReadOnlyList<FinanceHelp> Help, int NewOffers, int RepairsWithCost)
 {
+    /// <summary>What one repair costs in the whole city: the money of the year over the different reports with a cost in that year. Never the
+    /// reports closed in it, because a repair of December can get its cost in January. Null while no cost is written down.</summary>
+    public decimal? RepairAverage => RepairsWithCost > 0 ? Departments.Sum(d => d.Spent) / RepairsWithCost : null;
     /// <summary>The page lists no more repairs than this. The Excel file has them all.</summary>
     public const int MostRepairs = 300;
 }
@@ -287,7 +292,8 @@ public sealed class FinanceService(
     {
         var monthsSoFar = MonthsSoFar(year);
         var monthly = (await figures.ListMonthlyCostsAsync(year)).Take(monthsSoFar).ToList();
-        var fixedBy = await figures.CountFixedByDepartmentAsync(year);
+        var costed = await figures.ListCostedReportsAsync(year);
+        var costedBy = costed.GroupBy(c => c.DepartmentId).ToDictionary(g => g.Key, g => g.Count());
         var money = await figures.ListDepartmentMoneyAsync(year);
         var repairs = await figures.ListRepairCostsAsync(year, FinanceOverview.MostRepairs);
 
@@ -297,10 +303,10 @@ public sealed class FinanceService(
         var newOffers = municipalityId is int c2 ? await offers.CountAsync(o => o.MunicipalityId == c2 && o.Status == Statuses.VolunteerOfferStatus.New) : 0;
 
         return new FinanceOverview(year, monthsSoFar, monthly,
-            money.Select(m => new FinanceDepartment(m.DepartmentId, m.Name, m.Budget, m.Spent, fixedBy.GetValueOrDefault(m.DepartmentId))).ToList(),
+            money.Select(m => new FinanceDepartment(m.DepartmentId, m.Name, m.Budget, m.Spent, costedBy.GetValueOrDefault(m.DepartmentId))).ToList(),
             repairs.Select(r => new FinanceRepair(r.WorkOrderId, r.Reference, r.Title, r.DepartmentId, BudgetRules.Short(r.Department), r.Area ?? "-", r.Cost, r.ClosedAt?.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture) ?? "-", r.Days)).ToList(),
             help.Select(h => new FinanceHelp(h.Title, h.Kind, h.People, h.Hours, h.Hours * hourValue)).ToList(),
-            newOffers);
+            newOffers, costed.Select(c => c.ReportId).Distinct().Count());   // a report that two departments worked on is one repair
     }
 
     private async Task<(Department? Department, string Error)> ManagerDepartmentAsync(int managerId, int departmentId)
